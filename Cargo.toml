@@ -46,7 +46,7 @@ reqwest = { version = "0.13", features = ["stream", "socks"] }
 rustls = { version = "0.23", default-features = false, features = ["std"] }
 # 读 Modrinth App 的实例清单（它存在 SQLite 数据库里）。bundled：自带 SQLite，不依赖电脑上装没装；
 # 0.41.1 发布满两周（0.42、0.43 是这几天才出的）
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 sha1 = "0.11"
 getrandom = "0.4"
 # Microsoft 刷新令牌存系统原生凭据库（Windows 凭据管理器 / macOS 钥匙串 / Linux 纯 Rust zbus Secret Service）。
