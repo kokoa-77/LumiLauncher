@@ -433,7 +433,7 @@ jobs:
           ls -lh release-out
 
       - name: Generate SLSA Build Provenance Attestation
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'release-out/LumiLauncher_*'
 
