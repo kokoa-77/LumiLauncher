@@ -34,7 +34,7 @@ anyhow = "1"
 blake3 = "1"
 fastcdc = "3"
 reflink-copy = "0.1"
-zstd = { version = "0.13", default-features = false }
+zstd = { version = "0.14", default-features = false }
 clap = { version = "4", features = ["derive"] }
 encoding_rs = "0.8"
 # 解压 level.dat（gzip）。压缩包库已经在用它，这里只是直接引用，不多编译东西
