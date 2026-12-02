@@ -32,7 +32,7 @@ winmem = { path = "crates/winmem" }
 
 anyhow = "1"
 blake3 = "1"
-fastcdc = "3"
+fastcdc = "5"
 reflink-copy = "0.1"
 zstd = { version = "0.13", default-features = false }
 clap = { version = "4", features = ["derive"] }
