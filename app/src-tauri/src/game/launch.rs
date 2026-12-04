@@ -554,7 +554,7 @@ pub fn launch_start(
     Ok(())
 }
 
-/// 游戏结束时这一次记录的结局
+/// 游戏结束时这一次记录的结局（统一走 `lumi_launch::resolve_outcome` 单一真相映射）
 fn record_end(
     result: &Result<GameState, launcher_core::launch::LaunchError>,
     stopped: bool,
@@ -563,12 +563,15 @@ fn record_end(
     timings: Option<LaunchTimings>,
 ) -> RecordEnd {
     let (outcome, exit_code, crash_report, error) = match result {
-        Ok(GameState::Crashed { code, crash_report }) => {
-            (LaunchOutcome::Crashed, *code, crash_report.clone(), None)
+        Ok(state) => {
+            let outcome = launcher_core::launch::resolve_outcome(state, stopped);
+            let (exit_code, crash_report) = match state {
+                GameState::Crashed { code, crash_report } => (*code, crash_report.clone()),
+                GameState::Exited { code } => (*code, None),
+                _ => (None, None),
+            };
+            (outcome, exit_code, crash_report, None)
         }
-        Ok(GameState::Exited { code }) if stopped => (LaunchOutcome::Stopped, *code, None, None),
-        Ok(GameState::Exited { code }) => (LaunchOutcome::Exited, *code, None, None),
-        Ok(_) => (LaunchOutcome::Exited, None, None, None),
         Err(error) => (LaunchOutcome::Failed, None, None, Some(error.to_string())),
     };
     RecordEnd {

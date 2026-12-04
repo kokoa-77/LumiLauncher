@@ -126,7 +126,22 @@ pub fn instance_wanted_mb(
     recommended: Option<u32>,
     game_version: Option<&str>,
 ) -> (usize, u64) {
-    let scanned = lumi_content::mod_scan::scan_mod_files(instance_dir, game_version);
+    instance_wanted_mb_scoped(
+        instance_dir,
+        recommended,
+        lumi_content::mod_scan::ModScanScope {
+            game_version,
+            include_version_subdir: true,
+        },
+    )
+}
+
+pub fn instance_wanted_mb_scoped(
+    instance_dir: &Path,
+    recommended: Option<u32>,
+    scope: lumi_content::mod_scan::ModScanScope<'_>,
+) -> (usize, u64) {
+    let scanned = lumi_content::mod_scan::scan_mod_files_scoped(instance_dir, scope);
     let mods = scanned.iter().filter(|m| m.enabled).count();
     let has_shader_stack = scanned.iter().any(|m| {
         let lower = m.file_name.to_ascii_lowercase();
@@ -196,11 +211,23 @@ impl MemoryChoice {
         recommended: Option<u32>,
         game_version: Option<&str>,
     ) -> u32 {
+        self.resolve_for_instance_scoped(instance_dir, recommended, game_version, None)
+    }
+
+    /// 结合游戏版本、加载器扫描口径与工作负载档位计算最终内存（MB）。
+    pub fn resolve_for_instance_scoped(
+        self,
+        instance_dir: &Path,
+        recommended: Option<u32>,
+        game_version: Option<&str>,
+        loader: Option<lumi_instance::LoaderKind>,
+    ) -> u32 {
         match self {
             MemoryChoice::Manual(mb) => mb,
             MemoryChoice::Auto => {
                 let system = system_memory();
-                let (mods, wanted) = instance_wanted_mb(instance_dir, recommended, game_version);
+                let scope = lumi_content::mod_scan::ModScanScope::for_loader(game_version, loader);
+                let (mods, wanted) = instance_wanted_mb_scoped(instance_dir, recommended, scope);
                 let amount = auto_memory_mb(system, wanted);
                 tracing::info!(amount, mods, ?recommended, ?system, "自动分配内存");
                 amount

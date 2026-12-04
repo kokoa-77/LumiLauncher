@@ -583,6 +583,13 @@ pub(super) fn finalize_fallbacks(probe: &mut JarProbe) {
         if probe.name.is_none() {
             probe.name = Some("OptiFine".to_owned());
         }
+        if probe.version.is_none() {
+            probe.version = probe
+                .manifest_value("OptiFine-Version")
+                .or_else(|| probe.manifest_value("Bundle-Version"))
+                .or_else(|| probe.manifest_value("Version"))
+                .map(str::to_owned);
+        }
         if probe.loader.is_none() {
             probe.loader = Some("optifine".to_owned());
         }

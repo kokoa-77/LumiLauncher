@@ -43,6 +43,10 @@ pub(crate) fn begin(
                 dir.clone(),
                 std::sync::Arc::new(state.cas_store()),
             )
+            .with_mod_scope(
+                &instance.config.game_version,
+                instance.config.loader.as_ref().map(|l| l.kind),
+            )
             .list_summary(ContentKind::Mod)
             .unwrap_or_else(|error| {
                 tracing::warn!(%error, "启动记录：读不到模组列表，这一次不记模组");
@@ -186,17 +190,17 @@ pub async fn launch_record_crash(
         .map_err(read_failed)
 }
 
-/// 对指定的历史记录判断故障类型。读取在后台执行，旧记录也能重新判断。
+/// 对指定的历史记录判断故障类型与结构化详情。读取在后台执行，旧记录也能重新判断。
 #[tauri::command]
 #[specta::specta]
 pub async fn launch_record_diagnosis(
     state: State<'_, AppState>,
     instance_id: String,
     record_id: String,
-) -> Result<launcher_core::launch::diagnostics::CrashKind, AppError> {
+) -> Result<launcher_core::launch::diagnostics::CrashDiagnosis, AppError> {
     let dir = instance_dir(&state, &instance_id)?;
     tauri::async_runtime::spawn_blocking(move || {
-        launcher_core::launch::diagnostics::diagnose(&dir, &record_id)
+        launcher_core::launch::diagnostics::diagnose_detail(&dir, &record_id)
     })
     .await
     .map_err(read_failed)?

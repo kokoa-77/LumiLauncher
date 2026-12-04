@@ -218,6 +218,7 @@ export function InstanceDetailPage() {
                 {[
                   instance.gameVersion,
                   instance.loader,
+                  ...(instance.auxiliaryLoaders ?? []),
                   instance.linked &&
                     t("detail.linkedFrom", { launcher: t(`launchers.${instance.linked}`) }),
                   world?.name,

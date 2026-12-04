@@ -77,6 +77,8 @@ pub struct RecordedMod {
     pub file_name: String,
     pub enabled: bool,
     pub source: Option<IdentitySource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<String>,
 }
 
 impl From<&ContentItem> for RecordedMod {
@@ -87,6 +89,7 @@ impl From<&ContentItem> for RecordedMod {
             file_name: item.file_name.clone(),
             enabled: item.enabled,
             source: item.source,
+            dir: item.mod_dir.clone(),
         }
     }
 }
@@ -299,18 +302,7 @@ impl RecordWriter {
         }
         let elapsed = self.started.elapsed().as_secs();
         for line in lines {
-            if matches!(line.level, LogLevel::Warn | LogLevel::Error)
-                && self.record.log_warnings.len() < 25
-            {
-                let snippet = redact(&line.message)
-                    .trim()
-                    .chars()
-                    .take(240)
-                    .collect::<String>();
-                if !snippet.is_empty() && !self.record.log_warnings.contains(&snippet) {
-                    self.record.log_warnings.push(snippet);
-                }
-            }
+            self.collect_warning(line);
             let entry = format_entry(elapsed, line);
             self.record.log_lines = self.record.log_lines.saturating_add(1);
             self.written += entry.len() as u64 + 1;
@@ -331,6 +323,40 @@ impl RecordWriter {
             tracing::warn!(%error, "写启动记录失败，这一次后面的输出不再记录");
             self.log = None;
         }
+    }
+
+    fn collect_warning(&mut self, line: &LogLine) {
+        if !matches!(
+            line.level,
+            LogLevel::Warn | LogLevel::Error | LogLevel::Fatal
+        ) {
+            return;
+        }
+        let msg = &line.message;
+        if super::log::is_jvm_class_load(msg) || is_noisy_mixin_probe(line.level, msg) {
+            return;
+        }
+        let high_signal = is_high_signal_warning(msg);
+        if self.record.log_warnings.len() >= 25 && !high_signal {
+            return;
+        }
+        let snippet = redact(msg).trim().chars().take(240).collect::<String>();
+        if snippet.is_empty() || self.record.log_warnings.contains(&snippet) {
+            return;
+        }
+        if self.record.log_warnings.len() >= 25 {
+            if let Some(pos) = self
+                .record
+                .log_warnings
+                .iter()
+                .position(|existing| !is_high_signal_warning(existing))
+            {
+                self.record.log_warnings.remove(pos);
+            } else {
+                return;
+            }
+        }
+        self.record.log_warnings.push(snippet);
     }
 
     fn write_entry(&mut self, entry: &str) {
@@ -471,6 +497,27 @@ fn format_entry(elapsed_secs: u64, line: &LogLine) -> String {
         line.message.trim_end()
     );
     redact(&text).into_owned()
+}
+
+fn is_noisy_mixin_probe(level: LogLevel, msg: &str) -> bool {
+    if level != LogLevel::Warn {
+        return false;
+    }
+    if msg.contains("[mixin/]") && msg.contains("Error loading class:") {
+        return true;
+    }
+    msg.contains("Reference map ") && msg.contains(" could not be read.")
+}
+
+fn is_high_signal_warning(msg: &str) -> bool {
+    let lower = msg.to_ascii_lowercase();
+    lower.contains("discovered 0 total mod(s)")
+        || lower.contains("found 0 mods")
+        || lower.contains("unsupported class file major version")
+        || lower.contains("invalidmixinexception")
+        || lower.contains("mixinapplyerror")
+        || lower.contains("outofmemoryerror")
+        || lower.contains("a mod crashed on startup")
 }
 
 fn level_name(level: LogLevel) -> &'static str {

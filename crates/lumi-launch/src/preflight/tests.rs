@@ -664,7 +664,8 @@ versionRange="[1.17.1,)"
         ],
     );
 
-    let (_, parsed) = scan_enabled_mods(&mods, Some("1.8.9"));
+    let scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
+    let (_, parsed) = scan_enabled_mods(&mods, scope);
     let issues = evaluate_mods(
         &parsed,
         Some(LoaderKind::Forge),
@@ -709,7 +710,8 @@ versionRange="[1.20.1,1.20.2)"
         ],
     );
 
-    let (_, parsed) = scan_enabled_mods(&mods, Some("1.20.1"));
+    let scope = ModScanScope::for_loader(Some("1.20.1"), Some(LoaderKind::Forge));
+    let (_, parsed) = scan_enabled_mods(&mods, scope);
     let issues = evaluate_mods(
         &parsed,
         Some(LoaderKind::Forge),
@@ -721,4 +723,85 @@ versionRange="[1.20.1,1.20.2)"
         issues.is_empty(),
         "Forge 1.20.1 下 -all.jar 不应因同包内的 fabric.mod.json 误报缺 fabric-api：{issues:?}"
     );
+}
+
+#[test]
+fn liteloader_and_optifine_render_mixin_warnings_fire_as_expected() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+
+    write_jar(
+        &mods.join("OptiFine_1.8.9_HD_U_M5.jar"),
+        &[(
+            "META-INF/MANIFEST.MF",
+            b"Manifest-Version: 1.0\r\nTweakClass: optifine.OptiFineForgeTweaker\r\n",
+        )],
+    );
+    write_jar(
+        &mods.join("EntityCulling-1.8.9.jar"),
+        &[
+            (
+                "mcmod.info",
+                br#"[{"modid":"entityculling","name":"EntityCulling","version":"1.5.0","mcversion":"1.8.9"}]"#,
+            ),
+            ("entityculling.mixins.json", br#"{"mixins":[]}"#),
+        ],
+    );
+
+    let scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
+    let (_, parsed) = scan_enabled_mods(&mods, scope);
+    let aux = vec!["LiteLoader".to_owned(), "OptiFine".to_owned()];
+    let issues = evaluate_mods(
+        &parsed,
+        Some(LoaderKind::Forge),
+        Some("1.8.9"),
+        &aux,
+        &FabricDepOverrides::default(),
+    );
+    assert!(
+        issues.iter().any(
+            |i| i.kind == PreflightIssueKind::MixinConflict && i.target == "LiteLoader + Mixin"
+        ),
+        "缺少 LiteLoader + Mixin 预警：{issues:?}"
+    );
+    assert!(
+        issues
+            .iter()
+            .any(|i| i.kind == PreflightIssueKind::MixinConflict
+                && i.target == "OptiFine + Mixin 渲染模组"),
+        "缺少 OptiFine + EntityCulling 渲染预警：{issues:?}"
+    );
+}
+
+#[test]
+fn modern_1_21_10_with_java_26_warns_without_launchwrapper_message() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = GameDir::new(dir.path());
+    let config = lumi_instance::InstanceConfig::new(
+        "Fabric 1.21.10",
+        "1.21.10",
+        Some(lumi_instance::LoaderRef {
+            kind: LoaderKind::Fabric,
+            version: "0.20.1".into(),
+        }),
+    );
+    let instance = lumi_instance::register(&game, "fabric-12110", &config).unwrap();
+    let ver_id = instance.version_id();
+    let ver_dir = game.version_dir(&ver_id).unwrap();
+    std::fs::create_dir_all(&ver_dir).unwrap();
+    std::fs::write(
+        ver_dir.join(format!("{ver_id}.json")),
+        format!(r#"{{"id":"{ver_id}","type":"release","javaVersion":{{"majorVersion":21}}}}"#),
+    )
+    .unwrap();
+
+    let report = check(&game, &instance, Some(26));
+    let java_issue = report
+        .issues
+        .iter()
+        .find(|i| i.kind == PreflightIssueKind::JavaIncompatible)
+        .expect("1.21.10 选用 Java 26 应触发不兼容预警");
+    assert!(!java_issue.detail.contains("LaunchWrapper"));
+    assert!(java_issue.detail.contains("Java 26"));
 }

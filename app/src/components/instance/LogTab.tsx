@@ -552,6 +552,7 @@ function RecordDetail({
                     </p>
                     <p className="truncate text-fg-muted text-xs">{mod.fileName}</p>
                   </div>
+                  {mod.dir && <Tag className="font-mono text-xs">{`mods/${mod.dir}`}</Tag>}
                   {!mod.enabled && <Tag>{t("detail.logTab.modOff")}</Tag>}
                 </div>
               )}

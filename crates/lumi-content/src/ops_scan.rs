@@ -8,6 +8,7 @@ impl InstanceContent {
         Self {
             dir: dir.into(),
             store: ContentStore::new(store_root),
+            mod_scope: None,
             #[cfg(test)]
             fault: std::sync::Mutex::new(None),
         }
@@ -27,9 +28,21 @@ impl InstanceContent {
         Self {
             dir: instance_dir.into(),
             store: ContentStore::with_cas(game.root().join(STORE_DIR), cas),
+            mod_scope: None,
             #[cfg(test)]
             fault: std::sync::Mutex::new(None),
         }
+    }
+
+    /// 限定模组扫描的作用域（按实例版本与加载器决定是否扫描 `mods/<游戏版本>/` 子目录）。
+    pub fn with_mod_scope(
+        mut self,
+        game_version: impl Into<String>,
+        loader: Option<lumi_instance::LoaderKind>,
+    ) -> Self {
+        let scope = super::mod_scan::ModScanScope::for_loader(None, loader);
+        self.mod_scope = Some((game_version.into(), scope.include_version_subdir));
+        self
     }
 
     pub(super) fn meta_path(&self, file: &str) -> PathBuf {
@@ -181,8 +194,18 @@ impl InstanceContent {
 
     pub(super) fn scan(&self, kind: ContentKind) -> Result<Vec<Scanned>, ContentError> {
         if kind == ContentKind::Mod {
+            let scope = match &self.mod_scope {
+                Some((gv, include_sub)) => super::mod_scan::ModScanScope {
+                    game_version: Some(gv.as_str()),
+                    include_version_subdir: *include_sub,
+                },
+                None => super::mod_scan::ModScanScope {
+                    game_version: None,
+                    include_version_subdir: true,
+                },
+            };
             let mut found = Vec::new();
-            for item in super::mod_scan::scan_mod_files(&self.dir, None) {
+            for item in super::mod_scan::scan_mod_files_scoped(&self.dir, scope) {
                 let Ok(metadata) = std::fs::metadata(&item.path) else {
                     continue;
                 };
@@ -193,6 +216,7 @@ impl InstanceContent {
                     disk_name: item.rel_path,
                     metadata,
                     disabled,
+                    mod_dir: item.game_version_subdir,
                 });
             }
             return Ok(found);
@@ -222,6 +246,7 @@ impl InstanceContent {
                 disk_name,
                 metadata,
                 disabled: false,
+                mod_dir: None,
             });
         }
         Ok(found)
@@ -336,6 +361,7 @@ impl InstanceContent {
                     twin_id: platform
                         .as_ref()
                         .and_then(|(src, id)| learned.twin(*src, id)),
+                    mod_dir: s.mod_dir,
                 }
             })
             .collect();

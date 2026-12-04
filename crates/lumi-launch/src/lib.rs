@@ -5,6 +5,7 @@ pub mod autocover;
 pub mod bisect;
 pub mod capture;
 pub mod diagnostics;
+mod diagnostics_rules;
 pub mod discord;
 pub mod gpu;
 pub mod hooks;
@@ -29,7 +30,7 @@ pub use prepare::{
 pub use record::{
     LaunchOutcome, LaunchRecord, LaunchTimings, QuickPlayRecord, RecordEnd, RecordLog, RecordWriter,
 };
-pub use session::{GameState, SessionTracker};
+pub use session::{GameState, SessionTracker, resolve_outcome};
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::sync::mpsc;

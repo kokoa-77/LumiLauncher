@@ -8,9 +8,12 @@ use serde::Serialize;
 use serde_json::json;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use super::record::{LaunchOutcome, LaunchRecord, QuickPlayRecord, record_file, records_dir};
+use super::record::{LaunchRecord, QuickPlayRecord, record_file, records_dir};
 use lumi_foundation::redact::{SanitizeOptions, sanitize_diagnostic_text};
 use lumi_net::RedactedProxySummary;
+
+use super::diagnostics_rules::is_actionable_record;
+pub use super::diagnostics_rules::{CrashDiagnosis, analyze, classify};
 
 const LOG_LIMIT: u64 = 2 * 1024 * 1024;
 const REPORT_LIMIT: u64 = 4 * 1024 * 1024;
@@ -26,108 +29,6 @@ pub enum CrashKind {
     Files,
     QuickPlay,
     Unknown,
-}
-
-pub fn classify(text: &str, error_code: Option<&str>) -> CrashKind {
-    // 剔除 `-verbose:class` / `-Xlog:class+load` 打印的类加载跟踪行，防止加载
-    // `java.lang.OutOfMemoryError` 等异常类时污染崩溃类型判定。
-    let filtered: String = text
-        .lines()
-        .filter(|line| !super::log::is_jvm_class_load(line))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let text = filtered.to_ascii_lowercase();
-    let has = |signals: &[&str]| signals.iter().any(|signal| text.contains(signal));
-    if error_code == Some("java.missing")
-        || text
-            .lines()
-            .any(|line| line.contains("hard_dep") && line.contains("depends java @"))
-        || has(&[
-            "unsupportedclassversionerror",
-            "unsupported class file major version",
-            "compiled by a more recent version of the java runtime",
-            "could not create the java virtual machine: java version",
-            "cannot be cast to class java.net.urlclassloader",
-            "appclassloader cannot be cast to",
-        ])
-    {
-        CrashKind::Java
-    } else if has(&[
-        "outofmemoryerror",
-        "could not reserve enough space for",
-        "insufficient memory for the java runtime environment",
-        "native memory allocation (malloc) failed",
-        "gc overhead limit exceeded",
-    ]) {
-        CrashKind::Memory
-    } else if has(&[
-        "hard_dep_no_candidate",
-        "missing or unsupported mandatory dependencies",
-        "missing mandatory dependencies",
-        "missingmods exception",
-        "missingmodsexception",
-        "missing dependencies:",
-        "which is missing!",
-        "which is missing.",
-        "but it is missing",
-        "但没有安装它",
-    ]) && (text.contains("mod")
-        || text.contains("模组")
-        || text.contains("mandatory dependencies"))
-    {
-        CrashKind::Dependency
-    } else if has(&[
-        "invalidmixinexception",
-        "mixinapplyerror",
-        "mixintransformerexception",
-        "mixin transformation failed",
-        "critical injection failure",
-    ]) || (has(&[
-        "neg_hard_dep",
-        "hard_break",
-        "duplicatemodsfoundexception",
-        "found duplicate mods",
-        "duplicate mod id",
-        "conflicts with",
-        "incompatible with",
-        "some of your mods are incompatible",
-        "但存在匹配的版本",
-        "模组冲突",
-    ]) && (text.contains("mod")
-        || text.contains("模组")
-        || text.contains("mixin")))
-    {
-        CrashKind::Conflict
-    } else if error_code == Some("install.files_invalid")
-        || has(&[
-            "invalid or corrupt jarfile",
-            "could not find or load main class net.minecraft.client.main.main",
-        ])
-        || (has(&[
-            "zip end header not found",
-            "invalid loc header",
-            "zip file is empty",
-        ]) && text
-            .lines()
-            .any(|line| line.contains(".jar") && has_game_file_path(line)))
-    {
-        CrashKind::Files
-    } else if has(&[
-        "net.minecraft.client.quickplay.quickplay.joinsingleplayerworld",
-        "net.minecraft.client.quickplay.quickplay.joinmultiplayerworld",
-        "net.minecraft.client.quickplay.quickplay.joinrealmsworld",
-        "net.minecraft.client.quickplay.quickplay.connect",
-    ]) {
-        CrashKind::QuickPlay
-    } else {
-        CrashKind::Unknown
-    }
-}
-
-fn has_game_file_path(line: &str) -> bool {
-    ["libraries", "versions", "assets"].iter().any(|folder| {
-        line.contains(&format!("/{folder}/")) || line.contains(&format!("\\{folder}\\"))
-    })
 }
 
 fn open_record_file(dir: &Path, id: &str, suffix: &str) -> io::Result<File> {
@@ -192,12 +93,12 @@ fn read_text(
     Ok(Some(text))
 }
 
-fn reason_opt(record: &LaunchRecord, log: Option<&str>, report: Option<&str>) -> Option<CrashKind> {
-    if !matches!(
-        record.outcome,
-        LaunchOutcome::Failed | LaunchOutcome::Crashed
-    ) || (record.exit_code == Some(0) && record.outcome != LaunchOutcome::Crashed)
-    {
+fn reason_detail_opt(
+    record: &LaunchRecord,
+    log: Option<&str>,
+    report: Option<&str>,
+) -> Option<CrashDiagnosis> {
+    if !is_actionable_record(record) {
         return None;
     }
     let text = [
@@ -206,22 +107,22 @@ fn reason_opt(record: &LaunchRecord, log: Option<&str>, report: Option<&str>) ->
         log.unwrap_or_default(),
     ]
     .join("\n");
-    let kind = classify(&text, record.error_code.as_deref());
-    if kind == CrashKind::Unknown
-        && record.quick_play.is_some()
-        && !record.reached_world
-        && text.to_ascii_lowercase().contains("quickplay")
-    {
-        return Some(CrashKind::QuickPlay);
-    }
-    Some(kind)
+    Some(analyze(&text, record.error_code.as_deref(), Some(record)))
 }
 
 pub fn diagnose(dir: &Path, id: &str) -> io::Result<CrashKind> {
+    Ok(diagnose_detail(dir, id)?.kind)
+}
+
+/// 分析指定启动记录并返回结构化故障诊断详情（规则、中文人话摘要、关键报错行与涉事模组）。
+pub fn diagnose_detail(dir: &Path, id: &str) -> io::Result<CrashDiagnosis> {
     let record = read_record(dir, id)?;
     let log = read_text(dir, id, ".log", LOG_LIMIT, true)?;
     let report = read_text(dir, id, ".crash.txt", REPORT_LIMIT, false)?;
-    Ok(reason_opt(&record, log.as_deref(), report.as_deref()).unwrap_or(CrashKind::Unknown))
+    Ok(
+        reason_detail_opt(&record, log.as_deref(), report.as_deref())
+            .unwrap_or_else(|| CrashDiagnosis::unknown(None)),
+    )
 }
 
 #[derive(Debug, Clone, Default)]
@@ -244,20 +145,36 @@ pub fn export_with_context(
     let record = read_record(dir, id)?;
     let log = read_text(dir, id, ".log", LOG_LIMIT, true)?;
     let report = read_text(dir, id, ".crash.txt", REPORT_LIMIT, false)?;
-    let kind = reason_opt(&record, log.as_deref(), report.as_deref());
+    let detail = reason_detail_opt(&record, log.as_deref(), report.as_deref());
     let server = match &record.quick_play {
         Some(QuickPlayRecord::Server { address }) => Some(address.as_str()),
         _ => None,
     };
     let sanitize = |text: &str| sanitize(text, dir, ctx.home, server);
+    let kind = detail.as_ref().map(|d| d.kind);
+    let diagnosis_detail = detail.as_ref().map(|d| {
+        json!({
+            "kind": d.kind,
+            "rule": d.rule,
+            "summary": d.summary.as_deref().map(sanitize),
+            "evidence": d.evidence.as_deref().map(sanitize),
+            "suspects": d.suspects.iter().map(|s| sanitize(s)).collect::<Vec<_>>(),
+        })
+    });
     let mods: Vec<_> = record
         .mods
         .iter()
         .map(|item| {
+            let mod_dir = item
+                .dir
+                .as_deref()
+                .map(|d| format!("mods/{d}"))
+                .unwrap_or_else(|| "mods".to_owned());
             json!({
                 "title": sanitize(&item.title),
                 "version": item.version.as_deref().map(sanitize),
                 "fileName": sanitize(&item.file_name),
+                "dir": sanitize(&mod_dir),
                 "enabled": item.enabled,
                 "source": item.source,
             })
@@ -317,6 +234,7 @@ pub fn export_with_context(
         "error": record.error.as_deref().map(sanitize),
         "errorCode": record.error_code.as_deref().map(sanitize),
         "diagnosis": kind,
+        "diagnosisDetail": diagnosis_detail,
         "patches": patches,
         "mods": mods,
     });
@@ -354,7 +272,7 @@ fn sanitize(text: &str, dir: &Path, home: Option<&Path>, server: Option<&str>) -
 mod tests {
     use super::*;
     use crate::log::{LogLevel, LogLine};
-    use crate::record::{LaunchRecord, RecordEnd, RecordWriter};
+    use crate::record::{LaunchOutcome, LaunchRecord, RecordEnd, RecordWriter};
 
     #[test]
     fn healthy_main_menu_export_has_null_diagnosis_and_redacted_proxy_summary() {
@@ -434,5 +352,130 @@ mod tests {
             ),
             CrashKind::Conflict
         );
+    }
+
+    #[test]
+    fn analyzes_java_26_class_major_version_and_extracts_suspects() {
+        let mut rec = LaunchRecord::start(
+            1000.0,
+            "1.21.10".into(),
+            Some("Fabric 0.20.1".into()),
+            None,
+            &[],
+        );
+        rec.java_version = Some("26.0.2.1".to_owned());
+        let log = "\
+[0.061s][info][class,load] java.lang.OutOfMemoryError source: shared objects file
+[00:00:15] [main/ERROR]: Failed to prepare CustomSkinLoader runtime artifacts for Fabric
+java.lang.IllegalArgumentException: Unsupported class file major version 70
+[00:00:16] [main/ERROR]: Mixin prepare for mod amarantine failed preparing ExampleMixin in amarantine.mixins.json: org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException Unsupported class file major version 69";
+        let diag = analyze(log, None, Some(&rec));
+        assert_eq!(diag.kind, CrashKind::Java);
+        assert_eq!(diag.rule.as_deref(), Some("asm_class_version"));
+        assert!(diag.summary.as_deref().is_some_and(|s| s.contains("26")));
+        assert!(
+            diag.suspects
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case("CustomSkinLoader"))
+        );
+        assert!(diag.evidence.is_some());
+    }
+
+    #[test]
+    fn analyzes_liteloader_mixin_version_conflict_zero_mods_malformed_json_and_timeout() {
+        let mut rec = LaunchRecord::start(
+            1000.0,
+            "1.8.9".into(),
+            Some("Forge 11.15.1".into()),
+            None,
+            &[],
+        );
+        rec.auxiliary_loaders = vec!["LiteLoader".to_owned()];
+        let lite_log = "org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException: Unsupported mixin class version 0.8 in sample.mixins.json";
+        let lite_diag = analyze(lite_log, None, Some(&rec));
+        assert_eq!(lite_diag.kind, CrashKind::Conflict);
+        assert_eq!(lite_diag.rule.as_deref(), Some("mixin_version_conflict"));
+        assert!(lite_diag.suspects.iter().any(|s| s == "LiteLoader"));
+
+        let zero_diag = analyze("Discovered 0 total mod(s)", None, None);
+        assert_eq!(zero_diag.rule.as_deref(), Some("zero_mods_discovered"));
+
+        let json_diag = analyze(
+            "com.google.gson.stream.MalformedJsonException: Use JsonReader.setLenient(true)",
+            None,
+            None,
+        );
+        assert_eq!(json_diag.kind, CrashKind::Files);
+        assert_eq!(json_diag.rule.as_deref(), Some("malformed_json"));
+
+        let net_diag = analyze(
+            "java.net.SocketTimeoutException: Read timed out",
+            None,
+            None,
+        );
+        assert_eq!(net_diag.rule.as_deref(), Some("network_timeout"));
+
+        let agent_diag = analyze(
+            "Error opening zip file or JAR manifest missing : mods/missing-agent.jar\nJVM -javaagent failed",
+            None,
+            None,
+        );
+        assert_eq!(agent_diag.rule.as_deref(), Some("javaagent_missing"));
+    }
+
+    #[test]
+    fn export_includes_mod_dir_and_preserves_utf8_cjk_filenames() {
+        let dir = tempfile::tempdir().unwrap();
+        let item = lumi_content::ContentItem {
+            kind: lumi_content::ContentKind::Mod,
+            file_name: "1.8.9/猫薄荷-1.0.2.jar".into(),
+            title: "猫薄荷".into(),
+            enabled: true,
+            size: 123.0,
+            project_id: None,
+            version_id: None,
+            version_number: Some("1.0.2".into()),
+            locked: false,
+            icon_url: None,
+            source: Some(lumi_content::IdentitySource::File),
+            is_folder: false,
+            author: None,
+            author_url: None,
+            page_url: None,
+            modified: 0.0,
+            title_zh: None,
+            twin_id: None,
+            mod_dir: Some("1.8.9".into()),
+        };
+        let rec = LaunchRecord::start(
+            1000.0,
+            "1.8.9".into(),
+            Some("Forge 11.15.1".into()),
+            None,
+            &[item],
+        );
+        let id = rec.id.clone();
+        let writer = RecordWriter::begin(dir.path(), rec).unwrap();
+        writer.finish(RecordEnd {
+            ended_at: 2000.0,
+            outcome: crate::record::LaunchOutcome::Exited,
+            exit_code: Some(0),
+            reached_world: false,
+            reached_main_menu: true,
+            error: None,
+            crash_report: None,
+            timings: None,
+            log_warnings: Vec::new(),
+        });
+        let bytes = export(dir.path(), &id, None).unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut record_json = String::new();
+        zip.by_name("record.json")
+            .unwrap()
+            .read_to_string(&mut record_json)
+            .unwrap();
+        let val: serde_json::Value = serde_json::from_str(&record_json).unwrap();
+        assert_eq!(val["mods"][0]["fileName"], "1.8.9/猫薄荷-1.0.2.jar");
+        assert_eq!(val["mods"][0]["dir"], "mods/1.8.9");
     }
 }

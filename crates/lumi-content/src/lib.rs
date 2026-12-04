@@ -490,6 +490,9 @@ pub struct ContentItem {
     pub title_zh: Option<String>,
     /// 同一个项目在另一个平台上的编号（中文名表或同一个文件确认过的；资源中心判断「已安装」用）
     pub twin_id: Option<String>,
+    /// 模组所在的版本子目录（例如 `"1.8.9"`；位于 `mods/` 根目录时为 `None`）
+    #[serde(default)]
+    pub mod_dir: Option<String>,
 }
 
 /// 项目在平台官网上的页面：用平台的通用地址，平台会自己跳到正确的页面
@@ -640,6 +643,8 @@ pub struct InstanceContent {
     /// 实例游戏目录（`versions/<实例名>/`）
     pub dir: PathBuf,
     store: ContentStore,
+    /// 按实例版本与加载器约束模组扫描目录（`None` 时按全目录兼容模式）
+    mod_scope: Option<(String, bool)>,
     /// 测试用：在改动的某一步模拟出事
     #[cfg(test)]
     fault: std::sync::Mutex<Option<journal::Fault>>,
@@ -683,6 +688,7 @@ struct Scanned {
     disk_name: String,
     metadata: std::fs::Metadata,
     disabled: bool,
+    mod_dir: Option<String>,
 }
 
 mod ops_active;

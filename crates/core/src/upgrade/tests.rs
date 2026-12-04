@@ -30,6 +30,7 @@ fn dummy_item(
         modified: 0.0,
         title_zh: Some(format!("中文-{file_name}")),
         twin_id: None,
+        mod_dir: None,
     }
 }
 

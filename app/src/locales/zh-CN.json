@@ -2312,7 +2312,7 @@
       "javaTooOld": "这个版本需要 Java {{required}} 或更高版本，当前选中的是 Java {{actual}}",
       "javaIncompatible": "要求使用 {{required}}，当前选中的 {{actual}}",
       "wrongLoader": "「{{mod}}」声明适用于 {{declared}}，与当前实例的加载器不匹配",
-      "duplicateModId": "检测到重复的模组 ID「{{id}}」，同时启用通常会直接导致启动崩溃",
+      "duplicateModId": "检测到多个文件声明相同模组 ID「{{id}}」，建议仅保留所需版本并停用或移除多余文件（部分加载器会自动选用较新版本，但仍可能引发异常）",
       "missingDependency": "「{{mod}}」需要前置模组「{{dep}}」，但当前未启用",
       "incompatibleDependencyVersion": "「{{mod}}」要求 {{target}}（{{detail}}）",
       "mixinConflict": "检测到「{{target}}」存在冲突：{{detail}}"

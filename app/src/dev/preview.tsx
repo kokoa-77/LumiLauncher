@@ -24,6 +24,7 @@ type PreviewInstance = {
   name: string;
   gameVersion: string;
   loader: string | null;
+  auxiliaryLoaders?: string[];
   pack: string | null;
   packVersion?: string | null;
   packSource?: "modrinth" | "curseForge" | null;
@@ -2351,6 +2352,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   instances_list: () =>
     instances.map((i) => ({
       ...i,
+      auxiliaryLoaders: i.auxiliaryLoaders ?? [],
       packVersion: i.packVersion ?? (i.pack ? "1.3.2" : null),
       packSource: i.packSource ?? (i.pack ? "modrinth" : null),
       packProjectId: i.packProjectId ?? (i.pack ? "demo-pack" : null),
@@ -2781,6 +2783,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
             modified: now - (i + 1) * 7 * HOUR,
             titleZh: previewZh[title] ?? null,
             twinId: null,
+            modDir: null,
           };
         })
       : [],
@@ -3135,7 +3138,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     const lines = recordLog(String(args.recordId));
     return { lines, total: lines.length, skipped: 0 };
   },
-  launch_record_diagnosis: () => "unknown",
+  launch_record_diagnosis: () => ({
+    kind: "unknown",
+    rule: null,
+    summary: null,
+    evidence: null,
+    suspects: [],
+  }),
   launch_record_diagnostic_export: () => true,
   instances_repair_files: () => "preview-repair",
   launch_record_crash: () =>

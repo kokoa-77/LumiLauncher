@@ -9,6 +9,32 @@
 use std::path::{Path, PathBuf};
 
 use lumi_foundation::fs::{UnsafePath, safe_join};
+use lumi_instance::LoaderKind;
+
+/// 模组扫描作用域：严格区分支持 `mods/<游戏版本>/` 子目录的加载器与单目录加载器。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModScanScope<'a> {
+    pub game_version: Option<&'a str>,
+    pub include_version_subdir: bool,
+}
+
+impl<'a> ModScanScope<'a> {
+    pub fn for_loader(game_version: Option<&'a str>, loader: Option<LoaderKind>) -> Self {
+        let include_version_subdir = !matches!(
+            loader,
+            Some(
+                LoaderKind::Fabric
+                    | LoaderKind::Quilt
+                    | LoaderKind::LegacyFabric
+                    | LoaderKind::Babric
+            )
+        );
+        Self {
+            game_version,
+            include_version_subdir,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScannedModFile {
@@ -80,16 +106,35 @@ pub fn normalize_mod_stem(file_name: &str) -> String {
     without_zh.trim().to_ascii_lowercase()
 }
 
-/// 扫描实例的 `mods/` 与匹配的 `mods/<game_version>/` 目录下所有模组文件。
-///
-/// - 当 `game_version` 为 `Some(gv)` 时，扫描 `mods/` 与 `mods/<gv>/`。
-/// - 当 `game_version` 为 `None` 时，扫描 `mods/` 与所有形似游戏版本号的子目录（例如 `mods/1.8.9/`）。
+/// 扫描实例的 `mods/`（按加载器口径决定是否包含 `mods/<game_version>/`）。
 pub fn scan_mod_files(instance_dir: &Path, game_version: Option<&str>) -> Vec<ScannedModFile> {
-    scan_mods_dir_path(&instance_dir.join("mods"), game_version)
+    scan_mod_files_scoped(
+        instance_dir,
+        ModScanScope {
+            game_version,
+            include_version_subdir: true,
+        },
+    )
+}
+
+/// 按显式加载器作用域扫描实例模组文件（Fabric/Quilt 严格不扫子目录）。
+pub fn scan_mod_files_scoped(instance_dir: &Path, scope: ModScanScope<'_>) -> Vec<ScannedModFile> {
+    scan_mods_dir_scoped(&instance_dir.join("mods"), scope)
 }
 
 /// 直接扫描指定的 `mods/` 目录（包含其下匹配的 `<game_version>/` 子目录）。
 pub fn scan_mods_dir_path(mods_dir: &Path, game_version: Option<&str>) -> Vec<ScannedModFile> {
+    scan_mods_dir_scoped(
+        mods_dir,
+        ModScanScope {
+            game_version,
+            include_version_subdir: true,
+        },
+    )
+}
+
+/// 按作用域扫描指定 `mods/` 目录。
+pub fn scan_mods_dir_scoped(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<ScannedModFile> {
     let Ok(entries) = std::fs::read_dir(mods_dir) else {
         return Vec::new();
     };
@@ -104,8 +149,9 @@ pub fn scan_mods_dir_path(mods_dir: &Path, game_version: Option<&str>) -> Vec<Sc
             if let Some(item) = classify_mod_entry(&file_name, None, path) {
                 out.push(item);
             }
-        } else if path.is_dir() {
-            let match_sub = game_version
+        } else if scope.include_version_subdir && path.is_dir() {
+            let match_sub = scope
+                .game_version
                 .map(|gv| file_name == gv)
                 .unwrap_or_else(|| is_version_subdir_name(&file_name));
             if match_sub {
@@ -135,6 +181,33 @@ pub fn scan_mods_dir_path(mods_dir: &Path, game_version: Option<&str>) -> Vec<Sc
     }
 
     out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
+    out
+}
+
+/// 从已启用的模组目录中轻量探测辅助加载器（如 `mods/` 里的 OptiFine `.jar` 与 `.litemod`）。
+/// 不解压归档，适合列表与启动前快速汇总。
+pub fn detect_mod_auxiliary_loaders(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<String> {
+    let mut has_optifine = false;
+    let mut has_liteloader = false;
+    for item in scan_mods_dir_scoped(mods_dir, scope) {
+        if !item.enabled {
+            continue;
+        }
+        if item.is_litemod {
+            has_liteloader = true;
+        }
+        let lower = item.file_name.to_ascii_lowercase();
+        if lower.contains("optifine") {
+            has_optifine = true;
+        }
+    }
+    let mut out = Vec::new();
+    if has_optifine {
+        out.push("OptiFine".to_owned());
+    }
+    if has_liteloader {
+        out.push("LiteLoader".to_owned());
+    }
     out
 }
 
@@ -196,6 +269,15 @@ mod tests {
 
         let all = scan_mod_files(dir.path(), None);
         assert_eq!(all.len(), 4);
+
+        let fabric_scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Fabric));
+        let fabric_only = scan_mod_files_scoped(dir.path(), fabric_scope);
+        let fabric_rels: Vec<&str> = fabric_only.iter().map(|m| m.rel_path.as_str()).collect();
+        assert_eq!(fabric_rels, vec!["optifine.jar"], "Fabric 严格只扫根目录");
+
+        let forge_scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
+        let aux = detect_mod_auxiliary_loaders(&mods, forge_scope);
+        assert_eq!(aux, vec!["OptiFine", "LiteLoader"]);
     }
 
     #[test]

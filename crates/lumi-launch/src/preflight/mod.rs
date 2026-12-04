@@ -14,6 +14,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 
+use lumi_content::mod_scan::ModScanScope;
 use lumi_foundation::paths::GameDir;
 use lumi_instance::{Instance, LoaderKind};
 use lumi_meta::MetaError;
@@ -64,7 +65,11 @@ pub struct PreflightReport {
 /// 扫描实例 `mods/`（含 `mods/<game_version>/` 与嵌套 JiJ）声明的最高最低 Java 主版本要求。
 pub fn mods_required_java(instance_dir: &Path) -> Option<u32> {
     let overrides = load_fabric_dep_overrides(instance_dir);
-    let (_, parsed) = scan_enabled_mods(&instance_dir.join("mods"), None);
+    let scope = ModScanScope {
+        game_version: None,
+        include_version_subdir: true,
+    };
+    let (_, parsed) = scan_enabled_mods(&instance_dir.join("mods"), scope);
     highest_mod_java(&parsed, &overrides).map(|(major, _)| major)
 }
 
@@ -83,9 +88,10 @@ pub fn check(
         .as_deref()
         .map(load_fabric_dep_overrides)
         .unwrap_or_default();
+    let scope = ModScanScope::for_loader(Some(&instance.config.game_version), loader_kind);
     let (checked_mods, parsed) = instance_dir
         .as_deref()
-        .map(|dir| scan_enabled_mods(&dir.join("mods"), Some(&instance.config.game_version)))
+        .map(|dir| scan_enabled_mods(&dir.join("mods"), scope))
         .unwrap_or((0, Vec::new()));
 
     let version_info = resolve_local_version(
@@ -100,16 +106,27 @@ pub fn check(
             instance_dir.as_deref(),
         )
     });
-    let aux_loaders = version_info
+    let mut aux_loaders = version_info
         .as_ref()
         .map(VersionJson::detect_auxiliary_loaders)
         .unwrap_or_default();
+    for m in &parsed {
+        if m.probe.is_optifine && !aux_loaders.iter().any(|l| l == "OptiFine") {
+            aux_loaders.push("OptiFine".to_owned());
+        }
+        if (m.file.is_litemod || m.probe.loader.as_deref() == Some("liteloader"))
+            && !aux_loaders.iter().any(|l| l == "LiteLoader")
+        {
+            aux_loaders.push("LiteLoader".to_owned());
+        }
+    }
 
-    // 1. Java 上下界区间检查（版本 JSON effective_java_range × 模组声明 java_range）
+    // 1. Java 上下界区间检查（版本 JSON effective_java_range × 现代 ASM 兼容上界 × 模组声明 java_range）
     if let Some(actual_major) = selected_java_major {
         check_java_compatibility(
             actual_major,
             version_info.as_ref(),
+            &aux_loaders,
             &parsed,
             &fabric_overrides,
             &mut issues,
@@ -137,6 +154,7 @@ pub fn check(
 fn check_java_compatibility(
     actual_major: u32,
     version: Option<&VersionJson>,
+    aux_loaders: &[String],
     parsed: &[rules::ScannedMod],
     overrides: &FabricDepOverrides,
     issues: &mut Vec<PreflightIssue>,
@@ -144,6 +162,7 @@ fn check_java_compatibility(
     let version_range = version.map(VersionJson::effective_java_range);
     let mod_major = highest_mod_java(parsed, overrides);
 
+    let mut version_upper_flagged = false;
     if let Some(ref vr) = version_range
         && !vr.contains(actual_major)
     {
@@ -156,11 +175,45 @@ fn check_java_compatibility(
                 detail: format!("Java {actual_major}"),
             });
         } else {
+            version_upper_flagged = true;
+            let detail = if vr.max_major() == Some(8) {
+                format!("Java {actual_major}（老版本 LaunchWrapper 仅支持 Java 8）")
+            } else {
+                format!("Java {actual_major}")
+            };
             issues.push(PreflightIssue {
                 kind: PreflightIssueKind::JavaIncompatible,
                 mod_name: None,
                 target: vr.format_human(),
-                detail: format!("Java {actual_major}（老版本 LaunchWrapper 仅支持 Java 8）"),
+                detail,
+            });
+        }
+    }
+
+    // 针对未设 max_major 的现代版本（MC 1.18–1.20.x 推荐 Java 17，1.20.5–1.21.x 推荐 Java 21）
+    // 检查过高 Java 版本引发的加载器 ASM / 模组字节码崩溃风险（若模组自身声明要求更高 Java 则跳过）。
+    let has_modern_bridge = aux_loaders
+        .iter()
+        .any(|l| l == "Cleanroom" || l == "lwjgl3ify");
+    if !version_upper_flagged
+        && !has_modern_bridge
+        && let Some(ver) = version
+    {
+        let base_java = ver.required_java();
+        let max_mod_req = mod_major.as_ref().map(|(m, _)| *m).unwrap_or(0);
+        let recommended_cap = match base_java {
+            17 if actual_major >= 22 && max_mod_req < actual_major => Some("Java 17–21"),
+            21 if actual_major >= 25 && max_mod_req < actual_major => Some("Java 21–24"),
+            _ => None,
+        };
+        if let Some(target_range) = recommended_cap {
+            issues.push(PreflightIssue {
+                kind: PreflightIssueKind::JavaIncompatible,
+                mod_name: None,
+                target: target_range.to_owned(),
+                detail: format!(
+                    "Java {actual_major}（当前版本推荐 Java {base_java}，过高版本可能导致加载器 ASM 或模组字节码不兼容）"
+                ),
             });
         }
     }
@@ -235,7 +288,8 @@ pub(crate) fn check_mods_dir_with_overrides(
     instance_loader: Option<LoaderKind>,
     overrides: &FabricDepOverrides,
 ) -> (u32, Vec<PreflightIssue>) {
-    let (checked, parsed) = scan_enabled_mods(mods_dir, None);
+    let scope = ModScanScope::for_loader(None, instance_loader);
+    let (checked, parsed) = scan_enabled_mods(mods_dir, scope);
     let issues = evaluate_mods(&parsed, instance_loader, None, &[], overrides);
     (checked, issues)
 }

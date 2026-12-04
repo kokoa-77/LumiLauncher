@@ -408,6 +408,7 @@ describe("已经装了吗", () => {
     modified: 0,
     titleZh: null,
     twinId: null,
+    modDir: null,
     ...extra,
   });
   const entry = (source: ContentSource, projectId: string, title: string, twinId: string | null) =>

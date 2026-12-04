@@ -269,9 +269,7 @@ pub(super) async fn install_legacy_forge(
                 if entry.is_dir() {
                     continue;
                 }
-                let Ok(name) = entry.name().map(std::borrow::Cow::into_owned) else {
-                    continue;
-                };
+                let name = lumi_foundation::zip_name::decode_entry_name(entry.name_raw());
                 let Some(rel) = name.strip_prefix("maven/") else {
                     continue;
                 };

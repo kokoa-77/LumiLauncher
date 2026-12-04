@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::Path;
 
 use lumi_content::jar_probe::{JarProbe, probe_jar};
-use lumi_content::mod_scan::{ScannedModFile, scan_mods_dir_path};
+use lumi_content::mod_scan::{ModScanScope, ScannedModFile, scan_mods_dir_scoped};
 use lumi_foundation::jsonc::parse_lenient_json;
 use lumi_instance::LoaderKind;
 use lumi_meta::range::{JavaVersionSet, VersionSet};
@@ -86,9 +86,9 @@ pub(crate) fn load_fabric_dep_overrides(instance_dir: &Path) -> FabricDepOverrid
 
 pub(super) fn scan_enabled_mods(
     mods_dir: &Path,
-    game_version: Option<&str>,
+    scope: ModScanScope<'_>,
 ) -> (u32, Vec<ScannedMod>) {
-    let files: Vec<ScannedModFile> = scan_mods_dir_path(mods_dir, game_version)
+    let files: Vec<ScannedModFile> = scan_mods_dir_scoped(mods_dir, scope)
         .into_iter()
         .filter(|m| m.enabled)
         .collect();
@@ -259,8 +259,16 @@ pub(super) fn evaluate_mods(
         &mut issues,
     );
 
-    // 4. OptiFine / Sodium / Iris / Mixin 已知渲染管线冲突
-    check_mixin_and_renderer_conflicts(mods, &all_present, has_optifabric, &mut issues);
+    // 4. OptiFine / LiteLoader / Mixin 已知渲染链与运行时冲突
+    let legacy_mc = is_legacy_mc(game_version);
+    check_mixin_and_renderer_conflicts(
+        mods,
+        &all_present,
+        has_optifabric,
+        aux_loaders,
+        legacy_mc,
+        &mut issues,
+    );
 
     issues
 }
@@ -612,6 +620,8 @@ fn check_mixin_and_renderer_conflicts(
     mods: &[ScannedMod],
     all_present: &HashSet<String>,
     has_optifabric: bool,
+    aux_loaders: &[String],
+    legacy_mc: bool,
     issues: &mut Vec<PreflightIssue>,
 ) {
     let optifine_files: Vec<&str> = mods
@@ -624,7 +634,13 @@ fn check_mixin_and_renderer_conflicts(
         })
         .map(|m| m.file.rel_path.as_str())
         .collect();
-    let has_optifine = !optifine_files.is_empty() || has_optifabric;
+    let has_optifine =
+        !optifine_files.is_empty() || has_optifabric || aux_loaders.iter().any(|l| l == "OptiFine");
+    let has_liteloader = aux_loaders.iter().any(|l| l == "LiteLoader")
+        || mods
+            .iter()
+            .any(|m| m.file.is_litemod || m.probe.loader.as_deref() == Some("liteloader"));
+
     let sodium_like = ["sodium", "embeddium", "rubidium", "iris", "oculus"]
         .iter()
         .any(|id| all_present.contains(*id));
@@ -649,7 +665,83 @@ fn check_mixin_and_renderer_conflicts(
             target,
             detail,
         });
+    } else if has_optifine {
+        // OptiFine 与其他高发渲染 Mixin 模组的潜在冲突提示
+        let renderer_suspects: Vec<String> = mods
+            .iter()
+            .filter(|m| !m.probe.is_optifine && is_optifine_render_suspect(m))
+            .map(|m| m.display_name.clone())
+            .take(5)
+            .collect();
+        if !renderer_suspects.is_empty() {
+            issues.push(PreflightIssue {
+                kind: PreflightIssueKind::MixinConflict,
+                mod_name: Some("OptiFine".to_owned()),
+                target: "OptiFine + Mixin 渲染模组".to_owned(),
+                detail: format!(
+                    "OptiFine 会深度修改原版渲染管线，与以下模组的 Mixin 存在潜在兼容风险（如遇画面异常或崩溃可尝试停用其一）：{}",
+                    renderer_suspects.join("、")
+                ),
+            });
+        }
     }
+
+    // #13：LiteLoader 自带较旧 Mixin 运行时（如 0.5.3），与老版本下其他带 Mixin 的模组共存时可能抢占并失效
+    if has_liteloader && legacy_mc {
+        let mixin_mods: Vec<String> = mods
+            .iter()
+            .filter(|m| !m.file.is_litemod && m.probe.has_mixin_config && !m.probe.is_optifine)
+            .map(|m| m.display_name.clone())
+            .collect();
+        if !mixin_mods.is_empty() {
+            let shown: Vec<String> = mixin_mods.iter().take(5).cloned().collect();
+            let suffix = if mixin_mods.len() > 5 {
+                format!(" 等 {} 个模组", mixin_mods.len())
+            } else {
+                String::new()
+            };
+            issues.push(PreflightIssue {
+                kind: PreflightIssueKind::MixinConflict,
+                mod_name: Some("LiteLoader".to_owned()),
+                target: "LiteLoader + Mixin".to_owned(),
+                detail: format!(
+                    "LiteLoader 自带较旧的 Mixin 运行时，可能与以下 Mixin 模组冲突导致部分注入失效：{}{}（建议关注控制台报错或调整加载器）",
+                    shown.join("、"),
+                    suffix
+                ),
+            });
+        }
+    }
+}
+
+fn is_optifine_render_suspect(m: &ScannedMod) -> bool {
+    const KNOWN_RENDER_CONFLICT_IDS: &[&str] = &[
+        "entityculling",
+        "immediatelyfast",
+        "modernfix",
+        "betterfps",
+        "notenoughcrashes",
+        "vintagefix",
+        "cullparticles",
+        "farplane2",
+        "dashloader",
+    ];
+    let id_match = m.mod_ids.iter().any(|id| {
+        let lower = id.to_ascii_lowercase();
+        KNOWN_RENDER_CONFLICT_IDS.contains(&lower.as_str())
+    });
+    if id_match {
+        return true;
+    }
+    if !m.probe.has_mixin_config {
+        return false;
+    }
+    let name_lower = m.display_name.to_ascii_lowercase();
+    let cfg_render = m.probe.mixin_configs.iter().any(|cfg| {
+        let c = cfg.to_ascii_lowercase();
+        c.contains("render") || c.contains("shader") || c.contains("cull")
+    });
+    cfg_render || name_lower.contains("entityculling") || name_lower.contains("immediatelyfast")
 }
 
 fn is_fabric_api_submodule(id: &str) -> bool {

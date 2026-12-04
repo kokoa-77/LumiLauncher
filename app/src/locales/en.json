@@ -2554,7 +2554,7 @@
       "javaTooOld": "This version requires Java {{required}} or newer, but Java {{actual}} is selected",
       "javaIncompatible": "Requires {{required}}, but {{actual}} is selected",
       "wrongLoader": "“{{mod}}” targets {{declared}}, which doesn't match this instance's loader",
-      "duplicateModId": "Duplicate mod ID “{{id}}” detected; loading both usually crashes on startup",
+      "duplicateModId": "Multiple files declare the mod ID “{{id}}”. Keep only the version you want and disable or remove duplicates (some loaders pick the newer build automatically, though issues can still happen).",
       "missingDependency": "“{{mod}}” requires “{{dep}}”, which isn't enabled",
       "incompatibleDependencyVersion": "“{{mod}}” requires {{target}} ({{detail}})",
       "mixinConflict": "Conflict with “{{target}}”: {{detail}}"

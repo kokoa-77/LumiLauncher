@@ -373,8 +373,8 @@ export const commands = {
 	launchRecordLog: (instanceId: string, recordId: string) => typedError<RecordLog, AppError>(__TAURI_INVOKE("launch_record_log", { instanceId, recordId })),
 	/**  某一次复制下来的崩溃报告；没崩溃过时为空。 */
 	launchRecordCrash: (instanceId: string, recordId: string) => typedError<string | null, AppError>(__TAURI_INVOKE("launch_record_crash", { instanceId, recordId })),
-	/**  对指定的历史记录判断故障类型。读取在后台执行，旧记录也能重新判断。 */
-	launchRecordDiagnosis: (instanceId: string, recordId: string) => typedError<CrashKind, AppError>(__TAURI_INVOKE("launch_record_diagnosis", { instanceId, recordId })),
+	/**  对指定的历史记录判断故障类型与结构化详情。读取在后台执行，旧记录也能重新判断。 */
+	launchRecordDiagnosis: (instanceId: string, recordId: string) => typedError<CrashDiagnosis, AppError>(__TAURI_INVOKE("launch_record_diagnosis", { instanceId, recordId })),
 	/**  在用户选择的位置保存 ZIP。取消保存返回 false。 */
 	launchRecordDiagnosticExport: (instanceId: string, recordId: string) => typedError<boolean, AppError>(__TAURI_INVOKE("launch_record_diagnostic_export", { instanceId, recordId })),
 	/**  在资源管理器里选中这一次的输出文件（想发给别人看时用）。 */
@@ -923,6 +923,8 @@ export type ContentItem = {
 	titleZh: string | null,
 	/**  同一个项目在另一个平台上的编号（中文名表或同一个文件确认过的；资源中心判断「已安装」用） */
 	twinId: string | null,
+	/**  模组所在的版本子目录（例如 `"1.8.9"`；位于 `mods/` 根目录时为 `None`） */
+	modDir?: string | null,
 };
 
 export type ContentKind = "mod" | "shader" | "resourcePack";
@@ -961,6 +963,15 @@ export type CorruptedChunk = {
 	chunkZ: number,
 	regionFile: string,
 	reason: string,
+};
+
+/**  面向界面与诊断包的结构化故障诊断结论。 */
+export type CrashDiagnosis = {
+	kind: CrashKind,
+	rule: string | null,
+	summary: string | null,
+	evidence: string | null,
+	suspects: string[],
 };
 
 export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "quickPlay" | "unknown";
@@ -1504,6 +1515,8 @@ export type InstanceSummary = {
 	gameVersion: string,
 	/**  例如「NeoForge 21.1.248」；原版为空 */
 	loader: string | null,
+	/**  辅助加载器 / 桥接（如 OptiFine、LiteLoader、Cleanroom、lwjgl3ify） */
+	auxiliaryLoaders?: string[],
 	/**  来自哪个整合包 */
 	pack: string | null,
 	/**  当前安装的整合包版本号 */
@@ -2550,6 +2563,7 @@ export type RecordedMod = {
 	fileName: string,
 	enabled: boolean,
 	source: IdentitySource | null,
+	dir?: string | null,
 };
 
 /**  退回了（或者没退回去）的一次改动，给界面弹提示 */

@@ -377,6 +377,11 @@ export function ContentRow({
           <span className="inline-flex min-w-0 max-w-44 items-center rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
             <Truncated className="truncate" text={item.versionNumber ?? item.fileName} />
           </span>
+          {item.modDir && (
+            <span className="inline-flex shrink-0 items-center rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
+              {`mods/${item.modDir}`}
+            </span>
+          )}
           {item.locked && (
             <HoverHint hint={t("content.lockedHint")} className="inline-flex shrink-0 items-center">
               <Lock className="size-3 text-accent" aria-label={t("content.lockedHint")} />

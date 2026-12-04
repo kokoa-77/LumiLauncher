@@ -21,6 +21,7 @@ const item = (title: string, extra: Partial<ContentItem> = {}): ContentItem => (
   modified: null,
   titleZh: null,
   twinId: null,
+  modDir: null,
   ...extra,
 });
 

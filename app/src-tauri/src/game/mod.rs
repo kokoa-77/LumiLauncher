@@ -87,6 +87,10 @@ pub(crate) fn content_of(state: &AppState, id: &str) -> Result<InstanceContent, 
         &game,
         instance.game_dir(&game)?,
         std::sync::Arc::new(state.cas_store()),
+    )
+    .with_mod_scope(
+        &instance.config.game_version,
+        instance.config.loader.as_ref().map(|l| l.kind),
     ))
 }
 
@@ -135,6 +139,9 @@ pub struct InstanceSummary {
     pub game_version: String,
     /// 例如「NeoForge 21.1.248」；原版为空
     pub loader: Option<String>,
+    /// 辅助加载器 / 桥接（如 OptiFine、LiteLoader、Cleanroom、lwjgl3ify）
+    #[serde(default)]
+    pub auxiliary_loaders: Vec<String>,
     /// 来自哪个整合包
     pub pack: Option<String>,
     /// 当前安装的整合包版本号
@@ -163,7 +170,49 @@ pub struct InstanceSummary {
     pub cover_preset: Option<String>,
 }
 
+fn detect_instance_auxiliary_loaders(game: &GameDir, instance: &Instance) -> Vec<String> {
+    let mut loaders = Vec::new();
+    let files = instance.files(game);
+    let version_id = instance.version_id();
+    let dir = instance.game_dir(game).ok();
+
+    if let Ok(mut version) = launcher_core::meta::resolve(&version_id, |id| {
+        let path = files
+            .version_json(id)
+            .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
+        let bytes = std::fs::read(&path)
+            .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
+        launcher_core::meta::VersionJson::parse(id, &bytes)
+    }) {
+        if let Some(ref game_dir) = dir
+            && let Ok(Some(bundle)) = launcher_core::meta::patches::load_for_instance(game_dir)
+            && let Ok(patched) =
+                launcher_core::meta::patches::apply(version.clone(), &bundle, game_dir)
+        {
+            version = patched;
+        }
+        loaders = version.detect_auxiliary_loaders();
+    }
+
+    if let Some(ref game_dir) = dir {
+        let scope = launcher_core::content::mod_scan::ModScanScope::for_loader(
+            Some(&instance.config.game_version),
+            instance.config.loader.as_ref().map(|l| l.kind),
+        );
+        for aux in launcher_core::content::mod_scan::detect_mod_auxiliary_loaders(
+            &game_dir.join("mods"),
+            scope,
+        ) {
+            if !loaders.iter().any(|existing| existing == &aux) {
+                loaders.push(aux);
+            }
+        }
+    }
+    loaders
+}
+
 fn summarize_instance(state: &AppState, game: &GameDir, instance: Instance) -> InstanceSummary {
+    let auxiliary_loaders = detect_instance_auxiliary_loaders(game, &instance);
     let c = instance.config;
     let pack_cover = c
         .source
@@ -211,6 +260,7 @@ fn summarize_instance(state: &AppState, game: &GameDir, instance: Instance) -> I
         loader: c
             .loader
             .map(|l| format!("{} {}", l.kind.label(), l.version)),
+        auxiliary_loaders,
         pack,
         pack_version,
         pack_source,

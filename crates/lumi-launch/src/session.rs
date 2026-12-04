@@ -47,7 +47,7 @@ impl GameState {
 
 const LOADING_MARKERS: &[&str] = &["Setting user:", "Backend library:", "LWJGL Version"];
 const MENU_MARKERS: &[&str] = &["Sound engine started", "Game took "];
-const STOPPING_MARKERS: &[&str] = &["Stopping!"];
+const STOPPING_MARKERS: &[&str] = &["Stopping!", "LiteLoader is shutting down"];
 /// 注意：只能用不随游戏语言翻译的句子。「xxx joined the game」在中文界面下会变成「xxx加入了游戏」，
 /// 服务器线程的「logged in with entity id」不翻译（实测），单人世界看它。
 const IN_WORLD_MARKERS: &[&str] = &["logged in with entity id"];
@@ -62,12 +62,27 @@ const SERVER_LEFT_MARKERS: &[&str] = &[
     "Client disconnected with reason",
 ];
 const LEFT_WORLD_MARKERS: &[&str] = &["Stopping server", "Stopping singleplayer server"];
-const CRASH_MARKERS: &[&str] = &["---- Minecraft Crash Report ----", "#@!@# Game crashed!"];
+const CRASH_MARKERS: &[&str] = &[
+    "---- Minecraft Crash Report ----",
+    "#@!@# Game crashed!",
+    "A mod crashed on startup!",
+];
 const CRASH_REPORT_PREFIXES: &[&str] = &[
     "This crash report has been saved to:",
     "Crash report saved to:",
     "#@!@# Game crashed! Crash report saved to:",
 ];
+
+/// 会话退出结局的唯一真相映射，供桌面端与记录落盘共用，避免多处各自猜测。
+pub fn resolve_outcome(state: &GameState, stopped_by_user: bool) -> super::record::LaunchOutcome {
+    use super::record::LaunchOutcome;
+    match state {
+        GameState::Crashed { .. } => LaunchOutcome::Crashed,
+        GameState::Exited { .. } if stopped_by_user => LaunchOutcome::Stopped,
+        GameState::Exited { .. } => LaunchOutcome::Exited,
+        _ => LaunchOutcome::Exited,
+    }
+}
 
 #[derive(Debug)]
 pub struct SessionTracker {
@@ -396,5 +411,23 @@ mod tests {
             tracker.on_exit(Some(0)),
             GameState::Crashed { code: Some(0), .. }
         ));
+    }
+
+    #[test]
+    fn stopping_with_background_stderr_thread_exception_and_exit_0_remains_exited() {
+        let mut tracker = SessionTracker::default();
+        tracker.observe(&line("Sound engine started"));
+        tracker.observe(&line("Stopping!"));
+        tracker.observe(&line("Exception in thread \"Thread-0\""));
+        let state = tracker.on_exit(Some(0));
+        assert_eq!(state, GameState::Exited { code: Some(0) });
+        assert_eq!(
+            resolve_outcome(&state, false),
+            crate::record::LaunchOutcome::Exited
+        );
+        assert_eq!(
+            resolve_outcome(&state, true),
+            crate::record::LaunchOutcome::Stopped
+        );
     }
 }

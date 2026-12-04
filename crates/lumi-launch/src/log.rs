@@ -102,24 +102,133 @@ fn parse_xml_event(event: &str) -> LogLine {
     }
 }
 
-/// `[12:00:00] [Render thread/INFO]: 消息` 或任意普通文本
+/// `[12:00:00] [Render thread/INFO]: 消息`、Forge/NeoForge 三段式 `[16:32:54] [main/WARN] [mixin/]: 消息`
+/// 以及 Log4j2 日期格式 `2026-12-02 16:32:48,990 main WARN 消息`。
 fn parse_plain_line(line: &str) -> LogLine {
-    let parsed = (|| {
-        let rest = line.strip_prefix('[')?;
-        let (_, rest) = rest.split_once("] [")?;
-        let (tag, message) = rest.split_once("]: ")?;
-        let (thread, level) = tag.rsplit_once('/')?;
-        Some(LogLine {
-            level: LogLevel::parse(level)?,
-            thread: Some(thread.to_owned()),
-            message: message.to_owned(),
-        })
-    })();
-    parsed.unwrap_or_else(|| LogLine {
+    if let Some(parsed) = parse_bracketed_line(line) {
+        return parsed;
+    }
+    if let Some(parsed) = parse_log4j_dated_line(line) {
+        return parsed;
+    }
+    LogLine {
         level: guess_level(line),
         thread: None,
         message: line.to_owned(),
+    }
+}
+
+/// 解析 `[时间] [线程/级别]: 正文` 与 Forge/NeoForge `[时间] [线程/级别] [日志器/]: 正文`。
+fn parse_bracketed_line(line: &str) -> Option<LogLine> {
+    let rest = line.strip_prefix('[')?;
+    let (time, after_time) = rest.split_once("] [")?;
+    if time.is_empty()
+        || time.len() > 24
+        || !time
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b':' | b'.' | b'-' | b' '))
+    {
+        return None;
+    }
+    let (tag, after_tag) = after_time.split_once(']')?;
+    let (thread, level_str) = tag.rsplit_once('/')?;
+    let level = LogLevel::parse(level_str)?;
+    let thread_opt = (!thread.trim().is_empty()).then(|| thread.to_owned());
+
+    if let Some(message) = after_tag.strip_prefix(": ") {
+        return Some(LogLine {
+            level,
+            thread: thread_opt,
+            message: message.to_owned(),
+        });
+    }
+    if after_tag == ":" {
+        return Some(LogLine {
+            level,
+            thread: thread_opt,
+            message: String::new(),
+        });
+    }
+
+    // Forge / ModLauncher 多段格式：` [mixin/]: ...`、` [cp.mo.mo.Launcher/MODLAUNCHER]: ...`
+    let tail = after_tag.strip_prefix(' ')?;
+    let mut scan = tail;
+    let mut saw_logger = false;
+    while let Some(after_open) = scan.strip_prefix('[') {
+        let (_, after_close) = after_open.split_once(']')?;
+        saw_logger = true;
+        if after_close.starts_with(": ") || after_close == ":" {
+            return Some(LogLine {
+                level,
+                thread: thread_opt,
+                message: tail.to_owned(),
+            });
+        }
+        scan = after_close.strip_prefix(' ')?;
+    }
+    if saw_logger && (scan.starts_with(": ") || scan == ":") {
+        return Some(LogLine {
+            level,
+            thread: thread_opt,
+            message: tail.to_owned(),
+        });
+    }
+    None
+}
+
+/// 解析 Log4j2 常见日期开头日志：`2026-12-02 16:32:48,990 main WARN Advanced terminal features...`
+fn parse_log4j_dated_line(line: &str) -> Option<LogLine> {
+    let bytes = line.as_bytes();
+    if bytes.len() < 26 {
+        return None;
+    }
+    let is_date = bytes[0..4].iter().all(u8::is_ascii_digit)
+        && bytes[4] == b'-'
+        && bytes[5..7].iter().all(u8::is_ascii_digit)
+        && bytes[7] == b'-'
+        && bytes[8..10].iter().all(u8::is_ascii_digit)
+        && bytes[10] == b' '
+        && bytes[11..13].iter().all(u8::is_ascii_digit)
+        && bytes[13] == b':'
+        && bytes[14..16].iter().all(u8::is_ascii_digit)
+        && bytes[16] == b':'
+        && bytes[17..19].iter().all(u8::is_ascii_digit)
+        && matches!(bytes[19], b',' | b'.')
+        && bytes[20..23].iter().all(u8::is_ascii_digit)
+        && bytes[23] == b' ';
+    if !is_date {
+        return None;
+    }
+    let rest = line[24..].trim_start();
+    let (thread, after_thread) = rest.split_once(char::is_whitespace)?;
+    let after_thread = after_thread.trim_start();
+    let (level_str, message) = after_thread
+        .split_once(char::is_whitespace)
+        .unwrap_or((after_thread, ""));
+    let level = LogLevel::parse(level_str)?;
+    Some(LogLine {
+        level,
+        thread: (!thread.is_empty()).then(|| thread.to_owned()),
+        message: message.trim_start().to_owned(),
     })
+}
+
+fn has_error_token(lower: &str) -> bool {
+    lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|tok| !tok.is_empty())
+        .any(|tok| {
+            matches!(tok, "error" | "fatal" | "exception")
+                || tok.ends_with("error")
+                || tok.ends_with("exception")
+        })
+}
+
+fn has_warn_token(lower: &str) -> bool {
+    lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|tok| !tok.is_empty())
+        .any(|tok| matches!(tok, "warn" | "warning"))
 }
 
 /// 没有格式的输出（例如 Java 自己报错）按关键字猜级别。
@@ -139,36 +248,43 @@ fn guess_level(line: &str) -> LogLevel {
     }
     let lower = line.to_ascii_lowercase();
     let trimmed = line.trim_start();
-    if lower.contains("exception")
-        || lower.contains("error")
-        || trimmed.starts_with("at ")
+    if trimmed.starts_with("at ")
         || trimmed.starts_with("Caused by:")
+        || trimmed.starts_with("Exception in thread ")
+        || has_error_token(&lower)
     {
         LogLevel::Error
-    } else if lower.contains("warn") {
+    } else if has_warn_token(&lower) {
         LogLevel::Warn
     } else {
         LogLevel::Info
     }
 }
 
-/// 剥离 `[HH:MM:SS] [线程/级别]: ` 前缀，兼容原始输出与归档日志行。
+/// 剥离 `[HH:MM:SS] [线程/级别]: ` 或 `[HH:MM:SS] [线程/级别] [日志器/]: ` 前缀，兼容原始输出与归档日志行。
 fn strip_log_prefix(line: &str) -> &str {
     let trimmed = line.trim_start();
     let Some(rest) = trimmed.strip_prefix('[') else {
         return trimmed;
     };
-    let Some((_, rest)) = rest.split_once("] [") else {
+    let Some((_, after_time)) = rest.split_once("] [") else {
         return trimmed;
     };
-    let Some((tag, message)) = rest.split_once("]: ") else {
+    let Some((tag, after_tag)) = after_time.split_once(']') else {
         return trimmed;
     };
-    if tag.contains('/') {
-        message.trim_start()
-    } else {
-        trimmed
+    if !tag.contains('/') {
+        return trimmed;
     }
+    if let Some(message) = after_tag.strip_prefix(": ") {
+        return message.trim_start();
+    }
+    if let Some(tail) = after_tag.strip_prefix(' ')
+        && tail.starts_with('[')
+    {
+        return tail.trim_start();
+    }
+    trimmed
 }
 
 /// 识别 OpenJDK 统一日志（JEP 158，如 `[0.061s][info][class,load] ...` 或 `[warning][gc] ...`）：
@@ -356,6 +472,52 @@ mod tests {
             )
             .unwrap();
         assert_eq!(jdk_warn.level, LogLevel::Warn);
+    }
+
+    #[test]
+    fn parses_forge_three_segment_and_log4j_dated_lines_without_error_misclassification() {
+        let mut parser = LogParser::default();
+
+        let forge_warn = parser
+            .push_line(
+                "[16:32:54] [main/WARN] [mixin/]: Error loading class: mekanism/client/render/entity/RenderFlame (java.lang.ClassNotFoundException)",
+            )
+            .unwrap();
+        assert_eq!(forge_warn.level, LogLevel::Warn);
+        assert_eq!(forge_warn.thread.as_deref(), Some("main"));
+        assert!(
+            forge_warn
+                .message
+                .starts_with("[mixin/]: Error loading class:")
+        );
+
+        let forge_info = parser
+            .push_line(
+                "[16:32:53] [main/INFO] [ModernFix/]: Loaded configuration file for ModernFix 5.26.2+mc1.20.1",
+            )
+            .unwrap();
+        assert_eq!(forge_info.level, LogLevel::Info);
+        assert_eq!(forge_info.thread.as_deref(), Some("main"));
+
+        let stderr_info = parser
+            .push_line(
+                "[16:32:55] [Thread-0/INFO] [STDERR/]: [java.lang.ThreadGroup:uncaughtException:1077]: java.util.ConcurrentModificationException",
+            )
+            .unwrap();
+        assert_eq!(stderr_info.level, LogLevel::Info);
+        assert_eq!(stderr_info.thread.as_deref(), Some("Thread-0"));
+
+        let dated_warn = parser
+            .push_line(
+                "2026-12-02 16:32:48,990 main WARN Advanced terminal features are not available",
+            )
+            .unwrap();
+        assert_eq!(dated_warn.level, LogLevel::Warn);
+        assert_eq!(dated_warn.thread.as_deref(), Some("main"));
+        assert!(dated_warn.message.starts_with("Advanced terminal features"));
+
+        let config_line = parser.push_line("SkipErrorChecks: true").unwrap();
+        assert_eq!(config_line.level, LogLevel::Info);
     }
 
     #[test]

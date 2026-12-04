@@ -427,11 +427,31 @@ where
         .as_ref()
         .and_then(|i| i.config.recommended_memory_mb);
     let version_id_str = installed.version.id.clone();
-    let auxiliary_loaders = installed.version.detect_auxiliary_loaders();
+    let instance_game_ver = instance
+        .as_ref()
+        .map(|i| i.config.game_version.as_str())
+        .or(Some(version_id_str.as_str()));
+    let instance_loader_kind = instance
+        .as_ref()
+        .and_then(|i| i.config.loader.as_ref())
+        .map(|l| l.kind);
+    let mut auxiliary_loaders = installed.version.detect_auxiliary_loaders();
+    let mod_scope =
+        lumi_content::mod_scan::ModScanScope::for_loader(instance_game_ver, instance_loader_kind);
+    for aux in
+        lumi_content::mod_scan::detect_mod_auxiliary_loaders(&game_dir.join("mods"), mod_scope)
+    {
+        if !auxiliary_loaders.iter().any(|existing| existing == &aux) {
+            auxiliary_loaders.push(aux);
+        }
+    }
     let classpath_summary = Some(installed.classpath_summary.clone());
-    let memory_mb = ctx
-        .memory
-        .resolve_for_instance(&game_dir, recommended, Some(&version_id_str));
+    let memory_mb = ctx.memory.resolve_for_instance_scoped(
+        &game_dir,
+        recommended,
+        instance_game_ver,
+        instance_loader_kind,
+    );
     let mut extra_jvm = extra_jvm_args(ctx.options.gc, java.major, &ctx.options.jvm_args);
     if lumi_platform::hal::needs_start_on_first_thread()
         && instance_patches.as_ref().is_some_and(|bundle| {
