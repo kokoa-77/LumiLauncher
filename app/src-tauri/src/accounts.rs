@@ -5,21 +5,19 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use launcher_core::auth::accounts::{AccountError, AccountStore, AccountView, VerifyError};
-use launcher_core::auth::microsoft::{
-    self, AuthError, AuthStage, LoginOptions, MinecraftProfile, VerifiedSession,
-};
-use launcher_core::auth::skin::{self, SkinModel};
+use launcher_core::auth::microsoft::{self, AuthError, AuthStage, LoginOptions, VerifiedSession};
+use launcher_core::auth::skin;
 use launcher_core::auth::tokens::{MemoryVault, SystemVault, TokenVault, VaultError};
 use launcher_core::auth::{LaunchAccount, LaunchAuthority};
-use launcher_core::net::HttpClient as Client;
 use launcher_core::redact::Secret;
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
-use tauri_plugin_dialog::DialogExt;
+use tauri::{AppHandle, State};
+#[cfg(not(target_os = "linux"))]
 use tauri_plugin_opener::OpenerExt;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::accounts_skins::spawn_profile_asset_refresh;
 use crate::error::AppError;
 use crate::events::{AccountHealthUpdated, AuthProgressUpdated, emit};
 use crate::state::AppState;
@@ -280,7 +278,7 @@ impl Accounts {
             );
     }
 
-    fn check_mutation_cooldown(&self) -> Result<(), AppError> {
+    pub(crate) fn check_mutation_cooldown(&self) -> Result<(), AppError> {
         let mut guard = self
             .last_skin_mutation
             .lock()
@@ -550,7 +548,7 @@ pub struct AccountsState {
     pub health: HashMap<String, AccountHealthView>,
 }
 
-fn accounts_state(state: &AppState) -> AccountsState {
+pub(crate) fn accounts_state(state: &AppState) -> AccountsState {
     let file = state.accounts.store.snapshot();
     let health = state
         .accounts
@@ -693,9 +691,12 @@ pub async fn accounts_microsoft_login(
             expires_in_secs: Some(login.expires_in_secs()),
         },
     );
-    app.opener()
-        .open_url(login.url().as_str(), None::<&str>)
-        .map_err(|_| AppError::new("auth.open_browser", "无法打开 Microsoft 登录页面"))?;
+    if let Err(err) = open_login_browser(&app, login.url().as_str()).await {
+        tracing::warn!(
+            reason = %err,
+            "自动打开系统浏览器失败，保持等待授权状态供用户手动复制登录链接"
+        );
+    }
 
     let client = state.auth_http_client();
     let app_events = app.clone();
@@ -781,9 +782,28 @@ pub async fn accounts_microsoft_login(
     Ok(accounts_state(&state))
 }
 
+async fn open_login_browser(app: &AppHandle, url: &str) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        let owned = url.to_owned();
+        tokio::task::spawn_blocking(move || {
+            launcher_core::platform::desktop::open_external_url(&owned)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| e.to_string())
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
-pub fn accounts_microsoft_reopen_browser(
+pub async fn accounts_microsoft_reopen_browser(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
@@ -800,9 +820,13 @@ pub fn accounts_microsoft_reopen_browser(
             .map(|secret| secret.expose().clone())
             .ok_or_else(|| AppError::new("auth.not_pending", "登录链接尚未准备好，请稍候"))?
     };
-    app.opener()
-        .open_url(url.as_str(), None::<&str>)
-        .map_err(|_| AppError::new("auth.open_browser", "无法打开 Microsoft 登录页面"))
+    open_login_browser(&app, url.as_str()).await.map_err(|err| {
+        tracing::warn!(reason = %err, "重新打开系统浏览器失败");
+        AppError::new(
+            "auth.open_browser",
+            "无法自动打开系统浏览器，请点击「复制登录链接」后在浏览器中手动粘贴打开",
+        )
+    })
 }
 
 #[tauri::command]
@@ -844,7 +868,7 @@ pub fn accounts_microsoft_cancel(state: State<'_, AppState>) -> bool {
     }
 }
 
-async fn ensure_verified_session(
+pub(crate) async fn ensure_verified_session(
     app: &AppHandle,
     state: &AppState,
     account_id: &str,
@@ -975,169 +999,6 @@ pub async fn accounts_prewarm(
         .cloned()
         .unwrap_or_default();
     Ok(health)
-}
-
-fn spawn_profile_asset_refresh(
-    app: AppHandle,
-    client: Client,
-    account_id: String,
-    profile: MinecraftProfile,
-) {
-    tauri::async_runtime::spawn(async move {
-        let state = app.state::<AppState>();
-        if state.accounts.store.get(&account_id).is_none() {
-            return;
-        }
-        let (skin, capes) =
-            skin::cache_profile_assets(&client, &profile, state.accounts.store.skins_dir()).await;
-        if state.accounts.store.get(&account_id).is_none() {
-            return;
-        }
-        if state
-            .accounts
-            .store
-            .update_profile_assets(
-                &account_id,
-                &profile.name,
-                skin,
-                profile.skin_url.is_none(),
-                capes,
-            )
-            .is_ok()
-        {
-            let skins_dir = state.accounts.store.skins_dir().to_path_buf();
-            let keep = state.accounts.store.active_asset_hashes();
-            let _ = tokio::task::spawn_blocking(move || skin::gc_unused(&skins_dir, &keep)).await;
-        }
-    });
-}
-
-async fn apply_profile_update(
-    state: &AppState,
-    client: &Client,
-    account_id: &str,
-    profile: &MinecraftProfile,
-) -> Result<AccountsState, AppError> {
-    let (skin, capes) =
-        skin::cache_profile_assets(client, profile, state.accounts.store.skins_dir()).await;
-    state.accounts.store.update_profile_assets(
-        account_id,
-        &profile.name,
-        skin,
-        profile.skin_url.is_none(),
-        capes,
-    )?;
-    let skins_dir = state.accounts.store.skins_dir().to_path_buf();
-    let keep = state.accounts.store.active_asset_hashes();
-    let _ = tokio::task::spawn_blocking(move || skin::gc_unused(&skins_dir, &keep)).await;
-    Ok(accounts_state(state))
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn accounts_skin_refresh(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    account_id: String,
-) -> Result<AccountsState, AppError> {
-    state.accounts.check_mutation_cooldown()?;
-    let cancel = CancellationToken::new();
-    let session = ensure_verified_session(&app, &state, &account_id, &cancel).await?;
-    let client = state.auth_http_client();
-    let profile = microsoft::fetch_profile(&client, session.game_token(), &cancel).await?;
-    apply_profile_update(&state, &client, &account_id, &profile).await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn accounts_skin_upload(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    account_id: String,
-    model: Option<SkinModel>,
-) -> Result<Option<AccountsState>, AppError> {
-    let dialog_app = app.clone();
-    let picked = tokio::task::spawn_blocking(move || {
-        dialog_app
-            .dialog()
-            .file()
-            .set_title("选择 Minecraft 皮肤图片（PNG）")
-            .add_filter("PNG 图片", &["png"])
-            .blocking_pick_file()
-    })
-    .await
-    .map_err(|_| AppError::new("app.internal", "无法打开文件选择器"))?;
-    let Some(file) = picked else {
-        return Ok(None);
-    };
-    let path = file
-        .into_path()
-        .map_err(|_| AppError::new("skin.invalid", "只支持本机 PNG 皮肤文件"))?;
-    let bytes = tokio::fs::read(&path)
-        .await
-        .map_err(|_| AppError::new("skin.invalid", "无法读取选中的皮肤文件"))?;
-    let detected =
-        skin::check(&bytes).map_err(|err| AppError::new("skin.invalid", err.to_string()))?;
-    let chosen_model = model.unwrap_or(detected);
-
-    state.accounts.check_mutation_cooldown()?;
-    let cancel = CancellationToken::new();
-    let session = ensure_verified_session(&app, &state, &account_id, &cancel).await?;
-    let client = state.auth_http_client();
-    let profile = microsoft::upload_skin(
-        &client,
-        session.game_token(),
-        &bytes,
-        chosen_model == SkinModel::Slim,
-        &cancel,
-    )
-    .await?;
-    Ok(Some(
-        apply_profile_update(&state, &client, &account_id, &profile).await?,
-    ))
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn accounts_skin_reset(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    account_id: String,
-) -> Result<AccountsState, AppError> {
-    state.accounts.check_mutation_cooldown()?;
-    let cancel = CancellationToken::new();
-    let session = ensure_verified_session(&app, &state, &account_id, &cancel).await?;
-    let client = state.auth_http_client();
-    let profile = microsoft::reset_skin(&client, session.game_token(), &cancel).await?;
-    apply_profile_update(&state, &client, &account_id, &profile).await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn accounts_cape_set(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    account_id: String,
-    cape_id: Option<String>,
-) -> Result<AccountsState, AppError> {
-    if let Some(ref target_id) = cape_id {
-        let account = state
-            .accounts
-            .store
-            .get(&account_id)
-            .ok_or(AccountError::NotFound)?;
-        if !account.capes.iter().any(|cape| &cape.id == target_id) {
-            return Err(AppError::new("skin.invalid", "该账号未持有此披风"));
-        }
-    }
-    state.accounts.check_mutation_cooldown()?;
-    let cancel = CancellationToken::new();
-    let session = ensure_verified_session(&app, &state, &account_id, &cancel).await?;
-    let client = state.auth_http_client();
-    let profile =
-        microsoft::set_active_cape(&client, session.game_token(), cape_id.as_deref(), &cancel)
-            .await?;
-    apply_profile_update(&state, &client, &account_id, &profile).await
 }
 
 #[cfg(test)]

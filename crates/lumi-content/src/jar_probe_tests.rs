@@ -161,3 +161,51 @@ versionRange="*"
     assert!(neo_probe.depends.iter().any(|d| d.id == "kotlinforforge"));
     assert!(neo_probe.breaks.iter().any(|b| b.id == "optifine"));
 }
+
+#[test]
+fn isolates_legacy_mcmod_info_range_from_bundled_modern_mods_toml() {
+    let zip = build_zip(&[
+        (
+            "META-INF/mods.toml",
+            br#"
+modLoader="javafml"
+loaderVersion="[37,)"
+[[mods]]
+modId="entityculling"
+version="1.5.0"
+displayName="EntityCulling"
+[[dependencies.entityculling]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.17.1,)"
+"#,
+        ),
+        (
+            "mcmod.info",
+            br#"[{"modid":"entityculling","name":"EntityCulling","version":"1.5.0","mcversion":"1.8.9"}]"#,
+        ),
+    ]);
+    let probe = probe_jar_bytes(&zip).unwrap();
+    assert_eq!(
+        probe
+            .loader_minecraft_ranges
+            .get("forge")
+            .map(String::as_str),
+        Some("[1.17.1,)")
+    );
+    assert_eq!(
+        probe
+            .loader_minecraft_ranges
+            .get("forge_legacy")
+            .map(String::as_str),
+        Some("1.8.9")
+    );
+    assert_eq!(
+        probe.minecraft_range_for(Some("forge"), true, false),
+        Some(("1.8.9", false))
+    );
+    assert_eq!(
+        probe.minecraft_range_for(Some("forge"), false, false),
+        Some(("[1.17.1,)", true))
+    );
+}

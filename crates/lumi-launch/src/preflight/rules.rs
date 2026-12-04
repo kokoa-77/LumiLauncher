@@ -250,6 +250,8 @@ pub(super) fn evaluate_mods(
     // 3. 缺失前置 & 版本区间校验 & breaks 冲突
     check_dependencies_and_breaks(
         mods,
+        instance_loader,
+        has_connector,
         &all_present,
         &installed_versions,
         game_version,
@@ -263,6 +265,17 @@ pub(super) fn evaluate_mods(
     issues
 }
 
+fn is_legacy_mc(game_version: Option<&str>) -> bool {
+    game_version.is_some_and(|gv| {
+        gv.starts_with("1.7.")
+            || gv.starts_with("1.8.")
+            || gv.starts_with("1.9.")
+            || gv.starts_with("1.10.")
+            || gv.starts_with("1.11.")
+            || gv.starts_with("1.12.")
+    })
+}
+
 fn check_wrong_loaders(
     mods: &[ScannedMod],
     loader: LoaderKind,
@@ -272,14 +285,7 @@ fn check_wrong_loaders(
     has_liteloader_aux: bool,
     issues: &mut Vec<PreflightIssue>,
 ) {
-    let legacy_mc = game_version.is_some_and(|gv| {
-        gv.starts_with("1.7.")
-            || gv.starts_with("1.8.")
-            || gv.starts_with("1.9.")
-            || gv.starts_with("1.10.")
-            || gv.starts_with("1.11.")
-            || gv.starts_with("1.12.")
-    });
+    let legacy_mc = is_legacy_mc(game_version);
 
     for m in mods {
         // 语言提供器 / 公共库（如 KotlinForForge）与内嵌 Forge+NeoForge 双端包不误报
@@ -365,8 +371,63 @@ fn format_loader_label(raw: &str) -> &'static str {
     }
 }
 
+fn instance_loader_key(loader: Option<LoaderKind>) -> Option<&'static str> {
+    match loader? {
+        LoaderKind::Fabric => Some("fabric"),
+        LoaderKind::Quilt => Some("quilt"),
+        LoaderKind::Forge => Some("forge"),
+        LoaderKind::NeoForge => Some("neoforge"),
+        LoaderKind::LegacyFabric => Some("legacyfabric"),
+        LoaderKind::Babric => Some("babric"),
+    }
+}
+
+fn dep_applies_to_instance(
+    source_loader: Option<&str>,
+    instance_loader: Option<LoaderKind>,
+    legacy_mc: bool,
+    has_connector: bool,
+) -> bool {
+    let Some(src) = source_loader else {
+        return true;
+    };
+    let Some(loader) = instance_loader else {
+        return true;
+    };
+    match loader {
+        LoaderKind::Forge if legacy_mc => matches!(src, "forge_legacy" | "liteloader"),
+        LoaderKind::Forge => matches!(src, "forge" | "forge_legacy"),
+        LoaderKind::NeoForge => {
+            matches!(src, "neoforge" | "forge") || (has_connector && src == "fabric")
+        }
+        LoaderKind::Fabric | LoaderKind::LegacyFabric | LoaderKind::Babric => src == "fabric",
+        LoaderKind::Quilt => matches!(src, "quilt" | "fabric"),
+    }
+}
+
+fn parse_mc_version_set(mc_range: &str, is_maven: bool) -> Option<VersionSet> {
+    if is_maven {
+        return VersionSet::parse_maven(mc_range);
+    }
+    let trimmed = mc_range.trim();
+    let is_plain_two_part = !trimmed.is_empty()
+        && !trimmed.contains(['[', '(', '>', '<', '~', '^', '=', 'x', 'X', '*'])
+        && trimmed.split('.').count() == 2
+        && trimmed
+            .split('.')
+            .all(|p| p.chars().all(|c| c.is_ascii_digit()));
+    if is_plain_two_part {
+        VersionSet::parse_fabric(&format!("{trimmed}.x"))
+    } else {
+        VersionSet::parse_fabric(trimmed)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn check_dependencies_and_breaks(
     mods: &[ScannedMod],
+    instance_loader: Option<LoaderKind>,
+    has_connector: bool,
     all_present: &HashSet<String>,
     installed_versions: &HashMap<String, Vec<(String, Option<String>)>>,
     game_version: Option<&str>,
@@ -375,37 +436,42 @@ fn check_dependencies_and_breaks(
 ) {
     let has_fabric_api =
         all_present.contains("fabric-api") || all_present.contains("quilted_fabric_api");
+    let legacy_mc = is_legacy_mc(game_version);
+    let loader_key = instance_loader_key(instance_loader);
     let mut missing_seen: HashSet<(String, String)> = HashSet::new();
     let mut mismatch_seen: HashSet<(String, String)> = HashSet::new();
 
     for m in mods {
-        // 3a. 检查模组声明的 minecraft 版本范围（若明确声明且实例 game_version 已知）
-        if let (Some(gv), Some(mc_range)) = (game_version, m.probe.minecraft_range.as_deref())
+        // 3a. 检查模组声明的 minecraft 版本范围（按当前实例加载器与世代精确隔离匹配）
+        if let Some(gv) = game_version
+            && let Some((mc_range, is_maven)) =
+                m.probe
+                    .minecraft_range_for(loader_key, legacy_mc, has_connector)
             && !overrides.is_ignored(&m.mod_ids, "minecraft")
+            && let Some(set) = parse_mc_version_set(mc_range, is_maven)
+            && !set.is_any()
+            && !set.is_empty()
+            && !set.contains(gv)
+            && mismatch_seen.insert((m.file.rel_path.clone(), "minecraft".to_owned()))
         {
-            let is_maven = matches!(m.probe.loader.as_deref(), Some("forge" | "neoforge"));
-            let parsed = if is_maven {
-                VersionSet::parse_maven(mc_range)
-            } else {
-                VersionSet::parse_fabric(mc_range)
-            };
-            if let Some(set) = parsed
-                && !set.is_any()
-                && !set.is_empty()
-                && !set.contains(gv)
-                && mismatch_seen.insert((m.file.rel_path.clone(), "minecraft".to_owned()))
-            {
-                issues.push(PreflightIssue {
-                    kind: PreflightIssueKind::IncompatibleDependencyVersion,
-                    mod_name: Some(m.display_name.clone()),
-                    target: format!("minecraft {}", set.format_human()),
-                    detail: format!("当前游戏版本 {gv} 不满足 {mc_range}"),
-                });
-            }
+            issues.push(PreflightIssue {
+                kind: PreflightIssueKind::IncompatibleDependencyVersion,
+                mod_name: Some(m.display_name.clone()),
+                target: format!("minecraft {}", set.format_human()),
+                detail: format!("当前游戏版本 {gv} 不满足 {mc_range}"),
+            });
         }
 
         // 3b. 必选依赖缺失 / 版本区间不匹配
         for dep in &m.probe.depends {
+            if !dep_applies_to_instance(
+                dep.source_loader.as_deref(),
+                instance_loader,
+                legacy_mc,
+                has_connector,
+            ) {
+                continue;
+            }
             if dep
                 .side
                 .as_deref()
@@ -452,7 +518,10 @@ fn check_dependencies_and_breaks(
             if let Some(range_raw) = dep.range.as_deref()
                 && let Some(providers) = installed_versions.get(&dep_key)
             {
-                let is_maven = matches!(m.probe.loader.as_deref(), Some("forge" | "neoforge"));
+                let is_maven = matches!(
+                    dep.source_loader.as_deref().or(m.probe.loader.as_deref()),
+                    Some("forge" | "neoforge")
+                );
                 let parsed = if is_maven {
                     VersionSet::parse_maven(range_raw)
                 } else {
@@ -488,6 +557,14 @@ fn check_dependencies_and_breaks(
 
         // 3c. breaks / conflicts / incompatible 冲突声明
         for brk in &m.probe.breaks {
+            if !dep_applies_to_instance(
+                brk.source_loader.as_deref(),
+                instance_loader,
+                legacy_mc,
+                has_connector,
+            ) {
+                continue;
+            }
             let target_key = brk.id.trim().to_ascii_lowercase();
             if target_key.is_empty() || !all_present.contains(&target_key) {
                 continue;
@@ -498,7 +575,10 @@ fn check_dependencies_and_breaks(
             let matches_range = match brk.range.as_deref() {
                 None | Some("*") => true,
                 Some(raw) => {
-                    let is_maven = matches!(m.probe.loader.as_deref(), Some("forge" | "neoforge"));
+                    let is_maven = matches!(
+                        brk.source_loader.as_deref().or(m.probe.loader.as_deref()),
+                        Some("forge" | "neoforge")
+                    );
                     let parsed = if is_maven {
                         VersionSet::parse_maven(raw)
                     } else {

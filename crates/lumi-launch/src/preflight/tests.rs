@@ -632,3 +632,93 @@ versionRange="[4.0,)"
         "KotlinForForge + I18nUpdateMod 不应误报：{issues:?}"
     );
 }
+
+#[test]
+fn legacy_forge_189_does_not_misreport_entityculling_with_modern_mods_toml() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+
+    write_jar(
+        &mods.join("EntityCulling-1.5.0-forge-1.8.9.jar"),
+        &[
+            (
+                "META-INF/mods.toml",
+                br#"
+modLoader="javafml"
+loaderVersion="[37,)"
+[[mods]]
+modId="entityculling"
+version="1.5.0"
+displayName="EntityCulling"
+[[dependencies.entityculling]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.17.1,)"
+"#,
+            ),
+            (
+                "mcmod.info",
+                br#"[{"modid":"entityculling","name":"EntityCulling","version":"1.5.0","mcversion":"1.8.9"}]"#,
+            ),
+        ],
+    );
+
+    let (_, parsed) = scan_enabled_mods(&mods, Some("1.8.9"));
+    let issues = evaluate_mods(
+        &parsed,
+        Some(LoaderKind::Forge),
+        Some("1.8.9"),
+        &[],
+        &FabricDepOverrides::default(),
+    );
+    assert!(
+        issues.is_empty(),
+        "1.8.9 Forge 下含现代 mods.toml 壳的 EntityCulling 不应误报：{issues:?}"
+    );
+}
+
+#[test]
+fn modern_forge_all_jar_ignores_fabric_only_dependencies() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+
+    write_jar(
+        &mods.join("I18nUpdateMod-3.7.0-all.jar"),
+        &[
+            (
+                "META-INF/mods.toml",
+                br#"
+modLoader="javafml"
+loaderVersion="[47,)"
+[[mods]]
+modId="i18nupdatemod"
+version="3.7.0"
+displayName="I18nUpdateMod"
+[[dependencies.i18nupdatemod]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+"#,
+            ),
+            (
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"i18nupdatemod","name":"I18nUpdateMod","depends":{"fabric-api":"*","minecraft":"1.20.1"}}"#,
+            ),
+        ],
+    );
+
+    let (_, parsed) = scan_enabled_mods(&mods, Some("1.20.1"));
+    let issues = evaluate_mods(
+        &parsed,
+        Some(LoaderKind::Forge),
+        Some("1.20.1"),
+        &[],
+        &FabricDepOverrides::default(),
+    );
+    assert!(
+        issues.is_empty(),
+        "Forge 1.20.1 下 -all.jar 不应因同包内的 fabric.mod.json 误报缺 fabric-api：{issues:?}"
+    );
+}

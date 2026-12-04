@@ -38,6 +38,8 @@ pub struct JarDependency {
     pub range: Option<String>,
     pub side: Option<String>,
     pub optional: bool,
+    /// 该依赖条目源自哪一份清单格式（`neoforge` / `forge` / `forge_legacy` / `fabric` / `quilt` / `liteloader`）。
+    pub source_loader: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -56,11 +58,14 @@ pub struct JarProbe {
     pub is_optifine: bool,
     pub is_language_provider_or_library: bool,
     pub has_mixin_config: bool,
+    pub has_mcmod_info: bool,
     pub mixin_configs: Vec<String>,
     pub depends: Vec<JarDependency>,
     pub optional_depends: Vec<JarDependency>,
     pub breaks: Vec<JarDependency>,
     pub minecraft_range: Option<String>,
+    /// 各清单格式分别声明的 `minecraft` 版本范围（按加载器格式隔离，互不覆盖）。
+    pub loader_minecraft_ranges: BTreeMap<String, String>,
     pub java_range: Option<JavaVersionSet>,
     pub embedded_ids: Vec<String>,
     pub provides: Vec<String>,
@@ -107,6 +112,58 @@ impl JarProbe {
             || !self.embedded_probes.is_empty()
             || !self.service_providers.is_empty()
             || self.tweak_class.is_some()
+    }
+
+    /// 按当前实例的加载器与 Minecraft 版本世代，精准选取对应的 `minecraft` 约束区间与解析风格 `(range_raw, is_maven)`。
+    pub fn minecraft_range_for(
+        &self,
+        instance_loader: Option<&str>,
+        legacy_mc: bool,
+        has_connector: bool,
+    ) -> Option<(&str, bool)> {
+        let pick_valid = |key: &str| -> Option<&str> {
+            self.loader_minecraft_ranges
+                .get(key)
+                .map(String::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && !s.contains("${"))
+        };
+
+        if self.loader.as_deref() == Some("liteloader") {
+            return pick_valid("liteloader").map(|r| (r, false));
+        }
+
+        match instance_loader {
+            Some("forge") if legacy_mc => {
+                pick_valid("forge_legacy").map(|r| (r, r.contains('[') || r.contains('(')))
+            }
+            Some("forge") => pick_valid("forge").map(|r| (r, true)).or_else(|| {
+                pick_valid("forge_legacy").map(|r| (r, r.contains('[') || r.contains('(')))
+            }),
+            Some("neoforge") => pick_valid("neoforge")
+                .map(|r| (r, true))
+                .or_else(|| pick_valid("forge").map(|r| (r, true)))
+                .or_else(|| {
+                    has_connector
+                        .then(|| pick_valid("fabric"))
+                        .flatten()
+                        .map(|r| (r, false))
+                }),
+            Some("fabric" | "legacyfabric" | "babric") => pick_valid("fabric").map(|r| (r, false)),
+            Some("quilt") => pick_valid("quilt")
+                .or_else(|| pick_valid("fabric"))
+                .map(|r| (r, false)),
+            _ => self
+                .minecraft_range
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && !s.contains("${"))
+                .map(|r| {
+                    let is_maven = matches!(self.loader.as_deref(), Some("forge" | "neoforge"))
+                        && !self.has_mcmod_info;
+                    (r, is_maven)
+                }),
+        }
     }
 }
 

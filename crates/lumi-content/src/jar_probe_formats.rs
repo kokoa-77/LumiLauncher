@@ -141,8 +141,18 @@ pub(super) fn parse_mods_toml(bytes: &[u8], is_neoforge: bool, probe: &mut JarPr
                 push_unique_lower(&mut probe.loader_ids, "neoforge");
             }
             if dep_id.eq_ignore_ascii_case("minecraft") {
-                if probe.minecraft_range.is_none() {
-                    probe.minecraft_range = range.clone();
+                if let Some(r) = range
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && !s.contains("${"))
+                {
+                    probe
+                        .loader_minecraft_ranges
+                        .entry(loader_kind.to_owned())
+                        .or_insert_with(|| r.to_owned());
+                    if probe.minecraft_range.is_none() {
+                        probe.minecraft_range = Some(r.to_owned());
+                    }
                 }
                 continue;
             }
@@ -160,6 +170,7 @@ pub(super) fn parse_mods_toml(bytes: &[u8], is_neoforge: bool, probe: &mut JarPr
                     range,
                     side,
                     optional: false,
+                    source_loader: Some(loader_kind.to_owned()),
                 });
                 continue;
             }
@@ -168,6 +179,7 @@ pub(super) fn parse_mods_toml(bytes: &[u8], is_neoforge: bool, probe: &mut JarPr
                 range,
                 side,
                 optional: !mandatory,
+                source_loader: Some(loader_kind.to_owned()),
             };
             if mandatory && dep_type.as_deref() != Some("discouraged") {
                 probe.depends.push(item);
@@ -268,8 +280,18 @@ fn collect_fabric_dep_map(
     for (dep_id, val) in map {
         let range = json_range_string(val);
         if !optional && !is_break && dep_id.eq_ignore_ascii_case("minecraft") {
-            if probe.minecraft_range.is_none() {
-                probe.minecraft_range = range;
+            if let Some(r) = range
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && !s.contains("${"))
+            {
+                probe
+                    .loader_minecraft_ranges
+                    .entry("fabric".to_owned())
+                    .or_insert_with(|| r.to_owned());
+                if probe.minecraft_range.is_none() {
+                    probe.minecraft_range = Some(r.to_owned());
+                }
             }
             continue;
         }
@@ -284,6 +306,7 @@ fn collect_fabric_dep_map(
             range,
             side: None,
             optional,
+            source_loader: Some("fabric".to_owned()),
         };
         if is_break {
             probe.breaks.push(item);
@@ -356,8 +379,18 @@ pub(super) fn parse_quilt_mod_json(
             let range = d.get("versions").and_then(json_range_string);
             let optional = d.get("optional").and_then(|v| v.as_bool()).unwrap_or(false);
             if id.eq_ignore_ascii_case("minecraft") && !optional {
-                if probe.minecraft_range.is_none() {
-                    probe.minecraft_range = range;
+                if let Some(r) = range
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && !s.contains("${"))
+                {
+                    probe
+                        .loader_minecraft_ranges
+                        .entry("quilt".to_owned())
+                        .or_insert_with(|| r.to_owned());
+                    if probe.minecraft_range.is_none() {
+                        probe.minecraft_range = Some(r.to_owned());
+                    }
                 }
                 continue;
             }
@@ -366,6 +399,7 @@ pub(super) fn parse_quilt_mod_json(
                 range,
                 side: None,
                 optional,
+                source_loader: Some("quilt".to_owned()),
             };
             if optional {
                 probe.optional_depends.push(item);
@@ -383,6 +417,7 @@ pub(super) fn parse_quilt_mod_json(
                     range,
                     side: None,
                     optional: false,
+                    source_loader: Some("quilt".to_owned()),
                 });
             }
         }
@@ -422,8 +457,17 @@ pub(super) fn parse_litemod_json(bytes: &[u8], probe: &mut JarProbe) {
     if probe.description.is_none() {
         probe.description = json_str(&root, "description");
     }
-    if probe.minecraft_range.is_none() {
-        probe.minecraft_range = json_str(&root, "mcversion");
+    if let Some(mc) = json_str(&root, "mcversion") {
+        let trimmed = mc.trim();
+        if !trimmed.is_empty() && !trimmed.contains("${") {
+            probe
+                .loader_minecraft_ranges
+                .entry("liteloader".to_owned())
+                .or_insert_with(|| trimmed.to_owned());
+            if probe.minecraft_range.is_none() {
+                probe.minecraft_range = Some(trimmed.to_owned());
+            }
+        }
     }
     if probe.authors.is_empty()
         && let Some(author) = json_str(&root, "author")
@@ -455,6 +499,7 @@ pub(super) fn parse_mcmod_info(bytes: &[u8], probe: &mut JarProbe) {
         return;
     };
 
+    probe.has_mcmod_info = true;
     if probe.loader.is_none() {
         probe.loader = Some("forge".to_owned());
     }
@@ -472,8 +517,17 @@ pub(super) fn parse_mcmod_info(bytes: &[u8], probe: &mut JarProbe) {
     if probe.description.is_none() {
         probe.description = json_str(entry, "description");
     }
-    if probe.minecraft_range.is_none() {
-        probe.minecraft_range = json_str(entry, "mcversion");
+    if let Some(mc) = json_str(entry, "mcversion") {
+        let trimmed = mc.trim();
+        if !trimmed.is_empty() && !trimmed.contains("${") {
+            probe
+                .loader_minecraft_ranges
+                .entry("forge_legacy".to_owned())
+                .or_insert_with(|| trimmed.to_owned());
+            if probe.minecraft_range.is_none() {
+                probe.minecraft_range = Some(trimmed.to_owned());
+            }
+        }
     }
     if probe.authors.is_empty()
         && let Some(arr) = entry
@@ -505,6 +559,7 @@ pub(super) fn parse_mcmod_info(bytes: &[u8], probe: &mut JarProbe) {
                     range,
                     side: None,
                     optional,
+                    source_loader: Some("forge_legacy".to_owned()),
                 };
                 if optional {
                     if !probe.depends.iter().any(|d| d.id == id)

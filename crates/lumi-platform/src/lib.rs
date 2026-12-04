@@ -8,6 +8,7 @@
 
 pub mod clipboard;
 pub mod cow;
+pub mod desktop;
 pub mod hal;
 pub mod process;
 pub mod winmem;

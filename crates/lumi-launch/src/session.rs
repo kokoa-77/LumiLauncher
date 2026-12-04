@@ -111,6 +111,8 @@ impl SessionTracker {
         }
         if contains_any(message, STOPPING_MARKERS) {
             self.stopped_cleanly = true;
+            self.crashed = false;
+            self.crash_report = None;
         }
         if CRASH_MARKERS.iter().any(|m| message.contains(m)) {
             self.crashed = true;
@@ -165,6 +167,10 @@ impl SessionTracker {
                 GameState::MainMenu | GameState::Connecting | GameState::InWorld
             ) {
                 self.reached_main_menu = true;
+            }
+            if matches!(state, GameState::MainMenu | GameState::InWorld) {
+                self.crashed = false;
+                self.crash_report = None;
             }
             self.state = state.clone();
         }
@@ -365,5 +371,30 @@ mod tests {
             None,
             "不会从主菜单退回加载中"
         );
+    }
+
+    #[test]
+    fn non_fatal_crash_text_before_main_menu_and_clean_stopping_is_not_crashed() {
+        let mut tracker = SessionTracker::default();
+        tracker.observe(&line("Setting user: Player"));
+        tracker.observe(&line("---- Minecraft Crash Report ----"));
+        tracker.observe(&line("Sound engine started"));
+        tracker.observe(&line("Stopping!"));
+        assert_eq!(
+            tracker.on_exit(Some(0)),
+            GameState::Exited { code: Some(0) }
+        );
+    }
+
+    #[test]
+    fn crash_during_shutdown_after_stopping_still_marks_crashed() {
+        let mut tracker = SessionTracker::default();
+        tracker.observe(&line("Sound engine started"));
+        tracker.observe(&line("Stopping!"));
+        tracker.observe(&line("---- Minecraft Crash Report ----"));
+        assert!(matches!(
+            tracker.on_exit(Some(0)),
+            GameState::Crashed { code: Some(0), .. }
+        ));
     }
 }

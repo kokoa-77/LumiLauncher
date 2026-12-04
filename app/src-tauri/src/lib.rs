@@ -1,6 +1,7 @@
 //! 启动器桌面应用壳。核心逻辑都在 `launcher-core`，这里只负责窗口、命令、事件和日志。
 
 mod accounts;
+mod accounts_skins;
 mod app_dirs;
 mod backups;
 mod claims;
@@ -299,10 +300,10 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             accounts::accounts_microsoft_copy_url,
             accounts::accounts_microsoft_cancel,
             accounts::accounts_prewarm,
-            accounts::accounts_skin_refresh,
-            accounts::accounts_skin_upload,
-            accounts::accounts_skin_reset,
-            accounts::accounts_cape_set,
+            accounts_skins::accounts_skin_refresh,
+            accounts_skins::accounts_skin_upload,
+            accounts_skins::accounts_skin_reset,
+            accounts_skins::accounts_cape_set,
             lab::lab_atlas_inspect,
             lab::lab_atlas_slime_grid,
             lab::lab_atlas_triangulate,

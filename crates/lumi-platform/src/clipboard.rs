@@ -54,7 +54,9 @@ pub fn copy_text(text: &str) -> Result<(), ClipboardError> {
 
 #[cfg(any(windows, unix))]
 fn pipe_to_command(program: &str, args: &[&str], text: &str) -> Result<(), ClipboardError> {
-    let mut child = hidden_std_command(Path::new(program))
+    let mut cmd = hidden_std_command(Path::new(program));
+    crate::desktop::apply_host_env(&mut cmd);
+    let mut child = cmd
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
