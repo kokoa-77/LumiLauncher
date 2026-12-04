@@ -89,15 +89,16 @@ pub fn normalize_mod_stem(file_name: &str) -> String {
 }
 
 fn scan_mods(instance_dir: &Path) -> Vec<(String, String, bool)> {
-    let mut out: Vec<(String, String, bool)> = crate::mod_scan::scan_mod_files(instance_dir, None)
-        .into_iter()
-        .map(|item| {
-            let (base_rel, enabled) = crate::mod_scan::strip_disabled_suffix(&item.rel_path);
-            let base = base_rel.to_owned();
-            let key = normalize_mod_stem(&base);
-            (key, base, enabled)
-        })
-        .collect();
+    let mut out: Vec<(String, String, bool)> =
+        crate::mod_scan::scan_instance_mods_auto(instance_dir, None)
+            .into_iter()
+            .map(|item| {
+                let (base_rel, enabled) = crate::mod_scan::strip_disabled_suffix(&item.rel_path);
+                let base = base_rel.to_owned();
+                let key = normalize_mod_stem(&base);
+                (key, base, enabled)
+            })
+            .collect();
     out.sort_by(|a, b| a.1.cmp(&b.1));
     out
 }

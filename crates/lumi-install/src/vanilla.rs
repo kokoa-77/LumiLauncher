@@ -204,6 +204,57 @@ struct CandidateLibrary<'a> {
     url: Option<&'a str>,
 }
 
+fn is_standalone_mixin_coord(c: &MavenCoord) -> bool {
+    (c.group == "org.spongepowered" && c.artifact == "mixin")
+        || (c.group == "net.fabricmc" && c.artifact == "sponge-mixin")
+}
+
+/// 当实例同时加载独立 Mixin 与内置旧版 Mixin（0.5.x）的 LiteLoader 时，
+/// 将独立 Mixin 库放到 LiteLoader 之前，确保现代 Mixin 模组（如 0.8.x）优先抢占 `org.spongepowered.asm.*`。
+fn prioritize_mixin_over_liteloader(
+    files: &mut Vec<LibraryFile>,
+    resolved_conflicts: &mut Vec<String>,
+) {
+    let first_lite_idx = files.iter().position(|f| {
+        f.on_classpath
+            && MavenCoord::parse(&f.name)
+                .is_some_and(|c| c.group == "com.mumfrey" && c.artifact == "liteloader")
+    });
+    let Some(lite_idx) = first_lite_idx else {
+        return;
+    };
+    let has_later_mixin = files[lite_idx + 1..].iter().any(|f| {
+        f.on_classpath && MavenCoord::parse(&f.name).is_some_and(|c| is_standalone_mixin_coord(&c))
+    });
+    if !has_later_mixin {
+        return;
+    }
+
+    let mut mixin_later = Vec::new();
+    let mut head = Vec::with_capacity(files.len());
+    for (idx, file) in files.drain(..).enumerate() {
+        let is_later_mixin = idx > lite_idx
+            && file.on_classpath
+            && MavenCoord::parse(&file.name).is_some_and(|c| is_standalone_mixin_coord(&c));
+        if is_later_mixin {
+            mixin_later.push(file);
+        } else {
+            head.push(file);
+        }
+    }
+    let insert_at = head
+        .iter()
+        .position(|f| {
+            f.on_classpath
+                && MavenCoord::parse(&f.name)
+                    .is_some_and(|c| c.group == "com.mumfrey" && c.artifact == "liteloader")
+        })
+        .unwrap_or(0);
+    head.splice(insert_at..insert_at, mixin_later);
+    *files = head;
+    resolved_conflicts.push("prioritized standalone Mixin ahead of LiteLoader".to_owned());
+}
+
 fn should_replace_library(
     merged_from_inheritance: bool,
     existing_on_classpath: bool,
@@ -221,10 +272,11 @@ fn should_replace_library(
         return false;
     }
     // 扁平单文件 JSON（如 PCL2 / 第三方合并格式）常把原版排在前面、加载器库排在后面：
-    // 若后出现的 ASM 或显式加载器仓库库版本号严格高于先前条目，则升级为高版本
-    let is_asm = MavenCoord::parse(candidate.name).is_some_and(|c| c.group == "org.ow2.asm");
+    // 若后出现的 ASM、独立 Mixin 或显式加载器仓库库版本号严格高于先前条目，则升级为高版本
+    let is_asm_or_mixin = MavenCoord::parse(candidate.name)
+        .is_some_and(|c| c.group == "org.ow2.asm" || is_standalone_mixin_coord(&c));
     let loader_overrides_mojang = candidate.url.is_some() && existing.url.is_none();
-    if (is_asm || loader_overrides_mojang)
+    if (is_asm_or_mixin || loader_overrides_mojang)
         && let (Some(existing_ver), Some(candidate_ver)) =
             (existing.version.as_deref(), candidate.version)
     {
@@ -418,6 +470,8 @@ fn plan_libraries_with_summary(
             }
         }
     }
+
+    prioritize_mixin_over_liteloader(&mut files, &mut resolved_conflicts);
 
     let mut summary = inspect_classpath_conflicts(&files);
     if !resolved_conflicts.is_empty() {
@@ -825,285 +879,5 @@ fn copy_legacy_assets(game: &GameDir, index: &AssetIndex, dest: &Path) -> Result
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use lumi_meta::version::{Artifact, Extract, LibraryDownloads};
-
-    fn windows() -> Environment {
-        Environment {
-            os_name: "windows".into(),
-            os_arch: "x86_64".into(),
-            os_version: "10.0".into(),
-            features: BTreeMap::new(),
-        }
-    }
-
-    #[test]
-    fn old_style_natives_are_extracted_not_put_on_classpath() {
-        let lwjgl_platform = Library {
-            name: "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209".into(),
-            natives: Some(BTreeMap::from([("windows".into(), "natives-windows".into())])),
-            extract: Some(Extract { exclude: vec!["META-INF/".into()] }),
-            downloads: Some(LibraryDownloads {
-                artifact: None,
-                classifiers: Some(BTreeMap::from([(
-                    "natives-windows".into(),
-                    Artifact {
-                        path: Some("org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-windows.jar".into()),
-                        url: "https://libraries.minecraft.net/x.jar".into(),
-                        sha1: Some("aa".into()),
-                        size: Some(1),
-                    },
-                )])),
-            }),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![lwjgl_platform],
-            ..VersionJson::default()
-        };
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-
-        assert_eq!(files.len(), 1, "只有本地库、没有主 jar");
-        assert!(!files[0].on_classpath);
-        assert_eq!(
-            files[0].extract_natives.as_deref(),
-            Some(&["META-INF/".to_owned()][..])
-        );
-    }
-
-    #[test]
-    fn maven_style_libraries_get_a_url_from_the_repository() {
-        let fabric = Library {
-            name: "net.fabricmc:fabric-loader:0.16.9".into(),
-            url: Some("https://maven.fabricmc.net/".into()),
-            sha1: Some("bb".into()),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![fabric],
-            ..VersionJson::default()
-        };
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-
-        let item = files[0].download.as_ref().unwrap();
-        assert_eq!(
-            item.urls[0],
-            "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar"
-        );
-        assert!(files[0].on_classpath);
-    }
-
-    #[test]
-    fn libraries_without_url_must_already_exist() {
-        let generated = Library {
-            name: "net.neoforged:neoforge:21.1.77:client".into(),
-            downloads: Some(LibraryDownloads {
-                artifact: Some(Artifact {
-                    path: Some("net/neoforged/neoforge/21.1.77/neoforge-21.1.77-client.jar".into()),
-                    url: String::new(),
-                    sha1: None,
-                    size: None,
-                }),
-                classifiers: None,
-            }),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![generated],
-            ..VersionJson::default()
-        };
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-        assert!(
-            files[0].download.is_none(),
-            "没有地址就不下载，由安装器生成"
-        );
-    }
-
-    #[test]
-    fn hostile_library_paths_are_rejected() {
-        let evil = Library {
-            name: "a:b:1".into(),
-            downloads: Some(LibraryDownloads {
-                artifact: Some(Artifact {
-                    path: Some("../../Windows/evil.dll".into()),
-                    url: "https://x/y".into(),
-                    sha1: None,
-                    size: None,
-                }),
-                classifiers: None,
-            }),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![evil],
-            ..VersionJson::default()
-        };
-        let result = plan_libraries(&version, &GameDir::new("D:/mc"), &windows());
-        assert!(matches!(result, Err(InstallError::UnsafePath(_))));
-    }
-
-    #[test]
-    fn real_1_21_1_plan_matches_the_official_layout() {
-        let version =
-            VersionJson::parse("1.21.1", include_bytes!("../tests/fixtures/1.21.1.json")).unwrap();
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-        assert_eq!(files.len(), 70, "和实测的「当前系统需要 70 个」一致");
-        assert!(
-            files
-                .iter()
-                .all(|f| f.on_classpath && f.extract_natives.is_none()),
-            "1.19 以后的本地库也放 classpath，由 LWJGL 自己解压"
-        );
-        assert!(files.iter().all(|f| f.download.is_some()));
-    }
-
-    #[test]
-    fn legacy_library_urls_upgrade_to_https_with_official_fallbacks() {
-        let forge_lib = Library {
-            name: "com.typesafe.akka:akka-actor_2.11:2.3.3".into(),
-            url: Some("http://files.minecraftforge.net/maven/".into()),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![forge_lib],
-            ..VersionJson::default()
-        };
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-        let urls = &files[0].download.as_ref().unwrap().urls;
-        assert_eq!(
-            urls[0],
-            "https://maven.minecraftforge.net/com/typesafe/akka/akka-actor_2.11/2.3.3/akka-actor_2.11-2.3.3.jar"
-        );
-        assert!(
-            urls.iter()
-                .any(|u| u.starts_with("https://libraries.minecraft.net/"))
-        );
-        assert!(
-            urls.iter()
-                .any(|u| u.starts_with("https://repo1.maven.org/maven2/"))
-        );
-    }
-
-    #[test]
-    fn collects_26_2_natives_subdirectories_from_jvm_args() {
-        let version = VersionJson {
-            arguments: Some(lumi_meta::Arguments {
-                game: Vec::new(),
-                jvm: vec![
-                    lumi_meta::Argument::Plain(
-                        "-Djava.library.path=${natives_directory}/java".into(),
-                    ),
-                    lumi_meta::Argument::Plain("-Djna.tmpdir=${natives_directory}/jna".into()),
-                    lumi_meta::Argument::Plain(
-                        "-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}/lwjgl"
-                            .into(),
-                    ),
-                    lumi_meta::Argument::Plain(
-                        "-Dio.netty.native.workdir=${natives_directory}/netty".into(),
-                    ),
-                    lumi_meta::Argument::Plain("-Dduplicate=${natives_directory}/java".into()),
-                ],
-            }),
-            ..VersionJson::default()
-        };
-        assert_eq!(
-            natives_subdirs(&version, &windows()),
-            vec!["java", "jna", "lwjgl", "netty"]
-        );
-    }
-
-    #[test]
-    fn earlier_pinned_library_order_is_preserved_over_later_duplicate() {
-        let pinned = Library {
-            name: "com.google.guava:guava:17.0".into(),
-            ..Library::default()
-        };
-        let later_newer = Library {
-            name: "com.google.guava:guava:32.1.2-jre".into(),
-            ..Library::default()
-        };
-        let fabric_asm_tree = Library {
-            name: "org.ow2.asm:asm-tree:9.10.1".into(),
-            url: Some("https://maven.fabricmc.net/".into()),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![pinned, later_newer, fabric_asm_tree],
-            ..VersionJson::default()
-        };
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(
-            names,
-            vec!["com.google.guava:guava:17.0", "org.ow2.asm:asm-tree:9.10.1"]
-        );
-    }
-
-    #[test]
-    fn child_newer_library_is_not_downgraded_by_later_older_parent_entry() {
-        let child_asm = Library {
-            name: "org.ow2.asm:asm:9.10.1".into(),
-            ..Library::default()
-        };
-        let parent_asm = Library {
-            name: "org.ow2.asm:asm:9.6".into(),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![child_asm, parent_asm],
-            ..VersionJson::default()
-        };
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-        assert_eq!(files.len(), 1);
-        assert_eq!(files[0].name, "org.ow2.asm:asm:9.10.1");
-    }
-
-    #[test]
-    fn flat_third_party_json_upgrades_asm_9_6_to_9_10_1() {
-        let mojang_asm = Library {
-            name: "org.ow2.asm:asm:9.6".into(),
-            ..Library::default()
-        };
-        let fabric_asm = Library {
-            name: "org.ow2.asm:asm:9.10.1".into(),
-            url: Some("https://maven.fabricmc.net/".into()),
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![mojang_asm, fabric_asm],
-            merged_from_inheritance: false,
-            ..VersionJson::default()
-        };
-        let (files, summary) =
-            plan_libraries_with_summary(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-        assert_eq!(files.len(), 1);
-        assert_eq!(files[0].name, "org.ow2.asm:asm:9.10.1");
-        assert_eq!(summary.asm_version.as_deref(), Some("9.10.1"));
-        assert_eq!(summary.duplicate_resolved_count, 1);
-    }
-
-    #[test]
-    fn legacy_natives_without_downloads_do_not_emit_fake_main_jar() {
-        let mut natives = BTreeMap::new();
-        natives.insert("windows".into(), "natives-windows".into());
-        let lwjgl_platform = Library {
-            name: "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209".into(),
-            natives: Some(natives),
-            downloads: None,
-            ..Library::default()
-        };
-        let version = VersionJson {
-            libraries: vec![lwjgl_platform],
-            ..VersionJson::default()
-        };
-        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
-        assert_eq!(
-            files.len(),
-            1,
-            "只应规划 natives 压缩包，不应拼出不存在的主 jar"
-        );
-        assert!(!files[0].on_classpath);
-        assert!(files[0].extract_natives.is_some());
-    }
-}
+#[path = "vanilla_tests.rs"]
+mod tests;

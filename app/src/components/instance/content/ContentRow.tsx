@@ -375,7 +375,13 @@ export function ContentRow({
             ))}
           {author && <span aria-hidden>·</span>}
           <span className="inline-flex min-w-0 max-w-44 items-center rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
-            <Truncated className="truncate" text={item.versionNumber ?? item.fileName} />
+            <Truncated
+              className="truncate"
+              text={
+                item.versionNumber ??
+                (item.modDir ? (item.fileName.split("/").pop() ?? item.fileName) : item.fileName)
+              }
+            />
           </span>
           {item.modDir && (
             <span className="inline-flex shrink-0 items-center rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">

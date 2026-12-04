@@ -155,7 +155,7 @@ export const commands = {
 	 *  准备过程是一个任务，游戏状态通过事件推送。
 	 */
 	launchStart: (instanceId: string, world: string | null, server: string | null, memoryMb: number | null) => typedError<null, AppError>(__TAURI_INVOKE("launch_start", { instanceId, world, server, memoryMb })),
-	/**  启动前极速本地预检：只读本地元信息，拦截缺前置、重复 modId、加载器错配和手动 Java 过旧。 */
+	/**  启动前极速本地预检：只读本地元信息，拦截高确定性必崩问题和手动 Java 错配。 */
 	launchPreflight: (instanceId: string) => typedError<PreflightReport, AppError>(__TAURI_INVOKE("launch_preflight", { instanceId })),
 	/**  结束游戏（强制）。返回游戏是否在运行。 */
 	launchStop: (instanceId: string) => __TAURI_INVOKE<boolean>("launch_stop", { instanceId }),

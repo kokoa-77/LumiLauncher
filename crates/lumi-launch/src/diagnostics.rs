@@ -368,17 +368,34 @@ mod tests {
 [0.061s][info][class,load] java.lang.OutOfMemoryError source: shared objects file
 [00:00:15] [main/ERROR]: Failed to prepare CustomSkinLoader runtime artifacts for Fabric
 java.lang.IllegalArgumentException: Unsupported class file major version 70
-[00:00:16] [main/ERROR]: Mixin prepare for mod amarantine failed preparing ExampleMixin in amarantine.mixins.json: org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException Unsupported class file major version 69";
+[00:00:16] [main/ERROR]: A mod crashed on startup!
+net.fabricmc.loader.impl.FormattedException: java.lang.RuntimeException: Could not execute entrypoint stage 'preLaunch' due to errors, provided by 'c2me' at 'com.ishland.c2me.opts.chunk_access.common.MixinLoad'!
+Caused by: org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException: Mixin transformation of com.mojang.blaze3d.Blaze3D failed
+Caused by: org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException: Unexpecteded: Mixin [amarantine.mixins.json:ExampleMixin from mod amarantine] in phase DEFAULT failed
+Caused by: java.lang.IllegalArgumentException: Unsupported class file major version 69";
         let diag = analyze(log, None, Some(&rec));
         assert_eq!(diag.kind, CrashKind::Java);
         assert_eq!(diag.rule.as_deref(), Some("asm_class_version"));
         assert!(diag.summary.as_deref().is_some_and(|s| s.contains("26")));
+        assert_eq!(
+            diag.suspects.first().map(String::as_str),
+            Some("amarantine"),
+            "致命根因模组 amarantine 应排在首位：{:?}",
+            diag.suspects
+        );
         assert!(
             diag.suspects
                 .iter()
-                .any(|s| s.eq_ignore_ascii_case("CustomSkinLoader"))
+                .any(|s| s.eq_ignore_ascii_case("CustomSkinLoader")),
+            "次要涉事模组 CustomSkinLoader 也应保留：{:?}",
+            diag.suspects
         );
-        assert!(diag.evidence.is_some());
+        assert!(
+            !diag.suspects.iter().any(|s| s.eq_ignore_ascii_case("c2me")),
+            "入口模组 c2me 不应被 provided by 误抓为嫌疑模组：{:?}",
+            diag.suspects
+        );
+        assert!(diag.evidence.as_deref().is_some_and(|e| e.contains("69")));
     }
 
     #[test]

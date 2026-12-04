@@ -14,13 +14,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use lumi_content::jar_probe::probe_jar;
-use lumi_content::mod_scan::{
-    ModScanScope, safe_mod_rel_path, scan_mod_files_scoped, strip_disabled_suffix,
-};
+use lumi_content::mod_scan::{safe_mod_rel_path, scan_instance_mods_auto, strip_disabled_suffix};
 use lumi_foundation::fs::{read_json, write_json_atomic};
 use lumi_foundation::now_millis;
 use lumi_foundation::paths::META_DIR;
-use lumi_instance::InstanceConfig;
 
 const SESSION_FILE: &str = "bisect-session.json";
 const DISABLED_SUFFIX: &str = ".disabled";
@@ -190,36 +187,12 @@ fn session_path(instance_dir: &Path) -> std::path::PathBuf {
     instance_dir.join(META_DIR).join(SESSION_FILE)
 }
 
-fn load_instance_scan_meta(
-    instance_dir: &Path,
-) -> Option<(String, Option<lumi_instance::LoaderKind>)> {
-    let cfg = read_json::<InstanceConfig>(&instance_dir.join(META_DIR).join("instance.json"))
-        .ok()
-        .flatten()?;
-    Some((cfg.game_version, cfg.loader.map(|l| l.kind)))
-}
-
-fn scan_instance_mods_scoped(instance_dir: &Path) -> Vec<lumi_content::mod_scan::ScannedModFile> {
-    if let Some((gv, loader)) = load_instance_scan_meta(instance_dir) {
-        let scope = ModScanScope::for_loader(Some(gv.as_str()), loader);
-        scan_mod_files_scoped(instance_dir, scope)
-    } else {
-        scan_mod_files_scoped(
-            instance_dir,
-            ModScanScope {
-                game_version: None,
-                include_version_subdir: true,
-            },
-        )
-    }
-}
-
 fn set_enabled_set(
     instance_dir: &Path,
     enabled_targets: &HashSet<String>,
 ) -> Result<(), io::Error> {
     let mods_dir = instance_dir.join("mods");
-    for item in scan_instance_mods_scoped(instance_dir) {
+    for item in scan_instance_mods_auto(instance_dir, None) {
         let (base_rel, is_enabled) = strip_disabled_suffix(&item.rel_path);
         let base = base_rel.to_owned();
         let want_enabled = enabled_targets.contains(&base);
@@ -308,7 +281,7 @@ pub fn start_session(instance_dir: &Path) -> Result<BisectSessionView, io::Error
         return Ok(existing);
     }
 
-    let enabled_items: Vec<_> = scan_instance_mods_scoped(instance_dir)
+    let enabled_items: Vec<_> = scan_instance_mods_auto(instance_dir, None)
         .into_iter()
         .filter(|m| m.enabled)
         .collect();

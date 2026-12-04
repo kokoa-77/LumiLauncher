@@ -40,10 +40,8 @@ static CLASS_MAJOR_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:unsupported class file major version|class file version)\s+(\d{2,3})").ok()
 });
 static MIXIN_MOD_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)(?:mixin prepare for mod|from mod|provided by)\s+['`]?([a-z0-9_.\-]{2,64})['`]?",
-    )
-    .ok()
+    Regex::new(r"(?i)(?:mixin prepare for mod|from mod|mixin apply for mod)\s+['`]?([a-z0-9_.\-]{2,64})['`]?")
+        .ok()
 });
 static MIXIN_CFG_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"(?i)\b([a-z0-9_.\-]+\.mixins\.json|mixins\.[a-z0-9_.\-]+\.json)\b").ok()
@@ -72,6 +70,89 @@ pub fn analyze(
         .filter(|line| !super::log::is_jvm_class_load(line))
         .collect();
     let lower_lines: Vec<String> = raw_lines.iter().map(|l| l.to_ascii_lowercase()).collect();
+
+    // 若日志存在致命崩溃段落标记（如 `A mod crashed on startup!` / Crash Report 头），
+    // 优先在最后一处致命段落内定因，避免被启动早期已被加载器吞掉的非致命警告抢占。
+    if let Some(anchor) = find_fatal_anchor(&lower_lines) {
+        let mut anchored = analyze_slice(
+            &raw_lines[anchor..],
+            &lower_lines[anchor..],
+            error_code,
+            record,
+            false,
+        );
+        if anchored.kind != CrashKind::Unknown || anchored.rule.is_some() {
+            if anchored.rule.as_deref() == Some("asm_class_version") {
+                let mut suspects = std::mem::take(&mut anchored.suspects);
+                append_earlier_class_version_suspects(
+                    &raw_lines[..anchor],
+                    &lower_lines[..anchor],
+                    &mut suspects,
+                );
+                let major = CLASS_MAJOR_RE.as_ref().and_then(|re| {
+                    anchored
+                        .evidence
+                        .as_deref()
+                        .and_then(|ev| re.captures(ev))
+                        .and_then(|c| c.get(1))
+                        .and_then(|m| m.as_str().parse::<u32>().ok())
+                });
+                anchored.summary = Some(build_class_major_summary(major, record, &suspects));
+                anchored.suspects = suspects;
+            }
+            return anchored;
+        }
+    }
+
+    analyze_slice(&raw_lines, &lower_lines, error_code, record, true)
+}
+
+fn find_fatal_anchor(lower_lines: &[String]) -> Option<usize> {
+    const ANCHORS: &[&str] = &[
+        "a mod crashed on startup!",
+        "---- minecraft crash report ----",
+        "#@!@# game crashed!",
+        "exception in thread \"main\"",
+        "an unrecoverable error",
+        "fatal error",
+    ];
+    lower_lines
+        .iter()
+        .rposition(|l| ANCHORS.iter().any(|a| l.contains(a)))
+}
+
+fn append_earlier_class_version_suspects(
+    earlier_raw: &[&str],
+    earlier_lower: &[String],
+    suspects: &mut Vec<String>,
+) {
+    if suspects.len() >= 3 {
+        return;
+    }
+    const SIGNALS: &[&str] = &[
+        "unsupported class file major version",
+        "unsupportedclassversionerror",
+        "compiled by a more recent version of the java runtime",
+    ];
+    for (idx, line) in earlier_lower.iter().enumerate() {
+        if SIGNALS.iter().any(|s| line.contains(s)) {
+            for extra in collect_context_suspects(earlier_raw, idx, 12) {
+                push_suspect(suspects, &extra);
+            }
+            if suspects.len() >= 3 {
+                break;
+            }
+        }
+    }
+}
+
+fn analyze_slice(
+    raw_lines: &[&str],
+    lower_lines: &[String],
+    error_code: Option<&str>,
+    record: Option<&LaunchRecord>,
+    allow_fallback_evidence: bool,
+) -> CrashDiagnosis {
     let joined_lower = lower_lines.join("\n");
 
     let has_any = |signals: &[&str]| signals.iter().any(|s| joined_lower.contains(s));
@@ -87,8 +168,8 @@ pub fn analyze(
         "unsupportedclassversionerror",
         "compiled by a more recent version of the java runtime",
     ]) {
-        let major = extract_class_major(&raw_lines, idx);
-        let suspects = collect_context_suspects(&raw_lines, idx, 25);
+        let major = extract_class_major(raw_lines, idx);
+        let suspects = collect_context_suspects(raw_lines, idx, 25);
         let evidence = Some(clip_evidence(raw_lines[idx]));
         let summary = build_class_major_summary(major, record, &suspects);
         return CrashDiagnosis {
@@ -111,7 +192,7 @@ pub fn analyze(
         "requires mixin",
         "mixin compatibility level",
     ]) {
-        let mut suspects = collect_context_suspects(&raw_lines, idx, 20);
+        let mut suspects = collect_context_suspects(raw_lines, idx, 20);
         if has_liteloader && !suspects.iter().any(|s| s == "LiteLoader") {
             suspects.insert(0, "LiteLoader".to_owned());
             suspects.truncate(3);
@@ -132,7 +213,7 @@ pub fn analyze(
     }
 
     if has_liteloader && let Some(idx) = find_idx(&["invalidmixinexception"]) {
-        let mut suspects = collect_context_suspects(&raw_lines, idx, 20);
+        let mut suspects = collect_context_suspects(raw_lines, idx, 20);
         if !suspects.iter().any(|s| s == "LiteLoader") {
             suspects.insert(0, "LiteLoader".to_owned());
             suspects.truncate(3);
@@ -211,7 +292,7 @@ pub fn analyze(
         "failed to find premain-class",
         "-javaagent",
     ]) {
-        let suspects = collect_context_suspects(&raw_lines, idx, 8);
+        let suspects = collect_context_suspects(raw_lines, idx, 8);
         return CrashDiagnosis {
             kind: CrashKind::Conflict,
             rule: Some("javaagent_missing".to_owned()),
@@ -240,7 +321,7 @@ pub fn analyze(
         || joined_lower.contains("模组")
         || joined_lower.contains("mandatory dependencies"))
     {
-        let suspects = collect_context_suspects(&raw_lines, idx, 10);
+        let suspects = collect_context_suspects(raw_lines, idx, 10);
         return CrashDiagnosis {
             kind: CrashKind::Dependency,
             rule: Some("missing_dependency".to_owned()),
@@ -260,7 +341,7 @@ pub fn analyze(
         "mixin transformation failed",
         "critical injection failure",
     ]) {
-        let suspects = collect_context_suspects(&raw_lines, idx, 18);
+        let suspects = collect_context_suspects(raw_lines, idx, 18);
         let summary = if suspects.is_empty() {
             "检测到模组 Mixin 字节码注入失败，通常是模组之间版本不匹配或相互冲突。".to_owned()
         } else {
@@ -295,7 +376,7 @@ pub fn analyze(
             "模组冲突",
         ])
     {
-        let suspects = collect_context_suspects(&raw_lines, idx, 10);
+        let suspects = collect_context_suspects(raw_lines, idx, 10);
         return CrashDiagnosis {
             kind: CrashKind::Conflict,
             rule: Some("mod_conflict".to_owned()),
@@ -413,15 +494,19 @@ pub fn analyze(
         };
     }
 
-    let fallback_evidence = raw_lines
-        .iter()
-        .rev()
-        .find(|line| {
-            let l = line.to_ascii_lowercase();
-            (l.contains("[/error]") || l.contains("/error]") || l.contains("/fatal]"))
-                && !l.contains("exception in thread \"thread-0\"")
-        })
-        .map(|l| clip_evidence(l));
+    let fallback_evidence = if allow_fallback_evidence {
+        raw_lines
+            .iter()
+            .rev()
+            .find(|line| {
+                let l = line.to_ascii_lowercase();
+                (l.contains("[/error]") || l.contains("/error]") || l.contains("/fatal]"))
+                    && !l.contains("exception in thread \"thread-0\"")
+            })
+            .map(|l| clip_evidence(l))
+    } else {
+        None
+    };
 
     CrashDiagnosis::unknown(fallback_evidence)
 }
@@ -503,7 +588,15 @@ fn collect_context_suspects(lines: &[&str], hit_idx: usize, window_before: usize
         if let Some(re) = MIXIN_CFG_RE.as_ref() {
             for cap in re.captures_iter(line) {
                 if let Some(m) = cap.get(1) {
-                    push_suspect(&mut out, m.as_str());
+                    let cfg = m.as_str();
+                    let stem = cfg.strip_suffix(".mixins.json").or_else(|| {
+                        cfg.strip_prefix("mixins.")
+                            .and_then(|s| s.strip_suffix(".json"))
+                    });
+                    if stem.is_some_and(|s| out.iter().any(|x| x.eq_ignore_ascii_case(s))) {
+                        continue;
+                    }
+                    push_suspect(&mut out, cfg);
                 }
             }
         }

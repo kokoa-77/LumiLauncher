@@ -726,7 +726,7 @@ versionRange="[1.20.1,1.20.2)"
 }
 
 #[test]
-fn liteloader_and_optifine_render_mixin_warnings_fire_as_expected() {
+fn legacy_189_forge_liteloader_optifine_entityculling_has_zero_preflight_popups() {
     let dir = tempfile::tempdir().unwrap();
     let mods = dir.path().join("mods");
     std::fs::create_dir_all(&mods).unwrap();
@@ -745,6 +745,17 @@ fn liteloader_and_optifine_render_mixin_warnings_fire_as_expected() {
                 "mcmod.info",
                 br#"[{"modid":"entityculling","name":"EntityCulling","version":"1.5.0","mcversion":"1.8.9"}]"#,
             ),
+            (
+                "META-INF/mods.toml",
+                br#"modLoader="javafml"
+[[mods]]
+modId="entityculling"
+[[dependencies.entityculling]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.17.1,)"
+"#,
+            ),
             ("entityculling.mixins.json", br#"{"mixins":[]}"#),
         ],
     );
@@ -760,17 +771,8 @@ fn liteloader_and_optifine_render_mixin_warnings_fire_as_expected() {
         &FabricDepOverrides::default(),
     );
     assert!(
-        issues.iter().any(
-            |i| i.kind == PreflightIssueKind::MixinConflict && i.target == "LiteLoader + Mixin"
-        ),
-        "缺少 LiteLoader + Mixin 预警：{issues:?}"
-    );
-    assert!(
-        issues
-            .iter()
-            .any(|i| i.kind == PreflightIssueKind::MixinConflict
-                && i.target == "OptiFine + Mixin 渲染模组"),
-        "缺少 OptiFine + EntityCulling 渲染预警：{issues:?}"
+        issues.is_empty(),
+        "可正常游玩的 1.8.9 Forge + LiteLoader + OptiFine + EntityCulling 组合不应再产生任何预检弹窗：{issues:?}"
     );
 }
 

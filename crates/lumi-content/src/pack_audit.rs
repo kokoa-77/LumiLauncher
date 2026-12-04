@@ -207,7 +207,7 @@ fn audit_shader_chain(
     let mut has_sodium_or_embeddium = false;
     let mut has_optifine = false;
 
-    for mod_file in crate::mod_scan::scan_mod_files(instance_dir, game_version)
+    for mod_file in crate::mod_scan::scan_instance_mods_auto(instance_dir, game_version)
         .into_iter()
         .filter(|m| m.enabled)
     {

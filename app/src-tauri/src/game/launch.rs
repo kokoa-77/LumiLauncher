@@ -610,7 +610,23 @@ fn flush_logs(
     );
 }
 
-/// 启动前极速本地预检：只读本地元信息，拦截缺前置、重复 modId、加载器错配和手动 Java 过旧。
+fn resolve_preflight_java_major(
+    pinned_java_id: Option<&str>,
+    installs: &[launcher_core::java::JavaInstall],
+    base_req: u32,
+) -> Option<u32> {
+    match pinned_java_id {
+        Some(id) => installs
+            .iter()
+            .find(|install| install.id() == id)
+            .map(|install| install.major),
+        // 未手动固定 Java 时，只检查能通过 `java::select` 自动选中的目标主版本；
+        // 若本机暂缺所需版本，实际启动会自动下载对应 Java，严禁拿首条无关高版本（如 Java 26）替代预检。
+        None => launcher_core::java::select(installs, base_req).map(|j| j.major),
+    }
+}
+
+/// 启动前极速本地预检：只读本地元信息，拦截高确定性必崩问题和手动 Java 错配。
 #[tauri::command]
 #[specta::specta]
 pub async fn launch_preflight(
@@ -625,31 +641,37 @@ pub async fn launch_preflight(
     let locator = state.java_locator();
     let report = tauri::async_runtime::spawn_blocking(move || {
         let installs = locator.scan();
-        let selected_major = match pinned_java_id.as_deref() {
-            Some(id) => installs
-                .iter()
-                .find(|install| install.id() == id)
-                .map(|install| install.major),
-            None => {
-                // 未手动固定 Java 时，结合本地版本默认需求或本机已装 Java 推断有效主版本，
-                // 确保 LaunchWrapper 等 Java 8 上界限制或缺失合适版本也能被预检提前捕捉。
-                let base_req = launcher_core::meta::resolve(&instance.version_id(), |id| {
-                    let path = instance
-                        .files(&game)
-                        .version_json(id)
-                        .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
-                    let bytes = std::fs::read(&path)
-                        .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
-                    launcher_core::meta::VersionJson::parse(id, &bytes)
-                })
-                .ok()
-                .map(|v| v.required_java())
-                .unwrap_or(21);
-                launcher_core::java::select(&installs, base_req)
-                    .map(|j| j.major)
-                    .or_else(|| installs.first().map(|j| j.major))
+        let instance_dir = instance.game_dir(&game).ok();
+        let resolved_version = launcher_core::meta::resolve(&instance.version_id(), |id| {
+            let path = instance
+                .files(&game)
+                .version_json(id)
+                .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
+            let bytes = std::fs::read(&path)
+                .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
+            launcher_core::meta::VersionJson::parse(id, &bytes)
+        })
+        .ok()
+        .map(|ver| {
+            if let Some(dir) = instance_dir.as_deref()
+                && let Ok(Some(bundle)) = launcher_core::meta::patches::load_for_instance(dir)
+                && let Ok(patched) = launcher_core::meta::patches::apply(ver.clone(), &bundle, dir)
+            {
+                patched
+            } else {
+                ver
             }
-        };
+        });
+        let base_req = resolved_version
+            .as_ref()
+            .map(|v| {
+                v.effective_java_range()
+                    .min_major()
+                    .unwrap_or_else(|| v.required_java())
+            })
+            .unwrap_or(21);
+        let selected_major =
+            resolve_preflight_java_major(pinned_java_id.as_deref(), &installs, base_req);
         launcher_core::launch::preflight::check(&game, &instance, selected_major)
     })
     .await
@@ -684,4 +706,50 @@ pub fn launch_sessions(state: State<'_, AppState>) -> Vec<SessionSnapshot> {
 #[specta::specta]
 pub fn launch_log(state: State<'_, AppState>, instance_id: String) -> Vec<LogLine> {
     state.sessions.log(&instance_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_preflight_java_major;
+    use launcher_core::java::{JavaArch, JavaInstall, JavaOrigin};
+    use std::path::PathBuf;
+
+    fn fake_java(home: &str, version: &str, major: u32) -> JavaInstall {
+        JavaInstall {
+            home: PathBuf::from(home),
+            executable: PathBuf::from(home).join("bin/java"),
+            version: version.to_owned(),
+            major,
+            is_64bit: true,
+            arch: JavaArch::X64,
+            origin: JavaOrigin::System,
+            vendor: Some("Adoptium".to_owned()),
+        }
+    }
+
+    #[test]
+    fn auto_java_missing_required_does_not_pick_unrelated_java_26() {
+        let installs = vec![fake_java("/opt/jdk-26", "26.0.2", 26)];
+        assert_eq!(resolve_preflight_java_major(None, &installs, 21), None);
+    }
+
+    #[test]
+    fn auto_java_with_matching_java_21_selects_21() {
+        let installs = vec![
+            fake_java("/opt/jdk-26", "26.0.2", 26),
+            fake_java("/opt/jdk-21", "21.0.7", 21),
+        ];
+        assert_eq!(resolve_preflight_java_major(None, &installs, 21), Some(21));
+    }
+
+    #[test]
+    fn pinned_java_26_is_reported_for_preflight() {
+        let j26 = fake_java("/opt/jdk-26", "26.0.2", 26);
+        let j26_id = j26.id();
+        let installs = vec![j26, fake_java("/opt/jdk-21", "21.0.7", 21)];
+        assert_eq!(
+            resolve_preflight_java_major(Some(&j26_id), &installs, 21),
+            Some(26)
+        );
+    }
 }

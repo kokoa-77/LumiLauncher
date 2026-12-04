@@ -192,7 +192,7 @@ pub fn auto_memory_mb(system: Option<SystemMemory>, wanted: u64) -> u32 {
 
 /// 实例里启用了多少个模组（含 `mods/<game_version>/` 与 `.litemod`）。
 pub fn count_mods(game_dir: &Path) -> usize {
-    lumi_content::mod_scan::scan_mod_files(game_dir, None)
+    lumi_content::mod_scan::scan_instance_mods_auto(game_dir, None)
         .into_iter()
         .filter(|m| m.enabled)
         .count()

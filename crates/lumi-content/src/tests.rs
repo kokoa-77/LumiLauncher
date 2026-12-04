@@ -1166,3 +1166,34 @@ async fn finish_update_transfers_lock_and_supports_rollback() {
     assert_eq!(restored.len(), 1);
     assert_eq!(restored[0].file_name, "mod-1.0.jar");
 }
+
+#[tokio::test]
+async fn dropped_file_can_replace_mod_in_version_subdir() {
+    let (dir, content) = instance();
+    let downloads = tempfile::tempdir().unwrap();
+    let new = downloads.path().join("voxelmap-2.0.jar");
+    std::fs::write(&new, b"voxel 2.0").unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(mods.join("1.8.9")).unwrap();
+    std::fs::write(mods.join("1.8.9/voxelmap.litemod"), b"voxel 1.0").unwrap();
+
+    let outcomes = content
+        .add_local(&[LocalAdd {
+            kind: ContentKind::Mod,
+            source: new,
+            replace: Some("1.8.9/voxelmap.litemod".to_owned()),
+        }])
+        .await
+        .unwrap();
+    assert_eq!(outcomes, [LocalOutcome::Added]);
+    assert!(mods.join("voxelmap-2.0.jar").exists());
+    assert!(!mods.join("1.8.9/voxelmap.litemod").exists());
+
+    let hist_id = content.history()[0].id.clone();
+    content.rollback(&hist_id).await.unwrap();
+    assert!(!mods.join("voxelmap-2.0.jar").exists());
+    assert_eq!(
+        std::fs::read(mods.join("1.8.9/voxelmap.litemod")).unwrap(),
+        b"voxel 1.0"
+    );
+}

@@ -353,7 +353,7 @@ impl InstanceContent {
                 removed.push(draft.take(file.kind, &file_name, disabled, old)?);
             }
             if let Some(old_name) = file.replace.as_deref().filter(|n| *n != file_name) {
-                safe_file_name(old_name)?;
+                safe_content_name(file.kind, old_name)?;
                 if let Ok((path, disabled)) = self.existing(file.kind, old_name)
                     && path.is_file()
                     && !draft

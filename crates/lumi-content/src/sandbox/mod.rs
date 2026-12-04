@@ -209,7 +209,7 @@ fn scan_mods_readonly(
 ) -> Result<Vec<ScannedJar>, ContentError> {
     let cache = IdentityCache::load(store_root);
     let mut scanned = Vec::new();
-    for item in crate::mod_scan::scan_mod_files(instance_dir, None) {
+    for item in crate::mod_scan::scan_instance_mods_auto(instance_dir, None) {
         let Ok(metadata) = std::fs::metadata(&item.path) else {
             continue;
         };

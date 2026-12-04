@@ -184,6 +184,32 @@ pub fn scan_mods_dir_scoped(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<Sca
     out
 }
 
+/// 从实例目录的 `.lumi/instance.json` 自动识别游戏版本与加载器口径扫描模组（如缺失配置则回退通用口径）。
+pub fn scan_instance_mods_auto(
+    instance_dir: &Path,
+    fallback_game_version: Option<&str>,
+) -> Vec<ScannedModFile> {
+    let meta_path = instance_dir
+        .join(lumi_foundation::paths::META_DIR)
+        .join("instance.json");
+    if let Ok(Some(cfg)) =
+        lumi_foundation::fs::read_json::<lumi_instance::InstanceConfig>(&meta_path)
+    {
+        let scope = ModScanScope::for_loader(
+            Some(cfg.game_version.as_str()),
+            cfg.loader.as_ref().map(|l| l.kind),
+        );
+        return scan_mod_files_scoped(instance_dir, scope);
+    }
+    scan_mod_files_scoped(
+        instance_dir,
+        ModScanScope {
+            game_version: fallback_game_version,
+            include_version_subdir: true,
+        },
+    )
+}
+
 /// 从已启用的模组目录中轻量探测辅助加载器（如 `mods/` 里的 OptiFine `.jar` 与 `.litemod`）。
 /// 不解压归档，适合列表与启动前快速汇总。
 pub fn detect_mod_auxiliary_loaders(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<String> {
@@ -320,5 +346,48 @@ mod tests {
         );
         assert_eq!(normalize_mod_stem("猫薄荷.JAR.DISABLED"), "猫薄荷");
         assert_eq!(normalize_mod_stem("材质.LITEMOD"), "材质");
+    }
+
+    #[test]
+    fn auto_scan_reads_instance_loader_scope() {
+        let dir = tempdir().unwrap();
+        let mods = dir.path().join("mods");
+        fs::create_dir_all(mods.join("1.8.9")).unwrap();
+        fs::write(mods.join("root.jar"), b"root").unwrap();
+        fs::write(mods.join("1.8.9/voxel.litemod"), b"lite").unwrap();
+
+        let meta_dir = dir.path().join(lumi_foundation::paths::META_DIR);
+        fs::create_dir_all(&meta_dir).unwrap();
+        let fabric_cfg = lumi_instance::InstanceConfig::new(
+            "Fabric",
+            "1.8.9",
+            Some(lumi_instance::LoaderRef {
+                kind: LoaderKind::Fabric,
+                version: "0.16.0".into(),
+            }),
+        );
+        lumi_foundation::fs::write_json_atomic(&meta_dir.join("instance.json"), &fabric_cfg)
+            .unwrap();
+        let fabric_rels: Vec<String> = scan_instance_mods_auto(dir.path(), None)
+            .into_iter()
+            .map(|m| m.rel_path)
+            .collect();
+        assert_eq!(fabric_rels, vec!["root.jar"]);
+
+        let forge_cfg = lumi_instance::InstanceConfig::new(
+            "Forge",
+            "1.8.9",
+            Some(lumi_instance::LoaderRef {
+                kind: LoaderKind::Forge,
+                version: "11.15.1".into(),
+            }),
+        );
+        lumi_foundation::fs::write_json_atomic(&meta_dir.join("instance.json"), &forge_cfg)
+            .unwrap();
+        let forge_rels: Vec<String> = scan_instance_mods_auto(dir.path(), None)
+            .into_iter()
+            .map(|m| m.rel_path)
+            .collect();
+        assert_eq!(forge_rels, vec!["1.8.9/voxel.litemod", "root.jar"]);
     }
 }
