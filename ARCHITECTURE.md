@@ -27,7 +27,7 @@
 │  └─ cli/                 `mcl`, the command-line debugging tool
 ├─ app/
 │  ├─ src-tauri/           App shell (zero direct `reqwest` or `rusqlite`, modular `game/` & `instances/` command domains, `lab.rs`, cross-platform `updates.rs`, `shortcuts.rs`)
-│  └─ src/                 React UI (`pages/HomePage`, `InstancesPage`, `InstanceDetailPage`, `DiscoverPage`, `ProjectPage`, lazy `LabPage` + 5 lazy Lab studios)
+│  └─ src/                 React UI (`pages/HomePage`, `InstancesPage`, `InstanceDetailPage`, `DiscoverPage`, `ProjectPage`, lazy `LabPage` + 9 lazy Lab studios)
 └─ scripts/                DAG guard, UI consistency guard, code-health ratchet (0 grandfathered), bundle budget check, memory benchmark & headless screenshot exporter
 ```
 

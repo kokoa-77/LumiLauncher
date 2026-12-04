@@ -47,6 +47,18 @@ const LabCoordAtlas = lazy(async () => ({
 const LabPackInspector = lazy(async () => ({
   default: (await import("@/components/lab/LabPackInspector")).LabPackInspector,
 }));
+const LabWorldRepair = lazy(async () => ({
+  default: (await import("@/components/lab/LabWorldRepair")).LabWorldRepair,
+}));
+const LabTimeMachine = lazy(async () => ({
+  default: (await import("@/components/lab/LabTimeMachine")).LabTimeMachine,
+}));
+const LabMigrationSandbox = lazy(async () => ({
+  default: (await import("@/components/lab/LabMigrationSandbox")).LabMigrationSandbox,
+}));
+const LabSchematicStudio = lazy(async () => ({
+  default: (await import("@/components/lab/LabSchematicStudio")).LabSchematicStudio,
+}));
 
 type LabCategory = "all" | "diagnose" | "server" | "world" | "visual" | "starred";
 
@@ -98,28 +110,28 @@ const LAB_TOOLS: LabToolDef[] = [
     id: "world-repair",
     category: "world",
     icon: Wrench,
-    ready: false,
+    ready: true,
     requiresInstance: true,
   },
   {
     id: "timemachine",
     category: "world",
     icon: History,
-    ready: false,
+    ready: true,
     requiresInstance: true,
   },
   {
     id: "sandbox",
     category: "diagnose",
     icon: TestTube2,
-    ready: false,
+    ready: true,
     requiresInstance: true,
   },
   {
     id: "schematic",
     category: "world",
     icon: Layers,
-    ready: false,
+    ready: true,
     requiresInstance: true,
   },
 ];
@@ -317,6 +329,18 @@ export function LabPage() {
               {activeTool.id === "atlas" && <LabCoordAtlas instance={activeInstance} />}
               {activeTool.id === "packs" && activeInstance && (
                 <LabPackInspector instance={activeInstance} />
+              )}
+              {activeTool.id === "world-repair" && activeInstance && (
+                <LabWorldRepair instance={activeInstance} />
+              )}
+              {activeTool.id === "timemachine" && activeInstance && (
+                <LabTimeMachine instance={activeInstance} />
+              )}
+              {activeTool.id === "sandbox" && activeInstance && (
+                <LabMigrationSandbox instance={activeInstance} />
+              )}
+              {activeTool.id === "schematic" && activeInstance && (
+                <LabSchematicStudio instance={activeInstance} />
               )}
             </Suspense>
           )

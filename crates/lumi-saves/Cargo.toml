@@ -14,6 +14,7 @@ specta = ["dep:specta", "lumi-foundation/specta"]
 flate2 = { workspace = true }
 image = { workspace = true }
 lumi-foundation = { workspace = true }
+lumi-storage = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha1 = { workspace = true }

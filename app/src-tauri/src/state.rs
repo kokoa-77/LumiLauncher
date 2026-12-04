@@ -115,6 +115,8 @@ pub struct AppState {
     pub catalog_db: Arc<launcher_core::storage_v2::CatalogDb>,
     /// 部分失败回执（仅留后端内存，保留 `DownloadItem` 以支持「仅重试失败 (N)」）
     pub failure_receipts: Mutex<HashMap<String, FailureReceiptEntry>>,
+    /// 实验室投影工坊通过原生对话框挑选的外部蓝图路径（仅留后端内存，前端只持不透明令牌）
+    pub picked_schematics: Mutex<HashMap<String, PathBuf>>,
 }
 
 impl AppState {
@@ -125,6 +127,13 @@ impl AppState {
         )
     }
 
+    pub fn pack_store_root(&self) -> PathBuf {
+        self.game()
+            .root()
+            .join(launcher_core::paths::STORE_DIR)
+            .join("v2")
+            .join("packs")
+    }
     /// 当前游戏目录（复制一份，改目录不影响正在进行的任务）
     /// 现在这个游戏目录的中文名、两个平台关联（搜索结果、收藏夹、详情页补中文名用）
     pub fn learned_names(&self) -> std::sync::Arc<launcher_core::content::names::Learned> {

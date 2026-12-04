@@ -319,6 +319,21 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             lab::lab_bisect_step,
             lab::lab_bisect_abort,
             lab::lab_bisect_disable_culprit,
+            lab::lab_tm_list_snapshots,
+            lab::lab_tm_create_snapshot,
+            lab::lab_tm_diff_snapshot,
+            lab::lab_tm_restore_snapshot,
+            lab::lab_tm_restore_chunks,
+            lab::lab_tm_delete_snapshot,
+            lab::lab_repair_scan_world,
+            lab::lab_repair_remove_entity,
+            lab::lab_repair_reset_chunks,
+            lab::lab_repair_prune_chunks,
+            lab::lab_schematic_list,
+            lab::lab_schematic_inspect,
+            lab::lab_schematic_import,
+            lab::lab_sandbox_simulate,
+            lab::lab_sandbox_clone_upgraded,
         ])
         .events(collect_events![
             events::JobUpdated,
@@ -645,6 +660,7 @@ pub fn run() {
                 accounts,
                 catalog_db,
                 failure_receipts: Mutex::default(),
+                picked_schematics: Mutex::default(),
             });
             // 挂上的别家目录：别家新装、删掉的版本跟着变，放后台不耽误首屏
             linked::spawn_rescan(app.handle());

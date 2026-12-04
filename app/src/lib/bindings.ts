@@ -513,7 +513,7 @@ export const commands = {
 	labPresetsApply: (instanceId: string, presetId: string) => typedError<PresetApplyReport, AppError>(__TAURI_INVOKE("lab_presets_apply", { instanceId, presetId })),
 	/**  删除指定场景预设。 */
 	labPresetsDelete: (instanceId: string, presetId: string) => typedError<boolean, AppError>(__TAURI_INVOKE("lab_presets_delete", { instanceId, presetId })),
-	/**  查询实例当前是否存在进行中的「冲突外科」二分排错会话。 */
+	/**  查询实例当前是否存在进行中的「崩溃猎手」二分排错会话。 */
 	labBisectGet: (instanceId: string) => typedError<BisectSessionView | null, AppError>(__TAURI_INVOKE("lab_bisect_get", { instanceId })),
 	/**  启动一轮依赖感知自动二分排错，并应用第 1 轮半数测试配置。 */
 	labBisectStart: (instanceId: string) => typedError<BisectSessionView, AppError>(__TAURI_INVOKE("lab_bisect_start", { instanceId })),
@@ -523,6 +523,36 @@ export const commands = {
 	labBisectAbort: (instanceId: string) => typedError<null, AppError>(__TAURI_INVOKE("lab_bisect_abort", { instanceId })),
 	/**  锁定元凶后一键收尾：恢复其余模组、仅停用元凶模组并关闭会话。 */
 	labBisectDisableCulprit: (instanceId: string) => typedError<string[], AppError>(__TAURI_INVOKE("lab_bisect_disable_culprit", { instanceId })),
+	/**  列出指定单人存档的全部时光机增量快照（按创建时间倒序）。 */
+	labTmListSnapshots: (instanceId: string, worldFolder: string) => typedError<SnapshotSummary[], AppError>(__TAURI_INVOKE("lab_tm_list_snapshots", { instanceId, worldFolder })),
+	/**  为指定单人存档创建一次 FastCDC 增量快照（运行中拒绝写盘）。 */
+	labTmCreateSnapshot: (instanceId: string, worldFolder: string, reason: string) => typedError<SnapshotSummary, AppError>(__TAURI_INVOKE("lab_tm_create_snapshot", { instanceId, worldFolder, reason })),
+	/**  对比当前存档与目标快照之间的文件及变化区块差异（只读）。 */
+	labTmDiffSnapshot: (instanceId: string, worldFolder: string, snapshotId: string) => typedError<SnapshotDiff, AppError>(__TAURI_INVOKE("lab_tm_diff_snapshot", { instanceId, worldFolder, snapshotId })),
+	/**  将指定存档完整原子还原到某次历史快照（还原前强制自动创建保护点）。 */
+	labTmRestoreSnapshot: (instanceId: string, worldFolder: string, snapshotId: string) => typedError<RestoreOutcome, AppError>(__TAURI_INVOKE("lab_tm_restore_snapshot", { instanceId, worldFolder, snapshotId })),
+	/**  从历史快照中仅精准回溯指定维度的单个/多个区块或区域（自动创建保护点）。 */
+	labTmRestoreChunks: (instanceId: string, worldFolder: string, snapshotId: string, dimension: string, coords: ChunkCoord[]) => typedError<RestoreOutcome, AppError>(__TAURI_INVOKE("lab_tm_restore_chunks", { instanceId, worldFolder, snapshotId, dimension, coords })),
+	/**  删除指定时光机快照清单。 */
+	labTmDeleteSnapshot: (instanceId: string, worldFolder: string, snapshotId: string) => typedError<null, AppError>(__TAURI_INVOKE("lab_tm_delete_snapshot", { instanceId, worldFolder, snapshotId })),
+	/**  只读巡检指定存档与维度的 `.mca` 区块损坏、卡死实体与荒野热力图。 */
+	labRepairScanWorld: (instanceId: string, worldFolder: string, dimension: string) => typedError<WorldHealthReport, AppError>(__TAURI_INVOKE("lab_repair_scan_world", { instanceId, worldFolder, dimension })),
+	/**  精准移除指定区块内导致崩溃或卡顿的异常实体（自动先创建时光机保护快照）。 */
+	labRepairRemoveEntity: (instanceId: string, worldFolder: string, dimension: string, chunkX: number, chunkZ: number, entityIndex: number) => typedError<RepairOutcome, AppError>(__TAURI_INVOKE("lab_repair_remove_entity", { instanceId, worldFolder, dimension, chunkX, chunkZ, entityIndex })),
+	/**  重置已损坏区块槽位以便游戏按种子安全重生成（自动先创建时光机保护快照）。 */
+	labRepairResetChunks: (instanceId: string, worldFolder: string, dimension: string, coords: ChunkCoord[]) => typedError<RepairOutcome, AppError>(__TAURI_INVOKE("lab_repair_reset_chunks", { instanceId, worldFolder, dimension, coords })),
+	/**  清理出生点保护圈外停留时间极短的无人荒野区块（自动先创建时光机保护快照）。 */
+	labRepairPruneChunks: (instanceId: string, worldFolder: string, dimension: string, maxInhabitedTicks: number | null, spawnProtectRadiusChunks: number) => typedError<RepairOutcome, AppError>(__TAURI_INVOKE("lab_repair_prune_chunks", { instanceId, worldFolder, dimension, maxInhabitedTicks, spawnProtectRadiusChunks })),
+	/**  列出实例 `schematics/` 与各世界 `generated/minecraft/structures/` 下现有蓝图。 */
+	labSchematicList: (instanceId: string) => typedError<InstanceSchematicEntry[], AppError>(__TAURI_INVOKE("lab_schematic_list", { instanceId })),
+	/**  解析实例内蓝图（传 `rel_path`）或弹窗挑选外部 `.litematic` / `.schem` / `.nbt` 文件（安全限流 `32 MiB`）。 */
+	labSchematicInspect: (instanceId: string, relPath: string | null) => typedError<PickedSchematicView | null, AppError>(__TAURI_INVOKE("lab_schematic_inspect", { instanceId, relPath })),
+	/**  将已解析的蓝图按不透明令牌安全导入实例 `schematics/` 或指定世界结构目录。 */
+	labSchematicImport: (instanceId: string, token: string, targetWorldFolder: string | null) => typedError<InstanceSchematicEntry, AppError>(__TAURI_INVOKE("lab_schematic_import", { instanceId, token, targetWorldFolder })),
+	/**  零写盘推演当前实例模组迁徙到目标游戏版本与加载器的兼容分类、生态平替与冲突解释树。 */
+	labSandboxSimulate: (instanceId: string, targetGameVersion: string, targetLoader: string) => typedError<MigrationSimulationReport, AppError>(__TAURI_INVOKE("lab_sandbox_simulate", { instanceId, targetGameVersion, targetLoader })),
+	/**  基于推演目标一键克隆副本实例并后台完成加载器与兼容模组升级（绝不动原实例）。 */
+	labSandboxCloneUpgraded: (instanceId: string, targetGameVersion: string, targetLoader: LoaderRef, cloneName: string | null, includeWorlds: boolean) => typedError<UpgradeStarted, AppError>(__TAURI_INVOKE("lab_sandbox_clone_upgraded", { instanceId, targetGameVersion, targetLoader, cloneName, includeWorlds })),
 };
 
 /** Events */
@@ -783,6 +813,19 @@ export type CasStats = {
 
 export type ChangeType = "added" | "removed" | "updated" | "enabled" | "disabled";
 
+export type ChunkCoord = {
+	x: number,
+	z: number,
+};
+
+export type ChunkHeatCell = {
+	chunkX: number,
+	chunkZ: number,
+	inhabitedTicks: number | null,
+	entityCount: number,
+	corrupted: boolean,
+};
+
 export type ClaimEntry = {
 	file: ManualFile,
 	state: ClaimState,
@@ -836,6 +879,17 @@ export type ClasspathDiagSummary = {
 
 /**  并发调度模式 */
 export type ConcurrencyMode = "auto" | "manual";
+
+/**  因果冲突解释树节点（面向前端直观排障展示）。 */
+export type ConflictExplanation = {
+	fileName: string,
+	title: string,
+	targetModId: string,
+	requiredRange: string,
+	foundVersion: string | null,
+	summary: string,
+	steps: string[],
+};
 
 /**  实例里的一项内容。 */
 export type ContentItem = {
@@ -900,6 +954,13 @@ export type CopyStarted = {
 	jobId: string,
 	/**  复制出来的实例的 ID（复制完才有这个实例） */
 	instanceId: string,
+};
+
+export type CorruptedChunk = {
+	chunkX: number,
+	chunkZ: number,
+	regionFile: string,
+	reason: string,
 };
 
 export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "quickPlay" | "unknown";
@@ -1421,6 +1482,13 @@ export type InstanceOverrides = {
 	customWindowTitle?: string | null,
 };
 
+export type InstanceSchematicEntry = {
+	fileName: string,
+	location: string,
+	sizeBytes: number | null,
+	relPath: string,
+};
+
 export type InstanceSettingsView = {
 	name: string,
 	overrides: InstanceOverrides,
@@ -1853,6 +1921,20 @@ export type MemoryStatus = {
 /**  计费网络保护策略 */
 export type MeteredPolicy = "warn" | "throttle" | "allow";
 
+/**  穿越沙盒完整推演报告。 */
+export type MigrationSimulationReport = {
+	currentGameVersion: string,
+	targetGameVersion: string,
+	currentLoader: string | null,
+	targetLoader: string,
+	counts: SandboxCounts,
+	entries: SandboxModEntry[],
+	conflictTrees: ConflictExplanation[],
+	lookupWarnings: string[],
+	/**  无未解决前置/版本冲突且至少有一项可迁移模组时为 `true` */
+	readyToClone: boolean,
+};
+
 /**  单个模组在实例中的正/反向依赖信息。 */
 export type ModDepInfo = {
 	/**  哪些本地模组依赖它 */
@@ -2214,6 +2296,13 @@ export type PackVersion = {
 	changelogFormat: BodyFormat,
 };
 
+/**  通过 `lab_schematic_inspect` 返回的蓝图预览与不透明导入令牌。 */
+export type PickedSchematicView = {
+	token: string,
+	relPath: string | null,
+	summary: SchematicSummary,
+};
+
 /**  一个坐标（基地、矿洞、村庄……） */
 export type Place = {
 	name: string,
@@ -2288,6 +2377,16 @@ export type PresetApplyReport = {
 	enabledCount: number,
 	disabledCount: number,
 	missingFiles: string[],
+};
+
+export type ProblemEntity = {
+	entityId: string,
+	uuid: string | null,
+	chunkX: number,
+	chunkZ: number,
+	entityIndex: number,
+	fromCrashLog: boolean,
+	reason: string,
 };
 
 /**  一个占内存的程序（同一个程序的多个进程合在一起，比如浏览器的几十个进程）。 */
@@ -2467,6 +2566,34 @@ export type RecoveryNote = {
 /**  版本发布通道（正式版 / 测试版 / 预览版）。 */
 export type ReleaseType = "release" | "beta" | "alpha";
 
+export type RepairOutcome = {
+	safetySnapshotId: string,
+	modifiedChunks: number,
+	removedChunks: number,
+	removedEntities: number,
+};
+
+/**  针对某款旧版本或跨加载器模组的生态平替建议。 */
+export type ReplacementSuggestion = {
+	/**  命中的原模组标识或关键词（如 `optifine`、`rubidium`） */
+	matchedId: string,
+	/**  推荐替代的 Modrinth 项目 Slug / 模组 ID 列表 */
+	targetSlugs: string[],
+	/**  中文迁移说明 */
+	noteZh: string,
+	/**  英文迁移说明 */
+	noteEn: string,
+	/**  若原版游戏自某版本起已内置该特性（无需再安装额外模组），标明起始 MC 版本 */
+	builtinSinceMc: string | null,
+};
+
+export type RestoreOutcome = {
+	snapshotId: string,
+	safetySnapshotId: string,
+	restoredFiles: number,
+	restoredChunks: number,
+};
+
 /**  崩溃后给用户的提议：回到快照那时的样子。 */
 export type RollbackOffer = {
 	/**  快照是「正常玩过」的状态；否则只是「第一次改动之前」 */
@@ -2478,6 +2605,76 @@ export type RollbackOffer = {
 };
 
 export type RootCauseKind = "proxyUnreachable" | "fakeIpStale" | "dnsPoisoned" | "sniBlocked" | "clockSkewCert" | "rateLimited429" | "integrityMismatch" | "diskLockedOrFull" | "authDenied" | "timeoutOrReset" | "unknown";
+
+/**  推演结果分类计数（全部采用 `u32` 跨越 IPC 边界）。 */
+export type SandboxCounts = {
+	total: number,
+	compatible: number,
+	directUpdate: number,
+	replacement: number,
+	missing: number,
+	conflict: number,
+	disabled: number,
+};
+
+/**  单条模组的沙盒推演明细。 */
+export type SandboxModEntry = {
+	fileName: string,
+	title: string,
+	modIds: string[],
+	currentVersion: string | null,
+	targetVersion: string | null,
+	source: ContentSource | null,
+	projectId: string | null,
+	status: SandboxModStatus,
+	replacement: ReplacementSuggestion | null,
+	reason: string,
+	fileSize: number | null,
+};
+
+/**  单个模组在目标版本/加载器下的推演状态。 */
+export type SandboxModStatus = 
+/**  当前文件即已声明兼容目标版本与加载器，可直接沿用 */
+"compatible" | 
+/**  平台存在适配目标版本的新版本，克隆升级时可自动更新 */
+"directUpdate" | 
+/**  命中生态平替或已原版内置（如 OptiFine -> Sodium + Iris） */
+"replacement" | 
+/**  目标生态暂无可用版本且无已知平替 */
+"missing" | 
+/**  存在必需前置缺失或版本区间冲突 */
+"conflict" | 
+/**  原实例中原本已停用 */
+"disabled";
+
+export type SchematicLayerCell = {
+	x: number,
+	z: number,
+	height: number,
+	topBlock: string,
+};
+
+export type SchematicMaterial = {
+	blockId: string,
+	count: number,
+	stacks: number,
+	remainder: number,
+	shulkerBoxes: number | null,
+};
+
+export type SchematicSummary = {
+	fileName: string,
+	format: string,
+	name: string,
+	author: string,
+	width: number,
+	height: number,
+	length: number,
+	totalBlocks: number | null,
+	entityCount: number,
+	materials: SchematicMaterial[],
+	previewGrid: SchematicLayerCell[],
+};
 
 /**  实例的一张截图：图片换成启动器图片协议的地址，不给路径。 */
 export type ScreenshotView = {
@@ -2623,6 +2820,27 @@ export type SlimeGridResult = {
 	radius: number,
 	slimeCount: number,
 	cells: SlimeCell[],
+};
+
+export type SnapshotDiff = {
+	snapshotId: string,
+	addedFiles: number,
+	modifiedFiles: number,
+	removedFiles: number,
+	changedBytes: number | null,
+	changedPaths: string[],
+	changedRegions: ChunkCoord[],
+};
+
+export type SnapshotSummary = {
+	snapshotId: string,
+	worldFolder: string,
+	reason: string,
+	createdAtMs: number | null,
+	fileCount: number,
+	rawBytes: number | null,
+	storedBytes: number | null,
+	reusedBytes: number | null,
 };
 
 export type StorageCasGcReport = {
@@ -3025,6 +3243,16 @@ export type WorldAtlasInfo = {
 	playerY: number | null,
 	playerZ: number | null,
 	playerDimension: string | null,
+};
+
+export type WorldHealthReport = {
+	dimension: string,
+	scannedRegions: number,
+	totalChunks: number,
+	corruptedChunks: CorruptedChunk[],
+	problemEntities: ProblemEntity[],
+	heatmap: ChunkHeatCell[],
+	crashHint: string | null,
 };
 
 export type WorldList = {

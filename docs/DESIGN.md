@@ -29,7 +29,7 @@ crates/* (pure Rust domain libraries) ── also reused by crates/cli
 | App shell | workspace domain crates | ✅ |
 | Domain crates (`crates/*`) | `tauri` or any UI-related crate | ❌ **Never** |
 
-Workspace dependency direction is acyclic and enforced automatically by `pnpm check:dag` (`scripts/check-workspace-dag.mjs`). Lower layers must never depend on upper layers (`lumi-storage` serves L1 storage primitives for `lumi-content` and `lumi-modpack`; `lumi-platform` isolates OS HAL and controlled Win32/macOS/Linux boundaries).
+Workspace dependency direction is acyclic and enforced automatically by `pnpm check:dag` (`scripts/check-workspace-dag.mjs`). Lower layers must never depend on upper layers (`lumi-storage` serves L1 storage primitives for `lumi-saves`, `lumi-content`, and `lumi-modpack`; `lumi-platform` isolates OS HAL and controlled Win32/macOS/Linux boundaries).
 
 ## 3. UI Boundaries
 
@@ -109,4 +109,4 @@ After changing core logic or IPC commands, verify locally with `pnpm dev`; launc
 
 ## 12. Performance & Architecture Budget
 
-Cold start to first screen < 0.8 s; click feedback < 100 ms; steady 60 fps without layout thrashing during navigation; first-screen JS within budget (default ≤ 320 KiB gzipped via `pnpm check:bundle`, configurable via `LUMI_BUNDLE_BUDGET_KIB`); routes, `skinview3d`, and heavy tools / all 5 Lab studios (`LabBisectStudio`, `LabServerDoctor`, `LabKeybindRadar`, `LabCoordAtlas`, `LabPackInspector`) must be lazy-loaded via `React.lazy` with zero static impact on the first screen. Persistent storage uses `lumi-storage` Schema v2 (`SQLite WAL + FTS5`, `BLAKE3` + `SHA-1`/`SHA-256` CAS v2 dedup, and `FastCDC + Zstd` incremental storage primitives), and untrusted archives/NBT enforce strict `Read::take` caps and `safe_join` checks.
+Cold start to first screen < 0.8 s; click feedback < 100 ms; steady 60 fps without layout thrashing during navigation; first-screen JS within budget (default ≤ 320 KiB gzipped via `pnpm check:bundle`, configurable via `LUMI_BUNDLE_BUDGET_KIB`); routes, `skinview3d`, and heavy tools / all 9 Lab studios (`LabBisectStudio`, `LabServerDoctor`, `LabKeybindRadar`, `LabCoordAtlas`, `LabPackInspector`, `LabTimeMachine`, `LabWorldRepair`, `LabMigrationSandbox`, `LabSchematicStudio`) must be lazy-loaded via `React.lazy` with zero static impact on the first screen. Persistent storage uses `lumi-storage` Schema v2 (`SQLite WAL + FTS5`, `BLAKE3` + `SHA-1`/`SHA-256` CAS v2 dedup, and `FastCDC + Zstd` incremental world snapshots), and untrusted archives/NBT/blueprints enforce strict `Read::take` caps and `safe_join` checks.

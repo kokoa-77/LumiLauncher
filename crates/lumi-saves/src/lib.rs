@@ -18,8 +18,11 @@ pub mod cover;
 pub mod datapacks;
 pub mod nbt;
 pub mod notes;
+pub mod repair;
+pub mod schematic;
 pub mod servers;
 pub mod thumb;
+pub mod timemachine;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -328,6 +331,7 @@ pub fn delete_world(instance_dir: &Path, folder: &str) -> Result<(), std::io::Er
         }
     }
     album::remove_world(instance_dir, folder)?;
+    timemachine::remove_world_manifests(instance_dir, folder)?;
     Ok(())
 }
 

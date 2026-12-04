@@ -27,6 +27,7 @@ pub mod mod_scan;
 pub mod modrinth;
 pub mod names;
 pub mod pack_audit;
+pub mod sandbox;
 pub mod snapshot;
 pub mod store;
 pub mod timeline;
