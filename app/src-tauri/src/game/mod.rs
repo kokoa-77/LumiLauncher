@@ -601,9 +601,10 @@ pub async fn game_dir_choose(
             )
             .with_detail(e)
         })?;
-    let mut settings = state.settings.get();
-    settings.game.directory = Some(path.display().to_string());
-    state.settings.set(settings)?;
+    crate::settings::update(&app, &state, |s| {
+        s.game.directory = Some(path.display().to_string());
+        Ok(())
+    })?;
     let game = GameDir::new(&path);
     migrate_instances(&game);
     state.set_game(game);

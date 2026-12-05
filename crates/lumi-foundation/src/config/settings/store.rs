@@ -6,7 +6,7 @@ use crate::now_millis;
 
 use serde::{Deserialize, Serialize};
 
-use super::{DEFAULT_CONCURRENCY, Settings, patch};
+use super::{DEFAULT_CONCURRENCY, Settings};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
@@ -14,7 +14,7 @@ pub enum SettingsError {
     Read(#[from] ReadJsonError),
     #[error("保存设置失败")]
     Write(#[from] AtomicWriteError),
-    /// 补丁里带了只能由专门的命令改的字段（见 [`patch::PROTECTED`]）
+    /// 补丁里带了只能由专门的命令改的字段（见 [`super::PROTECTED_SETTINGS`]）
     #[error("「{field}」只能用它旁边的「更改」按钮改")]
     Protected { field: &'static str },
     /// 补丁里有设置里没有的字段，或者值的类型不对
@@ -195,21 +195,12 @@ impl SettingsStore {
         })
     }
 
-    /// 合并界面交来的补丁（只含改了的那几项，见 [`patch`]）。带了专管字段、有不认识的字段时整个不收。
+    /// 合并界面交来的补丁（只含改了的那几项，见 [`Settings::patched`]）。带了专管字段、有不认识的字段时整个不收。
     pub fn patch(&self, patch: &serde_json::Value) -> Result<SettingsUpdate<()>, SettingsError> {
         self.update(|current| {
-            *current = patch::apply(current, patch)?;
+            *current = current.patched(patch)?;
             Ok(())
         })
-    }
-
-    /// 整体替换并保存，返回规范化后的设置。保存失败时内存里的值保持不变。
-    pub fn set(&self, settings: Settings) -> Result<Settings, SettingsError> {
-        self.update(|current| {
-            *current = settings;
-            Ok::<_, SettingsError>(())
-        })
-        .map(|done| done.current.settings)
     }
 }
 

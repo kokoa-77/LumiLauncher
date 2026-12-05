@@ -95,6 +95,10 @@ pub struct FilesDropped {
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
 pub struct TransferMetricsUpdated(pub TransferMetrics);
 
+/// 全局设置变了（界面自己改的、一键修复、换目录、换备份目录……都发）。带版本号，界面丢掉比手里旧的。
+#[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
+pub struct SettingsChanged(pub launcher_core::config::SettingsSnapshot);
+
 /// 实例列表在后台变了（重新扫挂上的别家目录时加了、改了、移除了实例），界面重新拿一次。
 #[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
 pub struct InstancesChanged;

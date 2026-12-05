@@ -33,6 +33,11 @@ export const commands = {
 	settingsGet: () => __TAURI_INVOKE<Settings>("settings_get"),
 	/**  保存整份设置，返回规范化后的结果（越界的值会被拉回合法范围）。 */
 	settingsSet: (settings: Settings) => typedError<Settings, AppError>(__TAURI_INVOKE("settings_set", { settings })),
+	/**
+	 *  只改界面改了的那几项（`patch` 是设置 JSON 的一部分），在后端手里最新的那份上合并。
+	 *  游戏目录、补件文件夹、世界备份目录不能这样改（有各自的「更改」按钮）。返回改完的设置和版本号
+	 */
+	settingsPatch: (patch: string) => typedError<SettingsSnapshot, AppError>(__TAURI_INVOKE("settings_patch", { patch })),
 	/**  导出可迁移的偏好设置 JSON（自动剥离本机路径，绝不含任何登录凭据）。 */
 	settingsExport: () => typedError<boolean, AppError>(__TAURI_INVOKE("settings_export")),
 	/**  导入偏好设置 JSON（自动保留本机游戏目录与补件目录，绝不覆盖账号数据）。 */
@@ -571,6 +576,7 @@ export const events = {
 	launchAuthBlocked: makeEvent<LaunchAuthBlocked, LaunchAuthBlocked>("launch-auth-blocked"),
 	launchRecordSaved: makeEvent<LaunchRecordSaved, LaunchRecordSaved>("launch-record-saved"),
 	sessionUpdated: makeEvent<SessionUpdated, SessionUpdated>("session-updated"),
+	settingsChanged: makeEvent<SettingsChanged, SettingsChanged>("settings-changed"),
 	shortcutPlay: makeEvent<ShortcutPlay, ShortcutPlay>("shortcut-play"),
 	transferMetricsUpdated: makeEvent<TransferMetricsUpdated, TransferMetricsUpdated>("transfer-metrics-updated"),
 	updateProgress: makeEvent<UpdateProgress, UpdateProgress>("update-progress"),
@@ -2779,6 +2785,18 @@ export type Settings = {
 	sync: SyncSettings,
 	/**  启动时自动静默检查启动器更新（默认开） */
 	autoCheckUpdates: boolean,
+};
+
+/**  全局设置变了（界面自己改的、一键修复、换目录、换备份目录……都发）。带版本号，界面丢掉比手里旧的。 */
+export type SettingsChanged = SettingsSnapshot;
+
+/**
+ *  设置和它的版本号。版本号每成功改一次加 1，只在这次运行里有效；
+ *  界面收到比手里旧的就丢掉，免得后到的旧消息盖掉新的。
+ */
+export type SettingsSnapshot = {
+	revision: number,
+	settings: Settings,
 };
 
 export type ShaderChainAdvice = {

@@ -117,34 +117,16 @@ pub fn settings_set(
     state: State<'_, AppState>,
     settings: Settings,
 ) -> Result<Settings, AppError> {
-    let prev = state.settings.get();
-    let gpu_was_on = prev.game.high_performance_gpu;
-    let normalized = settings.normalized();
-    if normalized.download.proxy != prev.download.proxy {
-        state.apply_proxy(&normalized.download.proxy).map_err(|e| {
-            AppError::new(
-                "network.invalid_proxy",
-                "自定义代理地址无效，请检查主机名与端口",
-            )
-            .with_detail(e)
-        })?;
-    }
-    let saved = state.settings.set(normalized)?;
-    if saved.game.directory != prev.game.directory {
+    let done = crate::settings::update(&app, &state, |current| {
+        *current = settings;
+        Ok(())
+    })?;
+    if done.current.settings.game.directory != done.previous.game.directory {
         state
             .engine
             .set_game_root(state.game().root().to_path_buf(), state.linked.root_paths());
     }
-    state.apply_download_settings(&saved.download);
-    crate::events::emit(
-        &app,
-        crate::events::TransferMetricsUpdated(state.engine.runtime_metrics()),
-    );
-    // 关掉「高性能显卡」：撤回我们写过的 Windows 显卡设置
-    if gpu_was_on && !saved.game.high_performance_gpu {
-        crate::system::undo_gpu(&state);
-    }
-    Ok(saved)
+    Ok(done.current.settings)
 }
 
 /// 导出可迁移的偏好设置 JSON（自动剥离本机路径，绝不含任何登录凭据）。
@@ -209,30 +191,22 @@ pub async fn settings_import(
         .map_err(|e| AppError::new("settings.import_failed", "无法读取所选文件").with_detail(e))?;
     let raw = std::fs::read_to_string(&path)
         .map_err(|e| AppError::new("settings.import_failed", "读取设置文件失败").with_detail(e))?;
-    let current = state.settings.get();
-    let imported = current.import_portable(&raw).map_err(|e| {
-        AppError::new(
-            "settings.import_invalid",
-            "设置文件格式无效，请选择由 Lumi 导出的 JSON 文件",
-        )
-        .with_detail(e)
-    })?;
-    if imported.download.proxy != current.download.proxy {
-        state.apply_proxy(&imported.download.proxy).map_err(|e| {
-            AppError::new(
-                "network.invalid_proxy",
-                "导入文件中的代理配置无效，已取消导入",
-            )
-            .with_detail(e)
-        })?;
-    }
-    let saved = state.settings.set(imported)?;
-    state.apply_download_settings(&saved.download);
-    crate::events::emit(
+    let done = crate::settings::update_with(
         &app,
-        crate::events::TransferMetricsUpdated(state.engine.runtime_metrics()),
-    );
-    Ok(Some(saved))
+        &state,
+        "导入文件中的代理配置无效，已取消导入",
+        |current| {
+            *current = current.import_portable(&raw).map_err(|e| {
+                AppError::new(
+                    "settings.import_invalid",
+                    "设置文件格式无效，请选择由 Lumi 导出的 JSON 文件",
+                )
+                .with_detail(e)
+            })?;
+            Ok(())
+        },
+    )?;
+    Ok(Some(done.current.settings))
 }
 
 #[tauri::command]

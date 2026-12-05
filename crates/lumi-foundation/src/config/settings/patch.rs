@@ -17,8 +17,16 @@ pub const PROTECTED: &[(&str, &str)] = &[
     ("worlds.backupDir", "世界备份目录"),
 ];
 
+impl Settings {
+    /// 把界面交来的补丁合并到这份设置上，返回合并后的设置（还没规范化，存的时候统一规范化）。
+    /// 要在设置的锁里用：见 [`super::SettingsStore::update`]。
+    pub fn patched(&self, patch: &Value) -> Result<Settings, SettingsError> {
+        apply(self, patch)
+    }
+}
+
 /// 把补丁合并到 `current` 上，返回合并后的设置（还没规范化）。
-pub(super) fn apply(current: &Settings, patch: &Value) -> Result<Settings, SettingsError> {
+fn apply(current: &Settings, patch: &Value) -> Result<Settings, SettingsError> {
     let Value::Object(patch) = patch else {
         return Err(SettingsError::InvalidPatch("补丁不是一个对象".to_owned()));
     };

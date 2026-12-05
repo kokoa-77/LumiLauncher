@@ -2047,6 +2047,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     settings = args.settings as typeof settings;
     return settings;
   },
+  settings_patch: (args) => {
+    settings = mergeSettingsPatch(settings, JSON.parse(String(args.patch))) as typeof settings;
+    settingsRevision += 1;
+    const snapshot = { revision: settingsRevision, settings };
+    emitPreview("settings-changed", snapshot);
+    return snapshot;
+  },
   settings_export: () => true,
   settings_import: () => settings,
   storage_scan: () => {
@@ -3792,6 +3799,26 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     instanceId: "preview-migrated",
   }),
 };
+
+/** 设置的版本号：和后端一样每改一次加 1 */
+let settingsRevision = 0;
+/** 和后端的设置补丁一样：对象逐层合并，别的值整个换掉 */
+function mergeSettingsPatch(base: unknown, patch: unknown): unknown {
+  if (
+    typeof base !== "object" ||
+    base === null ||
+    Array.isArray(base) ||
+    typeof patch !== "object" ||
+    patch === null ||
+    Array.isArray(patch)
+  ) {
+    return patch;
+  }
+  const merged: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(patch))
+    merged[key] = mergeSettingsPatch(merged[key], value);
+  return merged;
+}
 
 let callbackId = 1;
 // 事件：记下订阅，`emitPreview` 时调用（模拟后端推事件）

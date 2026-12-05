@@ -550,9 +550,10 @@ pub async fn backups_dir_choose(
     .await
     .map_err(|e| AppError::new("backup.failed", "迁移世界备份失败").with_detail(e))??;
 
-    let mut settings = state.settings.get();
-    settings.worlds.backup_dir = Some(chosen.display().to_string());
-    state.settings.set(settings)?;
+    crate::settings::update(&app, &state, |s| {
+        s.worlds.backup_dir = Some(chosen.display().to_string());
+        Ok(())
+    })?;
     tracing::info!(
         dir = %chosen.display(),
         files = migrated.moved_files,
@@ -569,6 +570,7 @@ pub async fn backups_dir_choose(
 #[tauri::command]
 #[specta::specta]
 pub async fn backups_dir_reset(
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<BackupDirChangeResult, AppError> {
     if crate::game::any_game_running(&state) {
@@ -598,9 +600,10 @@ pub async fn backups_dir_reset(
     .await
     .map_err(|e| AppError::new("backup.failed", "迁回世界备份失败").with_detail(e))??;
 
-    let mut settings = state.settings.get();
-    settings.worlds.backup_dir = None;
-    state.settings.set(settings)?;
+    crate::settings::update(&app, &state, |s| {
+        s.worlds.backup_dir = None;
+        Ok(())
+    })?;
     tracing::info!(files = migrated.moved_files, "已将世界备份恢复至默认目录");
     Ok(BackupDirChangeResult {
         info: backup_dir_info_of(&state),

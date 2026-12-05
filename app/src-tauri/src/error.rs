@@ -47,12 +47,28 @@ fn error_chain(error: &dyn StdError) -> String {
 
 impl From<SettingsError> for AppError {
     fn from(error: SettingsError) -> Self {
-        tracing::error!(error = %error_chain(&error), "设置读写失败");
-        AppError::new(
-            "settings.save_failed",
-            "保存设置失败，请检查磁盘空间是否足够",
-        )
-        .with_detail(error_chain(&error))
+        match &error {
+            SettingsError::Protected { .. } => {
+                tracing::warn!(error = %error, "设置补丁带了专管字段，没有保存");
+                AppError::new("settings.protected_field", error.to_string())
+            }
+            SettingsError::InvalidPatch(_) => {
+                tracing::warn!(error = %error, "设置补丁格式不对，没有保存");
+                AppError::new(
+                    "settings.invalid_patch",
+                    "保存设置失败：设置格式不对，请关掉设置再打开试试",
+                )
+                .with_detail(&error)
+            }
+            SettingsError::Read(_) | SettingsError::Write(_) => {
+                tracing::error!(error = %error_chain(&error), "设置读写失败");
+                AppError::new(
+                    "settings.save_failed",
+                    "保存设置失败，请检查磁盘空间是否足够",
+                )
+                .with_detail(error_chain(&error))
+            }
+        }
     }
 }
 
@@ -365,6 +381,21 @@ mod tests {
     use super::*;
     use launcher_core::modpack::ModpackError;
     use launcher_core::net::{DownloadError, FileFailure};
+
+    #[test]
+    fn settings_patch_refusals_are_not_disk_errors() {
+        let error = AppError::from(SettingsError::Protected {
+            field: "游戏目录"
+        });
+        assert_eq!(error.code, "settings.protected_field");
+        assert!(error.message.contains("游戏目录"));
+        assert!(!error.message.contains("磁盘"));
+
+        let error = AppError::from(SettingsError::InvalidPatch("设置里没有「x」这一项".into()));
+        assert_eq!(error.code, "settings.invalid_patch");
+        assert!(!error.message.contains("磁盘"));
+        assert!(error.detail.unwrap().contains("「x」"));
+    }
 
     #[test]
     fn import_hash_mismatch_explains_the_check_failure() {

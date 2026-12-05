@@ -1,5 +1,17 @@
 use super::*;
 
+/// 整份换成 `settings` 并保存，返回规范化后的设置
+fn replace(store: &SettingsStore, settings: Settings) -> Settings {
+    store
+        .update(|current| {
+            *current = settings;
+            Ok::<_, SettingsError>(())
+        })
+        .unwrap()
+        .current
+        .settings
+}
+
 #[test]
 fn missing_file_gives_defaults() {
     let dir = tempfile::tempdir().unwrap();
@@ -17,7 +29,7 @@ fn saves_and_reloads() {
     let mut changed = store.get();
     changed.appearance.theme = ThemeMode::Dark;
     changed.download.doh_enabled = false;
-    store.set(changed.clone()).unwrap();
+    replace(&store, changed.clone());
 
     assert_eq!(SettingsStore::open(&path).get(), changed);
 }
@@ -28,10 +40,7 @@ fn out_of_range_values_are_clamped() {
     let store = SettingsStore::open(dir.path().join("settings.json"));
     let mut s = store.get();
     s.download.max_concurrency = 100_000;
-    assert_eq!(
-        store.set(s).unwrap().download.max_concurrency,
-        MAX_CONCURRENCY
-    );
+    assert_eq!(replace(&store, s).download.max_concurrency, MAX_CONCURRENCY);
 }
 
 #[test]
@@ -146,7 +155,7 @@ fn window_size_is_clamped() {
         width: 10,
         height: 99_999,
     };
-    let saved = store.set(s).unwrap().game.window;
+    let saved = replace(&store, s).game.window;
     assert_eq!(
         (saved.width, saved.height),
         (MIN_WINDOW_WIDTH, MAX_WINDOW_SIDE)
@@ -161,7 +170,7 @@ fn custom_args_are_tidied() {
     let mut s = store.get();
     s.game.jvm_args = "  -XX:+UseZGC\r\n-Dfoo=bar  ".to_owned();
     s.game.game_args = "x".repeat(MAX_ARGS_CHARS + 10);
-    let saved = store.set(s).unwrap();
+    let saved = replace(&store, s);
     assert_eq!(saved.game.jvm_args, "-XX:+UseZGC  -Dfoo=bar");
     assert_eq!(saved.game.game_args.chars().count(), MAX_ARGS_CHARS);
 }

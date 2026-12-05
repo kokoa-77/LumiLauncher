@@ -4,7 +4,7 @@ use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use launcher_core::config::SettingsStore;
+use launcher_core::config::{SettingsError, SettingsStore};
 use launcher_core::external::{foreign, root};
 
 pub const SCAN_ARG: &str = "--lumi-setup-scan";
@@ -65,13 +65,16 @@ pub fn apply_game_location(settings: &SettingsStore, data_dir: &Path) {
         return;
     };
     if let Some((path, explicit)) = parse_game_location(&bytes) {
-        let mut next = settings.get();
-        if explicit || (next.game.directory.is_none() && !data_dir.join("minecraft").is_dir()) {
-            next.game.directory = Some(path.to_string_lossy().into_owned());
-            if let Err(error) = settings.set(next) {
-                tracing::warn!(%error, "无法保存安装时选择的游戏目录");
-                return;
+        // 启动期界面还没起来：只在锁里原子更新，不发事件
+        let saved = settings.update(|next| {
+            if explicit || (next.game.directory.is_none() && !data_dir.join("minecraft").is_dir()) {
+                next.game.directory = Some(path.to_string_lossy().into_owned());
             }
+            Ok::<_, SettingsError>(())
+        });
+        if let Err(error) = saved {
+            tracing::warn!(%error, "无法保存安装时选择的游戏目录");
+            return;
         }
     }
     if let Err(error) = std::fs::remove_file(marker) {

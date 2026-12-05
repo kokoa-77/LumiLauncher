@@ -25,6 +25,7 @@ mod portable;
 mod records;
 mod recovery;
 mod sessions;
+mod settings;
 mod shortcuts;
 mod state;
 mod storage;
@@ -87,6 +88,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             updates::updates_install,
             commands::settings_get,
             commands::settings_set,
+            settings::settings_patch,
             commands::settings_export,
             commands::settings_import,
             commands::jobs_list,
@@ -351,6 +353,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::AuthProgressUpdated,
             events::AccountHealthUpdated,
             events::InstancesChanged,
+            events::SettingsChanged,
             events::DeepLinkReceived,
             events::WindowRestored,
             events::WindowMinimized,

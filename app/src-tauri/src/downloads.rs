@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use launcher_core::config::{
-    ConcurrencyMode, DiskWriteMode, ProxyMode, ProxySettings, SegmentMode,
+    ConcurrencyMode, DiskWriteMode, ProxyMode, ProxySettings, SegmentMode, Settings,
 };
 use launcher_core::content::ContentSource;
 use launcher_core::content::UpdateInfo;
@@ -452,7 +452,12 @@ pub async fn net_apply_quick_fix(
     action: QuickFixAction,
     job_id: Option<String>,
 ) -> Result<QuickFixResult, AppError> {
-    let mut settings = state.settings.get();
+    if quick_fix_changes_settings(action) {
+        crate::settings::update(&app, &state, |s| {
+            quick_fix_settings(action, s);
+            Ok(())
+        })?;
+    }
     let mut should_retry = false;
     let mut section: Option<String> = None;
     let mut focus: Option<String> = None;
@@ -460,20 +465,11 @@ pub async fn net_apply_quick_fix(
 
     match action {
         QuickFixAction::EnableDohAndRetry => {
-            settings.download.doh_enabled = true;
-            let saved = state.settings.set(settings)?;
-            state.apply_download_settings(&saved.download);
             state.engine.metrics().set_diagnosis(None);
             should_retry = true;
             message = "已开启 DoH 防污染解析并准备重试".to_owned();
         }
         QuickFixAction::SwitchDirectAndRetry => {
-            settings.download.proxy.mode = ProxyMode::Direct;
-            state
-                .apply_proxy(&settings.download.proxy)
-                .map_err(|e| AppError::new("network.invalid_proxy", e.to_string()))?;
-            let saved = state.settings.set(settings)?;
-            state.apply_download_settings(&saved.download);
             state.engine.metrics().set_diagnosis(None);
             should_retry = true;
             message = "已切换为直连并重建连接池".to_owned();
@@ -484,23 +480,11 @@ pub async fn net_apply_quick_fix(
             message = "已标记故障节点避让并重试下载".to_owned();
         }
         QuickFixAction::LowerDiskPressureAndRetry => {
-            settings.download.disk_write_mode = DiskWriteMode::Manual;
-            settings.download.max_disk_writers = 2;
-            settings.download.segment_mode = SegmentMode::Off;
-            let saved = state.settings.set(settings)?;
-            state.apply_download_settings(&saved.download);
             state.engine.metrics().set_diagnosis(None);
             should_retry = true;
             message = "已将并发磁盘写入降至 2 路并关闭大文件分段".to_owned();
         }
         QuickFixAction::LowerConcurrencyAndRetry => {
-            settings.download.concurrency_mode = ConcurrencyMode::Manual;
-            settings.download.max_concurrency = settings.download.max_concurrency.min(12);
-            settings.download.segment_mode = SegmentMode::Auto;
-            settings.download.max_segments_per_file =
-                settings.download.max_segments_per_file.min(4);
-            let saved = state.settings.set(settings)?;
-            state.apply_download_settings(&saved.download);
             state.engine.metrics().set_diagnosis(None);
             should_retry = true;
             message = "已收敛全局并发与分段数，避开限流阈值".to_owned();
@@ -548,6 +532,43 @@ pub async fn net_apply_quick_fix(
         focus_setting_id: focus,
         retried_job_id,
     })
+}
+
+/// 这个一键修复要不要改设置
+fn quick_fix_changes_settings(action: QuickFixAction) -> bool {
+    matches!(
+        action,
+        QuickFixAction::EnableDohAndRetry
+            | QuickFixAction::SwitchDirectAndRetry
+            | QuickFixAction::LowerDiskPressureAndRetry
+            | QuickFixAction::LowerConcurrencyAndRetry
+    )
+}
+
+/// 一键修复要改的那几项设置（在设置的锁里、最新的那份上改）；只打开页面的动作什么都不改
+fn quick_fix_settings(action: QuickFixAction, settings: &mut Settings) {
+    let download = &mut settings.download;
+    match action {
+        QuickFixAction::EnableDohAndRetry => download.doh_enabled = true,
+        QuickFixAction::SwitchDirectAndRetry => download.proxy.mode = ProxyMode::Direct,
+        QuickFixAction::LowerDiskPressureAndRetry => {
+            download.disk_write_mode = DiskWriteMode::Manual;
+            download.max_disk_writers = 2;
+            download.segment_mode = SegmentMode::Off;
+        }
+        QuickFixAction::LowerConcurrencyAndRetry => {
+            download.concurrency_mode = ConcurrencyMode::Manual;
+            download.max_concurrency = download.max_concurrency.min(12);
+            download.segment_mode = SegmentMode::Auto;
+            download.max_segments_per_file = download.max_segments_per_file.min(4);
+        }
+        QuickFixAction::SwitchOfficialCdnAndRetry
+        | QuickFixAction::OpenDateTimeSettings
+        | QuickFixAction::OpenStorageClean
+        | QuickFixAction::OpenProxySettings
+        | QuickFixAction::OpenDiagnostics
+        | QuickFixAction::EnableMirrorFallbackRetry => {}
+    }
 }
 
 /// 正在用、或者还能重试的整合包导入的临时目录名（这些不删）
@@ -682,9 +703,10 @@ pub async fn claim_folder_choose(
     let Some(path) = crate::game::pick(&app, crate::game::Pick::Folder).await? else {
         return Ok(None);
     };
-    let mut settings = state.settings.get();
-    settings.download.claim_folder = Some(path.display().to_string());
-    state.settings.set(settings)?;
+    crate::settings::update(&app, &state, |s| {
+        s.download.claim_folder = Some(path.display().to_string());
+        Ok(())
+    })?;
     tracing::info!(dir = %path.display(), "补件改盯这个文件夹");
     Ok(Some(claim_folder_info_of(&state)))
 }
@@ -692,16 +714,64 @@ pub async fn claim_folder_choose(
 /// 改回系统的「下载」文件夹
 #[tauri::command]
 #[specta::specta]
-pub fn claim_folder_reset(state: State<'_, AppState>) -> Result<ClaimFolderInfo, AppError> {
-    let mut settings = state.settings.get();
-    settings.download.claim_folder = None;
-    state.settings.set(settings)?;
+pub fn claim_folder_reset(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ClaimFolderInfo, AppError> {
+    crate::settings::update(&app, &state, |s| {
+        s.download.claim_folder = None;
+        Ok(())
+    })?;
     Ok(claim_folder_info_of(&state))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use launcher_core::config::{SettingsError, SettingsStore, ThemeMode};
+
+    /// 任务中心一键「切换直连」后，界面拿着之前那份设置改主题：代理还是直连（以前整份交上来会被改回去）
+    #[test]
+    fn switch_direct_survives_a_stale_theme_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path().join("settings.json"));
+        let mut stale = store.get();
+        assert_ne!(stale.download.proxy.mode, ProxyMode::Direct);
+
+        store
+            .update(|s| {
+                quick_fix_settings(QuickFixAction::SwitchDirectAndRetry, s);
+                Ok::<_, SettingsError>(())
+            })
+            .unwrap();
+        store
+            .patch(&serde_json::json!({ "appearance": { "theme": "dark" } }))
+            .unwrap();
+        let now = store.get();
+        assert_eq!(now.download.proxy.mode, ProxyMode::Direct);
+        assert_eq!(now.appearance.theme, ThemeMode::Dark);
+
+        // 旧写法（整份交上来）整个不收，代理不会被改回去
+        stale.appearance.theme = ThemeMode::Light;
+        assert!(store.patch(&serde_json::to_value(&stale).unwrap()).is_err());
+        assert_eq!(store.get().download.proxy.mode, ProxyMode::Direct);
+    }
+
+    #[test]
+    fn quick_fixes_that_only_open_pages_leave_settings_alone() {
+        for action in [
+            QuickFixAction::OpenDateTimeSettings,
+            QuickFixAction::OpenStorageClean,
+            QuickFixAction::OpenProxySettings,
+            QuickFixAction::OpenDiagnostics,
+            QuickFixAction::SwitchOfficialCdnAndRetry,
+            QuickFixAction::EnableMirrorFallbackRetry,
+        ] {
+            let mut s = launcher_core::config::Settings::default();
+            quick_fix_settings(action, &mut s);
+            assert_eq!(s, launcher_core::config::Settings::default(), "{action:?}");
+        }
+    }
 
     #[test]
     fn recipes_round_trip_and_know_their_resume_keys() {
