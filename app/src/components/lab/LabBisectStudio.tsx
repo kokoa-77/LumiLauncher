@@ -31,6 +31,7 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
   const [session, setSession] = useState<BisectSessionView | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -45,6 +46,7 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
   }, [instance.id, t]);
 
   useEffect(() => {
+    setConfirmStart(false);
     void loadSession();
   }, [loadSession]);
 
@@ -53,6 +55,7 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
     try {
       const next = unwrap(await commands.labBisectStart(instance.id));
       setSession(next);
+      setConfirmStart(false);
       toast.success(t("lab.bisect.startedToast"));
     } catch (error) {
       reportError(error, t("lab.bisect.startBtn"));
@@ -126,10 +129,27 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
           <p className="max-w-2xl text-fg-muted text-sm leading-relaxed">
             {t("lab.bisect.readyDesc", { instance: instance.name })}
           </p>
-          <Button variant="primary" disabled={busy} onClick={() => void handleStart()}>
-            <Crosshair className="size-4" aria-hidden />
-            <span>{t("lab.bisect.startBtn")}</span>
-          </Button>
+          {confirmStart ? (
+            <div className="flex w-full flex-col gap-3">
+              <Notice tone="warning" title={t("lab.bisect.confirmTitle")}>
+                {t("lab.bisect.confirmBody")}
+              </Notice>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button variant="danger" disabled={busy} onClick={() => void handleStart()}>
+                  <Crosshair className="size-4" aria-hidden />
+                  <span>{t("lab.bisect.confirmStartBtn")}</span>
+                </Button>
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirmStart(false)}>
+                  <span>{t("common.cancel")}</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="primary" disabled={busy} onClick={() => setConfirmStart(true)}>
+              <Crosshair className="size-4" aria-hidden />
+              <span>{t("lab.bisect.startBtn")}</span>
+            </Button>
+          )}
         </div>
       </div>
     );

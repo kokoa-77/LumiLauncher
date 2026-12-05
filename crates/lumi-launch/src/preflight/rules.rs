@@ -87,6 +87,7 @@ pub(crate) fn load_fabric_dep_overrides(instance_dir: &Path) -> FabricDepOverrid
 pub(super) fn scan_enabled_mods(
     mods_dir: &Path,
     scope: ModScanScope<'_>,
+    instance_loader: Option<LoaderKind>,
 ) -> (u32, Vec<ScannedMod>) {
     let files: Vec<ScannedModFile> = scan_mods_dir_scoped(mods_dir, scope)
         .into_iter()
@@ -107,7 +108,7 @@ pub(super) fn scan_enabled_mods(
             .clone()
             .or_else(|| probe.mod_id.clone())
             .unwrap_or_else(|| file.file_name.clone());
-        let java_range = effective_mod_java_range(&probe);
+        let java_range = effective_mod_java_range(&probe, instance_loader);
         parsed.push(ScannedMod {
             file,
             probe,
@@ -130,10 +131,14 @@ fn collect_top_ids(probe: &JarProbe) -> Vec<String> {
     ids
 }
 
-fn effective_mod_java_range(probe: &JarProbe) -> Option<JavaVersionSet> {
-    let mut combined: Option<JavaVersionSet> = probe.java_range.clone();
+fn effective_mod_java_range(
+    probe: &JarProbe,
+    instance_loader: Option<LoaderKind>,
+) -> Option<JavaVersionSet> {
+    let loader_key = instance_loader_key(instance_loader);
+    let mut combined: Option<JavaVersionSet> = probe.java_range_for(loader_key).cloned();
     for sub in &probe.embedded_probes {
-        if let Some(sub_range) = &sub.java_range {
+        if let Some(sub_range) = sub.java_range_for(loader_key) {
             combined = Some(match combined {
                 Some(cur) => cur.intersect(sub_range),
                 None => sub_range.clone(),

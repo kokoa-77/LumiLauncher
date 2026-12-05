@@ -665,7 +665,7 @@ versionRange="[1.17.1,)"
     );
 
     let scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
-    let (_, parsed) = scan_enabled_mods(&mods, scope);
+    let (_, parsed) = scan_enabled_mods(&mods, scope, Some(LoaderKind::Forge));
     let issues = evaluate_mods(
         &parsed,
         Some(LoaderKind::Forge),
@@ -711,7 +711,7 @@ versionRange="[1.20.1,1.20.2)"
     );
 
     let scope = ModScanScope::for_loader(Some("1.20.1"), Some(LoaderKind::Forge));
-    let (_, parsed) = scan_enabled_mods(&mods, scope);
+    let (_, parsed) = scan_enabled_mods(&mods, scope, Some(LoaderKind::Forge));
     let issues = evaluate_mods(
         &parsed,
         Some(LoaderKind::Forge),
@@ -761,7 +761,7 @@ versionRange="[1.17.1,)"
     );
 
     let scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
-    let (_, parsed) = scan_enabled_mods(&mods, scope);
+    let (_, parsed) = scan_enabled_mods(&mods, scope, Some(LoaderKind::Forge));
     let aux = vec!["LiteLoader".to_owned(), "OptiFine".to_owned()];
     let issues = evaluate_mods(
         &parsed,
@@ -806,4 +806,43 @@ fn modern_1_21_10_with_java_26_warns_without_launchwrapper_message() {
         .expect("1.21.10 选用 Java 26 应触发不兼容预警");
     assert!(!java_issue.detail.contains("LaunchWrapper"));
     assert!(java_issue.detail.contains("Java 26"));
+}
+
+#[test]
+fn forge_all_jar_does_not_inherit_fabric_java_requirement() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+    write_jar(
+        &mods.join("dual-all.jar"),
+        &[
+            (
+                "META-INF/mods.toml",
+                br#"
+modLoader="javafml"
+loaderVersion="[47,)"
+[[mods]]
+modId="dual"
+version="1.0.0"
+[[dependencies.dual]]
+modId="java"
+mandatory=true
+versionRange="[17,)"
+"#,
+            ),
+            (
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"dual","version":"1.0.0","depends":{"java":">=21"}}"#,
+            ),
+        ],
+    );
+
+    assert_eq!(
+        mods_required_java_for(dir.path(), Some("1.20.1"), Some(LoaderKind::Forge)),
+        Some(17)
+    );
+    assert_eq!(
+        mods_required_java_for(dir.path(), Some("1.20.1"), Some(LoaderKind::Fabric)),
+        Some(21)
+    );
 }

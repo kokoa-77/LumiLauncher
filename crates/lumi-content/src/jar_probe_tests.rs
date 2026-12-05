@@ -209,3 +209,65 @@ versionRange="[1.17.1,)"
         Some(("[1.17.1,)", true))
     );
 }
+
+#[test]
+fn isolates_per_loader_java_ranges_in_dual_manifest_jar() {
+    let zip = build_zip(&[
+        (
+            "META-INF/mods.toml",
+            br#"
+modLoader="javafml"
+loaderVersion="[47,)"
+[[mods]]
+modId="dualmod"
+version="1.0.0"
+[[dependencies.dualmod]]
+modId="java"
+mandatory=true
+versionRange="[17,)"
+"#,
+        ),
+        (
+            "fabric.mod.json",
+            br#"{"schemaVersion":1,"id":"dualmod","version":"1.0.0","depends":{"java":">=21"}}"#,
+        ),
+    ]);
+    let probe = probe_jar_bytes(&zip).unwrap();
+    assert_eq!(
+        probe
+            .java_range_for(Some("forge"))
+            .and_then(|s| s.min_major()),
+        Some(17)
+    );
+    assert_eq!(
+        probe
+            .java_range_for(Some("fabric"))
+            .and_then(|s| s.min_major()),
+        Some(21)
+    );
+
+    let fabric_only_java = build_zip(&[
+        (
+            "META-INF/mods.toml",
+            br#"
+modLoader="javafml"
+loaderVersion="[47,)"
+[[mods]]
+modId="dualmod"
+version="1.0.0"
+"#,
+        ),
+        (
+            "fabric.mod.json",
+            br#"{"schemaVersion":1,"id":"dualmod","version":"1.0.0","depends":{"java":">=25"}}"#,
+        ),
+    ]);
+    let probe2 = probe_jar_bytes(&fabric_only_java).unwrap();
+    assert_eq!(probe2.java_range_for(Some("forge")), None);
+    assert_eq!(
+        probe2
+            .java_range_for(Some("fabric"))
+            .and_then(|s| s.min_major()),
+        Some(25)
+    );
+}

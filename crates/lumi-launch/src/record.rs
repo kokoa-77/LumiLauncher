@@ -514,8 +514,12 @@ fn is_high_signal_warning(msg: &str) -> bool {
     lower.contains("discovered 0 total mod(s)")
         || lower.contains("found 0 mods")
         || lower.contains("unsupported class file major version")
+        || lower.contains("unsupported mixin class version")
         || lower.contains("invalidmixinexception")
         || lower.contains("mixinapplyerror")
+        || lower.contains("agentloadexception")
+        || lower.contains("exception_access_violation")
+        || lower.contains("problematic frame:")
         || lower.contains("outofmemoryerror")
         || lower.contains("a mod crashed on startup")
 }

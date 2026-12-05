@@ -394,10 +394,26 @@ where
             lumi_meta::patches::apply(version, bundle, &game_dir).map_err(InstallError::from)?;
     }
 
+    let instance_game_ver = instance
+        .as_ref()
+        .map(|i| i.config.game_version.as_str())
+        .or(Some(version.id.as_str()));
+    let instance_loader_kind = instance
+        .as_ref()
+        .and_then(|i| i.config.loader.as_ref())
+        .map(|l| l.kind);
+
     // 先确定本次启动实际使用的 Java，并按其真实可执行架构构造 Environment，
     // 确保 Apple Silicon Rosetta x64 Java / Windows on ARM64 x64 Java 精准拉取对应架构的 natives 与库。
-    let java_request =
-        java_request_for(&version, instance_patches.as_ref(), &game_dir, ctx.java).await;
+    let java_request = java_request_for(
+        &version,
+        instance_patches.as_ref(),
+        &game_dir,
+        ctx.java,
+        instance_game_ver,
+        instance_loader_kind,
+    )
+    .await;
     let java = pick_game_java(ctx, &java_request, &on_progress).await?;
     let env = Environment::current().with_arch(java.arch.as_mojang_arch());
 
@@ -431,10 +447,6 @@ where
         .as_ref()
         .map(|i| i.config.game_version.as_str())
         .or(Some(version_id_str.as_str()));
-    let instance_loader_kind = instance
-        .as_ref()
-        .and_then(|i| i.config.loader.as_ref())
-        .map(|l| l.kind);
     let mut auxiliary_loaders = installed.version.detect_auxiliary_loaders();
     let mod_scope =
         lumi_content::mod_scan::ModScanScope::for_loader(instance_game_ver, instance_loader_kind);
@@ -519,6 +531,8 @@ async fn java_request_for(
     patches: Option<&lumi_meta::patches::InstancePatches>,
     game_dir: &Path,
     locator: &JavaLocator,
+    game_version: Option<&str>,
+    loader: Option<LoaderKind>,
 ) -> JavaRequest {
     let mut request = JavaRequest::of(version);
     if let Some(eff_min) = version.effective_java_range().min_major()
@@ -555,10 +569,13 @@ async fn java_request_for(
     }
 
     let dir = game_dir.to_path_buf();
-    let mod_major = tokio::task::spawn_blocking(move || super::preflight::mods_required_java(&dir))
-        .await
-        .ok()
-        .flatten();
+    let gv = game_version.map(str::to_owned);
+    let mod_major = tokio::task::spawn_blocking(move || {
+        super::preflight::mods_required_java_for(&dir, gv.as_deref(), loader)
+    })
+    .await
+    .ok()
+    .flatten();
     if let Some(required) = mod_major
         && required > request.major
     {

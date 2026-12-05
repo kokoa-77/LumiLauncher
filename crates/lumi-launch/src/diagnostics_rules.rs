@@ -112,6 +112,8 @@ fn find_fatal_anchor(lower_lines: &[String]) -> Option<usize> {
         "a mod crashed on startup!",
         "---- minecraft crash report ----",
         "#@!@# game crashed!",
+        "a fatal error has been detected by the java runtime environment",
+        "exception_access_violation",
         "exception in thread \"main\"",
         "an unrecoverable error",
         "fatal error",
@@ -161,6 +163,43 @@ fn analyze_slice(
             .iter()
             .position(|l| signals.iter().any(|s| l.contains(s)))
     };
+
+    // 0. JVM / 显卡驱动底层原生崩溃（EXCEPTION_ACCESS_VIOLATION / hs_err Problematic frame）
+    if let Some(idx) = find_idx(&[
+        "exception_access_violation",
+        "a fatal error has been detected by the java runtime environment",
+        "sigsegv",
+    ]) {
+        let end = (idx + 24).min(raw_lines.len());
+        let evidence_idx = (idx..end)
+            .find(|&i| {
+                lower_lines[i].contains("exception_access_violation")
+                    || lower_lines[i].contains("problematic frame")
+            })
+            .unwrap_or(idx);
+        let evidence = Some(clip_evidence(raw_lines[evidence_idx]));
+        if let Some((vendor, dll)) = detect_gpu_driver_frame(&lower_lines[idx..end]) {
+            return CrashDiagnosis {
+                kind: CrashKind::Unknown,
+                rule: Some("gpu_driver_crash".to_owned()),
+                summary: Some(format!(
+                    "检测到 {vendor} OpenGL 驱动原生崩溃（{dll}），常见于核显驱动不兼容着色器或系统将当前 Java 分配到了核显。建议在 Windows 图形设置中将当前 java.exe 设为高性能独显、更新显卡驱动，或在实例设置中改用版本推荐的 Java（如 Java 17 / Java 21）。"
+                )),
+                evidence,
+                suspects: vec![dll.to_owned()],
+            };
+        }
+        return CrashDiagnosis {
+            kind: CrashKind::Unknown,
+            rule: Some("jvm_native_crash".to_owned()),
+            summary: Some(
+                "检测到 JVM 底层原生崩溃（非模组 Java 异常），通常由显卡驱动、本地库或硬件超频不稳定引发。请检查报错证据或完整 hs_err 日志中的 Problematic frame。"
+                    .to_owned(),
+            ),
+            evidence,
+            suspects: Vec::new(),
+        };
+    }
 
     // 1. Java 字节码 / ASM ClassReader 主版本号不兼容（如 Java 26 下报 major 69/70）
     if let Some(idx) = find_idx(&[
@@ -400,8 +439,15 @@ fn analyze_slice(
         };
     }
 
-    // 10. 0 模组未加载异常（通常目录放错版本子文件夹或嵌套压缩包）
-    if let Some(idx) = find_idx(&["discovered 0 total mod(s)", "found 0 mods"]) {
+    // 10. 0 模组未加载异常（排除 LiteLoader 自身 0 个 litemod 与 Forge 已载入其余模组的正常日志）
+    let loader_loaded_other_mods = joined_lower.contains("forge mod loader has identified")
+        || joined_lower.contains("successfully loaded");
+    if !loader_loaded_other_mods
+        && let Some(idx) = lower_lines.iter().position(|l| {
+            !l.contains("liteloader")
+                && (l.contains("discovered 0 total mod(s)") || l.contains("found 0 mods"))
+        })
+    {
         return CrashDiagnosis {
             kind: CrashKind::Conflict,
             rule: Some("zero_mods_discovered".to_owned()),
@@ -518,6 +564,29 @@ pub(crate) fn is_actionable_record(record: &LaunchRecord) -> bool {
     ) && !(record.exit_code == Some(0) && record.outcome != LaunchOutcome::Crashed)
 }
 
+fn detect_gpu_driver_frame(window_lower: &[String]) -> Option<(&'static str, &'static str)> {
+    const KNOWN_DRIVER_FRAMES: &[(&str, &str)] = &[
+        ("igxelpicd64.dll", "Intel 核显"),
+        ("ig9icd64.dll", "Intel 核显"),
+        ("ig75icd64.dll", "Intel 核显"),
+        ("ig11icd64.dll", "Intel 核显"),
+        ("igdgmm64.dll", "Intel 核显"),
+        ("atio6axx.dll", "AMD 显卡"),
+        ("amdvlk64.dll", "AMD 显卡"),
+        ("amdocl64.dll", "AMD 显卡"),
+        ("nvoglv64.dll", "NVIDIA 显卡"),
+        ("nvwgf2umx.dll", "NVIDIA 显卡"),
+    ];
+    for line in window_lower {
+        for &(dll, vendor) in KNOWN_DRIVER_FRAMES {
+            if line.contains(dll) {
+                return Some((vendor, dll));
+            }
+        }
+    }
+    None
+}
+
 fn has_game_file_path(line: &str) -> bool {
     ["libraries", "versions", "assets"].iter().any(|folder| {
         line.contains(&format!("/{folder}/")) || line.contains(&format!("\\{folder}\\"))
@@ -551,15 +620,48 @@ fn extract_class_major(lines: &[&str], hit_idx: usize) -> Option<u32> {
 
 fn push_suspect(out: &mut Vec<String>, item: &str) {
     let trimmed = item.trim();
+    let lower_trimmed = trimmed.to_ascii_lowercase();
     if trimmed.is_empty()
         || matches!(
-            trimmed.to_ascii_lowercase().as_str(),
+            lower_trimmed.as_str(),
             "fabric" | "forge" | "neoforge" | "minecraft" | "java"
         )
     {
         return;
     }
-    if !out.iter().any(|x| x.eq_ignore_ascii_case(trimmed)) && out.len() < 3 {
+    if out.iter().any(|x| x.eq_ignore_ascii_case(trimmed)) {
+        return;
+    }
+    if let Some(stem) = lower_trimmed
+        .strip_suffix(".jar")
+        .or_else(|| lower_trimmed.strip_suffix(".litemod"))
+    {
+        let dup_of_mod = out.iter().any(|existing| {
+            let ex = existing.to_ascii_lowercase();
+            stem == ex
+                || stem
+                    .strip_prefix(&ex)
+                    .is_some_and(|rest| rest.starts_with(['-', '_', '.', ' ']))
+        });
+        if dup_of_mod {
+            return;
+        }
+    } else if let Some(pos) = out.iter().position(|existing| {
+        let ex_lower = existing.to_ascii_lowercase();
+        ex_lower
+            .strip_suffix(".jar")
+            .or_else(|| ex_lower.strip_suffix(".litemod"))
+            .is_some_and(|stem| {
+                stem == lower_trimmed
+                    || stem
+                        .strip_prefix(&lower_trimmed)
+                        .is_some_and(|rest| rest.starts_with(['-', '_', '.', ' ']))
+            })
+    }) {
+        out[pos] = trimmed.to_owned();
+        return;
+    }
+    if out.len() < 3 {
         out.push(trimmed.to_owned());
     }
 }

@@ -62,14 +62,38 @@ pub struct PreflightReport {
     pub elapsed_ms: u32,
 }
 
-/// 扫描实例 `mods/`（含 `mods/<game_version>/` 与嵌套 JiJ）声明的最高最低 Java 主版本要求。
+/// 扫描实例 `mods/` 在指定版本与加载器口径下声明的最高最低 Java 主版本要求。
+pub fn mods_required_java_for(
+    instance_dir: &Path,
+    game_version: Option<&str>,
+    loader: Option<LoaderKind>,
+) -> Option<u32> {
+    let overrides = load_fabric_dep_overrides(instance_dir);
+    let scope = ModScanScope::for_loader(game_version, loader);
+    let (_, parsed) = scan_enabled_mods(&instance_dir.join("mods"), scope, loader);
+    highest_mod_java(&parsed, &overrides).map(|(major, _)| major)
+}
+
+/// 扫描实例 `mods/`（自动读取 `.lumi/instance.json` 的版本与加载器口径）声明的最高最低 Java 主版本要求。
 pub fn mods_required_java(instance_dir: &Path) -> Option<u32> {
+    let meta_path = instance_dir
+        .join(lumi_foundation::paths::META_DIR)
+        .join("instance.json");
+    if let Ok(Some(cfg)) =
+        lumi_foundation::fs::read_json::<lumi_instance::InstanceConfig>(&meta_path)
+    {
+        return mods_required_java_for(
+            instance_dir,
+            Some(cfg.game_version.as_str()),
+            cfg.loader.as_ref().map(|l| l.kind),
+        );
+    }
     let overrides = load_fabric_dep_overrides(instance_dir);
     let scope = ModScanScope {
         game_version: None,
         include_version_subdir: true,
     };
-    let (_, parsed) = scan_enabled_mods(&instance_dir.join("mods"), scope);
+    let (_, parsed) = scan_enabled_mods(&instance_dir.join("mods"), scope, None);
     highest_mod_java(&parsed, &overrides).map(|(major, _)| major)
 }
 
@@ -91,7 +115,7 @@ pub fn check(
     let scope = ModScanScope::for_loader(Some(&instance.config.game_version), loader_kind);
     let (checked_mods, parsed) = instance_dir
         .as_deref()
-        .map(|dir| scan_enabled_mods(&dir.join("mods"), scope))
+        .map(|dir| scan_enabled_mods(&dir.join("mods"), scope, loader_kind))
         .unwrap_or((0, Vec::new()));
 
     let version_info = resolve_local_version(
@@ -289,7 +313,7 @@ pub(crate) fn check_mods_dir_with_overrides(
     overrides: &FabricDepOverrides,
 ) -> (u32, Vec<PreflightIssue>) {
     let scope = ModScanScope::for_loader(None, instance_loader);
-    let (checked, parsed) = scan_enabled_mods(mods_dir, scope);
+    let (checked, parsed) = scan_enabled_mods(mods_dir, scope, instance_loader);
     let issues = evaluate_mods(&parsed, instance_loader, None, &[], overrides);
     (checked, issues)
 }

@@ -160,7 +160,13 @@ pub(super) fn parse_mods_toml(bytes: &[u8], is_neoforge: bool, probe: &mut JarPr
                 if let Some(r) = &range
                     && let Some(parsed) = JavaVersionSet::parse_spec(r)
                 {
-                    probe.java_range = Some(parsed);
+                    probe
+                        .loader_java_ranges
+                        .entry(loader_kind.to_owned())
+                        .or_insert_with(|| parsed.clone());
+                    if probe.java_range.is_none() {
+                        probe.java_range = Some(parsed);
+                    }
                 }
                 continue;
             }
@@ -297,7 +303,13 @@ fn collect_fabric_dep_map(
         }
         if !optional && !is_break && dep_id.eq_ignore_ascii_case("java") {
             if let Some(parsed) = JavaVersionSet::parse_fabric_json(val) {
-                probe.java_range = Some(parsed);
+                probe
+                    .loader_java_ranges
+                    .entry("fabric".to_owned())
+                    .or_insert_with(|| parsed.clone());
+                if probe.java_range.is_none() {
+                    probe.java_range = Some(parsed);
+                }
             }
             continue;
         }
@@ -390,6 +402,20 @@ pub(super) fn parse_quilt_mod_json(
                         .or_insert_with(|| r.to_owned());
                     if probe.minecraft_range.is_none() {
                         probe.minecraft_range = Some(r.to_owned());
+                    }
+                }
+                continue;
+            }
+            if id.eq_ignore_ascii_case("java") && !optional {
+                if let Some(r) = &range
+                    && let Some(parsed) = JavaVersionSet::parse_spec(r)
+                {
+                    probe
+                        .loader_java_ranges
+                        .entry("quilt".to_owned())
+                        .or_insert_with(|| parsed.clone());
+                    if probe.java_range.is_none() {
+                        probe.java_range = Some(parsed);
                     }
                 }
                 continue;
@@ -554,6 +580,20 @@ pub(super) fn parse_mcmod_info(bytes: &[u8], probe: &mut JarProbe) {
                     continue;
                 }
                 let optional = key == "dependencies";
+                if id.eq_ignore_ascii_case("java") && !optional {
+                    if let Some(r) = &range
+                        && let Some(parsed) = JavaVersionSet::parse_spec(r)
+                    {
+                        probe
+                            .loader_java_ranges
+                            .entry("quilt".to_owned())
+                            .or_insert_with(|| parsed.clone());
+                        if probe.java_range.is_none() {
+                            probe.java_range = Some(parsed);
+                        }
+                    }
+                    continue;
+                }
                 let item = JarDependency {
                     id: id.to_owned(),
                     range,

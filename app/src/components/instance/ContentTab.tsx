@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { BisectActiveBanner } from "@/components/instance/content/BisectActiveBanner";
 import { ContentActionModals } from "@/components/instance/content/ContentActionModals";
 import { ContentListHeader } from "@/components/instance/content/ContentListHeader";
 import type {
@@ -611,6 +612,17 @@ export function ContentTab({
           <Lock className="size-4 shrink-0" aria-hidden />
           {t("content.lockedWhileRunning")}
         </p>
+      )}
+      {kind === "mod" && (
+        <BisectActiveBanner
+          instanceId={id}
+          contentVersion={contentVersion}
+          running={running}
+          onRestored={() => {
+            bumpContent();
+            void load();
+          }}
+        />
       )}
       {items !== null && items.length > 0 && (
         <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2">

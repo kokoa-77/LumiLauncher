@@ -67,6 +67,8 @@ pub struct JarProbe {
     /// 各清单格式分别声明的 `minecraft` 版本范围（按加载器格式隔离，互不覆盖）。
     pub loader_minecraft_ranges: BTreeMap<String, String>,
     pub java_range: Option<JavaVersionSet>,
+    /// 各清单格式分别声明的 `java` 版本范围（按加载器格式隔离，防止 `-all.jar` 的 Fabric 条目污染 Forge）。
+    pub loader_java_ranges: BTreeMap<String, JavaVersionSet>,
     pub embedded_ids: Vec<String>,
     pub provides: Vec<String>,
     pub environment: Option<String>,
@@ -163,6 +165,39 @@ impl JarProbe {
                         && !self.has_mcmod_info;
                     (r, is_maven)
                 }),
+        }
+    }
+
+    /// 按当前实例加载器精确选取对应的 `java` 版本约束；
+    /// 当多端通用包（`-all.jar`）仅在某单一加载器清单（如 `fabric.mod.json`）声明 `java` 约束时，
+    /// 绝不越界污染另一个加载器（如 Forge）实例的选 Java 与预检。
+    pub fn java_range_for(&self, instance_loader: Option<&str>) -> Option<&JavaVersionSet> {
+        let fallback_unscoped = || {
+            self.loader_java_ranges
+                .is_empty()
+                .then_some(self.java_range.as_ref())
+                .flatten()
+        };
+        match instance_loader {
+            Some("forge") => self
+                .loader_java_ranges
+                .get("forge")
+                .or_else(fallback_unscoped),
+            Some("neoforge") => self
+                .loader_java_ranges
+                .get("neoforge")
+                .or_else(|| self.loader_java_ranges.get("forge"))
+                .or_else(fallback_unscoped),
+            Some("fabric" | "legacyfabric" | "babric") => self
+                .loader_java_ranges
+                .get("fabric")
+                .or_else(fallback_unscoped),
+            Some("quilt") => self
+                .loader_java_ranges
+                .get("quilt")
+                .or_else(|| self.loader_java_ranges.get("fabric"))
+                .or_else(fallback_unscoped),
+            _ => self.java_range.as_ref(),
         }
     }
 }

@@ -366,7 +366,7 @@ mod tests {
         rec.java_version = Some("26.0.2.1".to_owned());
         let log = "\
 [0.061s][info][class,load] java.lang.OutOfMemoryError source: shared objects file
-[00:00:15] [main/ERROR]: Failed to prepare CustomSkinLoader runtime artifacts for Fabric
+[00:00:15] [main/ERROR]: Failed to prepare CustomSkinLoader runtime artifacts (CustomSkinLoader-Common.jar) for Fabric
 java.lang.IllegalArgumentException: Unsupported class file major version 70
 [00:00:16] [main/ERROR]: A mod crashed on startup!
 net.fabricmc.loader.impl.FormattedException: java.lang.RuntimeException: Could not execute entrypoint stage 'preLaunch' due to errors, provided by 'c2me' at 'com.ishland.c2me.opts.chunk_access.common.MixinLoad'!
@@ -388,6 +388,11 @@ Caused by: java.lang.IllegalArgumentException: Unsupported class file major vers
                 .iter()
                 .any(|s| s.eq_ignore_ascii_case("CustomSkinLoader")),
             "次要涉事模组 CustomSkinLoader 也应保留：{:?}",
+            diag.suspects
+        );
+        assert!(
+            !diag.suspects.iter().any(|s| s.ends_with(".jar")),
+            "同名模组与 Common.jar 不应重复列出：{:?}",
             diag.suspects
         );
         assert!(
@@ -438,6 +443,39 @@ Caused by: java.lang.IllegalArgumentException: Unsupported class file major vers
             None,
         );
         assert_eq!(agent_diag.rule.as_deref(), Some("javaagent_missing"));
+    }
+
+    #[test]
+    fn diagnoses_intel_gpu_driver_native_crash_and_skips_liteloader_zero_mods() {
+        let gpu_log = "\
+[Render thread/WARN]: Shader rendertype_entity_translucent_emissive could not find sampler
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  EXCEPTION_ACCESS_VIOLATION (0xc0000005) at pc=0x00007ff8f6b3cd14, pid=24564, tid=41744
+#
+# JRE version: Java(TM) SE Runtime Environment (26.0.2.1+1)
+# Problematic frame:
+# C  [igxelpicd64.dll+0xc2cd14]";
+        let gpu_diag = analyze(gpu_log, None, None);
+        assert_eq!(gpu_diag.rule.as_deref(), Some("gpu_driver_crash"));
+        assert_eq!(gpu_diag.suspects, vec!["igxelpicd64.dll".to_owned()]);
+        assert!(
+            gpu_diag
+                .summary
+                .as_deref()
+                .is_some_and(|s| s.contains("Intel"))
+        );
+
+        let liteloader_with_forge = "\
+[Client thread/INFO] [LiteLoader]: Discovered 0 total mod(s), injected 0 tweak(s)
+[Client thread/INFO] [FML]: Forge Mod Loader has successfully loaded 10 mods";
+        let none_diag = analyze(liteloader_with_forge, None, None);
+        assert_ne!(
+            none_diag.rule.as_deref(),
+            Some("zero_mods_discovered"),
+            "LiteLoader 正常提示 0 个 litemod 不应误判为 zero_mods_discovered"
+        );
     }
 
     #[test]

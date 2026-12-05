@@ -525,15 +525,22 @@ pub fn launch_start(
             Ok(GameState::Exited { code: Some(0) }) => {
                 crate::sync::after_exit(&state, &instance_id).await;
                 if reached_world.load(std::sync::atomic::Ordering::Relaxed) {
-                    // 进过世界、正常退出：把现在的模组等内容记成「上次能玩的状态」，以后改坏了能一键回来
-                    match content_of(&state, &instance_id) {
-                        Ok(content) => {
-                            if let Err(error) = content.mark_good().await {
-                                tracing::warn!(%error, "记下能玩的状态失败");
+                    if launcher_core::launch::bisect::get_session(&hook_ctx.game_dir).is_some() {
+                        tracing::info!(
+                            instance = %instance_id,
+                            "二分排错进行中，跳过写入健康快照，防止残缺模组集合覆盖原始状态"
+                        );
+                    } else {
+                        // 进过世界、正常退出：把现在的模组等内容记成「上次能玩的状态」，以后改坏了能一键回来
+                        match content_of(&state, &instance_id) {
+                            Ok(content) => {
+                                if let Err(error) = content.mark_good().await {
+                                    tracing::warn!(%error, "记下能玩的状态失败");
+                                }
                             }
-                        }
-                        Err(error) => {
-                            tracing::warn!(error = %error.message, "记下能玩的状态失败")
+                            Err(error) => {
+                                tracing::warn!(error = %error.message, "记下能玩的状态失败")
+                            }
                         }
                     }
                     // 自动备份这次玩过的世界（设置里开着时）

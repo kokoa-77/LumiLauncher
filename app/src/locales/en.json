@@ -992,6 +992,11 @@
       "undone": "Undone · {{n}} restored"
     },
     "lockedWhileRunning": "The game is using the mod files. Quit the game to enable, disable, remove, or update mods.",
+    "bisectBanner": {
+      "title": "Bisect session active (round {{round}}): some mods are temporarily disabled",
+      "body": "Temporarily disabled by Lab → Crash Bisect to isolate a conflict. Restore to immediately re-enable your original mods.",
+      "restoreBtn": "Restore all mods now"
+    },
     "copyName": "Copy name",
     "copiedName": "Copied “{{name}}”",
     "deps": {
@@ -3374,6 +3379,9 @@
       "readyTitle": "Ready to start mod bisect",
       "readyDesc": "Scans all enabled mods in \"{{instance}}\", snapshots their original state, and applies round 1.",
       "startBtn": "Start Dependency-Aware Bisect",
+      "confirmTitle": "Temporarily disable half of your mods?",
+      "confirmBody": "Starting bisect immediately renames roughly half of your non-library mods to .disabled on disk (visible in the Mods tab and other launchers). You can click “Abort & Restore All” or the banner in the Mods tab anytime to restore 100% of your original mods.",
+      "confirmStartBtn": "Confirm & Start Bisect",
       "metricRound": "Round / Est. Total",
       "metricSuspects": "Suspects / Total",
       "metricPinned": "Pinned Libraries",
