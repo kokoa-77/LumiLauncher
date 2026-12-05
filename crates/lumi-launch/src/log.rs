@@ -176,10 +176,12 @@ fn parse_bracketed_line(line: &str) -> Option<LogLine> {
     None
 }
 
-/// 解析 Log4j2 常见日期开头日志：`2026-12-02 16:32:48,990 main WARN Advanced terminal features...`
+/// 解析 Log4j2 常见日期开头日志：
+/// - 标准：`2026-12-02 16:32:48,990 main WARN Advanced terminal features...`
+/// - 旧版 Log4j 2.0-beta9 省略线程名：`2026-12-05 00:54:19,378 WARN Caught Exception...`
 fn parse_log4j_dated_line(line: &str) -> Option<LogLine> {
     let bytes = line.as_bytes();
-    if bytes.len() < 26 {
+    if bytes.len() < 25 {
         return None;
     }
     let is_date = bytes[0..4].iter().all(u8::is_ascii_digit)
@@ -200,15 +202,22 @@ fn parse_log4j_dated_line(line: &str) -> Option<LogLine> {
         return None;
     }
     let rest = line[24..].trim_start();
-    let (thread, after_thread) = rest.split_once(char::is_whitespace)?;
-    let after_thread = after_thread.trim_start();
+    let (first, after_first) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+    if let Some(level) = LogLevel::parse(first) {
+        return Some(LogLine {
+            level,
+            thread: None,
+            message: after_first.trim_start().to_owned(),
+        });
+    }
+    let after_thread = after_first.trim_start();
     let (level_str, message) = after_thread
         .split_once(char::is_whitespace)
         .unwrap_or((after_thread, ""));
     let level = LogLevel::parse(level_str)?;
     Some(LogLine {
         level,
-        thread: (!thread.is_empty()).then(|| thread.to_owned()),
+        thread: (!first.is_empty()).then(|| first.to_owned()),
         message: message.trim_start().to_owned(),
     })
 }
@@ -518,6 +527,22 @@ mod tests {
 
         let config_line = parser.push_line("SkipErrorChecks: true").unwrap();
         assert_eq!(config_line.level, LogLevel::Info);
+    }
+
+    #[test]
+    fn parses_log4j_dated_line_without_thread_token() {
+        let mut parser = LogParser::default();
+        let line = parser
+            .push_line(
+                "2026-12-05 00:54:19,378 WARN Caught Exception while in Loader.getResource. This may be innocuous. java.lang.IllegalArgumentException: name",
+            )
+            .unwrap();
+        assert_eq!(line.level, LogLevel::Warn);
+        assert_eq!(line.thread, None);
+        assert_eq!(
+            line.message,
+            "Caught Exception while in Loader.getResource. This may be innocuous. java.lang.IllegalArgumentException: name"
+        );
     }
 
     #[test]

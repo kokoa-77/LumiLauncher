@@ -333,7 +333,10 @@ impl RecordWriter {
             return;
         }
         let msg = &line.message;
-        if super::log::is_jvm_class_load(msg) || is_noisy_mixin_probe(line.level, msg) {
+        if super::log::is_jvm_class_load(msg)
+            || is_noisy_mixin_probe(line.level, msg)
+            || is_stacktrace_continuation(msg)
+        {
             return;
         }
         let high_signal = is_high_signal_warning(msg);
@@ -509,6 +512,11 @@ fn is_noisy_mixin_probe(level: LogLevel, msg: &str) -> bool {
     msg.contains("Reference map ") && msg.contains(" could not be read.")
 }
 
+fn is_stacktrace_continuation(msg: &str) -> bool {
+    let trimmed = msg.trim_start();
+    trimmed.starts_with("at ") || (trimmed.starts_with("... ") && trimmed.ends_with(" more"))
+}
+
 fn is_high_signal_warning(msg: &str) -> bool {
     let lower = msg.to_ascii_lowercase();
     lower.contains("discovered 0 total mod(s)")
@@ -518,6 +526,7 @@ fn is_high_signal_warning(msg: &str) -> bool {
         || lower.contains("invalidmixinexception")
         || lower.contains("mixinapplyerror")
         || lower.contains("agentloadexception")
+        || lower.contains("error opening zip file or jar manifest missing")
         || lower.contains("exception_access_violation")
         || lower.contains("problematic frame:")
         || lower.contains("outofmemoryerror")
@@ -758,255 +767,5 @@ fn prune(dir: &Path, keep: usize) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn line(level: LogLevel, thread: Option<&str>, message: &str) -> LogLine {
-        LogLine {
-            level,
-            thread: thread.map(str::to_owned),
-            message: message.to_owned(),
-        }
-    }
-
-    fn record(at: f64) -> LaunchRecord {
-        LaunchRecord::start(
-            at,
-            "1.21.1".into(),
-            Some("NeoForge 21.1.265".into()),
-            Some(QuickPlayRecord::World {
-                folder: "新的世界".into(),
-            }),
-            &[],
-        )
-    }
-
-    fn end(outcome: LaunchOutcome) -> RecordEnd {
-        RecordEnd {
-            ended_at: 2.0,
-            outcome,
-            exit_code: Some(0),
-            reached_world: true,
-            reached_main_menu: true,
-            error: None,
-            crash_report: None,
-            timings: None,
-            log_warnings: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn output_round_trips_with_threads_levels_and_stack_traces() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
-        let lines = [
-            line(LogLevel::Info, Some("Render thread"), "Setting user: Steve"),
-            line(
-                LogLevel::Error,
-                Some("Worker-Main-1"),
-                "boom\njava.lang.RuntimeException: x\n\tat a.b(C.java:1)",
-            ),
-            line(LogLevel::Warn, None, "WARN StatusConsoleListener 没有线程"),
-            line(
-                LogLevel::Info,
-                Some("Render thread"),
-                "带 [方括号] 和 a/b: 的内容",
-            ),
-        ];
-        writer.append(&lines);
-        let id = writer.id().to_owned();
-        let done = writer.finish(end(LaunchOutcome::Exited));
-        assert_eq!(done.log_lines, 4);
-        assert_eq!(done.outcome, LaunchOutcome::Exited);
-
-        let log = read_log(dir.path(), &id, 100).unwrap();
-        assert_eq!(log.total, 4);
-        assert_eq!(log.skipped, 0);
-        assert_eq!(log.lines, lines);
-    }
-
-    #[test]
-    fn tokens_are_redacted() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
-        writer.append(&[line(
-            LogLevel::Info,
-            Some("main"),
-            "args: --accessToken abc123 --username Steve",
-        )]);
-        let id = writer.id().to_owned();
-        writer.finish(end(LaunchOutcome::Exited));
-        let text = std::fs::read_to_string(log_file(dir.path(), &id).unwrap()).unwrap();
-        assert!(!text.contains("abc123"), "{text}");
-        assert!(text.contains("<redacted>"));
-    }
-
-    #[test]
-    fn long_output_keeps_the_head_and_the_tail() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
-        writer.max_bytes = 200;
-        writer.tail_cap = 3;
-        let lines: Vec<LogLine> = (0..20)
-            .map(|i| line(LogLevel::Info, Some("t"), &format!("第 {i} 条")))
-            .collect();
-        writer.append(&lines);
-        let id = writer.id().to_owned();
-        let done = writer.finish(end(LaunchOutcome::Crashed));
-        assert_eq!(done.log_lines, 20);
-
-        let log = read_log(dir.path(), &id, 1000).unwrap();
-        let messages: Vec<&str> = log.lines.iter().map(|l| l.message.as_str()).collect();
-        assert_eq!(messages.first(), Some(&"第 0 条"));
-        assert_eq!(
-            &messages[messages.len() - 3..],
-            ["第 17 条", "第 18 条", "第 19 条"]
-        );
-        let note = messages[messages.len() - 4];
-        assert!(
-            note.contains(&format!("省略了 {} 条", done.omitted_lines)),
-            "{note}"
-        );
-        let head = messages.len() - 4;
-        assert_eq!(head as u32 + done.omitted_lines + 3, 20);
-    }
-
-    #[test]
-    fn read_log_gives_only_the_last_lines_when_asked() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
-        let lines: Vec<LogLine> = (0..10)
-            .map(|i| line(LogLevel::Info, None, &i.to_string()))
-            .collect();
-        writer.append(&lines);
-        let id = writer.id().to_owned();
-        writer.finish(end(LaunchOutcome::Exited));
-        let log = read_log(dir.path(), &id, 4).unwrap();
-        assert_eq!((log.total, log.skipped), (10, 6));
-        assert_eq!(log.lines[0].message, "6");
-    }
-
-    #[test]
-    fn keeps_only_the_latest_twenty() {
-        let dir = tempfile::tempdir().unwrap();
-        for i in 0..25 {
-            let writer = RecordWriter::begin(dir.path(), record(1_000.0 + f64::from(i))).unwrap();
-            writer.finish(end(LaunchOutcome::Exited));
-        }
-        let records = list(dir.path(), None);
-        assert_eq!(records.len(), KEEP);
-        assert_eq!(records[0].started_at, 1_024.0, "新的在前");
-        assert_eq!(records[KEEP - 1].started_at, 1_005.0);
-        let logs = std::fs::read_dir(records_dir(dir.path()))
-            .unwrap()
-            .flatten()
-            .filter(|e| e.file_name().to_string_lossy().ends_with(".log"))
-            .count();
-        assert_eq!(logs, KEEP, "旧记录的输出也删了");
-    }
-
-    #[test]
-    fn stale_running_records_become_interrupted() {
-        let dir = tempfile::tempdir().unwrap();
-        let old = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
-        let old_id = old.id().to_owned();
-        drop(old); // 启动器中途被关掉：没有 finish
-        let now = RecordWriter::begin(dir.path(), record(2.0)).unwrap();
-        let now_id = now.id().to_owned();
-
-        let records = list(dir.path(), Some(&now_id));
-        let outcome = |id: &str| records.iter().find(|r| r.id == id).unwrap().outcome;
-        assert_eq!(outcome(&now_id), LaunchOutcome::Running);
-        assert_eq!(outcome(&old_id), LaunchOutcome::Interrupted);
-    }
-
-    #[test]
-    fn copies_crash_reports_only_from_the_instance() {
-        let dir = tempfile::tempdir().unwrap();
-        let reports = dir.path().join(CRASH_REPORTS);
-        std::fs::create_dir_all(&reports).unwrap();
-        std::fs::write(
-            reports.join("crash-2026-11-12_15.00.00-client.txt"),
-            "---- Minecraft Crash Report ----\n--accessToken secret",
-        )
-        .unwrap();
-
-        let writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
-        let id = writer.id().to_owned();
-        let mut crashed = end(LaunchOutcome::Crashed);
-        crashed.crash_report =
-            Some(r"D:\somewhere\else\crash-reports\crash-2026-11-12_15.00.00-client.txt".into());
-        let done = writer.finish(crashed);
-        assert!(
-            done.has_crash_report,
-            "按文件名在实例自己的 crash-reports 里找"
-        );
-        let text = read_crash_report(dir.path(), &id).unwrap().unwrap();
-        assert!(text.starts_with("---- Minecraft Crash Report ----"));
-        assert!(!text.contains("secret"));
-
-        let writer = RecordWriter::begin(dir.path(), record(2.0)).unwrap();
-        let mut outside = end(LaunchOutcome::Crashed);
-        outside.crash_report = Some(r"C:\Windows\win.ini".into());
-        assert!(!writer.finish(outside).has_crash_report);
-        assert_eq!(crash_report_in(dir.path(), "..\\..\\secret.txt"), None);
-    }
-
-    #[test]
-    fn masks_the_game_token_in_the_saved_report_and_export() {
-        use std::io::{Cursor, Read};
-        use std::time::Duration;
-
-        use crate::{PreparedLaunch, diagnostics};
-        use lumi_auth::{LaunchAccount, LaunchAuthority};
-
-        let dir = tempfile::tempdir().unwrap();
-        let reports = dir.path().join(CRASH_REPORTS);
-        std::fs::create_dir_all(&reports).unwrap();
-        let report_name = "crash-2026-11-12_15.00.00-client.txt";
-        std::fs::write(
-            reports.join(report_name),
-            "---- Minecraft Crash Report ----\nplain game token fixture-game-token",
-        )
-        .unwrap();
-
-        let account = LaunchAccount::for_test(
-            &LaunchAuthority::default(),
-            Instant::now() + Duration::from_secs(60),
-        );
-        let launch = PreparedLaunch::fixture(
-            account,
-            PathBuf::from("not-a-test-executable"),
-            vec![],
-            dir.path().to_path_buf(),
-            vec![],
-        );
-        let writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
-        let id = writer.id().to_owned();
-        let mut crashed = end(LaunchOutcome::Crashed);
-        crashed.crash_report = Some(report_name.to_owned());
-        assert!(writer.finish_with_launch(crashed, &launch).has_crash_report);
-
-        let report = read_crash_report(dir.path(), &id).unwrap().unwrap();
-        assert!(report.contains("plain game token <redacted>"));
-        assert!(!report.contains("fixture-game-token"));
-
-        let archive = diagnostics::export(dir.path(), &id, None).unwrap();
-        let mut zip = zip::ZipArchive::new(Cursor::new(archive)).unwrap();
-        let mut report = String::new();
-        zip.by_name("crash-report.txt")
-            .unwrap()
-            .read_to_string(&mut report)
-            .unwrap();
-        assert!(report.contains("plain game token <redacted>"));
-        assert!(!report.contains("fixture-game-token"));
-    }
-    #[test]
-    fn rejects_record_ids_that_are_not_ours() {
-        let dir = tempfile::tempdir().unwrap();
-        for bad in ["", "../x", "..\\x", "C:x", "abc.json", "ABC"] {
-            assert!(log_file(dir.path(), bad).is_err(), "{bad}");
-        }
-        assert!(log_file(dir.path(), "1731400000000-ab12cd").is_ok());
-    }
-}
+#[path = "record_tests.rs"]
+mod tests;

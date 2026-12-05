@@ -812,7 +812,14 @@
       "uploadConfirm": "确认上传",
       "uploadDoneTitle": "日志已上传至 mclo.gs",
       "uploadCopied": "已复制分享链接",
-      "uploadOpen": "在浏览器打开"
+      "uploadOpen": "在浏览器打开",
+      "runtimeNotice": {
+        "mixinTitle": "检测到模组 Mixin 静默失效",
+        "mixinBody": "本次游戏虽未崩溃，但有模组的 Mixin 因版本冲突未能生效（常见于 LiteLoader 等旧版库抢占了较新的 Mixin）。",
+        "javaagentTitle": "检测到 Java Agent 加载失败",
+        "javaagentBody": "本次运行期间有模组的 -javaagent 未能成功挂载，对应优化或补丁功能可能未生效。",
+        "locateInLog": "定位相关日志"
+      }
     },
     "more": "更多操作",
     "menu": {

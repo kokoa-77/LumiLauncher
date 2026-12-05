@@ -83,3 +83,49 @@ export function memoryText(mb: number): string {
   const gb = mb / 1024;
   return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
 }
+
+export type RuntimeNoticeKind = "mixin" | "javaagent";
+
+export interface RuntimeNotice {
+  kind: RuntimeNoticeKind;
+  sample: string;
+  searchQuery: string;
+}
+
+const RUNTIME_NOTICE_RULES: readonly {
+  kind: RuntimeNoticeKind;
+  markers: readonly string[];
+  searchQuery: string;
+}[] = [
+  {
+    kind: "mixin",
+    markers: ["unsupported mixin class version", "invalidmixinexception", "mixinapplyerror"],
+    searchQuery: "mixin",
+  },
+  {
+    kind: "javaagent",
+    markers: ["agentloadexception", "error opening zip file or jar manifest missing"],
+    searchQuery: "agent",
+  },
+];
+
+/** 从运行关键告警中识别「未崩溃但静默失效」的高信号问题（每种最多取首条样例）。 */
+export function detectRuntimeNotices(warnings: readonly string[]): RuntimeNotice[] {
+  const notices: RuntimeNotice[] = [];
+  const seen = new Set<RuntimeNoticeKind>();
+  for (const raw of warnings) {
+    const lower = raw.toLowerCase();
+    for (const rule of RUNTIME_NOTICE_RULES) {
+      if (seen.has(rule.kind)) continue;
+      if (rule.markers.some((marker) => lower.includes(marker))) {
+        seen.add(rule.kind);
+        notices.push({
+          kind: rule.kind,
+          sample: raw.trim(),
+          searchQuery: rule.searchQuery,
+        });
+      }
+    }
+  }
+  return notices;
+}

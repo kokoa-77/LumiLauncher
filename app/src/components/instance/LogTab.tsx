@@ -38,6 +38,7 @@ import {
 import { formatDuration } from "@/lib/format";
 import {
   countLevels,
+  detectRuntimeNotices,
   filterLines,
   LEVEL_GROUPS,
   type LevelFilter,
@@ -54,6 +55,7 @@ import { isActive, useGameStore } from "@/stores/game";
 import { ActionChip } from "../ui/ActionChip";
 import { ListOption } from "../ui/ListOption";
 import { CrashAdvice, type RecoveryActions } from "./CrashAdvice";
+import { RuntimeNoticeBanner } from "./RuntimeNoticeBanner";
 
 type View = "output" | "crash" | "mods";
 
@@ -356,6 +358,10 @@ function RecordDetail({
   const canDiagnose =
     (record.outcome === "crashed" || record.outcome === "failed") &&
     record.errorCode !== "job.cancelled";
+  const runtimeNotices = useMemo(
+    () => (!live && !canDiagnose ? detectRuntimeNotices(warnings) : []),
+    [live, canDiagnose, warnings],
+  );
 
   const problem =
     record.outcome === "crashed"
@@ -433,6 +439,17 @@ function RecordDetail({
 
       {canDiagnose && (
         <CrashAdvice instanceId={instance.id} recordId={record.id} actions={recovery} />
+      )}
+
+      {runtimeNotices.length > 0 && (
+        <RuntimeNoticeBanner
+          notices={runtimeNotices}
+          onLocate={(searchQuery) => {
+            setView("output");
+            setQuery(searchQuery);
+            setLevels(new Set(["error", "warn"]));
+          }}
+        />
       )}
 
       {problem && (

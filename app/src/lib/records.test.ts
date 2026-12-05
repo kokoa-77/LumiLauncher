@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LaunchRecord, LogLine } from "./bindings";
 import {
   countLevels,
+  detectRuntimeNotices,
   filterLines,
   type LevelGroup,
   lineText,
@@ -87,5 +88,31 @@ describe("启动记录的时间", () => {
   it("内存写成 GB", () => {
     expect(memoryText(6144)).toBe("6 GB");
     expect(memoryText(3584)).toBe("3.5 GB");
+  });
+
+  it("识别 Mixin 与 Java Agent 静默运行期告警并去重", () => {
+    expect(
+      detectRuntimeNotices([
+        "The coremod lain.mods.inputfix.InputFix does not have a MCVersion annotation",
+        "org.spongepowered.asm.mixin.throwables.MixinApplyError: InvalidMixinException in entityculling",
+        "Unsupported mixin class version 55.0",
+        "Error opening zip file or JAR manifest missing : mods/lightload-1.0.1.jar",
+        "java.lang.instrument.AgentLoadException: Failed",
+      ]),
+    ).toEqual([
+      {
+        kind: "mixin",
+        sample:
+          "org.spongepowered.asm.mixin.throwables.MixinApplyError: InvalidMixinException in entityculling",
+        searchQuery: "mixin",
+      },
+      {
+        kind: "javaagent",
+        sample: "Error opening zip file or JAR manifest missing : mods/lightload-1.0.1.jar",
+        searchQuery: "agent",
+      },
+    ]);
+
+    expect(detectRuntimeNotices(["Routine warning without crash impact"])).toEqual([]);
   });
 });

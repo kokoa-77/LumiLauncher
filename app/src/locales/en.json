@@ -814,7 +814,14 @@
       "uploadConfirm": "Upload",
       "uploadDoneTitle": "Log uploaded to mclo.gs",
       "uploadCopied": "Share link copied",
-      "uploadOpen": "Open in browser"
+      "uploadOpen": "Open in browser",
+      "runtimeNotice": {
+        "mixinTitle": "Silent mod Mixin failure detected",
+        "mixinBody": "The game did not crash, but one or more mod Mixins failed to apply due to a version conflict (commonly caused by an older bundled Mixin such as LiteLoader).",
+        "javaagentTitle": "Java agent failed to attach",
+        "javaagentBody": "A mod's -javaagent failed to attach during this run; its runtime patches may be inactive.",
+        "locateInLog": "Locate in log"
+      }
     },
     "more": "More actions",
     "menu": {
