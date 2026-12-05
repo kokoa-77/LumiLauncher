@@ -46,6 +46,9 @@ jobs:
       - name: Check workspace crate DAG & security boundaries
         run: pnpm check:dag
 
+      - name: Check real-world test corpus is redacted
+        run: pnpm check:corpus
+
       - name: Check dependencies and licenses (cargo-deny)
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
