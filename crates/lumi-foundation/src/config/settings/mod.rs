@@ -3,18 +3,20 @@
 //! - 文件不存在 → 用默认值；
 //! - 文件损坏 → 把坏文件改名备份成 `settings.json.corrupt-<时间戳>`，再用默认值，不让启动器打不开；
 //! - 带 `schemaVersion`，以后改格式时在 [`migrate`] 里兼容旧数据；
-//! - 写入走原子写。
+//! - 写入走原子写；改设置一律在一把锁里「读最新 → 改 → 存」（[`SettingsStore::update`] / [`SettingsStore::patch`]）。
 
 use serde::{Deserialize, Serialize};
 
 mod network;
+mod patch;
 mod store;
 use network::default_true;
 pub use network::{
     ConcurrencyMode, DiskWriteMode, DownloadSettings, DownloadSourcePolicy, MeteredPolicy,
     ProxyMode, ProxyScheme, ProxySettings, SegmentMode, validate_public_https_url,
 };
-pub use store::{SettingsError, SettingsStore};
+pub use patch::PROTECTED as PROTECTED_SETTINGS;
+pub use store::{SettingsError, SettingsSnapshot, SettingsStore, SettingsUpdate};
 use store::{migrate, with_defaults};
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 2;

@@ -410,3 +410,269 @@ fn validates_public_https_urls_and_strips_on_portable_export() {
         Some("https://mirror.example.org/mc")
     );
 }
+
+// —— 设置只有一个主人（整改阶段 1，问题一）——
+// 样本：s1 沙盒复现时存下的两份 settings.json（tests/corpus/s1-dir-rollback/）
+
+fn corpus(name: &str) -> serde_json::Value {
+    let raw = match name {
+        "settings-1-dir-changed.json" => {
+            include_str!("../../../tests/corpus/s1-dir-rollback/settings-1-dir-changed.json")
+        }
+        "settings-2-theme-changed.json" => {
+            include_str!("../../../tests/corpus/s1-dir-rollback/settings-2-theme-changed.json")
+        }
+        other => panic!("没有这个样本：{other}"),
+    };
+    serde_json::from_str(raw).unwrap()
+}
+
+/// 复现样本里换目录之前的那份设置（目录还是默认），写进临时目录打开
+fn store_before_dir_change(dir: &tempfile::TempDir) -> (SettingsStore, String) {
+    let mut before = corpus("settings-1-dir-changed.json");
+    let new_dir = before["game"]["directory"].as_str().unwrap().to_owned();
+    before["game"]["directory"] = serde_json::Value::Null;
+    let path = dir.path().join("settings.json");
+    std::fs::write(&path, serde_json::to_vec_pretty(&before).unwrap()).unwrap();
+    (SettingsStore::open(&path), new_dir)
+}
+
+fn choose_dir(store: &SettingsStore, dir: &str) {
+    store
+        .update(|s| {
+            s.game.directory = Some(dir.to_owned());
+            Ok::<_, SettingsError>(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn theme_patch_after_dir_change_keeps_the_new_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, new_dir) = store_before_dir_change(&dir);
+    // 进引导时界面读到的那份
+    let stale = store.snapshot();
+    assert_eq!(stale.settings.game.directory, None);
+
+    // 引导第 2 步：后端换目录（专门的入口）
+    choose_dir(&store, &new_dir);
+    // 引导第 3 步：外观页只交改了的那一项
+    let done = store
+        .patch(&serde_json::json!({ "appearance": { "theme": "dark" } }))
+        .unwrap();
+
+    assert!(done.changed);
+    assert_eq!(
+        done.current.settings.game.directory.as_deref(),
+        Some(new_dir.as_str())
+    );
+    assert_eq!(done.current.settings.appearance.theme, ThemeMode::Dark);
+    assert!(done.current.revision > stale.revision);
+
+    // 盘上是「换了目录 + 深色」，不是修前那份（目录被冲回 null）
+    let on_disk = SettingsStore::open(store.path()).get();
+    let mut expected = corpus("settings-1-dir-changed.json");
+    expected["appearance"]["theme"] = "dark".into();
+    assert_eq!(on_disk, with_defaults(expected).unwrap().normalized());
+    let buggy = with_defaults(corpus("settings-2-theme-changed.json"))
+        .unwrap()
+        .normalized();
+    assert_ne!(on_disk, buggy);
+}
+
+#[test]
+fn whole_stale_snapshot_as_patch_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, new_dir) = store_before_dir_change(&dir);
+    let mut stale = store.get();
+    choose_dir(&store, &new_dir);
+    let revision = store.snapshot().revision;
+
+    // 界面要是还像以前那样整份交上来（带着旧的 game.directory: null），整个补丁不收、什么都不改
+    stale.appearance.theme = ThemeMode::Dark;
+    let error = store
+        .patch(&serde_json::to_value(&stale).unwrap())
+        .unwrap_err();
+    assert!(matches!(error, SettingsError::Protected { .. }), "{error}");
+
+    let now = store.snapshot();
+    assert_eq!(
+        now.settings.game.directory.as_deref(),
+        Some(new_dir.as_str())
+    );
+    assert_eq!(now.settings.appearance.theme, ThemeMode::System);
+    assert_eq!(now.revision, revision);
+}
+
+#[test]
+fn protected_fields_are_refused_in_patches() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = SettingsStore::open(dir.path().join("settings.json"));
+    for patch in [
+        serde_json::json!({ "game": { "directory": "D:\\Games\\.minecraft" } }),
+        serde_json::json!({ "game": { "directory": null } }),
+        serde_json::json!({ "download": { "claimFolder": "D:\\Downloads" } }),
+        serde_json::json!({ "worlds": { "backupDir": "D:\\Backups" } }),
+        // 把专管字段的上一层整个换掉也不行
+        serde_json::json!({ "game": null }),
+        serde_json::json!({ "worlds": 1 }),
+    ] {
+        let error = store.patch(&patch).unwrap_err();
+        assert!(
+            matches!(error, SettingsError::Protected { .. }),
+            "{patch}: {error}"
+        );
+    }
+    assert_eq!(store.snapshot().revision, 0);
+    assert!(!store.path().exists(), "被拒的补丁不写文件");
+
+    // 专门的入口照样能改
+    choose_dir(&store, "D:\\Games\\.minecraft");
+    assert_eq!(
+        store.get().game.directory.as_deref(),
+        Some("D:\\Games\\.minecraft")
+    );
+}
+
+#[test]
+fn concurrent_changes_keep_every_change() {
+    use std::sync::{Arc, Barrier};
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(SettingsStore::open(dir.path().join("settings.json")));
+
+    // 两个补丁同时来（界面改主题、任务中心一键切直连），两个改动都在
+    let barrier = Arc::new(Barrier::new(2));
+    let patches = [
+        serde_json::json!({ "appearance": { "theme": "dark" } }),
+        serde_json::json!({ "download": { "proxy": { "mode": "direct" } } }),
+    ];
+    let handles: Vec<_> = patches
+        .into_iter()
+        .map(|patch| {
+            let (store, barrier) = (store.clone(), barrier.clone());
+            std::thread::spawn(move || {
+                barrier.wait();
+                store.patch(&patch).unwrap();
+            })
+        })
+        .collect();
+    for handle in handles {
+        handle.join().unwrap();
+    }
+    let s = store.get();
+    assert_eq!(s.appearance.theme, ThemeMode::Dark);
+    assert_eq!(s.download.proxy.mode, ProxyMode::Direct);
+
+    // 读 → 改 → 存在一把锁里：8 个线程各加 50 次，一次都不丢
+    store
+        .update(|s| {
+            s.game.max_memory_mb = 1024;
+            Ok::<_, SettingsError>(())
+        })
+        .unwrap();
+    let handles: Vec<_> = (0..8)
+        .map(|_| {
+            let store = store.clone();
+            std::thread::spawn(move || {
+                for _ in 0..50 {
+                    store
+                        .update(|s| {
+                            s.game.max_memory_mb += 1;
+                            Ok::<_, SettingsError>(())
+                        })
+                        .unwrap();
+                }
+            })
+        })
+        .collect();
+    for handle in handles {
+        handle.join().unwrap();
+    }
+    assert_eq!(store.get().game.max_memory_mb, 1024 + 8 * 50);
+    assert_eq!(
+        SettingsStore::open(store.path()).get().game.max_memory_mb,
+        1024 + 8 * 50
+    );
+}
+
+#[test]
+fn patch_with_unknown_field_or_wrong_type_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = SettingsStore::open(dir.path().join("settings.json"));
+    for patch in [
+        serde_json::json!({ "appearance": { "thme": "dark" } }),
+        serde_json::json!({ "appearance": { "theme": 5 } }),
+        serde_json::json!({ "appearance": { "theme": "purple" } }),
+        serde_json::json!("dark"),
+    ] {
+        let error = store.patch(&patch).unwrap_err();
+        assert!(
+            matches!(error, SettingsError::InvalidPatch(_)),
+            "{patch}: {error}"
+        );
+    }
+    assert_eq!(store.get(), Settings::default());
+    assert_eq!(store.snapshot().revision, 0);
+}
+
+#[test]
+fn patch_values_are_normalized_and_null_clears() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = SettingsStore::open(dir.path().join("settings.json"));
+    let done = store
+        .patch(&serde_json::json!({
+            "appearance": { "accentChroma": 5.0 },
+            "download": { "customMirrorRoot": "https://mirror.example.org/mc/" },
+        }))
+        .unwrap();
+    assert_eq!(done.current.settings.appearance.accent_chroma, 0.3);
+    assert_eq!(
+        done.current.settings.download.custom_mirror_root.as_deref(),
+        Some("https://mirror.example.org/mc")
+    );
+
+    let cleared = store
+        .patch(&serde_json::json!({ "download": { "customMirrorRoot": null } }))
+        .unwrap();
+    assert_eq!(cleared.current.settings.download.custom_mirror_root, None);
+    // 数组整个换掉
+    let vars = store
+        .patch(&serde_json::json!({ "game": { "envVars": [{ "name": "A", "value": "1" }] } }))
+        .unwrap();
+    assert_eq!(vars.current.settings.game.env_vars.len(), 1);
+}
+
+#[test]
+fn unchanged_patch_keeps_revision_and_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = SettingsStore::open(dir.path().join("settings.json"));
+    let same = store
+        .patch(&serde_json::json!({ "appearance": { "theme": "system" } }))
+        .unwrap();
+    assert!(!same.changed);
+    assert_eq!(same.current.revision, 0);
+    assert!(!store.path().exists());
+
+    let first = store
+        .patch(&serde_json::json!({ "appearance": { "theme": "light" } }))
+        .unwrap();
+    assert!(first.changed);
+    assert_eq!(first.previous.appearance.theme, ThemeMode::System);
+    assert_eq!(first.current.revision, 1);
+}
+
+#[test]
+fn failed_write_keeps_the_old_value_and_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    // 设置文件的位置是个文件夹：读不了按默认，写也写不进去
+    let path = dir.path().join("settings.json");
+    std::fs::create_dir(&path).unwrap();
+    let store = SettingsStore::open(&path);
+    let error = store
+        .patch(&serde_json::json!({ "appearance": { "theme": "dark" } }))
+        .unwrap_err();
+    assert!(matches!(error, SettingsError::Write(_)), "{error}");
+    assert_eq!(store.get(), Settings::default());
+    assert_eq!(store.snapshot().revision, 0);
+}

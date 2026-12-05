@@ -4,7 +4,9 @@ use std::sync::{Mutex, MutexGuard};
 use crate::fs::{AtomicWriteError, ReadJsonError, read_json, write_json_atomic};
 use crate::now_millis;
 
-use super::{DEFAULT_CONCURRENCY, Settings};
+use serde::{Deserialize, Serialize};
+
+use super::{DEFAULT_CONCURRENCY, Settings, patch};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
@@ -12,6 +14,35 @@ pub enum SettingsError {
     Read(#[from] ReadJsonError),
     #[error("保存设置失败")]
     Write(#[from] AtomicWriteError),
+    /// 补丁里带了只能由专门的命令改的字段（见 [`patch::PROTECTED`]）
+    #[error("「{field}」只能用它旁边的「更改」按钮改")]
+    Protected { field: &'static str },
+    /// 补丁里有设置里没有的字段，或者值的类型不对
+    #[error("设置格式不对：{0}")]
+    InvalidPatch(String),
+}
+
+/// 设置和它的版本号。版本号每成功改一次加 1，只在这次运行里有效；
+/// 界面收到比手里旧的就丢掉，免得后到的旧消息盖掉新的。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsSnapshot {
+    pub revision: u32,
+    pub settings: Settings,
+}
+
+/// 一次修改的结果
+#[derive(Debug, Clone)]
+pub struct SettingsUpdate<T> {
+    /// 改之前的设置（调用方据此判断要不要重建代理、撤回显卡设置这类副作用）
+    pub previous: Settings,
+    /// 改之后的设置和版本号；没变时就是原来那份
+    pub current: SettingsSnapshot,
+    /// 真的变了（没变时不写文件、版本号不加）
+    pub changed: bool,
+    /// 修改函数自己的返回值
+    pub output: T,
 }
 
 /// 旧格式 → 新格式：
@@ -76,9 +107,27 @@ fn merge_json(base: &mut serde_json::Value, overlay: serde_json::Value) {
 }
 
 /// 设置的读写入口，内存里缓存一份，写入时同时落盘。
+///
+/// 改设置只有两条路，都在同一把锁里「读最新 → 改 → 存」，不会互相冲掉：
+/// - [`Self::update`]：后端自己改（换目录、一键修复……）；
+/// - [`Self::patch`]：界面交来的「改了哪几项」。
 pub struct SettingsStore {
     path: PathBuf,
-    cached: Mutex<Settings>,
+    cached: Mutex<Cached>,
+}
+
+struct Cached {
+    settings: Settings,
+    revision: u32,
+}
+
+impl Cached {
+    fn snapshot(&self) -> SettingsSnapshot {
+        SettingsSnapshot {
+            revision: self.revision,
+            settings: self.settings.clone(),
+        }
+    }
 }
 
 impl SettingsStore {
@@ -88,7 +137,10 @@ impl SettingsStore {
         let settings = load_or_recover(&path);
         Self {
             path,
-            cached: Mutex::new(settings),
+            cached: Mutex::new(Cached {
+                settings,
+                revision: 0,
+            }),
         }
     }
 
@@ -96,22 +148,68 @@ impl SettingsStore {
         &self.path
     }
 
-    fn lock(&self) -> MutexGuard<'_, Settings> {
+    fn lock(&self) -> MutexGuard<'_, Cached> {
         self.cached.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn get(&self) -> Settings {
-        self.lock().clone()
+        self.lock().settings.clone()
+    }
+
+    /// 设置和它的版本号
+    pub fn snapshot(&self) -> SettingsSnapshot {
+        self.lock().snapshot()
+    }
+
+    /// 在最新的设置上改：一把锁里「读 → 改 → 规范化 → 存」。`change` 返回错误时什么都不改；
+    /// 改完和原来一样时不写文件、版本号不加；保存失败时内存里的值和版本号保持不变。
+    pub fn update<T, E>(
+        &self,
+        change: impl FnOnce(&mut Settings) -> Result<T, E>,
+    ) -> Result<SettingsUpdate<T>, E>
+    where
+        E: From<SettingsError>,
+    {
+        let mut cached = self.lock();
+        let previous = cached.settings.clone();
+        let mut next = previous.clone();
+        let output = change(&mut next)?;
+        let next = next.normalized();
+        if next == previous {
+            return Ok(SettingsUpdate {
+                previous,
+                current: cached.snapshot(),
+                changed: false,
+                output,
+            });
+        }
+        write_json_atomic(&self.path, &next).map_err(SettingsError::from)?;
+        cached.settings = next;
+        cached.revision = cached.revision.saturating_add(1);
+        tracing::info!(path = %self.path.display(), revision = cached.revision, "设置已保存");
+        Ok(SettingsUpdate {
+            previous,
+            current: cached.snapshot(),
+            changed: true,
+            output,
+        })
+    }
+
+    /// 合并界面交来的补丁（只含改了的那几项，见 [`patch`]）。带了专管字段、有不认识的字段时整个不收。
+    pub fn patch(&self, patch: &serde_json::Value) -> Result<SettingsUpdate<()>, SettingsError> {
+        self.update(|current| {
+            *current = patch::apply(current, patch)?;
+            Ok(())
+        })
     }
 
     /// 整体替换并保存，返回规范化后的设置。保存失败时内存里的值保持不变。
     pub fn set(&self, settings: Settings) -> Result<Settings, SettingsError> {
-        let normalized = settings.normalized();
-        let mut cached = self.lock();
-        write_json_atomic(&self.path, &normalized)?;
-        *cached = normalized.clone();
-        tracing::info!(path = %self.path.display(), "设置已保存");
-        Ok(normalized)
+        self.update(|current| {
+            *current = settings;
+            Ok::<_, SettingsError>(())
+        })
+        .map(|done| done.current.settings)
     }
 }
 

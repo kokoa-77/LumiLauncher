@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 2,
+  "appearance": {
+    "theme": "dark",
+    "reduceMotion": false,
+    "effects": "auto",
+    "autoCover": true,
+    "accentFollowWorld": true,
+    "accentHue": 245.0,
+    "accentChroma": 0.15,
+    "uiScalePercent": 100,
+    "modChinesePrefix": false
+  },
+  "download": {
+    "dohEnabled": true,
+    "maxConcurrency": 32,
+    "moveClaimedFiles": false,
+    "preferredPlatform": "modrinth",
+    "autoDependencies": true,
+    "claimFolder": null,
+    "proxy": {
+      "mode": "system",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 7890
+    },
+    "sourcePolicy": "officialOnly",
+    "concurrencyMode": "auto",
+    "segmentMode": "auto",
+    "maxSegmentsPerFile": 16,
+    "diskWriteMode": "auto",
+    "maxDiskWriters": 12,
+    "speedLimitKibPerSec": 0,
+    "meteredPolicy": "warn",
+    "meteredSpeedLimitKibPerSec": 2048,
+    "localReuseEnabled": true,
+    "customDohUrl": null,
+    "customMirrorRoot": null,
+    "modrinthFallbackMirror": false
+  },
+  "game": {
+    "memoryAuto": true,
+    "maxMemoryMb": 4096,
+    "directory": null,
+    "gcPreset": "auto",
+    "jvmArgs": "",
+    "gameArgs": "",
+    "highPerformanceGpu": true,
+    "window": {
+      "mode": "default",
+      "width": 1280,
+      "height": 720
+    },
+    "envVars": [],
+    "releaseWebviewWhilePlaying": false,
+    "defaultLanguage": "followLauncher",
+    "afterLaunch": "keep",
+    "refocusOnExit": true,
+    "hooks": {
+      "preLaunch": "",
+      "postExit": ""
+    },
+    "customWindowTitle": "",
+    "discordRpc": false,
+    "closeToTray": false,
+    "autoOpenCrashLog": true
+  },
+  "worlds": {
+    "autoBackup": false,
+    "keepBackups": 3,
+    "backupDir": null,
+    "albumEnabled": true
+  },
+  "sync": {
+    "enabled": false,
+    "options": true,
+    "optionsCategories": {
+      "keybinds": true,
+      "audio": true,
+      "video": false,
+      "accessibility": true
+    },
+    "servers": true,
+    "resourcePacks": false,
+    "shaderPacks": false,
+    "commandHistory": false,
+    "hotbar": false
+  },
+  "autoCheckUpdates": true
+}
