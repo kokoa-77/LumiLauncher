@@ -392,8 +392,11 @@ pub(crate) fn recognize(
 
 /// Lumi 自己的游戏目录（或其内部子目录）不挂、不二次导入
 fn check_not_ours(state: &AppState, path: &Path) -> Result<(), AppError> {
-    let own_game = state.game();
-    let own = own_game.root();
+    check_not_ours_at(state.game().root(), path)
+}
+
+/// 同 [`check_not_ours`]，`own` 是 Lumi 现在用的游戏目录
+fn check_not_ours_at(own: &Path, path: &Path) -> Result<(), AppError> {
     let own_key = path_key(own);
     let target_key = path_key(path);
     if same_path(path, own)
