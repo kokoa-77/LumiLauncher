@@ -49,9 +49,15 @@ async fn settings_view(
             None
         }
     };
+    let game_version = instance.config.game_version.clone();
+    let loader_kind = instance.config.loader.as_ref().map(|l| l.kind);
     let mod_required_java = match instance.game_dir(&game) {
         Ok(dir) => tauri::async_runtime::spawn_blocking(move || {
-            launcher_core::launch::preflight::mods_required_java(&dir)
+            launcher_core::launch::preflight::mods_required_java_for(
+                &dir,
+                Some(game_version.as_str()),
+                loader_kind,
+            )
         })
         .await
         .ok()
