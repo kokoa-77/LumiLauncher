@@ -536,6 +536,23 @@ pub fn linked_roots_remove(state: State<'_, AppState>, id: String) -> Result<u32
     Ok(u32::try_from(removed).unwrap_or(u32::MAX))
 }
 
+/// 游戏目录换成了挂着的一个目录：把它从挂上的清单里去掉，原来游戏目录里挂在它上面的实例记录一并删掉
+/// （只删 Lumi 这边的设置，那边的文件不动），免得同一个目录既是游戏目录又被挂上。
+/// 不在清单里时什么都不做、返回空；否则返回删了几个实例记录
+pub(crate) fn forget_root(
+    linked: &Linked,
+    old_game: &GameDir,
+    root: &Path,
+) -> Result<Option<usize>, AppError> {
+    if !linked.roots().iter().any(|r| same_path(&r.path, root)) {
+        return Ok(None);
+    }
+    let removed = instance::unlink_root(old_game, root);
+    linked.change(|roots| roots.retain(|r| !same_path(&r.path, root)))?;
+    tracing::info!(root = %root.display(), removed, "游戏目录换成了挂着的目录，从挂上的清单里去掉");
+    Ok(Some(removed))
+}
+
 /// 在系统文件管理器中打开已关联的外部 `.minecraft` 目录（前端仅传不透明 ID）。
 #[tauri::command]
 #[specta::specta]
@@ -899,6 +916,42 @@ mod tests {
             ]
         );
         assert_eq!(view_of(&pcl, &[]).versions, 2);
+    }
+
+    /// 换游戏目录换到了挂着的目录：从挂上的清单里去掉，原来游戏目录里挂在它上面的实例记录也删掉，那边的文件不动
+    #[test]
+    fn switching_game_dir_onto_a_linked_root_forgets_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let linked = Linked::open(temp.path().join("linked-roots.json"));
+        let old_game = GameDir::new(temp.path().join("Lumi Games"));
+        let root = temp.path().join("MCS").join(".minecraft2");
+        add_version(&root, "1.20.1-Forge_47.4.28", None);
+        let other = temp.path().join("PCL2").join(".minecraft");
+        add_version(&other, "1.21.1", None);
+        for path in [&root, &other] {
+            let stored = StoredRoot {
+                path: path.clone(),
+                added_at: 0.0,
+                hidden: Vec::new(),
+            };
+            linked.change(|roots| roots.push(stored)).unwrap();
+            assert!(sync_one(&old_game, path, &[]));
+        }
+
+        assert_eq!(forget_root(&linked, &old_game, &root).unwrap(), Some(1));
+        assert_eq!(linked.root_paths(), vec![other.clone()]);
+        assert!(instance::linked_to(&old_game, &root).is_empty());
+        assert_eq!(instance::linked_to(&old_game, &other).len(), 1);
+        let json = root
+            .join("versions")
+            .join("1.20.1-Forge_47.4.28")
+            .join("1.20.1-Forge_47.4.28.json");
+        assert!(json.is_file(), "那边的文件不动");
+
+        // 不在清单里的目录：什么都不做
+        let elsewhere = temp.path().join("Elsewhere");
+        assert_eq!(forget_root(&linked, &old_game, &elsewhere).unwrap(), None);
+        assert_eq!(linked.root_paths(), vec![other]);
     }
 
     #[test]

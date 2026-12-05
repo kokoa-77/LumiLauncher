@@ -605,10 +605,21 @@ pub async fn game_dir_choose(
         s.game.directory = Some(path.display().to_string());
         Ok(())
     })?;
+    let old_game = state.game();
     let game = GameDir::new(&path);
     migrate_instances(&game);
     state.set_game(game);
     tracing::info!(dir = %path.display(), "游戏目录已更换");
+    // 新的游戏目录本来挂着的话，不再当别家的目录挂（失败只记日志：目录已经换好了）
+    match crate::linked::forget_root(&state.linked, &old_game, &path) {
+        Ok(Some(_)) => state.engine.set_external_roots(state.linked.root_paths()),
+        Ok(None) => {}
+        Err(error) => tracing::warn!(
+            code = %error.code,
+            message = %error.message,
+            "没能把新的游戏目录从挂上的清单里去掉"
+        ),
+    }
     // 挂上的别家目录同步进新的游戏目录
     crate::linked::spawn_rescan(&app);
     Ok(Some(game_dir_info_of(&state)))
