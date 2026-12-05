@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use launcher_core::external::foreign::{self, ForeignInstance};
-use launcher_core::external::{Launcher, root};
+use launcher_core::external::{Launcher, former, root};
 use launcher_core::fs::{read_json, write_json_atomic};
 use launcher_core::install::LoaderContext;
 use launcher_core::install::loaders;
@@ -139,13 +139,14 @@ fn view_of(path: &Path, hidden: &[String]) -> LinkedRootView {
         path: path.display().to_string(),
         name: root::group_name(path, launcher),
         launcher,
-        versions: u32::try_from(root::count_versions(path)).unwrap_or(u32::MAX),
+        versions: u32::try_from(former::foreign_versions(path).len()).unwrap_or(u32::MAX),
         missing,
         hidden: u32::try_from(hidden).unwrap_or(u32::MAX),
     }
 }
 
-/// 扫一个挂上的目录、同步成实例（`hidden` 里的版本不加回来）。返回有没有变化
+/// 扫一个挂上的目录、同步成实例（`hidden` 里的版本不加回来；当过 Lumi 游戏目录的，Lumi 自己的版本也不挂）。
+/// 返回有没有变化
 fn sync_one(game: &GameDir, path: &Path, hidden: &[String]) -> bool {
     if !root::is_game_root(path) {
         // 目录不见了：实例留着（可能只是移动硬盘没插），启动时会说找不到
@@ -155,7 +156,9 @@ fn sync_one(game: &GameDir, path: &Path, hidden: &[String]) -> bool {
     match root::scan(path) {
         Ok(scanned) => {
             let group = root::group_name(path, scanned.launcher);
-            root::sync(game, &scanned, &group, hidden) != root::SyncReport::default()
+            let mut skip = former::lumi_versions(path);
+            skip.extend_from_slice(hidden);
+            root::sync(game, &scanned, &group, &skip) != root::SyncReport::default()
         }
         Err(error) => {
             tracing::warn!(root = %path.display(), %error, "挂上的目录扫不了");
@@ -390,7 +393,7 @@ pub(crate) fn recognize(
     }))
 }
 
-/// Lumi 自己的游戏目录（或其内部子目录）不挂、不二次导入
+/// Lumi 现在的游戏目录（或其内部子目录）不挂、不二次导入；当过 Lumi 游戏目录、又没有别家版本的也不挂
 fn check_not_ours(state: &AppState, path: &Path) -> Result<(), AppError> {
     check_not_ours_at(state.game().root(), path)
 }
@@ -408,7 +411,8 @@ fn check_not_ours_at(own: &Path, path: &Path) -> Result<(), AppError> {
             "这就是 Lumi 现在用的游戏目录，里面的实例已经在了",
         ));
     }
-    if path.join(launcher_core::content::store::STORE_DIR).exists() {
+    // 当过 Lumi 游戏目录的：里面有别家装的版本才挂（只挂那些），只有 Lumi 自己的东西就去换游戏目录
+    if former::was_lumi_game_dir(path) && former::foreign_versions(path).is_empty() {
         return Err(AppError::new(
             "linked.lumi_dir",
             "这是 Lumi 自己的游戏目录：想用它的话在上面的「游戏目录」里换过去",
@@ -812,6 +816,113 @@ fn start_import_job(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use launcher_core::content::store::STORE_DIR;
+    use launcher_core::instance::InstanceConfig;
+
+    /// `versions/<folder>/<folder>.json`，`parent` 是 `inheritsFrom`
+    fn add_version(root: &Path, folder: &str, parent: Option<&str>) {
+        let dir = root.join("versions").join(folder);
+        std::fs::create_dir_all(&dir).unwrap();
+        let json = match parent {
+            Some(parent) => format!(r#"{{"id":"{folder}","inheritsFrom":"{parent}"}}"#),
+            None => format!(r#"{{"id":"{folder}","type":"release"}}"#),
+        };
+        std::fs::write(dir.join(format!("{folder}.json")), json).unwrap();
+    }
+
+    /// 当过 Lumi 的游戏目录：有 `.mcl-store`，`instances/` 里有一个用 Fabric 的实例
+    fn lumi_was_here(root: &Path) {
+        std::fs::create_dir_all(root.join(STORE_DIR)).unwrap();
+        add_version(root, "1.21.1", None);
+        add_version(root, "fabric-loader-0.16.10-1.21.1", Some("1.21.1"));
+        let mut config = InstanceConfig::new("生存", "1.21.1", None);
+        config.version_id = "fabric-loader-0.16.10-1.21.1".to_owned();
+        instance::create(&GameDir::new(root), "生存", &config).unwrap();
+    }
+
+    #[test]
+    fn own_game_dir_and_folders_inside_it_are_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let own = temp.path().join("Lumi Games");
+        add_version(&own, "1.21.1", None);
+        for path in [own.clone(), own.join("versions"), own.join("instances")] {
+            let error = check_not_ours_at(&own, &path).unwrap_err();
+            assert_eq!(error.code, "linked.own_dir", "{}", path.display());
+        }
+    }
+
+    /// 群友的 `.minecraft2`：本来是别家的目录，当过一会儿 Lumi 的游戏目录（留下了 `.mcl-store`），
+    /// 目录被冲回默认以后想挂回来，被当成「Lumi 自己的目录」拒了
+    #[test]
+    fn former_lumi_dir_with_other_launchers_versions_can_be_linked() {
+        let temp = tempfile::tempdir().unwrap();
+        let own = temp.path().join("Lumi Games");
+        let root = temp.path().join("MCS").join(".minecraft2");
+        add_version(&root, "1.20.1-Forge_47.4.28", None);
+        lumi_was_here(&root);
+
+        check_not_ours_at(&own, &root).unwrap();
+    }
+
+    /// 只挂别家的版本：Lumi 自己的实例在用的版本（连同父版本）不挂，也不算进「有几个版本」「移除过几个」
+    #[test]
+    fn former_lumi_dir_links_only_other_launchers_versions() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join(".minecraft2");
+        add_version(&root, "1.20.1-Forge_47.4.28", None);
+        lumi_was_here(&root);
+
+        let game = GameDir::new(temp.path().join("Lumi Games"));
+        assert!(sync_one(&game, &root, &[]));
+        let linked = |root: &Path| -> Vec<String> {
+            let mut versions: Vec<String> = instance::linked_to(&game, root)
+                .into_iter()
+                .filter_map(|i| i.config.link.map(|l| l.version))
+                .collect();
+            versions.sort();
+            versions
+        };
+        assert_eq!(linked(&root), vec!["1.20.1-Forge_47.4.28".to_owned()]);
+        let view = view_of(&root, &[]);
+        assert_eq!((view.versions, view.hidden), (1, 0));
+
+        // 没当过 Lumi 游戏目录的别家目录：照旧全挂
+        let pcl = temp.path().join("PCL2").join(".minecraft");
+        add_version(&pcl, "1.21.1", None);
+        add_version(&pcl, "fabric-loader-0.16.10-1.21.1", Some("1.21.1"));
+        assert!(sync_one(&game, &pcl, &[]));
+        assert_eq!(
+            linked(&pcl),
+            vec![
+                "1.21.1".to_owned(),
+                "fabric-loader-0.16.10-1.21.1".to_owned()
+            ]
+        );
+        assert_eq!(view_of(&pcl, &[]).versions, 2);
+    }
+
+    #[test]
+    fn former_lumi_dir_with_only_lumi_instances_is_refused_as_before() {
+        let temp = tempfile::tempdir().unwrap();
+        let own = temp.path().join("Lumi Games");
+        let root = temp.path().join("Old Lumi");
+        lumi_was_here(&root);
+        let error = check_not_ours_at(&own, &root).unwrap_err();
+        assert_eq!(error.code, "linked.lumi_dir");
+        assert_eq!(
+            error.message,
+            "这是 Lumi 自己的游戏目录：想用它的话在上面的「游戏目录」里换过去"
+        );
+
+        // 只剩 `.mcl-store`、一个版本都没有的也照旧拒绝
+        let empty = temp.path().join("Empty Lumi");
+        std::fs::create_dir_all(empty.join(STORE_DIR)).unwrap();
+        std::fs::create_dir_all(empty.join("versions")).unwrap();
+        assert_eq!(
+            check_not_ours_at(&own, &empty).unwrap_err().code,
+            "linked.lumi_dir"
+        );
+    }
 
     #[test]
     fn inspect_loose_folder_recognizes_mods_and_saves() {

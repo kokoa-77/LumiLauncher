@@ -127,7 +127,7 @@ pub fn official_root() -> Option<PathBuf> {
 }
 
 /// `versions/` 里的文件夹（名字, 路径），按名字排
-fn version_folders(root: &Path) -> Vec<(String, PathBuf)> {
+pub(super) fn version_folders(root: &Path) -> Vec<(String, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(root.join("versions")) else {
         return Vec::new();
     };

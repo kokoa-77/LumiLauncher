@@ -1,11 +1,13 @@
 //! 别家启动器。
 //!
 //! - [`root`]：挂上别家的 `.minecraft`（官方、PCL、HMCL……），里面的版本原地读、不挪文件
+//! - [`former`]：当过 Lumi 游戏目录的 `.minecraft`，分出哪些版本是别家装的
 //! - [`foreign`]：从 Prism / MultiMC、CurseForge、ATLauncher、Modrinth App 导入实例（复制一份游戏文件）
 //!
 //! 只读认版本、认隔离要用的几个设置项；别家设置文件里的账号、令牌一律不碰。
 
 pub mod foreign;
+pub mod former;
 pub mod modrinth_app;
 pub mod root;
 
