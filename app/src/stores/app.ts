@@ -4,10 +4,12 @@ import {
   type AppInfo,
   commands,
   type DeepLinkTarget,
+  events,
   type GameDirInfo,
   type ImageFit,
   type ImageKind,
   type Settings,
+  type SettingsSnapshot,
 } from "@/lib/bindings";
 import { cachedLowEnd, type EffectsLevel, resolveEffects } from "@/lib/effects";
 import { reportError } from "@/lib/report";
@@ -59,17 +61,93 @@ interface AppStore {
   setBackdrop: (backdrop: Backdrop | null) => void;
   /** 弹出系统窗口换游戏目录；换成功返回 true */
   chooseGameDir: () => Promise<boolean>;
-  /** 显示窗口前读取界面设置。 */
+  /** 显示窗口前读取界面设置，并订阅后端的设置变化。 */
   boot: () => Promise<void>;
   /** 首帧后读取设置页和硬件判断所需的信息。 */
   loadAppDetails: () => Promise<void>;
-  /** 乐观更新：界面立刻变，保存失败再退回原值 */
-  saveSettings: (next: Settings) => Promise<void>;
+  /** 重新向后端要一次设置（后端自己改了设置之后） */
+  refreshSettings: () => Promise<void>;
+  /**
+   * 改设置：在手里最新的那份上改，只把改了的那几项交给后端（游戏目录这类有专门按钮的不在这里改）。
+   * 界面立刻变，多次修改依次提交；保存失败只退回失败的那一项。
+   */
+  updateSettings: (change: (current: Settings) => Settings) => Promise<void>;
   setLowEnd: (lowEnd: boolean) => void;
   openSettings: (section?: SettingsSection, focusId?: string | null) => void;
   clearSettingsFocus: () => void;
   closeSettings: () => void;
   setPaletteOpen: (open: boolean) => void;
+}
+
+/** 设置补丁：设置 JSON 的一部分，只含改了的那几项 */
+type SettingsPatch = Record<string, unknown>;
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** `next` 比 `prev` 改了哪几项：对象逐层比，别的值（含数组）不一样就整个换。没改返回 null */
+export function settingsDiff(prev: unknown, next: unknown): SettingsPatch | null {
+  if (!isPlainObject(prev) || !isPlainObject(next)) return null;
+  const patch: SettingsPatch = {};
+  for (const [key, value] of Object.entries(next)) {
+    const before = prev[key];
+    if (isPlainObject(before) && isPlainObject(value)) {
+      const inner = settingsDiff(before, value);
+      if (inner) patch[key] = inner;
+    } else if (JSON.stringify(before) !== JSON.stringify(value)) {
+      patch[key] = value;
+    }
+  }
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/** 把补丁合并到设置上（和后端一样：对象逐层合并，别的值整个换掉） */
+export function mergeSettingsPatch<T>(base: T, patch: SettingsPatch): T {
+  if (!isPlainObject(base)) return base;
+  const merged: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    const before = merged[key];
+    merged[key] =
+      isPlainObject(before) && isPlainObject(value) ? mergeSettingsPatch(before, value) : value;
+  }
+  return merged as T;
+}
+
+/** 后端确认过的最新设置（版本号最大的那份） */
+let confirmedSettings: SettingsSnapshot | null = null;
+/** 已经改到界面上、后端还没回话的补丁，按提交顺序 */
+let pendingPatches: SettingsPatch[] = [];
+/** 补丁一个一个交 */
+let settingsQueue: Promise<void> = Promise.resolve();
+let stopSettingsEvents: Promise<() => void> | null = null;
+
+/** 界面上显示的设置：后端确认的那份，再叠上还没回话的改动 */
+function shownSettings(): Settings | null {
+  if (!confirmedSettings) return null;
+  return pendingPatches.reduce<Settings>(
+    (shown, patch) => mergeSettingsPatch(shown, patch),
+    confirmedSettings.settings,
+  );
+}
+
+function dropPending(patch: SettingsPatch) {
+  pendingPatches = pendingPatches.filter((p) => p !== patch);
+}
+
+/** 收到后端的设置（读到的、改完回的、事件推来的）：比手里旧的丢掉 */
+function acceptSettings(snapshot: SettingsSnapshot) {
+  if (!confirmedSettings || snapshot.revision >= confirmedSettings.revision) {
+    confirmedSettings = snapshot;
+  }
+  useAppStore.setState({ settings: shownSettings() });
+}
+
+/** 测试用：清掉模块里记着的设置状态 */
+export function resetSettingsSyncForTest() {
+  confirmedSettings = null;
+  pendingPatches = [];
+  settingsQueue = Promise.resolve();
+  stopSettingsEvents = null;
 }
 
 export const useAppStore = create<AppStore>((set, get) => ({
@@ -99,7 +177,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async boot() {
-    set({ settings: await commands.settingsGet() });
+    // 先订阅再读：读的同时后端改了也不会漏
+    if (!stopSettingsEvents) {
+      stopSettingsEvents = events.settingsChanged.listen(({ payload }) => acceptSettings(payload));
+    }
+    await stopSettingsEvents;
+    acceptSettings(await commands.settingsGet());
+  },
+
+  async refreshSettings() {
+    acceptSettings(await commands.settingsGet());
   },
 
   async loadAppDetails() {
@@ -111,7 +198,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       const chosen = unwrap(await commands.gameDirChoose());
       if (!chosen) return false;
-      set({ gameDir: chosen, settings: await commands.settingsGet() });
+      set({ gameDir: chosen });
+      acceptSettings(await commands.settingsGet());
       return true;
     } catch (error) {
       reportError(error, "更换游戏目录");
@@ -119,15 +207,26 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  async saveSettings(next) {
-    const previous = get().settings;
-    set({ settings: next });
-    try {
-      set({ settings: unwrap(await commands.settingsSet(next)) });
-    } catch (error) {
-      set({ settings: previous });
-      reportError(error, "保存设置");
-    }
+  updateSettings(change) {
+    const current = get().settings;
+    if (!current) return Promise.resolve();
+    const patch = settingsDiff(current, change(current));
+    if (!patch) return Promise.resolve();
+    pendingPatches.push(patch);
+    set({ settings: shownSettings() });
+    const submit = async () => {
+      try {
+        const saved = unwrap(await commands.settingsPatch(JSON.stringify(patch)));
+        dropPending(patch);
+        acceptSettings(saved);
+      } catch (error) {
+        dropPending(patch);
+        set({ settings: shownSettings() });
+        reportError(error, "保存设置");
+      }
+    };
+    settingsQueue = settingsQueue.then(submit);
+    return settingsQueue;
   },
 
   setLowEnd(lowEnd) {

@@ -57,7 +57,7 @@ export function SettingsDialog() {
   const settings = useAppStore((s) => s.settings);
   const info = useAppStore((s) => s.info);
   const lowEnd = useAppStore((s) => s.lowEnd);
-  const saveSettings = useAppStore((s) => s.saveSettings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const soundEnabled = useSyncExternalStore(
@@ -66,7 +66,7 @@ export function SettingsDialog() {
     getSoundEnabled,
   );
   const update = (change: (current: Settings) => Settings) => {
-    if (settings) void saveSettings(change(settings));
+    void updateSettings(change);
   };
 
   const searchItems = useMemo<ShellSearchItem<SettingsSection>[]>(

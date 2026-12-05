@@ -97,7 +97,8 @@ useAppStore.setState({
   },
   settings,
   gameDir: { path: String.raw`C:\Games\Lumi\.minecraft`, locked: true },
-  saveSettings: async (next) => useAppStore.setState({ settings: next }),
+  updateSettings: async (change) =>
+    useAppStore.setState((state) => ({ settings: state.settings && change(state.settings) })),
 });
 useUpdateStore.setState({ mode: "disabled" });
 

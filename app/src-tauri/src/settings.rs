@@ -68,6 +68,13 @@ fn parse_patch(patch: &str) -> Result<serde_json::Value, AppError> {
         .map_err(|e| AppError::from(SettingsError::InvalidPatch(e.to_string())))
 }
 
+/// 读设置和它的版本号
+#[tauri::command]
+#[specta::specta]
+pub fn settings_get(state: State<'_, AppState>) -> SettingsSnapshot {
+    state.settings.snapshot()
+}
+
 /// 只改界面改了的那几项（`patch` 是设置 JSON 的一部分），在后端手里最新的那份上合并。
 /// 游戏目录、补件文件夹、世界备份目录不能这样改（有各自的「更改」按钮）。返回改完的设置和版本号
 #[tauri::command]

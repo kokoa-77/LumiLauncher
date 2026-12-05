@@ -57,7 +57,7 @@ export function CommandPalette() {
   const setOpen = useAppStore((s) => s.setPaletteOpen);
   const openSettings = useAppStore((s) => s.openSettings);
   const settings = useAppStore((s) => s.settings);
-  const saveSettings = useAppStore((s) => s.saveSettings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const instances = useGameStore((s) => s.instances);
   const recent = useGameStore((s) => s.recentWorlds);
   const launch = useGameStore((s) => s.launch);
@@ -83,16 +83,14 @@ export function CommandPalette() {
     const go = (path: string) => () => navigate(path);
     const goSettings = (section: SettingsSection) => () => openSettings(section);
     const setTheme = (theme: ThemeMode) => () => {
-      if (!settings) return;
-      void saveSettings({ ...settings, appearance: { ...settings.appearance, theme } });
+      void updateSettings((s) => ({ ...s, appearance: { ...s.appearance, theme } }));
     };
     const setAccent = (hue: number, chroma: number) => () => {
       applyAccent(hue, chroma);
-      if (!settings) return;
-      void saveSettings({
-        ...settings,
-        appearance: { ...settings.appearance, accentHue: hue, accentChroma: chroma },
-      });
+      void updateSettings((s) => ({
+        ...s,
+        appearance: { ...s.appearance, accentHue: hue, accentChroma: chroma },
+      }));
     };
 
     const q = query.trim();
@@ -326,7 +324,18 @@ export function CommandPalette() {
         )
       : scoped;
     return GROUPS.flatMap((g) => matched.filter((c) => c.group === g).slice(0, PER_GROUP));
-  }, [query, scope, instances, recent, t, navigate, openSettings, launch, settings, saveSettings]);
+  }, [
+    query,
+    scope,
+    instances,
+    recent,
+    t,
+    navigate,
+    openSettings,
+    launch,
+    settings,
+    updateSettings,
+  ]);
 
   useEffect(() => {
     setActive((i) => Math.min(i, Math.max(0, commands.length - 1)));

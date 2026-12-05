@@ -338,7 +338,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
   const openSettings = useAppStore((s) => s.openSettings);
   const themeSetting = useAppStore((s) => s.settings?.appearance.theme ?? null);
   const closeToTray = useAppStore((s) => s.settings?.game.closeToTray ?? false);
-  const saveSettings = useAppStore((s) => s.saveSettings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const setPaletteOpen = useAppStore((s) => s.setPaletteOpen);
   const triggerIris = useThemeIris();
   const navigate = useNavigate();
@@ -390,10 +390,10 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
     const nextTheme = currentlyDark ? "light" : "dark";
     triggerIris(
       () => {
-        void saveSettings({
-          ...currentSettings,
-          appearance: { ...currentSettings.appearance, theme: nextTheme },
-        });
+        void updateSettings((s) => ({
+          ...s,
+          appearance: { ...s.appearance, theme: nextTheme },
+        }));
       },
       { clientX: event.clientX, clientY: event.clientY },
     );

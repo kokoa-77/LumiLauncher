@@ -24,7 +24,7 @@ export function UpdateSettings() {
   const check = useUpdateStore((state) => state.check);
   const install = useUpdateStore((state) => state.install);
   const settings = useAppStore((state) => state.settings);
-  const saveSettings = useAppStore((state) => state.saveSettings);
+  const updateSettings = useAppStore((state) => state.updateSettings);
   const label = t("settings.update.title");
 
   useEffect(() => {
@@ -39,7 +39,9 @@ export function UpdateSettings() {
         <Switch
           label={t("settings.update.autoCheck")}
           checked={settings.autoCheckUpdates}
-          onChange={(autoCheckUpdates) => void saveSettings({ ...settings, autoCheckUpdates })}
+          onChange={(autoCheckUpdates) =>
+            void updateSettings((current) => ({ ...current, autoCheckUpdates }))
+          }
         />
       }
     />

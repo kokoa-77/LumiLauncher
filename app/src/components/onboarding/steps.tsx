@@ -114,6 +114,7 @@ export function FindStep({
   const { t } = useTranslation();
   const refreshInstances = useGameStore((s) => s.refreshInstances);
   const refreshRecentWorlds = useGameStore((s) => s.refreshRecentWorlds);
+  const chooseGameDir = useAppStore((s) => s.chooseGameDir);
   const [info, setInfo] = useState<GameDirInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const needsRetry = selection.retry.length > 0;
@@ -130,15 +131,9 @@ export function FindStep({
   }, []);
 
   const choose = async () => {
-    try {
-      const chosen = unwrap(await commands.gameDirChoose());
-      if (chosen) {
-        setInfo(chosen);
-        await Promise.all([refreshInstances(), refreshRecentWorlds()]);
-      }
-    } catch (error) {
-      reportError(error, "换游戏目录");
-    }
+    if (!(await chooseGameDir())) return;
+    setInfo(useAppStore.getState().gameDir);
+    await Promise.all([refreshInstances(), refreshRecentWorlds()]);
   };
 
   const pickFolder = async () => {
@@ -481,10 +476,10 @@ function ThemeTile({
 export function LookStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
   const { t } = useTranslation();
   const settings = useAppStore((s) => s.settings);
-  const saveSettings = useAppStore((s) => s.saveSettings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const lowEnd = useAppStore((s) => s.lowEnd);
   const update = (change: (current: Settings) => Settings) => {
-    if (settings) void saveSettings(change(settings));
+    void updateSettings(change);
   };
   const detected = resolveEffects("auto", lowEnd ?? false);
   return (

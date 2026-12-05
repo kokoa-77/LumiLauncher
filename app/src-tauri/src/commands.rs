@@ -103,32 +103,6 @@ pub fn app_set_ui_scale(app: AppHandle, percent: u16) -> Result<(), AppError> {
     Ok(())
 }
 
-#[tauri::command]
-#[specta::specta]
-pub fn settings_get(state: State<'_, AppState>) -> Settings {
-    state.settings.get()
-}
-
-/// 保存整份设置，返回规范化后的结果（越界的值会被拉回合法范围）。
-#[tauri::command]
-#[specta::specta]
-pub fn settings_set(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    settings: Settings,
-) -> Result<Settings, AppError> {
-    let done = crate::settings::update(&app, &state, |current| {
-        *current = settings;
-        Ok(())
-    })?;
-    if done.current.settings.game.directory != done.previous.game.directory {
-        state
-            .engine
-            .set_game_root(state.game().root().to_path_buf(), state.linked.root_paths());
-    }
-    Ok(done.current.settings)
-}
-
 /// 导出可迁移的偏好设置 JSON（自动剥离本机路径，绝不含任何登录凭据）。
 #[tauri::command]
 #[specta::specta]

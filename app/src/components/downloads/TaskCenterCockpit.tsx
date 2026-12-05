@@ -345,7 +345,7 @@ export default function TaskCenterCockpit({
   const samples = useDownloadMetricsStore((s) => s.samples);
   const peakSpeed = useDownloadMetricsStore((s) => s.peakSpeed);
   const settings = useAppStore((s) => s.settings);
-  const saveSettings = useAppStore((s) => s.saveSettings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const [eventsOpen, setEventsOpen] = useState(false);
 
   useEffect(() => {
@@ -397,11 +397,10 @@ export default function TaskCenterCockpit({
   const showMetricsBlock = runningCount > 0 || pausedCount > 0 || speedBps > 0;
 
   const enableMeteredThrottle = () => {
-    if (!settings) return;
-    void saveSettings({
-      ...settings,
-      download: { ...settings.download, meteredPolicy: "throttle" },
-    });
+    void updateSettings((s) => ({
+      ...s,
+      download: { ...s.download, meteredPolicy: "throttle" },
+    }));
   };
 
   return (

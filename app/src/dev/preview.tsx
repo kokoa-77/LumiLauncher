@@ -2042,18 +2042,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     return null;
   },
   app_log: () => null,
-  settings_get: () => settings,
-  settings_set: (args) => {
-    settings = args.settings as typeof settings;
-    return settings;
-  },
-  settings_patch: (args) => {
-    settings = mergeSettingsPatch(settings, JSON.parse(String(args.patch))) as typeof settings;
-    settingsRevision += 1;
-    const snapshot = { revision: settingsRevision, settings };
-    emitPreview("settings-changed", snapshot);
-    return snapshot;
-  },
+  settings_get: () => ({ revision: settingsRevision, settings }),
+  settings_patch: (args) =>
+    changePreviewSettings(
+      (current) => mergeSettingsPatch(current, JSON.parse(String(args.patch))) as typeof settings,
+    ),
   settings_export: () => true,
   settings_import: () => settings,
   storage_scan: () => {
@@ -2115,7 +2108,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     custom: settings.worlds.backupDir !== null,
   }),
   backups_dir_choose: () => {
-    settings.worlds.backupDir = String.raw`E:\LumiBackups`;
+    changePreviewSettings((current) => ({
+      ...current,
+      worlds: { ...current.worlds, backupDir: String.raw`E:\LumiBackups` },
+    }));
     return {
       info: { path: settings.worlds.backupDir, custom: true },
       movedFiles: 3,
@@ -2123,7 +2119,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     };
   },
   backups_dir_reset: () => {
-    settings.worlds.backupDir = null;
+    changePreviewSettings((current) => ({
+      ...current,
+      worlds: { ...current.worlds, backupDir: null },
+    }));
     return {
       info: { path: null, custom: false },
       movedFiles: 3,
@@ -3818,6 +3817,15 @@ function mergeSettingsPatch(base: unknown, patch: unknown): unknown {
   for (const [key, value] of Object.entries(patch))
     merged[key] = mergeSettingsPatch(merged[key], value);
   return merged;
+}
+
+/** 和后端一样：改设置时换一份新的、版本号加 1、发 settings-changed */
+function changePreviewSettings(change: (current: typeof settings) => typeof settings) {
+  settings = change(settings);
+  settingsRevision += 1;
+  const snapshot = { revision: settingsRevision, settings };
+  emitPreview("settings-changed", snapshot);
+  return snapshot;
 }
 
 let callbackId = 1;

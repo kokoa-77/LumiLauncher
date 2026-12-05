@@ -30,9 +30,8 @@ export const commands = {
 	updatesMode: () => __TAURI_INVOKE<UpdateMode>("updates_mode"),
 	updatesCheck: () => typedError<UpdateOffer | null, AppError>(__TAURI_INVOKE("updates_check")),
 	updatesInstall: (version: string) => typedError<null, AppError>(__TAURI_INVOKE("updates_install", { version })),
-	settingsGet: () => __TAURI_INVOKE<Settings>("settings_get"),
-	/**  保存整份设置，返回规范化后的结果（越界的值会被拉回合法范围）。 */
-	settingsSet: (settings: Settings) => typedError<Settings, AppError>(__TAURI_INVOKE("settings_set", { settings })),
+	/**  读设置和它的版本号 */
+	settingsGet: () => __TAURI_INVOKE<SettingsSnapshot>("settings_get"),
 	/**
 	 *  只改界面改了的那几项（`patch` 是设置 JSON 的一部分），在后端手里最新的那份上合并。
 	 *  游戏目录、补件文件夹、世界备份目录不能这样改（有各自的「更改」按钮）。返回改完的设置和版本号

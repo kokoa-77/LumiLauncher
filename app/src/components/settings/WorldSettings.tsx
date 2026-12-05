@@ -240,7 +240,7 @@ export function WorldSettings({
       const result = unwrap(await commands.backupsDirChoose());
       if (result) {
         setBackupDir(result.info);
-        useAppStore.setState({ settings: await commands.settingsGet() });
+        await useAppStore.getState().refreshSettings();
         toast.success(
           result.movedFiles > 0
             ? t("settings.storage.backupDirChanged", { n: result.movedFiles })
@@ -260,7 +260,7 @@ export function WorldSettings({
     try {
       const result = unwrap(await commands.backupsDirReset());
       setBackupDir(result.info);
-      useAppStore.setState({ settings: await commands.settingsGet() });
+      await useAppStore.getState().refreshSettings();
       toast.success(
         result.movedFiles > 0
           ? t("settings.storage.backupDirResetDone", { n: result.movedFiles })
