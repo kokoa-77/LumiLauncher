@@ -1,0 +1,542 @@
+{
+  "diagnosis": "unknown",
+  "endedAt": 1796225805823.0,
+  "error": null,
+  "errorCode": null,
+  "exitCode": -1,
+  "gameVersion": "1.21.1",
+  "javaVersion": "21.0.7",
+  "launcherVersion": "0.8.1",
+  "loader": "NeoForge 21.1.244",
+  "memoryMb": 3584,
+  "mods": [
+    {
+      "enabled": true,
+      "fileName": "[实体模型特性] entity_model_features-3.2.4-1.21-neoforge.jar",
+      "source": "modrinth",
+      "title": "[EMF] Entity Model Features",
+      "version": "3.2.4-neoforge-1.21"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体声音特性] entity_sound_features-0.8.1-1.21-neoforge.jar",
+      "source": "modrinth",
+      "title": "[ESF] Entity Sound Features",
+      "version": "0.8.1-neoforge-1.21"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体纹理特性] entity_texture_features_1.21-neoforge-7.1.jar",
+      "source": "modrinth",
+      "title": "[ETF] Entity Texture Features",
+      "version": "7.1-neoforge-1.21"
+    },
+    {
+      "enabled": false,
+      "fileName": "[虚无世界] AoA3-1.21.1-3.7.16.1.jar",
+      "source": "modrinth",
+      "title": "Advent Of Ascension",
+      "version": "3.7.16.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[苹果皮] appleskin-neoforge-mc1.21-3.0.9.jar",
+      "source": "modrinth",
+      "title": "AppleSkin",
+      "version": "3.0.9+mc1.21"
+    },
+    {
+      "enabled": true,
+      "fileName": "architectury-13.0.11-neoforge.jar",
+      "source": "modrinth",
+      "title": "Architectury API",
+      "version": "13.0.11+neoforge"
+    },
+    {
+      "enabled": false,
+      "fileName": "async-neoforge-0.2.0+alpha-1.21.1.jar",
+      "source": "modrinth",
+      "title": "Async",
+      "version": "0.2.0+alpha-1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "better_modlist-21.1.0.jar",
+      "source": "modrinth",
+      "title": "Better ModList",
+      "version": "21.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "cfm_wap-1.21.1-neoforge-1.2.0.jar",
+      "source": "curseForge",
+      "title": "CFM Refurbished: Watt About Power?",
+      "version": "cfm_wap-1.21.1-neoforge-1.2.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "cloth-config-15.0.140-neoforge.jar",
+      "source": "modrinth",
+      "title": "Cloth Config API",
+      "version": "15.0.140+neoforge"
+    },
+    {
+      "enabled": false,
+      "fileName": "[C^2M 引擎] c2me-neoforge-mc1.21.1-0.4.0-alpha.0.116.jar",
+      "source": "modrinth",
+      "title": "Concurrent Chunk Management Engine (NeoForge)",
+      "version": "0.4.0-alpha.0.116+1.21.1"
+    },
+    {
+      "enabled": false,
+      "fileName": "Contact-neoforge-1.21.1-1.2.3.jar",
+      "source": "modrinth",
+      "title": "Contact: LoveRekindled",
+      "version": "1.2.3"
+    },
+    {
+      "enabled": false,
+      "fileName": "[机械动力] create-1.21.1-6.0.10.jar",
+      "source": "modrinth",
+      "title": "Create",
+      "version": "6.0.10+mc1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "curios-neoforge-9.5.1+1.21.1.jar",
+      "source": "modrinth",
+      "title": "Curios API",
+      "version": "9.5.1+1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[万用皮肤补丁] CustomSkinLoader_Universal-15.0.1.jar",
+      "source": "modrinth",
+      "title": "CustomSkinLoader",
+      "version": "15.0.1-Universal"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体渲染机制优化] entityculling-neoforge-1.10.5-mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Entity Culling",
+      "version": "1.10.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "EuphoriaPatcher-1.9.3-r5.8.1-neoforge.jar",
+      "source": "modrinth",
+      "title": "Euphoria Patches",
+      "version": "1.9.3-r5.8.1-neoforge"
+    },
+    {
+      "enabled": false,
+      "fileName": "fwa+1.21.1-neoforge-1.2.31.jar",
+      "source": "modrinth",
+      "title": "Fancy World Animations [FWA]",
+      "version": "1.2.31"
+    },
+    {
+      "enabled": true,
+      "fileName": "[农夫乐事] FarmersDelight-1.21.1-1.3.2.jar",
+      "source": "modrinth",
+      "title": "Farmer's Delight",
+      "version": "1.21.1-1.3.2"
+    },
+    {
+      "enabled": false,
+      "fileName": "[鈇] flerovium-neoforge-1.21.1-1.1.2-all.jar",
+      "source": "modrinth",
+      "title": "Flerovium",
+      "version": "1.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "citresewn-neoforge-1.21.1-0.jar",
+      "source": "curseForge",
+      "title": "Forge CIT",
+      "version": "citresewn-neoforge-1.21.1-0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "framework-neoforge-1.21.1-0.13.11.jar",
+      "source": "curseForge",
+      "title": "Framework",
+      "version": "Framework 0.13.11"
+    },
+    {
+      "enabled": false,
+      "fileName": "GPUTape-1.20.6-1.21x-1.0.3.jar",
+      "source": "modrinth",
+      "title": "GPUBooster",
+      "version": "1.0.3-neo"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自动汉化更新] I18nUpdateMod-3.7.0-all.jar",
+      "source": "modrinth",
+      "title": "I18nUpdateMod",
+      "version": "3.7.0"
+    },
+    {
+      "enabled": false,
+      "fileName": "ImmediatelyFast-NeoForge-1.6.11+1.21.1.jar",
+      "source": "modrinth",
+      "title": "ImmediatelyFast",
+      "version": "1.6.11+1.21.1-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[一键背包整理Next] InventoryProfilesNext-neoforge-1.21.1-2.2.5.jar",
+      "source": "modrinth",
+      "title": "Inventory Profiles Next",
+      "version": "neoforge-1.21.1-2.2.5"
+    },
+    {
+      "enabled": false,
+      "fileName": "[物品栏HUD+] inventoryhud.neoforged.1.21.1-3.4.28.jar",
+      "source": "modrinth",
+      "title": "InventoryHUD+",
+      "version": "3.4.28"
+    },
+    {
+      "enabled": true,
+      "fileName": "iris-neoforge-1.8.14-beta.1+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Iris Shaders",
+      "version": "1.8.14-beta.1+1.21.1-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[玉 🔍] Jade-1.21.1-NeoForge-15.10.5.jar",
+      "source": "modrinth",
+      "title": "Jade 🔍",
+      "version": "15.10.5+neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "jupiter-2.3.7-1.21.1-neoforge.jar",
+      "source": "modrinth",
+      "title": "Jupiter",
+      "version": "2.3.7-1.21.1-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[JEI物品管理器] jei-1.21.1-neoforge-19.43.0.393.jar",
+      "source": "modrinth",
+      "title": "Just Enough Items (JEI)",
+      "version": "19.43.0.393"
+    },
+    {
+      "enabled": true,
+      "fileName": "JustEnoughResources-NeoForge-1.21.1-1.6.0.17.jar",
+      "source": "modrinth",
+      "title": "Just Enough Resources (JER)",
+      "version": "1.6.0.17"
+    },
+    {
+      "enabled": true,
+      "fileName": "[通用拼音搜索] jecharacters-1.21.1-neoforge-4.5.27.jar",
+      "source": "modrinth",
+      "title": "JustEnoughCharacters",
+      "version": "4.5.27"
+    },
+    {
+      "enabled": true,
+      "fileName": "[森罗物语：兼容] kaleidoscope_compat-2.9.7-neoforge+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Kaleidoscope Compat",
+      "version": "2.9.7-neoforge+mc1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[森罗物语：厨房] kaleidoscopecookery-1.4.1-neoforge+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Kaleidoscope Cookery",
+      "version": "1.4.1-neoforge+mc1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[森罗物语：玩偶] kaleidoscopedoll-1.4.1-neoforge+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Kaleidoscope Doll",
+      "version": "1.4.1-neoforge+mc1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[森罗物语：酒馆] kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Kaleidoscope Tavern",
+      "version": "1.2.0-neoforge+mc1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "kotlinforforge-5.12.0-all.jar",
+      "source": "curseForge",
+      "title": "Kotlin for Forge",
+      "version": "Kotlin for Forge 5.12.0"
+    },
+    {
+      "enabled": false,
+      "fileName": "krypton_fnp-neoforge-1.21.1-0.2.28.1-1.21.1.jar",
+      "source": "modrinth",
+      "title": "Krypton Reno",
+      "version": "0.2.28.1-1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Lambd的动态光源] lambdynamiclights-4.8.10+1.21.1.jar",
+      "source": "modrinth",
+      "title": "LambDynamicLights - Dynamic Lights",
+      "version": "4.8.10+1.21.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自定义局域网联机] lanserverproperties-1.13.2-neoforge.jar",
+      "source": "curseForge",
+      "title": "Lan Server Properties",
+      "version": "lanserverproperties-1.13.2-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "Lexicon-1.21-(v.1.8.2-NEO).jar",
+      "source": "modrinth",
+      "title": "Lexicon",
+      "version": "v.1.8.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "libIPN-neoforge-1.21.1-6.6.3.jar",
+      "source": "modrinth",
+      "title": "libIPN",
+      "version": "neoforge-1.21.1-6.6.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[锂] lithium-neoforge-0.15.4+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Lithium",
+      "version": "mc1.21.1-0.15.4-neoforge"
+    },
+    {
+      "enabled": false,
+      "fileName": "1.21.1-maid_storage_manager-1.15.6.jar",
+      "source": "modrinth",
+      "title": "Maid Storage Manager",
+      "version": "1.15.6"
+    },
+    {
+      "enabled": false,
+      "fileName": "[女仆厨房] maidsoulkitchen-1.21.1-beta-v0.1.4.jar",
+      "source": "modrinth",
+      "title": "Maidsoul Kitchen",
+      "version": "0.1.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[现代化 UI] ModernUI-NeoForge-1.21.1-3.13.0.1-universal.jar",
+      "source": "modrinth",
+      "title": "Modern UI",
+      "version": "3.13.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[鼠标手势] MouseTweaks-neoforge-mc1.21-2.26.1.jar",
+      "source": "modrinth",
+      "title": "Mouse Tweaks",
+      "version": "1.21-2.26.1-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "refurbished_furniture-neoforge-1.21.1-1.0.22.jar",
+      "source": "curseForge",
+      "title": "MrCrayfish's Furniture Mod: Refurbished",
+      "version": "\nMrCrayfish's Furniture Mod: Refurbished 1.0.22"
+    },
+    {
+      "enabled": true,
+      "fileName": "continuity-3.0.0+0.0.1+1.21.1.neoforge-all.jar",
+      "source": "curseForge",
+      "title": "NeoContinuity",
+      "version": "continuity-3.0.0+0.0.1+1.21.1.neoforge-all.jar"
+    },
+    {
+      "enabled": false,
+      "fileName": "noisium-neoforge-2.3.0+mc1.21-1.21.1.jar",
+      "source": "modrinth",
+      "title": "Noisium",
+      "version": "2.3.0+mc1.21-1.21.1"
+    },
+    {
+      "enabled": false,
+      "fileName": "[One Enough Lib] OELib-neoforge-1.21.1-0.2.3.jar",
+      "source": "modrinth",
+      "title": "One Enough Lib",
+      "version": "0.2.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[帕秋莉手册] Patchouli-1.21.1-93-NEOFORGE.jar",
+      "source": "modrinth",
+      "title": "Patchouli",
+      "version": "1.21.1-93-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "PlayerAnimationLibNeoforge-1.1.5+mc.1.21.1.jar",
+      "source": "modrinth",
+      "title": "Player Animation Library",
+      "version": "1.1.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "PresenceFootsteps-1.21.1-1.12.0-beta.1-1.21NeoForge.jar",
+      "source": "modrinth",
+      "title": "Presence Footsteps (NeoForge)",
+      "version": "1.21.1-1.12.0-beta.1"
+    },
+    {
+      "enabled": false,
+      "fileName": "punchy-2.6.2-neoforge-1.21.1.jar",
+      "source": "modrinth",
+      "title": "Punchy!",
+      "version": "2.6.2"
+    },
+    {
+      "enabled": false,
+      "fileName": "[钌] ruok-neoforge_1.21.1_Pre-Release_5-1.7.4.jar",
+      "source": "curseForge",
+      "title": "RuOK",
+      "version": "ruok-neoforge_1.21.1_Pre-Release_5-1.7.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[救救我的答辩网络] smsn-neoforge-1.4.3-1.21.1.jar",
+      "source": "curseForge",
+      "title": "Save My Shaky Network",
+      "version": "smsn-neoforge-1.4.3-1.21.1.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "ScalableLux-neoforge-0.3.0-alpha.0.6-all.jar",
+      "source": "modrinth",
+      "title": "ScalableLux",
+      "version": "0.1.0.1+neoforge.1cb1e91"
+    },
+    {
+      "enabled": true,
+      "fileName": "[钠] sodium-neoforge-0.8.13-beta.1+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Sodium",
+      "version": "mc1.21.1-0.8.13-beta.1-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[钠 · 扩展] sodium-extra-neoforge-0.9.3+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Sodium Extra",
+      "version": "mc1.21.1-0.9.3+neoforge"
+    },
+    {
+      "enabled": false,
+      "fileName": "[钠：树叶剔除] sodiumleafculling-neoforge-1.0.1-1.21.1.jar",
+      "source": "modrinth",
+      "title": "Sodium Leaf Culling",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": false,
+      "fileName": "[精妙背包] sophisticatedbackpacks-1.21.1-3.25.73.2027.jar",
+      "source": "modrinth",
+      "title": "Sophisticated Backpacks",
+      "version": "1.21.1-3.25.73.2027"
+    },
+    {
+      "enabled": false,
+      "fileName": "[精妙核心] sophisticatedcore-1.21.1-1.4.80.2194.jar",
+      "source": "modrinth",
+      "title": "Sophisticated Core",
+      "version": "1.21.1-1.4.80.2194"
+    },
+    {
+      "enabled": false,
+      "fileName": "[精妙存储] sophisticatedstorage-1.21.1-1.5.83.2017.jar",
+      "source": "modrinth",
+      "title": "Sophisticated Storage",
+      "version": "1.21.1-1.5.83.2017"
+    },
+    {
+      "enabled": true,
+      "fileName": "[物理声效重制版] sound-physics-remastered-neoforge-1.21.1-1.5.1.jar",
+      "source": "modrinth",
+      "title": "Sound Physics Remastered",
+      "version": "neoforge-1.21.1-1.5.1"
+    },
+    {
+      "enabled": false,
+      "fileName": "[火花] spark-1.10.124-neoforge.jar",
+      "source": "modrinth",
+      "title": "spark",
+      "version": "1.10.124-neoforge"
+    },
+    {
+      "enabled": true,
+      "fileName": "takeaseat-1.0.1.jar",
+      "source": "modrinth",
+      "title": "Take a Seat!",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[暮色森林] twilightforest-1.21.1-4.8.3345-universal.jar",
+      "source": "curseForge",
+      "title": "The Twilight Forest",
+      "version": "Twilight Forest - MC 1.21.1 - 4.8.3345"
+    },
+    {
+      "enabled": false,
+      "fileName": "[车万女仆] touhoulittlemaid-1.5.3-neoforge+mc1.21.1.jar",
+      "source": "modrinth",
+      "title": "Touhou Little Maid",
+      "version": "1.5.3-neoforge+mc1.21.1"
+    },
+    {
+      "enabled": false,
+      "fileName": "[车万女仆：纸短情长] touhou_little_maid_epistalove-neoforge-1.21.1-1.0.2.jar",
+      "source": "modrinth",
+      "title": "Touhou Little Maid: Epistalove",
+      "version": "1.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[暮色风味乐事] twilightdelight-3.2.2.jar",
+      "source": "modrinth",
+      "title": "Twilight's Flavor & Delight",
+      "version": "3.2.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Xaero的小地图] xaerominimap-neoforge-1.21.1-26.4.2.jar",
+      "source": "modrinth",
+      "title": "Xaero's Minimap",
+      "version": "neoforge-1.21.1-26.4.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Xaero的世界地图] xaeroworldmap-neoforge-1.21.1-1.44.2.jar",
+      "source": "modrinth",
+      "title": "Xaero's World Map",
+      "version": "neoforge-1.21.1-1.44.2"
+    },
+    {
+      "enabled": false,
+      "fileName": "[妖怪们的归家] youkaishomecoming-3.0.8.jar",
+      "source": "modrinth",
+      "title": "Youkai's Homecoming",
+      "version": "3.0.8"
+    }
+  ],
+  "outcome": "crashed",
+  "reachedWorld": false,
+  "startedAt": 1796225729390.0
+}

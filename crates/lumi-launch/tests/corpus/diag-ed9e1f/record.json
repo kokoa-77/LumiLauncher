@@ -1,0 +1,1949 @@
+{
+  "diagnosis": "java",
+  "endedAt": 1796206823480.0,
+  "error": null,
+  "errorCode": null,
+  "exitCode": 1,
+  "gameVersion": "1.20.1",
+  "javaVersion": "25.0.5.1",
+  "launcherVersion": "0.7.2",
+  "loader": "Fabric 0.15.6",
+  "memoryMb": 8960,
+  "mods": [
+    {
+      "enabled": true,
+      "fileName": "[3D皮肤层] skinlayers3d-fabric-1.6.2-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "3D Skin Layers",
+      "version": "1.6.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体模型特性] entity_model_features_fabric_1.20.1-1.2.1.jar",
+      "source": "modrinth",
+      "title": "[EMF] Entity Model Features",
+      "version": "1.2.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体贴图特性]entity_texture_features_fabric_1.20.1-5.1.2.jar",
+      "source": "modrinth",
+      "title": "[ETF] Entity Texture Features",
+      "version": "5.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[一起火锅]everyxhotpot-1.1.21-1.20.1-Fabric.jar",
+      "source": "file",
+      "title": "[一起火锅]everyxhotpot-1.1.21-1.20.1-Fabric",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "[原神乐器]genshinstrument-fabric-1.20+1.20.1-3.4.jar",
+      "source": "file",
+      "title": "[原神乐器]genshinstrument-fabric-1.20+1.20.1-3.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "[树叶腐烂]accelerated-decay-fabric-3.0.1+mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Accelerated Decay",
+      "version": "3.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[进度牌匾] AdvancementPlaques-1.20.1-fabric-1.4.11.jar",
+      "source": "modrinth",
+      "title": "Advancement Plaques",
+      "version": "1.4.11"
+    },
+    {
+      "enabled": true,
+      "fileName": "[进度信息显示]advancementinfo-1.20-fabric0.83.0-1.4.jar",
+      "source": "modrinth",
+      "title": "AdvancementInfo",
+      "version": "1.20-fabric0.83.0-1.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[冒险Z]adventurez-1.4.20.jar",
+      "source": "file",
+      "title": "AdventureZ",
+      "version": "1.4.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[货架]akicater's-shelf-mod-1.3.jar",
+      "source": "file",
+      "title": "Akicater's shelf mod ",
+      "version": "1.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[多方块合金炉]alloy-forgery-2.1.2+1.20.jar",
+      "source": "modrinth",
+      "title": "Alloy Forgery",
+      "version": "2.1.2+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自然音效] AmbientSounds_FABRIC_v5.3.7_mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "AmbientSounds",
+      "version": "5.3.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "[资源包支持]animatica-0.6+1.20.jar",
+      "source": "modrinth",
+      "title": "Animatica",
+      "version": "0.6+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[幽灵方块同步修复] antighost-1.20-fabric0.83.0-1.1.5.jar",
+      "source": "modrinth",
+      "title": "AntiGhost",
+      "version": "1.20-fabric0.83.0-1.1.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[苹果皮] appleskin-fabric-mc1.20.1-2.5.1.jar",
+      "source": "modrinth",
+      "title": "AppleSkin",
+      "version": "2.5.1+mc1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[海灵物语] Aquamirae-6.jar",
+      "source": "file",
+      "title": "Aquamirae",
+      "version": "6"
+    },
+    {
+      "enabled": true,
+      "fileName": "[弓箭手]archers-1.0.7+1.20.1.jar",
+      "source": "file",
+      "title": "Archers (RPG Series)",
+      "version": "1.0.7+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]architectury-9.1.12-fabric.jar",
+      "source": "modrinth",
+      "title": "Architectury API",
+      "version": "9.1.12+fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[ui扩展]armorpointspp-fabric-1.20-3.1.2.jar",
+      "source": "modrinth",
+      "title": "Armor Points ++",
+      "version": "fabric-1.20-3.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[奇异饰品] artifacts-fabric-9.1.0.jar",
+      "source": "file",
+      "title": "Artifacts",
+      "version": "9.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "asteorbar-fabric-1.20-1.2-beta.jar",
+      "source": "curseForge",
+      "title": "AsteorBar",
+      "version": "asteorbar-fabric-1.20-1.2-beta.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][更多原版装饰]athena-fabric-1.20.1-3.1.1.jar",
+      "source": "modrinth",
+      "title": "Athena",
+      "version": "3.1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[属性修复] AttributeFix-Fabric-1.20.1-21.0.4.jar",
+      "source": "modrinth",
+      "title": "AttributeFix",
+      "version": "21.0.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[一些唱片]audiophoria-0.0.2-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Audiophoria",
+      "version": "0.0.2-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[飞车奇匠] automobility-0.4.2+1.20.1-fabric.jar",
+      "source": "file",
+      "title": "Automobility",
+      "version": "0.4.2+1.20.1-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]azurelib-fabric-1.20.1-2.0.18.jar",
+      "source": "file",
+      "title": "AzureLib",
+      "version": "2.0.18"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]azurelibarmor-fabric-1.20.1-2.0.3.jar",
+      "source": "modrinth",
+      "title": "AzureLib Armor",
+      "version": "2.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[背包] backpacked-fabric-1.20.1-2.2.7.jar",
+      "source": "curseForge",
+      "title": "Backpacked (Fabric)",
+      "version": "Backpacked 2.2.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "[不良优化]BadOptimizations-1.6.3.jar",
+      "source": "modrinth",
+      "title": "BadOptimizations",
+      "version": "1.6.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[甜点工坊]letsdo-bakery-fabric-1.1.3b.jar",
+      "source": "file",
+      "title": "Bakery",
+      "version": "1.1.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]balm-fabric-1.20.1-7.2.1.jar",
+      "source": "modrinth",
+      "title": "Balm",
+      "version": "7.2.1+fabric-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[夏日海滩] letsdo-beachparty-fabric-1.1.3.jar",
+      "source": "file",
+      "title": "Beachparty",
+      "version": "1.1.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[美化！Fabric版] beautify-1.1.0+fabric-1.20.jar",
+      "source": "modrinth",
+      "title": "Beautify: Refabricated",
+      "version": "1.1.0+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更好的战斗]bettercombat-fabric-1.8.3+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Better Combat",
+      "version": "1.8.3+1.20.1-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更茂盛的树]better-trees-1.7.jar",
+      "source": "modrinth",
+      "title": "Better Trees",
+      "version": "1.7+mod"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更好的F3] BetterF3-7.0.2-Fabric-1.20.1.jar",
+      "source": "modrinth",
+      "title": "BetterF3",
+      "version": "7.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[生物群系信息显示]biomeinfo-1.20-13.jar",
+      "source": "modrinth",
+      "title": "BiomeInfo",
+      "version": "r13"
+    },
+    {
+      "enabled": true,
+      "fileName": "[路径加速]BlockRunner-v8.0.1-1.20.1-Fabric.jar",
+      "source": "modrinth",
+      "title": "Block Runner",
+      "version": "v8.0.1-1.20.1-Fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自然绽放]letsdo-bloomingnature-fabric-1.0.1.jar",
+      "source": "file",
+      "title": "Blooming Nature",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[界面背景模糊] blur-3.1.0.jar",
+      "source": "file",
+      "title": "Blur (Fabric)",
+      "version": "3.1.0~lonefelidae16-git+09ab30c2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]Bookshelf-Fabric-1.20.1-20.1.8.jar",
+      "source": "modrinth",
+      "title": "Bookshelf",
+      "version": "20.1.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[无边框全屏]borderless-mining-1.1.8+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Borderless Mining",
+      "version": "1.1.8+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[BOMDboss扩展]BOMD-1.7.5-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Bosses of Mass Destruction",
+      "version": "1.7.5-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[饮酒作乐（Fabric版）] brewinandchewin-fabric-2.3.1+1.20.1.jar",
+      "source": "file",
+      "title": "Brewin And Chewin",
+      "version": "fabric-2.3.1+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[简单的屠宰]butcherymod-fabric-1.20.x-v1.1.jar",
+      "source": "file",
+      "title": "ButcheryMod",
+      "version": "1.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[烛火晚宴] letsdo-candlelight-fabric-1.2.8.jar",
+      "source": "file",
+      "title": "Candlelight",
+      "version": "1.2.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[披风]capes-1.5.2+1.20-fabric.jar",
+      "source": "modrinth",
+      "title": "Capes",
+      "version": "1.5.2+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[BOMD前置]cardinal-components-api-5.2.2.jar",
+      "source": "modrinth",
+      "title": "Cardinal Components API",
+      "version": "5.2.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[村庄乐事]chefs-delight-1.0.3-fabric-1.20.1.jar",
+      "source": "file",
+      "title": "Chefs Delight",
+      "version": "1.0.3-fabric-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[风铃]Chimes-v2.0.1-1.20.1-Fabric.jar",
+      "source": "file",
+      "title": "Chimes",
+      "version": "2.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更多原版装饰]chipped-fabric-1.20.1-3.0.1.jar",
+      "source": "file",
+      "title": "Chipped",
+      "version": "3.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[村庄翻新]ctov-3.3.6.jar",
+      "source": "modrinth",
+      "title": "ChoiceTheorem's Overhauled Village",
+      "version": "3.3.6"
+    },
+    {
+      "enabled": true,
+      "fileName": "[资源包支持]CITResewn-1.1.3+1.20.jar",
+      "source": "modrinth",
+      "title": "CIT Resewn",
+      "version": "1.1.3+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]cloth-config-11.1.118-fabric.jar",
+      "source": "modrinth",
+      "title": "Cloth Config API",
+      "version": "11.1.118+fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[云音乐] cloudmusic-mod-1.20.x-0.4.5.jar",
+      "source": "modrinth",
+      "title": "CloudMusic",
+      "version": "0.4.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[游戏内输入法]CocoaInput-1.20.1-fabric-4.3.1-EXPERIMENTAL.jar",
+      "source": "file",
+      "title": "CocoaInput",
+      "version": "4.3.1-EXPERIMENTAL"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]collective-1.20.1-7.30.jar",
+      "source": "modrinth",
+      "title": "Collective",
+      "version": "1.20.1-7.30-fabric+forge+neo"
+    },
+    {
+      "enabled": true,
+      "fileName": "[舒适用品] comforts-fabric-6.3.4+1.20.1.jar",
+      "source": "file",
+      "title": "Comforts",
+      "version": "6.3.4+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[连起来]connectiblechains-2.2.1+1.20.1.jar",
+      "source": "file",
+      "title": "Connectible Chains",
+      "version": "2.2.1+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[好大的海洋]Continents_1.20.2_v1.1.3.jar",
+      "source": "modrinth",
+      "title": "Continents",
+      "version": "1.1.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[连接纹理]continuity-3.0.0-beta.4+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Continuity",
+      "version": "3.0.0-beta.4+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[手柄支持]Controlify-1.7.0-beta.1+1.20.jar",
+      "source": "modrinth",
+      "title": "Controlify (Controller support)",
+      "version": "1.7.0-beta.1+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[精简锦饰] convenientdecor-0.3.0.jar",
+      "source": "file",
+      "title": "Convenient Decor",
+      "version": "0.3.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[农夫乐事：更多箱装食物]cratedelight-1.3.8-1.20.1.jar",
+      "source": "file",
+      "title": "Crate Delight",
+      "version": "1.3.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：柴油机]creatediselgenerators-2.1.3.jar",
+      "source": "file",
+      "title": "Create Diesel Generators",
+      "version": "2.1.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力bug修复]createfabricfixes-0.0.3+1.20.1-create-0.5.1d.jar",
+      "source": "file",
+      "title": "Create Fabric Fixes",
+      "version": "0.0.1+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：矿石开掘] createoreexcavation-fabric-1.20-1.4.3.jar",
+      "source": "modrinth",
+      "title": "Create Ore Excavation",
+      "version": "1.20.1-1.4.3-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：火车装饰]bellsandwhistles-0.4.4-hotfix+1.20.1-fabric.jar",
+      "source": "file",
+      "title": "Create: Bells & Whistles",
+      "version": "0.4.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：荷兰小吃]create_bitterballen-0.0.65+1.20.1.jar",
+      "source": "file",
+      "title": "Create: Bitterballen",
+      "version": "0.0.65+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：食物扩展]createfood-1.0.1.jar",
+      "source": "file",
+      "title": "Create: Food",
+      "version": "1.20.1-1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：汽鸣铁道] Steam_Rails-1.5.1+fabric-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Create: Steam 'n' Rails",
+      "version": "1.5.1-fabric-mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力Fabric版REI配方显示修复] CreateFabricREIBugFix-0.1.0-create0.5.1-mc1.20.x.jar",
+      "source": "modrinth",
+      "title": "CreateFabric&REIBugFix",
+      "version": "0.1.0-create0.5.1-mc1.20.x"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]CreativeCore_FABRIC_v2.11.16_mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "CreativeCore",
+      "version": "2.11.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "[苦力怕改革／苦力怕革新] creeperoverhaul-3.0.1-fabric.jar",
+      "source": "file",
+      "title": "Creeper Overhaul",
+      "version": "3.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[多元乐事（Fabric版）] cultural-delights-fabric-0.14.11+1.20.1.jar",
+      "source": "file",
+      "title": "Cultural Delights Fabric",
+      "version": "0.14.11+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]cupboard-fabric-1.20.1-2.2.jar",
+      "source": "curseForge",
+      "title": "Cupboard",
+      "version": "cupboard-fabric-1.20.1-2.2.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[每日饮食]daily-meal-1.0.0+1.20.1.jar",
+      "source": "file",
+      "title": "Daily Meal",
+      "version": "1.0.0+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]dawn-5.0.0.jar",
+      "source": "modrinth",
+      "title": "Dawn API",
+      "version": "v5.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[BUG修复]Debugify-1.20.1+2.0.jar",
+      "source": "modrinth",
+      "title": "Debugify",
+      "version": "1.20.1+2.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更深更暗]deeperdarker-fabric-1.20-1.2.5.jar",
+      "source": "modrinth",
+      "title": "Deeper and Darker",
+      "version": "1.2.5-fabric+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[脱水] dehydration-1.3.5.jar",
+      "source": "file",
+      "title": "Dehydration",
+      "version": "1.3.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：农夫乐事]delightful-creators-1.1.8.jar",
+      "source": "file",
+      "title": "Delightful Creators",
+      "version": "1.1.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[对角线栅栏]DiagonalFences-v8.1.3-1.20.1-Fabric.jar",
+      "source": "modrinth",
+      "title": "Diagonal Fences",
+      "version": "v8.1.3-1.20.1-Fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更好的狗狗]doggo-mod-overhauled-5.3.1.jar",
+      "source": "file",
+      "title": "Doggo Mod Overhauled",
+      "version": "5.3.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更高的门]DramaticDoors-QuiFabrge-1.20.1-3.1.5.jar",
+      "source": "file",
+      "title": "Dramatic Doors",
+      "version": "1.20.1-3.1.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[地区难度]dungeon_difficulty-2.0.6+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Dungeon Difficulty",
+      "version": "2.0.6+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[动态准星] dynamiccrosshair-7.4.4+1.20-fabric.jar",
+      "source": "modrinth",
+      "title": "Dynamic Crosshair",
+      "version": "7.4.4+1.20-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[动态准星兼容] dynamiccrosshair-compat-3.7.2+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Dynamic Crosshair Compat",
+      "version": "3.7.2+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[动态FPS] dynamic-fps-3.3.3+minecraft-1.20.0.jar",
+      "source": "modrinth",
+      "title": "Dynamic FPS",
+      "version": "3.3.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[动态环境／动态环绕] DynamicSurroundings-Fabric-1.20.1-0.3.0.jar",
+      "source": "modrinth",
+      "title": "Dynamic Surroundings",
+      "version": "0.3.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[盔甲隐藏]elegantarmour-1.0.7.jar",
+      "source": "modrinth",
+      "title": "Elegant Armour 👕",
+      "version": "1.0.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "[表情工艺] emotecraft-for-MC1.20.1-2.2.7-b.build.50-fabric.jar",
+      "source": "modrinth",
+      "title": "Emotecraft",
+      "version": "2.2.7-b.build.50+1.20.1-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[附魔描述] EnchantmentDescriptions-Fabric-1.20.1-17.0.13.jar",
+      "source": "file",
+      "title": "EnchantmentDescriptions",
+      "version": "17.0.13"
+    },
+    {
+      "enabled": true,
+      "fileName": "[领地]enclosure-fabric-0.3.4+1.20.jar",
+      "source": "modrinth",
+      "title": "Enclosure",
+      "version": "0.3.4+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[末影人革新]endermanoverhaul-fabric-1.20.1-1.0.4.jar",
+      "source": "file",
+      "title": "Enderman Overhaul",
+      "version": "1.0.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[方块实体优化] enhancedblockentities-0.9+1.20.jar",
+      "source": "modrinth",
+      "title": "Enhanced Block Entities",
+      "version": "0.9+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[增强视觉效果]EnhancedVisuals_FABRIC_v1.6.9_mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "EnhancedVisuals",
+      "version": "1.6.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体渲染机制优化] entityculling-fabric-1.6.2-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Entity Culling",
+      "version": "1.6.2-1.20.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[史诗骑士：扩展][1.20.x-fabric]-Epic-Knights-Addon-1.3.jar",
+      "source": "file",
+      "title": "Epic Knights: Addon",
+      "version": "1.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[史诗骑士：盾牌，盔甲和武器] [1.20.1-fabric]-Epic-Knights-8.8.jar",
+      "source": "curseForge",
+      "title": "Epic Knights: Shields, Armor and Weapons [Fabric/Forge/NeoForge]",
+      "version": "[1.20.1-fabric]-Epic-Knights-8.8.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[泛用兼容：木材] everycomp-1.20-2.6.23-fabric.jar",
+      "source": "file",
+      "title": "Every Compat",
+      "version": "1.20-2.6.23"
+    },
+    {
+      "enabled": true,
+      "fileName": "[巫毒娃娃]Evoodooers-fabric-1.20.1-1.0.0.jar",
+      "source": "file",
+      "title": "Evoodooers",
+      "version": "1.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[扩充乐事] expandeddelight-0.3.0.2.jar",
+      "source": "file",
+      "title": "Expanded Delight",
+      "version": "0.3.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[爆炸动画增强] explosive-enhancement-1.2.2-1.20.x.jar",
+      "source": "modrinth",
+      "title": "Explosive Enhancement",
+      "version": "1.2.2-1.20.x"
+    },
+    {
+      "enabled": true,
+      "fileName": "[胶卷相机]exposure-1.20.1-1.2.2-fabric.jar",
+      "source": "modrinth",
+      "title": "Exposure",
+      "version": "1.2.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[扩展抽屉]ExtendedDrawers-2.1.1+mc.1.20.1.jar",
+      "source": "file",
+      "title": "Extended Drawers",
+      "version": "2.1.1+mc.1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "fabric-api-0.91.0+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Fabric API",
+      "version": "0.91.0+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]fabric-language-kotlin-1.10.17+kotlin.1.9.22.jar",
+      "source": "modrinth",
+      "title": "Fabric Language Kotlin",
+      "version": "1.10.17+kotlin.1.9.22"
+    },
+    {
+      "enabled": true,
+      "fileName": "[季节]fabric-seasons-2.3+1.20.jar",
+      "source": "modrinth",
+      "title": "Fabric Seasons",
+      "version": "2.3+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[季节农夫乐事兼容]fabric-seasons-delight-1.3.9-compat-1.0.jar",
+      "source": "modrinth",
+      "title": "Fabric Seasons: Delight Compat",
+      "version": "1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[季节扩展]fabric-seasons-extras-1.2-BETA+1.20.jar",
+      "source": "file",
+      "title": "Fabric Seasons: Extras",
+      "version": "1.2-BETA+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[季节群系兼容]fabric-seasons-terraformers-compat-1.0.jar",
+      "source": "modrinth",
+      "title": "Fabric Seasons: Terraformers Compat",
+      "version": "1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[季节群系兼容]fabric-seasons-terralith-2.3.7-compat-1.0.jar",
+      "source": "modrinth",
+      "title": "Fabric Seasons: Terralith Compat",
+      "version": "1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[过渡删除]fadeless-1.0.1.jar",
+      "source": "modrinth",
+      "title": "Fadeless",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[落叶] fallingleaves-1.15.4+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Falling Leaves",
+      "version": "1.15.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[农夫乐事] farmers-delight-fabric-mc1.20.1-1.4.2.jar",
+      "source": "file",
+      "title": "Farmer's Delight",
+      "version": "1.20.1-1.4.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[农场贸易] farmingforblockheads-fabric-1.20.1-14.0.2.jar",
+      "source": "modrinth",
+      "title": "Farming for Blockheads",
+      "version": "14.0.2+fabric-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[跑酷]FastMove-1.20.1-1.0.7.jar",
+      "source": "file",
+      "title": "FastMove - Parkour Movement",
+      "version": "1.0.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "[快速保存]fastquit-3.0.0+1.20+.jar",
+      "source": "modrinth",
+      "title": "FastQuit",
+      "version": "3.0.0+1.20+"
+    },
+    {
+      "enabled": true,
+      "fileName": "[铁氧体磁芯] ferritecore-6.0.1-fabric.jar",
+      "source": "modrinth",
+      "title": "FerriteCore",
+      "version": "6.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更真实的第一人称模型]firstperson-fabric-2.3.2-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "First-person Model",
+      "version": "2.3.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[真实钓鱼][意外农场特供版]Fishingreal-1.20.1-1.7.1.jar",
+      "source": "file",
+      "title": "Fishingreal",
+      "version": "1.20.1-1.7.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[修复GPU内存泄漏] gpumemleakfix-fabric-1.20.1-1.7.jar",
+      "source": "curseForge",
+      "title": "fix GPU memory leak",
+      "version": "gpumemleakfix-fabric-1.20.1-1.7.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]ForgeConfigAPIPort-v8.0.0-1.20.1-Fabric.jar",
+      "source": "modrinth",
+      "title": "Forge Config API Port",
+      "version": "v8.0.0-1.20.1-Fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[FPS减速器] FpsReducer2-fabric-1.20-2.5.jar",
+      "source": "modrinth",
+      "title": "FPS Reducer",
+      "version": "1.20-2.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][邮箱]framework-fabric-1.20.1-0.6.16.jar",
+      "source": "curseForge",
+      "title": "Framework (Fabric)",
+      "version": "Framework 0.6.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "[果树🍊]FruitfulFun-1.20.1-fabric-7.1.4.jar",
+      "source": "file",
+      "title": "Fruitful Fun",
+      "version": "7.1.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[作物成熟感叹号]crop-marker-fabric-1.20.4-1.2.0.jar",
+      "source": "modrinth",
+      "title": "FullGrownCropMarker",
+      "version": "1.20.4-1.2.0-Fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[家具扩展]furnitureexpanded-1.1-1.20.1-FABRIC.jar",
+      "source": "file",
+      "title": "Furniture Expanded [FABRIC]",
+      "version": "1.1-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[村庄法术绑定台]gazebo-1.1.1+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Gazebos (RPG Series)",
+      "version": "1.1.1+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]geckolib-fabric-1.20.1-4.4.2.jar",
+      "source": "modrinth",
+      "title": "Geckolib",
+      "version": "4.4.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[蜘蛛吐网]GetWebbed-1.0-fabric.jar",
+      "source": "modrinth",
+      "title": "GetWebbed",
+      "version": "1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[全局数据包] global_packs-fabric-1.19.4-1.16.1_fabric.jar",
+      "source": "curseForge",
+      "title": "Global Packs",
+      "version": "Global Packs - Fabric - 1.19.4 - v1.16.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[精巧手艺] handcrafted-fabric-1.20.1-3.0.5.jar",
+      "source": "file",
+      "title": "Handcrafted",
+      "version": "3.0.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[治愈营火] healingcampfire-1.20.1-5.3.jar",
+      "source": "modrinth",
+      "title": "Healing Campfire",
+      "version": "1.20.1-5.3-fabric+forge+neo"
+    },
+    {
+      "enabled": true,
+      "fileName": "[馥郁茶韵]letsdo-herbalbrews-fabric-1.0.2.jar",
+      "source": "file",
+      "title": "Herbal Brews",
+      "version": "1.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[海洋鱼类扩展]hybrid-aquatic-1.1.0.jar",
+      "source": "file",
+      "title": "Hybrid Aquatic",
+      "version": "1.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[冰山] Iceberg-1.20.1-fabric-1.1.18.jar",
+      "source": "modrinth",
+      "title": "Iceberg",
+      "version": "1.1.18"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更多灾厄村民]IllagerInvasion-v8.0.3-1.20.1-Fabric.jar",
+      "source": "modrinth",
+      "title": "Illager Invasion",
+      "version": "v8.0.3-1.20.1-Fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[渲染优化]ImmediatelyFast-1.2.6+1.20.2.jar",
+      "source": "modrinth",
+      "title": "ImmediatelyFast",
+      "version": "1.2.6+1.20.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[沉浸式飞机] immersive_aircraft-0.6.2+1.20.1-fabric.jar",
+      "source": "file",
+      "title": "Immersive Aircraft",
+      "version": "0.6.2+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[乐器]immersive_melodies-0.1.0+1.20.1-fabric.jar",
+      "source": "file",
+      "title": "Immersive Melodies",
+      "version": "0.1.0+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[燃烧]Incendium_1.20.4_v5.3.4.jar",
+      "source": "file",
+      "title": "Incendium",
+      "version": "5.3.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[铟] indium-1.0.27+mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Indium",
+      "version": "1.0.27+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[无限按钮] infinitybuttons-4.0.1-mc1.20.1.jar",
+      "source": "file",
+      "title": "Infinity Buttons",
+      "version": "4.0.1-mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[一键背包整理Next] InventoryProfilesNext-fabric-1.20-1.10.9.jar",
+      "source": "modrinth",
+      "title": "Inventory Profiles Next",
+      "version": "fabric-1.20-1.10.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师融合]invoke-0.2.0.jar",
+      "source": "file",
+      "title": "Invocations Mod",
+      "version": "0.2.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力光影优化]iris-flywheel-compat-1.20.1-0.2.1a.jar",
+      "source": "file",
+      "title": "Iris Flywheel Compat",
+      "version": "0.2.1a"
+    },
+    {
+      "enabled": true,
+      "fileName": "[光影加载器]iris-mc1.20.1-1.6.11.jar",
+      "source": "modrinth",
+      "title": "Iris Shaders",
+      "version": "1.6.11+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[物品轮盘]itemswapper-fabric-0.5.3-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "ItemSwapper",
+      "version": "v0.5.3-1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[玉附加]JadeAddons-1.20.1-fabric-5.2.3.jar",
+      "source": "modrinth",
+      "title": "Jade Addons (Fabric)",
+      "version": "5.2.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[玉 🔍] Jade-1.20-fabric-11.7.0.jar",
+      "source": "modrinth",
+      "title": "Jade 🔍",
+      "version": "11.7.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师首饰]Jewelry-1.2.2+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Jewelry (RPG Series)",
+      "version": "1.2.2+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[绘画]xercapaint-fabric-1.20.1-1.0.0.jar",
+      "source": "file",
+      "title": "Joy of Painting",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "[只是户外的东西]JustOutdoorStuffs-1.20.1-fabric-v1.0.2.jar",
+      "source": "file",
+      "title": "Just Outdoor Stuffs",
+      "version": "1.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[梧桐物语] [梧桐物语] mcopper-fabric-mc1.20.x-beta1.3.2.jar",
+      "source": "modrinth",
+      "title": "Kaleidos",
+      "version": "1.3.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]Kiwi-1.20.1-fabric-11.5.4.jar",
+      "source": "modrinth",
+      "title": "Kiwi 🥝",
+      "version": "11.5.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Lambda的动态光源] lambdynamiclights-2.3.2+1.20.1.jar",
+      "source": "modrinth",
+      "title": "LambDynamicLights - Dynamic Lights",
+      "version": "2.3.2+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[语言切换优化]language-reload-1.5.9+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Language Reload",
+      "version": "1.5.9+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[骑乘ui]LeaveMyBarsAlone-v8.0.0-1.20.1-Fabric.jar",
+      "source": "modrinth",
+      "title": "Leave My Bars Alone",
+      "version": "v8.0.0-1.20.1-Fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][letsdo系列]doapi-1.2.8-fabric.jar",
+      "source": "file",
+      "title": "Lets Do Api",
+      "version": "1.2.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[mc百科全书]Lexicon-1.20.x-(v.1.5.2-fabric).jar",
+      "source": "file",
+      "title": "Lexicon",
+      "version": "1.5.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][背包整理]libIPN-fabric-1.20-4.0.1.jar",
+      "source": "modrinth",
+      "title": "libIPN",
+      "version": "fabric-1.20-4.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：液体燃料]liquidburner-1.20.1-0.5.jar",
+      "source": "modrinth",
+      "title": "Liquid Burner",
+      "version": "1.20.1-0.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[锂] lithium-fabric-mc1.20.1-0.11.2.jar",
+      "source": "modrinth",
+      "title": "Lithium",
+      "version": "mc1.20.1-0.11.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[多人战利品箱]lootr-1.20-0.7.29.75.jar",
+      "source": "file",
+      "title": "Lootr",
+      "version": "0.7.29.75"
+    },
+    {
+      "enabled": true,
+      "fileName": "[果树][前置]Lychee-1.20.1-fabric-5.1.8.jar",
+      "source": "modrinth",
+      "title": "Lychee",
+      "version": "5.1.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]malilib-fabric-1.20.1-0.16.3.jar",
+      "source": "modrinth",
+      "title": "MaLiLib",
+      "version": "0.16.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[凡家物语：重生] minecraft-comes-alive-7.5.11+1.20.1-universal.jar",
+      "source": "modrinth",
+      "title": "MCA Reborn",
+      "version": "7.5.11+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[青青草甸]letsdo-meadow-fabric-1.3.4.jar",
+      "source": "file",
+      "title": "Meadow",
+      "version": "1.3.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[内存修复]memoryleakfix-fabric-1.17+-1.1.5.jar",
+      "source": "modrinth",
+      "title": "Memory Leak Fix",
+      "version": "v1.1.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[邮箱]mighty_mail-fabric-1.20.1-1.0.14.jar",
+      "source": "file",
+      "title": "Mighty Mail",
+      "version": "1.0.14"
+    },
+    {
+      "enabled": true,
+      "fileName": "[崩溃报告优化]mixintrace-1.1.1+1.17.jar",
+      "source": "modrinth",
+      "title": "MixinTrace",
+      "version": "1.1.1+1.17"
+    },
+    {
+      "enabled": true,
+      "fileName": "[试验假人]dummmmmmy-1.20-1.8.13-fabric.jar",
+      "source": "file",
+      "title": "MmmMmmMmmMmm",
+      "version": "1.20-1.8.13"
+    },
+    {
+      "enabled": true,
+      "fileName": "[模组菜单] modmenu-7.2.2.jar",
+      "source": "modrinth",
+      "title": "Mod Menu",
+      "version": "7.2.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[时尚玻璃门] modern-glass-doors-5.1.1+1.20-and-later.jar",
+      "source": "file",
+      "title": "Modern Glass Doors",
+      "version": "5.1.1+1.20-and-later"
+    },
+    {
+      "enabled": true,
+      "fileName": "[现代化修复] modernfix-fabric-5.9.2+mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "ModernFix",
+      "version": "5.9.2+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]moonlight-1.20-2.8.82-fabric.jar",
+      "source": "modrinth",
+      "title": "Moonlight Lib",
+      "version": "fabric_1.20-2.8.82"
+    },
+    {
+      "enabled": true,
+      "fileName": "[方块面剔除]moreculling-1.20.4-0.22.1.jar",
+      "source": "modrinth",
+      "title": "More Culling",
+      "version": "0.22.1-1.20.1+"
+    },
+    {
+      "enabled": true,
+      "fileName": "[农夫乐事：更多]moredelight-1.1.5.jar",
+      "source": "modrinth",
+      "title": "More Delight (for Farmer's Delight)",
+      "version": "1.1.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[音乐循环]moremusic-0.1.4+1.20.1.jar",
+      "source": "modrinth",
+      "title": "More Music",
+      "version": "0.1.4+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[鼠标手势] MouseTweaks-fabric-mc1.20-2.25.jar",
+      "source": "modrinth",
+      "title": "Mouse Tweaks",
+      "version": "1.20-2.25-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更多建筑]mvs-4.1.1-1.20-fabric.jar",
+      "source": "modrinth",
+      "title": "MVS - Moog's Voyager Structures",
+      "version": "4.1.1-1.20-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[神话金属] mythicmetals-0.19.0+1.20-alpha.jar",
+      "source": "modrinth",
+      "title": "Mythic Metals",
+      "version": "0.19.0+1.20-alpha"
+    },
+    {
+      "enabled": true,
+      "fileName": "[神话金属附属]mythicmetals-decorations-0.5.5+1.20.jar",
+      "source": "modrinth",
+      "title": "Mythic Metals Decorations",
+      "version": "0.5.5+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自然主义] naturalist-fabric-4.0.2-1.20.1.jar",
+      "source": "file",
+      "title": "Naturalist",
+      "version": "4.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自然罗盘／生物群系指南针] NaturesCompass-1.20.1-2.2.3-fabric.jar",
+      "source": "modrinth",
+      "title": "Nature's Compass",
+      "version": "1.20.1-2.2.3-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]Necronomicon-Fabric-1.3.0.jar",
+      "source": "modrinth",
+      "title": "Necronomicon API",
+      "version": "1.3.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[马车]niftycarts-3.0.0+1.20.1.jar",
+      "source": "file",
+      "title": "NiftyCarts",
+      "version": "3.0.0+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[小夜灯] nightlights-fabric-1.20.1-1.1.jar",
+      "source": "modrinth",
+      "title": "Night Lights",
+      "version": "1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[禁用聊天举报] NoChatReports-FABRIC-1.20.1-v2.2.2.jar",
+      "source": "modrinth",
+      "title": "No Chat Reports",
+      "version": "Fabric-1.20.1-v2.2.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更多动画] notenoughanimations-fabric-1.7.0-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Not Enough Animations",
+      "version": "1.7.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[泰拉瑞亚货币]numismatic-overhaul-0.2.12+1.20.1.jar",
+      "source": "file",
+      "title": "Numismatic Overhaul",
+      "version": "0.2.12+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[墓园扩展]Nyctophobia_1.9_(FABRIC)_for_1.20+.jar",
+      "source": "file",
+      "title": "Nyctophobia",
+      "version": "1.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "[海灵物语前置]Obscure-API-16.jar",
+      "source": "file",
+      "title": "Obscure API",
+      "version": "16"
+    },
+    {
+      "enabled": true,
+      "fileName": "[资源包支持]optigui-2.1.6.jar",
+      "source": "modrinth",
+      "title": "OptiGUI",
+      "version": "2.1.6"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]owo-lib-0.11.2+1.20.jar",
+      "source": "modrinth",
+      "title": "oωo (owo-lib)",
+      "version": "0.11.2+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[圣骑士与牧师]paladins-1.0.5+1.20.1.jar",
+      "source": "file",
+      "title": "Paladins & Priests (RPG Series)",
+      "version": "1.0.5+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[砍树]fallingtrees-0.9-beta-fabric-mc1.20.jar",
+      "source": "modrinth",
+      "title": "Panda's Falling Trees",
+      "version": "0.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "[滑翔伞] Paraglider-fabric-20.1.2.jar",
+      "source": "file",
+      "title": "Paragliders",
+      "version": "20.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[被动型末影人] passiveendermen-1.20.1-4.6.jar",
+      "source": "modrinth",
+      "title": "Passive Endermen",
+      "version": "1.20.1-4.6-fabric+forge+neo"
+    },
+    {
+      "enabled": true,
+      "fileName": "[帕秋莉手册] Patchouli-1.20.1-81-FABRIC.jar",
+      "source": "modrinth",
+      "title": "Patchouli",
+      "version": "1.20.1-81-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[平台]platforms-fabric-1.20.1-1.1.jar",
+      "source": "file",
+      "title": "Platforms",
+      "version": "1.20.1-1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]player-animation-lib-fabric-1.0.2-rc1+1.20.jar",
+      "source": "modrinth",
+      "title": "playerAnimator",
+      "version": "1.0.2-rc1+1.20-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[工地装饰]construction deco Fabric 1.20.1.jar",
+      "source": "file",
+      "title": "PlayTics Deco",
+      "version": "1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[多态合成] polymorph-fabric-0.49.1+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Polymorph",
+      "version": "0.49.1+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[毛绒玩具：动物]practical_plushies_animals-1.0.3.jar",
+      "source": "file",
+      "title": "Practical Plushies - Animals!",
+      "version": "1.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[毛绒玩具：生物]practical_plushies_mobs-1.0.1.jar",
+      "source": "file",
+      "title": "Practical Plushies - Mobs!",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[脚步声] PresenceFootsteps-1.9.1.jar",
+      "source": "modrinth",
+      "title": "Presence Footsteps",
+      "version": "1.9.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][区域难度]projectile_damage-fabric-3.2.2+1.20.1.jar",
+      "source": "file",
+      "title": "Projectile Damage Attribute",
+      "version": "3.2.2+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更多生物和群系]promenade-4.1.1.jar",
+      "source": "file",
+      "title": "Promenade",
+      "version": "4.1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[机械动力：修复版]Prominent-Create-0.5.1-d-maybefix+mc1.20.1.jar",
+      "source": "curseForge",
+      "title": "Prominent Create",
+      "version": "Prominent Create 0.5.1d FD Fix"
+    },
+    {
+      "enabled": true,
+      "fileName": "[配置统一]puzzle-1.5.2+1.20.jar",
+      "source": "modrinth",
+      "title": "Puzzle",
+      "version": "1.5.2+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]PuzzlesLib-v8.1.13-1.20.1-Fabric.jar",
+      "source": "modrinth",
+      "title": "Puzzles Lib",
+      "version": "v8.1.13-1.20.1-Fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[末地村庄]qraftys-end-villages-1.jar",
+      "source": "modrinth",
+      "title": "qrafty's End Villages",
+      "version": "1+mod"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Reese的钠视频界面] reeses_sodium_options-1.6.5+mc1.20.1-build.95.jar",
+      "source": "modrinth",
+      "title": "Reese's Sodium Options",
+      "version": "mc1.20.1-1.6.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[REI可折叠条目]reicollapsibleentries-1.20-2.0.1.jar",
+      "source": "modrinth",
+      "title": "REI Collapsible Entries",
+      "version": "2.0.1-mc1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[移除重载界面] Rrls-3.2.0-1.20.1-fabric.jar",
+      "source": "modrinth",
+      "title": "Remove Reloading Screen",
+      "version": "3.2.0-1.20.1-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][末影人苦力怕革新]resourcefulconfig-fabric-1.20.1-2.1.2.jar",
+      "source": "modrinth",
+      "title": "Resourceful Config",
+      "version": "2.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][精巧手艺]resourcefullib-fabric-1.20.1-2.1.20.jar",
+      "source": "modrinth",
+      "title": "Resourceful Lib",
+      "version": "2.1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[REI物品管理器] RoughlyEnoughItems-12.0.684-fabric.jar",
+      "source": "modrinth",
+      "title": "Roughly Enough Items (REI)",
+      "version": "12.0.684+fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[REI信息扩展]rer-2.9.0.jar",
+      "source": "curseForge",
+      "title": "Roughly Enough Resources",
+      "version": "[Fabric 1.20(.1)] v2.9.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师前置][符文]runes-fabric-0.9.11+1.20.1.jar",
+      "source": "file",
+      "title": "Runes",
+      "version": "0.9.11+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[季节HUD]seasonhud-fabric-1.20.1-1.7.8.jar",
+      "source": "file",
+      "title": "SeasonHUD",
+      "version": "1.7.6"
+    },
+    {
+      "enabled": true,
+      "fileName": "[售货箱]selling-bin-1.6.jar",
+      "source": "file",
+      "title": "Selling Bin",
+      "version": "1.2.9.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置][平台]shetiphiancore-fabric-1.20.1-1.2.jar",
+      "source": "modrinth",
+      "title": "ShetiPhianCore",
+      "version": "1.20.1-1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[越肩视角重制] ShoulderSurfing-Fabric-1.20.1-2.8.1.jar",
+      "source": "curseForge",
+      "title": "Shoulder Surfing Reloaded",
+      "version": "ShoulderSurfing-Fabric-1.20.4-2.8.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[简单的语音聊天] voicechat-fabric-1.20.1-2.4.32.jar",
+      "source": "file",
+      "title": "Simple Voice Chat",
+      "version": "1.20.1-2.4.32"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更好的灯] simplylight-fabric-1.20.1-1.4.5.jar",
+      "source": "file",
+      "title": "Simply Light",
+      "version": "1.20.1-1.4.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[简易刀剑] simplyswords-fabric-1.51.5-1.20.1.jar",
+      "source": "file",
+      "title": "Simply Swords",
+      "version": "1.51.5-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[小船]smallships-fabric-1.20.1-2.0.0-a2.3.3.jar",
+      "source": "file",
+      "title": "Small Ships",
+      "version": "2.0.0-a2.3.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[雪橇]snowyspirit-1.20-3.0.6-fabric.jar",
+      "source": "file",
+      "title": "Snowy Spirit",
+      "version": "1.20-3.0.6"
+    },
+    {
+      "enabled": true,
+      "fileName": "[钠] sodium-fabric-mc1.20.1-0.5.3.jar",
+      "source": "modrinth",
+      "title": "Sodium",
+      "version": "mc1.20.1-0.5.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[钠 · 扩展] sodium-extra-0.5.1+mc1.20.1-build.112.jar",
+      "source": "modrinth",
+      "title": "Sodium Extra",
+      "version": "mc1.20.1-0.5.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[烟囱]SootyChimneysFabric-1.1.0.jar",
+      "source": "file",
+      "title": "Sooty Chimneys for Fabric",
+      "version": "1.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[小动物]spawn-1.0.3-fabric.jar",
+      "source": "file",
+      "title": "Spawn",
+      "version": "1.0.3-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师前置][法术引擎]spell_engine-0.12.5+1.20.1.jar",
+      "source": "file",
+      "title": "Spell Engine",
+      "version": "0.12.5+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师前置][法术力量属性]spell_power-fabric-0.9.19+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Spell Power Attributes",
+      "version": "0.9.19+1.20.1-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师的剑]spellbladenext-1.5.5.jar",
+      "source": "file",
+      "title": "Spellblades and Such",
+      "version": "1.5.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[生活调味料：英灵神殿版]sol_valheim-1.1.1-4.jar",
+      "source": "modrinth",
+      "title": "Spice of Life: Valheim Edition",
+      "version": "1.1.1-fabric-mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更多建筑2]Structory_1.20.2_v1.3.3.jar",
+      "source": "curseForge",
+      "title": "Structory",
+      "version": "Structory 1.20.2 v1.3.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更多建筑2：高塔]Structory_Towers_1.20.2_v1.0.5.jar",
+      "source": "curseForge",
+      "title": "Structory: Towers",
+      "version": "Structory Towers 1.20.2 v1.0.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]TerraBlender-fabric-1.20.1-3.0.1.2.jar",
+      "source": "modrinth",
+      "title": "TerraBlender",
+      "version": "3.0.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[地形改造]Terralith_1.20.4_v2.4.11.jar",
+      "source": "modrinth",
+      "title": "Terralith",
+      "version": "2.4.11"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师饰品]tatimod-0.0.2-1.20.1.jar",
+      "source": "file",
+      "title": "The Ancient Trinkets Index",
+      "version": "0.0.2-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[墓园] The_Graveyard_3.0_(FABRIC)_for_1.20.1.jar",
+      "source": "file",
+      "title": "The Graveyard",
+      "version": "3.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[提示] Tips-Fabric-1.20.1-12.0.4.jar",
+      "source": "modrinth",
+      "title": "Tips",
+      "version": "12.0.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[信息提示修复] tooltipfix-1.1.1-1.20.jar",
+      "source": "modrinth",
+      "title": "ToolTipFix",
+      "version": "1.1.1-1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[垃圾槽]trashslot-fabric-1.20-15.1.0.jar",
+      "source": "curseForge",
+      "title": "TrashSlot (Outdated Versions)",
+      "version": "trashslot-fabric-1.20-15.1.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[遍历] traverse-7.0.11.jar",
+      "source": "modrinth",
+      "title": "Traverse",
+      "version": "7.0.11"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置饰品栏]trinkets-3.7.1.jar",
+      "source": "modrinth",
+      "title": "Trinkets",
+      "version": "3.7.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[青翠之悦]verdantvibes-1.0.1-1.20.1.jar",
+      "source": "file",
+      "title": "Verdant Vibes",
+      "version": "1.0.1-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[葡园酒香] letsdo-vinery-1.4.7-fabric.jar",
+      "source": "file",
+      "title": "Vinery",
+      "version": "1.4.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "[可视性] visuality-0.7.1+1.20.jar",
+      "source": "modrinth",
+      "title": "Visuality",
+      "version": "0.7.1+1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[冒险Z拓展][虚空Z]voidz-1.0.11.jar",
+      "source": "file",
+      "title": "VoidZ",
+      "version": "1.0.11"
+    },
+    {
+      "enabled": true,
+      "fileName": "[侘寂]Wabi-Sabi-Structures-2.0.0-1.20-Fabric.jar",
+      "source": "modrinth",
+      "title": "Wabi-Sabi Structures",
+      "version": "2.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[水面波纹]wakes-0.2.3.jar",
+      "source": "file",
+      "title": "Wakes",
+      "version": "0.2.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[魔法师]wizards-1.0.5+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Wizards (RPG Series)",
+      "version": "1.0.5+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[随处随笔]WorldComment-0.1.1+1.20.1.jar",
+      "source": "modrinth",
+      "title": "WorldComment",
+      "version": "0.1.1+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Fabric版传送石碑] wraith-waystones-3.3.2+mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Wraith Waystones",
+      "version": "3.3.2+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Xaero的小地图] Xaeros_Minimap_23.9.7_Fabric_1.20.jar",
+      "source": "modrinth",
+      "title": "Xaero's Minimap",
+      "version": "23.9.7_Fabric_1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Xaero的世界地图] XaerosWorldMap_1.37.7_Fabric_1.20.jar",
+      "source": "modrinth",
+      "title": "Xaero's World Map",
+      "version": "1.37.7_Fabric_1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Xaero的地图增强] XaeroPlus-Fabric-1.20.1-79-WM1.37.7-MM23.9.7.jar",
+      "source": "modrinth",
+      "title": "XaeroPlus",
+      "version": "79"
+    },
+    {
+      "enabled": true,
+      "fileName": "[前置]yet-another-config-lib-fabric-3.2.1+1.20.jar",
+      "source": "modrinth",
+      "title": "YetAnotherConfigLib (YACL)",
+      "version": "3.2.1+1.20-fabric"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Yungs系列前置]YungsApi-1.20-Fabric-4.0.2.jar",
+      "source": "modrinth",
+      "title": "YUNG's API",
+      "version": "1.20-Fabric-4.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的沙漠神殿优化] YungsBetterDesertTemples-1.20-Fabric-3.0.3.jar",
+      "source": "file",
+      "title": "YUNG's Better Desert Temples",
+      "version": "1.20-Fabric-3.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的地牢优化] YungsBetterDungeons-1.20-Fabric-4.0.3.jar",
+      "source": "file",
+      "title": "YUNG's Better Dungeons",
+      "version": "1.20-Fabric-4.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的末地岛屿优化]YungsBetterEndIsland-1.20-Fabric-2.0.5.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better End Island",
+      "version": "1.20-Fabric-2.0.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的丛林神庙优化]YungsBetterJungleTemples-1.20-Fabric-2.0.4.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better Jungle Temples",
+      "version": "1.20-Fabric-2.0.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的矿井优化] YungsBetterMineshafts-1.20-Fabric-4.0.4.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better Mineshafts",
+      "version": "1.20-Fabric-4.0.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的下界要塞优化] YungsBetterNetherFortresses-1.20-Fabric-2.0.5.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better Nether Fortresses",
+      "version": "1.20-Fabric-2.0.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的海底神殿优化] YungsBetterOceanMonuments-1.20-Fabric-3.0.3.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better Ocean Monuments",
+      "version": "1.20-Fabric-3.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的要塞重制] YungsBetterStrongholds-1.20-Fabric-4.0.3.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better Strongholds",
+      "version": "1.20-Fabric-4.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的沼泽小屋优化] YungsBetterWitchHuts-1.20-Fabric-3.0.3.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better Witch Huts",
+      "version": "1.20-Fabric-3.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[YUNG的更多结构]YungsExtras-1.20-Fabric-4.0.3.jar",
+      "source": "modrinth",
+      "title": "YUNG's Extras",
+      "version": "1.20-Fabric-4.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[放大]Zoomify-2.11.2.jar",
+      "source": "modrinth",
+      "title": "Zoomify (Zoom)",
+      "version": "2.11.2"
+    }
+  ],
+  "outcome": "crashed",
+  "reachedWorld": false,
+  "startedAt": 1796206786595.0
+}

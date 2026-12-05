@@ -1,0 +1,87 @@
+# 文件清单（只有名字和大小，不含文件本身）。格式：大小<TAB>相对路径；汇总行：[目录] 文件数 总大小
+19876	options.txt
+6708	TrashSlotSaveState.json
+[config/] 1746 个文件 302865579 字节
+2485	CustomSkinLoader/CustomSkinLoader.json
+1920	defaultconfigs/champions-affixes.toml
+571	defaultconfigs/champions-entities.toml
+858	defaultconfigs/champions-ranks.toml
+303	defaultconfigs/curios-common.toml
+237	defaultconfigs/ftbessentials-server.snbt
+157	defaultconfigs/ftblibrary/ftblibrary-client.snbt
+163	defaultconfigs/ftbquests/client-config.snbt
+158	defaultconfigs/ftbultimine/ftbultimine-client.snbt
+184	defaultconfigs/ftbultimine/ftbultimine-server.snbt
+154	defaultconfigs/ftbxmodcompat/ftbxmodcompat.snbt
+5357	defaultconfigs/irons_spellbooks-server.toml
+158	defaultconfigs/kubejs/assets/kubejs/lang/en_us.json
+141	defaultconfigs/kubejs/assets/kubejs/lang/zh_cn.json
+543	defaultconfigs/kubejs/assets/kubejs/textures/item/arcane_resonance_charm.png
+708	defaultconfigs/kubejs/assets/kubejs/textures/slot/empty_spell_core.png
+291	defaultconfigs/kubejs/client_scripts/zz_arcane_resonance_tooltip.js
+105	defaultconfigs/kubejs/data/curios/curios/slots/spell_core.json
+78	defaultconfigs/kubejs/data/curios/tags/items/spell_core.json
+56	defaultconfigs/kubejs/data/kubejs/curios/entities/player.json
+9611	defaultconfigs/kubejs/server_scripts/zz_curio_spell_power_mapping.js
+556	defaultconfigs/kubejs/startup_scripts/zz_arcane_resonance_charm.js
+1178	defaultconfigs/solcarrot-server.toml
+[kubejs/] 199 个文件 20608095 字节
+44801807	mods/[传奇怪物] legendarymonsters-2.1.22 MC 1.20.1.jar
+8761420	mods/[地牢浮现之时] DungeonsArise-1.20.x-2.1.58-release.jar
+2245774	mods/[等价交换重制版](已修改) ProjectE-1.20.1-PE1.0.1 .jar
+177039	mods/[附魔灌注台] EnchantingInfuser-v8.0.3-1.20.1-Forge.jar
+165088	mods/[更多附魔和诅咒] extra_enchantments-1.20.1-1.7.2.jar
+18650280	mods/[诡厄巫法：启示录] GoetyRevelation-2.3.5.jar
+2196735	mods/[诡厄巫法：终末神亚波伦]-1.0.9-hotfix2.jar
+120221	mods/[加速火把] Torcherino-forge-1.20.1-20.0.0.jar
+1158471	mods/[精妙背包] sophisticatedbackpacks-1.20.1-3.24.65.2073.jar
+889364	mods/[末地：创世] endrem_forge-5.3.3-R-1.20.1.jar
+3165296	mods/[神化：现代诸神黄昏] apotheosis_modern_ragnarok-forge-1.20.1-tacz1.1.8-7.0.0.jar
+7276794	mods/[神秘遗物]Enigmaticlegacy-2.30.1-1.jar
+250516	mods/[悚怖钢] dreadsteel-1.20.1-1.2.0.jar
+794470	mods/[星月遗物] celestial_artifacts-1.6.1.jar
+73849048	mods/[灾变] L_Enders_Cataclysm-3.31.jar
+26350811	mods/[Alex 的生物] alexsmobs-1.22.9.jar
+36003642	mods/[Mowzie的生物] mowziesmobs-1.8.2.jar
+6680107	mods/千里寻踪+Trace-Seeker-1.0.5-forge.jar
+13015	mods/bladerenderfix-1.0.1.jar
+4135657	mods/endfieldcurios-1.0.0-forge-1.20.1.jar
+10423105	mods/endfieldcurse-1.1.1.jar
+6347558	mods/endfieldfoods-1.0.0-forge-1.20.1.jar
+5236	mods/fs-1.2.1-close.jar
+4408134	mods/godslayer-1.5.jar
+867245	mods/jlme-1.20.1forge-ver1.8-all.jar
+180228	mods/kubejs_goety-1.1.1+1.20.1.jar
+10425797	mods/lightmanscurrency-1.20.1-2.3.0.5.jar
+23676572	mods/meetyourfight-1.20.1-1.6.2.jar
+40509	mods/minghuanglongfix-1.1.4.jar
+3686588	mods/qiyuemod-0.4.1fix.jar
+44568	mods/rsupgrade-1.0.0.jar
+30646	mods/shenshi_relics_enchants-1.0.23.jar
+34580	mods/shenshi_relics_trinkets-1.0.22.jar
+3424126	mods/SJAP_Resharpened-1.20.1-1.2.16.jar
+397673	mods/SlashBladeModelWarmUp-1.0.1.jar
+3836781	mods/SlashBladeResharped-1.20.1-1.9.65.jar
+2391	mods/swampjawfix-1.0.0.jar
+4657	mods/taczfix-1.0.2.jar
+14119663	mods/twilightfinalexpansion-1.3.0-forge-1.20.1.jar
+14298	mods/vector_pierce-1.1.0.jar
+48045430	mods/Yakumoblade-1.1.4-1.20.1_Forge.jar
+288	PCL/config.json
+418	PCL/config.v1.yml
+16256	PCL/Logo.png
+436	PCL/Setup.ini
+1911	resourcepacks/弑神者附魔汉化.zip
+2157	resourcepacks/弑神者附魔汉化2.0.zip
+3355	resourcepacks/弑神者结构汉化2.0.zip
+135406	resourcepacks/Apostle T-fix3.zip
+496	resourcepacks/autofirebow-zh_cn.zip
+36944	resourcepacks/GoetyRevelation art style.zip
+45359	resourcepacks/GR Old Textures.zip
+10111	resourcepacks/grandsigil-zh_cn.zip
+17735	resourcepacks/hanhua-bulou.zip
+5442903	resourcepacks/Minecraft-Mod-Language-Modpack-Converted-1.20.1.zip
+3642	resourcepacks/simplybows-zh_cn.zip
+1281	resourcepacks/simplyswords_zh_fix.zip
+417	scripts/peifangjinyong.zs
+[tacz/] 5552 个文件 198471368 字节

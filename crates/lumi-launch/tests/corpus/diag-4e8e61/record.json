@@ -1,0 +1,137 @@
+{
+  "arch": "x86_64",
+  "auxiliaryLoaders": [
+    "OptiFine"
+  ],
+  "classpath": {
+    "asmVersion": "5.0.3",
+    "duplicateResolvedCount": 0,
+    "resolvedConflicts": [],
+    "totalLibraries": 48
+  },
+  "diagnosis": null,
+  "diagnosisDetail": null,
+  "endedAt": 1796450159277,
+  "error": null,
+  "errorCode": null,
+  "exitCode": 0,
+  "exitCodeHex": null,
+  "gameVersion": "1.8.9",
+  "javaPath": "<path>\\.mcl-java\\jre-legacy\\bin\\java.exe",
+  "javaVersion": "1.8.0_51",
+  "jvmArgs": [
+    "-Xmx3584M",
+    "-Dfile.encoding=UTF-8",
+    "-Dstdout.encoding=UTF-8",
+    "-Dstderr.encoding=UTF-8",
+    "-Djava.library.path=<path> 数据\\versions\\1.8.9-forge-11.15.1.1902\\natives-windows-x86_64",
+    "-cp",
+    "<path>\\libraries\\net\\minecraftforge\\forge\\1.8.9-11.15.1.1902-1.8.9\\forge-1.8.9-11.15.1.1902-1.8.9.jar;<path> 数据\\libraries\\net\\minecraft\\launchwrapper\\1.12\\launchwrapper-1.12.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-all\\5.0.3\\asm-all-5.0.3.jar;<path> 数据\\libraries\\com\\typesafe\\akka\\akka-actor_2.11\\2.3.3\\akka-actor_2.11-2.3.3.jar;<path> 数据\\libraries\\com\\typesafe\\config\\1.2.1\\config-1.2.1.jar;<path> 数据\\libraries\\org\\scala-lang\\scala-actors-migration_2.11\\1.1.0\\scala-actors-migration_2.11-1.1.0.jar;<path> 数据\\libraries\\org\\scala-lang\\scala-compiler\\2.11.1\\scala-compiler-2.11.1.jar;<path> 数据\\libraries\\org\\scala-lang\\plugins\\scala-continuations-library_2.11\\1.0.2\\scala-continuations-library_2.11-1.0.2.jar;<path> 数据\\libraries\\org\\scala-lang\\plugins\\scala-continuations-plugin_2.11.1\\1.0.2\\scala-continuations-plugin_2.11.1-1.0.2.jar;<path> 数据\\libraries\\org\\scala-lang\\scala-library\\2.11.1\\scala-library-2.11.1.jar;<path> 数据\\libraries\\org\\scala-lang\\scala-parser-combinators_2.11\\1.0.1\\scala-parser-combinators_2.11-1.0.1.jar;<path> 数据\\libraries\\org\\scala-lang\\scala-reflect\\2.11.1\\scala-reflect-2.11.1.jar;<path> 数据\\libraries\\org\\scala-lang\\scala-swing_2.11\\1.0.1\\scala-swing_2.11-1.0.1.jar;<path> 数据\\libraries\\org\\scala-lang\\scala-xml_2.11\\1.0.2\\scala-xml_2.11-1.0.2.jar;<path> 数据\\libraries\\lzma\\lzma\\0.0.1\\lzma-0.0.1.jar;<path> 数据\\libraries\\net\\sf\\jopt-simple\\jopt-simple\\4.6\\jopt-simple-4.6.jar;<path> 数据\\libraries\\java3d\\vecmath\\1.5.2\\vecmath-1.5.2.jar;<path> 数据\\libraries\\net\\sf\\trove4j\\trove4j\\3.0.3\\trove4j-3.0.3.jar;<path> 数据\\libraries\\com\\mojang\\netty\\1.8.8\\netty-1.8.8.jar;<path> 数据\\libraries\\oshi-project\\oshi-core\\1.1\\oshi-core-1.1.jar;<path> 数据\\libraries\\net\\java\\dev\\jna\\jna\\3.4.0\\jna-3.4.0.jar;<path> 数据\\libraries\\net\\java\\dev\\jna\\platform\\3.4.0\\platform-3.4.0.jar;<path> 数据\\libraries\\com\\ibm\\icu\\icu4j-core-mojang\\51.2\\icu4j-core-mojang-51.2.jar;<path> 数据\\libraries\\com\\paulscode\\codecjorbis\\20101023\\codecjorbis-20101023.jar;<path> 数据\\libraries\\com\\paulscode\\codecwav\\20101023\\codecwav-20101023.jar;<path> 数据\\libraries\\com\\paulscode\\libraryjavasound\\20101123\\libraryjavasound-20101123.jar;<path> 数据\\libraries\\com\\paulscode\\librarylwjglopenal\\20100824\\librarylwjglopenal-20100824.jar;<path> 数据\\libraries\\com\\paulscode\\soundsystem\\20120107\\soundsystem-20120107.jar;<path> 数据\\libraries\\io\\netty\\netty-all\\4.0.23.Final\\netty-all-4.0.23.Final.jar;<path> 数据\\libraries\\com\\google\\guava\\guava\\17.0\\guava-17.0.jar;<path> 数据\\libraries\\org\\apache\\commons\\commons-lang3\\3.3.2\\commons-lang3-3.3.2.jar;<path> 数据\\libraries\\commons-io\\commons-io\\2.4\\commons-io-2.4.jar;<path> 数据\\libraries\\commons-codec\\commons-codec\\1.9\\commons-codec-1.9.jar;<path> 数据\\libraries\\net\\java\\jinput\\jinput\\2.0.5\\jinput-2.0.5.jar;<path> 数据\\libraries\\net\\java\\jutils\\jutils\\1.0.0\\jutils-1.0.0.jar;<path> 数据\\libraries\\com\\google\\code\\gson\\gson\\2.2.4\\gson-2.2.4.jar;<path> 数据\\libraries\\com\\mojang\\authlib\\1.5.21\\authlib-1.5.21.jar;<path> 数据\\libraries\\com\\mojang\\realms\\1.7.59\\realms-1.7.59.jar;<path> 数据\\libraries\\org\\apache\\commons\\commons-compress\\1.8.1\\commons-compress-1.8.1.jar;<path> 数据\\libraries\\org\\apache\\httpcomponents\\httpclient\\4.3.3\\httpclient-4.3.3.jar;<path> 数据\\libraries\\commons-logging\\commons-logging\\1.1.3\\commons-logging-1.1.3.jar;<path> 数据\\libraries\\org\\apache\\httpcomponents\\httpcore\\4.3.2\\httpcore-4.3.2.jar;<path> 数据\\libraries\\org\\apache\\logging\\log4j\\log4j-api\\2.0-beta9\\log4j-api-2.0-beta9.jar;<path> 数据\\libraries\\org\\apache\\logging\\log4j\\log4j-core\\2.0-beta9\\log4j-core-2.0-beta9.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl\\lwjgl\\2.9.4-nightly-20150209\\lwjgl-2.9.4-nightly-20150209.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl\\lwjgl_util\\2.9.4-nightly-20150209\\lwjgl_util-2.9.4-nightly-20150209.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl\\lwjgl-platform\\2.9.4-nightly-20150209\\lwjgl-platform-2.9.4-nightly-20150209.jar;<path> 数据\\libraries\\tv\\twitch\\twitch\\6.5\\twitch-6.5.jar;<path> 数据\\versions\\1.8.9\\1.8.9.jar",
+    "-Dlog4j.configurationFile=<path> 数据\\assets\\log_configs\\client-1.7.xml",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:+UseG1GC",
+    "-XX:G1NewSizePercent=20",
+    "-XX:G1ReservePercent=20",
+    "-XX:MaxGCPauseMillis=50",
+    "-XX:G1HeapRegionSize=32M",
+    "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+  ],
+  "launcherVersion": "0.9.0",
+  "loader": "Forge 11.15.1.1902",
+  "logWarnings": [
+    "The coremod lain.mods.inputfix.InputFix does not have a MCVersion annotation, it may cause issues with this version of Minecraft",
+    "Mixin config entityculling.mixins.json does not specify \"minVersion\" property",
+    "2026-12-05 00:54:19,378 WARN Caught Exception while in Loader.getResource. This may be innocuous. java.lang.IllegalArgumentException: name",
+    "at sun.misc.URLClassPath$Loader.findResource(URLClassPath.java:658)",
+    "at sun.misc.URLClassPath.findResource(URLClassPath.java:188)",
+    "at java.net.URLClassLoader$2.run(URLClassLoader.java:569)",
+    "at java.net.URLClassLoader$2.run(URLClassLoader.java:567)",
+    "at java.security.AccessController.doPrivileged(Native Method)",
+    "at java.net.URLClassLoader.findResource(URLClassLoader.java:566)",
+    "at java.lang.ClassLoader.getResource(ClassLoader.java:1093)",
+    "at org.apache.logging.log4j.core.helpers.Loader.getResource(Loader.java:98)",
+    "at org.apache.logging.log4j.core.config.ConfigurationFactory.getInputFromResource(ConfigurationFactory.java:300)",
+    "at org.apache.logging.log4j.core.config.ConfigurationFactory.getInputFromString(ConfigurationFactory.java:280)",
+    "at org.apache.logging.log4j.core.config.ConfigurationFactory$Factory.getConfiguration(ConfigurationFactory.java:380)",
+    "at org.apache.logging.log4j.core.LoggerContext.reconfigure(LoggerContext.java:377)",
+    "at org.apache.logging.log4j.core.LoggerContext.start(LoggerContext.java:149)",
+    "at org.apache.logging.log4j.core.impl.Log4jContextFactory.getContext(Log4jContextFactory.java:85)",
+    "at org.apache.logging.log4j.core.impl.Log4jContextFactory.getContext(Log4jContextFactory.java:34)",
+    "at org.apache.logging.log4j.LogManager.getLogger(LogManager.java:387)",
+    "at org.spongepowered.asm.bridge.RemapperAdapter.<init>(RemapperAdapter.java:38)",
+    "at org.spongepowered.asm.bridge.RemapperAdapterFML.<init>(RemapperAdapterFML.java:46)",
+    "at org.spongepowered.asm.bridge.RemapperAdapterFML.create(RemapperAdapterFML.java:69)",
+    "at sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)",
+    "at sun.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:62)",
+    "at sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)"
+  ],
+  "memoryMb": 3584,
+  "mods": [
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "entityculling-forge-mc1.8.9-1.5.0.jar",
+      "source": "modrinth",
+      "title": "Entity Culling",
+      "version": "1.5.0-forge-1.8.9"
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "EuphoriaPatcher-1.11.3-r5.10.1-forgeLegacy.jar",
+      "source": "modrinth",
+      "title": "Euphoria Patches",
+      "version": "1.11.3-r5.10.1-forgeLegacy"
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "InputFix-1.8.x-v2.jar",
+      "source": "curseForge",
+      "title": "InputFix",
+      "version": "InputFix-1.8.x-v2.jar"
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "OptiFine_1.8.9_HD_U_M5.jar",
+      "source": "curseForge",
+      "title": "OptiFine 1.8.x/1.19.x",
+      "version": "OptiFine 1.8.9"
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Xaeros_Minimap_21.10.41_Forge_1.8.9.jar",
+      "source": "modrinth",
+      "title": "Xaero's Minimap",
+      "version": "21.10.41_Forge_1.8.9"
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "XaerosWorldMap_1.14.1.31_Forge_1.8.9.jar",
+      "source": "modrinth",
+      "title": "Xaero's World Map",
+      "version": "1.14.1.31_Forge_1.8.9"
+    }
+  ],
+  "os": "windows",
+  "outcome": "exited",
+  "patches": null,
+  "proxy": {
+    "loopback": false,
+    "loopbackPort": null,
+    "mode": "system",
+    "protocol": null
+  },
+  "reachedMainMenu": true,
+  "reachedWorld": true,
+  "startedAt": 1796450050622,
+  "timings": {
+    "prepareMs": 4742,
+    "spawnToMenuMs": 18034,
+    "spawnToWindowMs": 6379,
+    "spawnToWorldMs": 42908
+  }
+}

@@ -1,0 +1,1452 @@
+{
+  "diagnosis": "unknown",
+  "endedAt": 1796200883918.0,
+  "error": null,
+  "errorCode": null,
+  "exitCode": 0,
+  "gameVersion": "1.20.1",
+  "javaVersion": "17.0.2",
+  "launcherVersion": "0.7.2",
+  "loader": "Forge 47.4.16",
+  "memoryMb": 7424,
+  "mods": [
+    {
+      "enabled": true,
+      "fileName": "[资源包惰性重载／抑验怠载] 0Pack2Reload-Forge-1.20.1-1.0.1.jar",
+      "source": "modrinth",
+      "title": "0Pack2Reload",
+      "version": "Forge-1.20.1-1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[3D 皮肤层] skinlayers3d-forge-1.9.0-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "3D Skin Layers",
+      "version": "1.9.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体模型特性] entity_model_features_1.20.1-forge-3.2.2.jar",
+      "source": "modrinth",
+      "title": "[EMF] Entity Model Features",
+      "version": "3.2.2-forge-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体纹理特性] entity_texture_features_1.20.1-forge-7.1.jar",
+      "source": "modrinth",
+      "title": "[ETF] Entity Texture Features",
+      "version": "7.1-forge-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "more_mod_tetra-2.3.03-goety.jar",
+      "source": "curseForge",
+      "title": "[MMT]More Materials Tetra New",
+      "version": "more_mod_tetra-2.3.03-goety.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "universal_summoning-1.0.0.jar",
+      "source": "curseForge",
+      "title": "[US]UniversalSummoning",
+      "version": "universal_summoning-1.0.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[进度牌匾] AdvancementPlaques-1.20.1-forge-1.6.9.jar",
+      "source": "modrinth",
+      "title": "Advancement Plaques",
+      "version": "1.6.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "alexscaves-2.0.2.jar",
+      "source": "modrinth",
+      "title": "Alex's Caves",
+      "version": "2.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Alex 的生物] alexsmobs-1.22.9.jar",
+      "source": "modrinth",
+      "title": "Alex's Mobs",
+      "version": "1.22.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "capsidfix-1.0.0.jar",
+      "source": "curseForge",
+      "title": "Alex's Mobs Capsid Fix",
+      "version": "capsidfix-1.0.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[吃不停] AlwaysEat-5.2.jar",
+      "source": "curseForge",
+      "title": "AlwaysEat",
+      "version": "alwayseat-5.2-1.19.2-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[苹果皮] appleskin-forge-mc1.20.1-2.5.0.jar",
+      "source": "modrinth",
+      "title": "AppleSkin",
+      "version": "2.5.1+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "Aquaculture-1.20.1-2.5.7.jar",
+      "source": "modrinth",
+      "title": "Aquaculture 2",
+      "version": "2.5.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "architectury-9.2.14-forge.jar",
+      "source": "modrinth",
+      "title": "Architectury API",
+      "version": "9.2.14+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "art_of_forging-1.8.4-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Art of Forging: A Tetra Addon",
+      "version": "1.8.4-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[奇异饰品] artifacts-forge-9.5.16.jar",
+      "source": "modrinth",
+      "title": "Artifacts",
+      "version": "9.5.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "atmospheric-1.20.1-6.1.1.jar",
+      "source": "modrinth",
+      "title": "Atmospheric",
+      "version": "6.1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[属性修复] AttributeFix-Forge-1.20.1-21.0.4.jar",
+      "source": "modrinth",
+      "title": "AttributeFix",
+      "version": "21.0.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "BadMobs-1.20.1-19.0.4.jar",
+      "source": "curseForge",
+      "title": "Bad Mobs",
+      "version": "BadMobs-1.20.1-19.0.4.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "balm-forge-1.20.1-7.3.37-all.jar",
+      "source": "curseForge",
+      "title": "Balm",
+      "version": "balm-forge-1.20.1-7.3.37-all.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "betterfoliage-5.0.2.jar",
+      "source": "modrinth",
+      "title": "Better Foliage Renewed",
+      "version": "5.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "blueprint-1.20.1-7.1.4.jar",
+      "source": "modrinth",
+      "title": "Blueprint",
+      "version": "7.1.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "Bookshelf-Forge-1.20.1-20.2.13.jar",
+      "source": "modrinth",
+      "title": "Bookshelf",
+      "version": "20.2.13"
+    },
+    {
+      "enabled": true,
+      "fileName": "[祸乱鬼魅 [FORGE]] BOMD-Forge-1.20.1-1.1.2.jar",
+      "source": "curseForge",
+      "title": "Bosses of Mass Destruction [Forge | NeoForge]",
+      "version": "BOMD-Forge-1.20.1-1.1.2.jar"
+    },
+    {
+      "enabled": false,
+      "fileName": "buer-1.0.0.jar",
+      "source": "file",
+      "title": "Buer",
+      "version": "1.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "buer-1.0.1.jar",
+      "source": "file",
+      "title": "Buer",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "bygonenether-1.3.2-1.20.x.jar",
+      "source": "modrinth",
+      "title": "Bygone Nether",
+      "version": "1.3.2-1.20.x"
+    },
+    {
+      "enabled": true,
+      "fileName": "caelus-forge-3.2.0+1.20.1.jar",
+      "source": "curseForge",
+      "title": "Caelus API",
+      "version": "caelus-forge-3.2.0+1.20.1.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[搬运] carryon-forge-1.20.1-2.1.2.7.jar",
+      "source": "modrinth",
+      "title": "Carry On",
+      "version": "2.1.2.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "celestial_artifacts-1.5.9.jar",
+      "source": "curseForge",
+      "title": "Celestial Artifacts",
+      "version": "celestial_artifacts-1.5.9.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[星月核心] celestial_core-1.5.7.jar",
+      "source": "curseForge",
+      "title": "Celestial Core",
+      "version": "celestial_core-1.5.7.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[星月改革] celestial_overhaul-1.1.5.jar",
+      "source": "curseForge",
+      "title": "Celestial Overhaul",
+      "version": "celestial_overhaul-1.1.5.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "CerbonsAPI-Forge-1.20.1-1.1.0.jar",
+      "source": "modrinth",
+      "title": "CERBON's API",
+      "version": "1.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[区块载入器] ChickenChunks-1.20.1-2.10.0.100-universal.jar",
+      "source": "modrinth",
+      "title": "Chicken Chunks",
+      "version": "2.10.0.100"
+    },
+    {
+      "enabled": true,
+      "fileName": "citadel-2.6.2-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Citadel",
+      "version": "2.6.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "cloth-config-11.1.136-forge.jar",
+      "source": "modrinth",
+      "title": "Cloth Config API",
+      "version": "11.1.136+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[经验机制改革] Clumps-forge-1.20.1-12.0.0.4.jar",
+      "source": "curseForge",
+      "title": "Clumps",
+      "version": "Clumps-forge-1.20.1-12.0.0.4.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "cobweb-forge-1.20.1-1.0.1.jar",
+      "source": "modrinth",
+      "title": "Cobweb",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "CodeChickenLib-1.20.1-4.4.0.516-universal.jar",
+      "source": "modrinth",
+      "title": "CodeChicken Lib",
+      "version": "4.4.0.516"
+    },
+    {
+      "enabled": true,
+      "fileName": "collective-1.20.1-8.17.jar",
+      "source": "modrinth",
+      "title": "Collective",
+      "version": "1.20.1-8.17-fabric+forge+neo"
+    },
+    {
+      "enabled": true,
+      "fileName": "colorfulhearts-forge-1.20.1-4.3.16.jar",
+      "source": "modrinth",
+      "title": "Colorful Hearts",
+      "version": "4.3.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "[建筑手杖] constructionwand-1.20.1-2.11.jar",
+      "source": "modrinth",
+      "title": "Construction Wand",
+      "version": "1.20.1-2.11"
+    },
+    {
+      "enabled": true,
+      "fileName": "[时装盔甲重置版] cosmeticarmorreworked-1.20.1-v1a.jar",
+      "source": "curseForge",
+      "title": "Cosmetic Armor Reworked",
+      "version": "cosmeticarmorreworked-1.20.1-v1a.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[树叶渲染优化] cullleaves-forge-4.1.1+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Cull Leaves",
+      "version": "4.1.1+1.20.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "curios-forge-5.14.1+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Curios API",
+      "version": "5.14.1+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "CustomStartingGear-1.20-2.0.3.jar",
+      "source": "curseForge",
+      "title": "Custom Starter Gear",
+      "version": "CustomStartingGear-1.20-2.0.3.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[万用皮肤补丁] CustomSkinLoader_ForgeV2-14.26.1.jar",
+      "source": "modrinth",
+      "title": "CustomSkinLoader",
+      "version": "14.26.1-ForgeV2"
+    },
+    {
+      "enabled": true,
+      "fileName": "damagedisplay-1.0.0.jar",
+      "source": "file",
+      "title": "DamageDisplay",
+      "version": "1.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "Dimensions-of-Alex's-Caves-1.20.1-1.0.2.jar",
+      "source": "modrinth",
+      "title": "Dimensions of Alex's Caves",
+      "version": "1.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[祛魔编辑台] DisenchantmentEditTable-1.20-1.1.2.jar",
+      "source": "curseForge",
+      "title": "Disenchantment Edit Table",
+      "version": "Disenchantment Edit Table - Forge - MC 1.20 - 1.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自定义游戏加载界面] drippyloadingscreen_forge_3.1.0_MC_1.20.1.jar",
+      "source": "modrinth",
+      "title": "Drippy Loading Screen",
+      "version": "3.1.0-1.20.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[铷] rubidium-mc1.20.1-0.7.1.jar",
+      "source": "modrinth",
+      "title": "Embeddium",
+      "version": "0.3.31+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[铷 · 扩展] rubidium-extra-0.5.4.4+mc1.20.1-build.131.jar",
+      "source": "modrinth",
+      "title": "Embeddium (Rubidium) Extra",
+      "version": "0.5.4.4+mc1.20.1-build.131"
+    },
+    {
+      "enabled": true,
+      "fileName": "[附魔灌注台] EnchantingInfuser-v8.0.3-1.20.1-Forge.jar",
+      "source": "modrinth",
+      "title": "Enchanting Infuser",
+      "version": "v8.0.3-1.20.1-Forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[附魔描述] EnchantmentDescriptions-Forge-1.20.1-17.1.21.jar",
+      "source": "modrinth",
+      "title": "Enchantment Descriptions",
+      "version": "17.1.21"
+    },
+    {
+      "enabled": true,
+      "fileName": "ends_delight-1.20.1-2.4.jar",
+      "source": "modrinth",
+      "title": "End's Delight",
+      "version": "2.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "endertrigon-1.20.1-1.1-all.jar",
+      "source": "modrinth",
+      "title": "Ender Trigon",
+      "version": "1.20.1-1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "EndingLibrary-1.20.1-2.1.7-all.jar",
+      "source": "modrinth",
+      "title": "EndingLibrary",
+      "version": "2.1.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "[更好的Boss血条] enhanced_boss_bars-1.20.1-1.0.0.jar",
+      "source": "curseForge",
+      "title": "Enhanced Boss Bars (Fabric/Forge/NeoForge)",
+      "version": "enhanced_boss_bars-1.20.1-1.0.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[刷怪笼增强] spawnermod-1.20.1-1.9.3+Forge.jar",
+      "source": "modrinth",
+      "title": "Enhanced Mob Spawners",
+      "version": "1.9.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "enigmaticaddons-1.2.5.jar",
+      "source": "curseForge",
+      "title": "Enigmatic Addons",
+      "version": "enigmaticaddons-1.2.5.2.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "enigmaticdelicacy-1.0.1.jar",
+      "source": "curseForge",
+      "title": "Enigmatic Delicacy",
+      "version": "enigmaticdelicacy-1.0.1.1F.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "EnigmaticLegacy-2.30.1.jar",
+      "source": "modrinth",
+      "title": "Enigmatic Legacy",
+      "version": "2.30.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[实体渲染机制优化] entityculling-forge-1.8.2-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Entity Culling",
+      "version": "1.8.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "environmental-1.20.1-4.1.2.jar",
+      "source": "modrinth",
+      "title": "Environmental",
+      "version": "4.1.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "explorerscompass-edited-1.20.1-1.4.0-forge.jar",
+      "source": "curseForge",
+      "title": "Explorer's Compass Edited",
+      "version": "explorerscompass-edited-1.20.1-1.4.0-forge.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "extra_enchantments-1.20.1-1.7.2.jar",
+      "source": "modrinth",
+      "title": "Extra Enchantments and Curses",
+      "version": "1.7.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "ExtraHoloPage-6.9.0-1.2.13.jar",
+      "source": "curseForge",
+      "title": "ExtraHoloPage",
+      "version": "ExtraHoloPage-6.9.0-1.2.13.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "fancymenu_forge_3.8.1_MC_1.20.1.jar",
+      "source": "modrinth",
+      "title": "FancyMenu",
+      "version": "3.8.1-1.20.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[农夫乐事] FarmersDelight-1.20.1-1.2.11a.jar",
+      "source": "modrinth",
+      "title": "Farmer's Delight",
+      "version": "1.20.1-1.2.11a"
+    },
+    {
+      "enabled": true,
+      "fileName": "[铁氧体磁芯] ferritecore-6.0.1-forge.jar",
+      "source": "modrinth",
+      "title": "FerriteCore",
+      "version": "6.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "fix_attack_lag-1.2.0-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Fix Attack Lag",
+      "version": "1.2.0-1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[修复GPU内存泄漏] gpumemleakfix-1.20.1-1.8.jar",
+      "source": "curseForge",
+      "title": "fix GPU memory leak",
+      "version": "gpumemleakfix-1.20.1-1.8.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[鈇] flerovium-forge-1.20.1-1.2.16-all.jar",
+      "source": "modrinth",
+      "title": "Flerovium",
+      "version": "1.2.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "fragmentum-forge-1.20.1-1.3.0.jar",
+      "source": "modrinth",
+      "title": "Fragmentum",
+      "version": "1.3.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "freecam-forge-1.2.1+1.20.jar",
+      "source": "modrinth",
+      "title": "Freecam",
+      "version": "1.2.1+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "ftb-library-forge-2001.2.9.jar",
+      "source": "curseForge",
+      "title": "FTB Library (NeoForge)",
+      "version": "ftb-library-forge-2001.2.9.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[FTB任务] ftb-quests-forge-2001.4.21.jar",
+      "source": "curseForge",
+      "title": "FTB Quests (NeoForge)",
+      "version": "ftb-quests-forge-2001.4.21.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[FTB 团队] ftb-teams-forge-2001.3.2.jar",
+      "source": "curseForge",
+      "title": "FTB Teams (NeoForge)",
+      "version": "ftb-teams-forge-2001.3.2.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[连锁破坏] ftb-ultimine-forge-2001.1.7.jar",
+      "source": "curseForge",
+      "title": "FTB Ultimine (NeoForge)",
+      "version": "ftb-ultimine-forge-2001.1.7.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "ftb-xmod-compat-forge-2.1.3.jar",
+      "source": "curseForge",
+      "title": "FTB XMod Compat",
+      "version": "ftb-xmod-compat-forge-2.1.3.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "fzzy_config-0.7.6+1.20.1+forge.jar",
+      "source": "modrinth",
+      "title": "Fzzy Config",
+      "version": "0.7.6+1.20.1+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "geckolib-forge-1.20.1-4.8.3.jar",
+      "source": "modrinth",
+      "title": "Geckolib",
+      "version": "4.8.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "goety_spillage-1.20-1.4.6.jar",
+      "source": "modrinth",
+      "title": "Goety & Spillage",
+      "version": "1.20-1.4.6"
+    },
+    {
+      "enabled": true,
+      "fileName": "[诡厄巫法] goety-2.5.52.1.jar",
+      "source": "modrinth",
+      "title": "Goety - The Dark Arts",
+      "version": "2.5.52.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[诡厄灾变] goety_cataclysm-1.20-1.5.0.jar",
+      "source": "modrinth",
+      "title": "Goety Cataclysm",
+      "version": "1.20-1.5.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "goetydargui-1.0.3.jar",
+      "source": "modrinth",
+      "title": "Goety DarGui",
+      "version": "1.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[诡厄乐事] goetydelight-1.2.0b+20260225.jar",
+      "source": "modrinth",
+      "title": "Goety's Delight",
+      "version": "1.2.0b+20260225"
+    },
+    {
+      "enabled": true,
+      "fileName": "[诡厄巫法：觉醒] goetyawaken-1.3.4.jar",
+      "source": "modrinth",
+      "title": "Goety: Awaken",
+      "version": "1.3.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[诡厄巫法：启示录] GoetyRevelation-2.3.1.jar",
+      "source": "modrinth",
+      "title": "Goety: Revelation",
+      "version": "2.3.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "graemod-1.0.0.jar",
+      "source": "file",
+      "title": "GRAE Mod",
+      "version": "1.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "great_scrollable_tooltips-15.5.0+forge.jar",
+      "source": "modrinth",
+      "title": "Great Scrollable Tooltips",
+      "version": "15.5.0+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "guitween-3.3.5.jar",
+      "source": "modrinth",
+      "title": "GUI Tween",
+      "version": "3.3.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "IBEEditor-1.20-2.2.8-forge.jar",
+      "source": "modrinth",
+      "title": "IBE Editor",
+      "version": "2.2.8+1.20-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "IceAndFireCE-1.2.5-1.20.1-forge.jar",
+      "source": "modrinth",
+      "title": "IceAndFire Community Edition",
+      "version": "1.2.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "[冰山] Iceberg-1.20.1-forge-1.1.25.jar",
+      "source": "modrinth",
+      "title": "Iceberg",
+      "version": "1.1.25"
+    },
+    {
+      "enabled": true,
+      "fileName": "illageandspillagerespillaged-1.2.8.jar",
+      "source": "modrinth",
+      "title": "Illage and Spillage: Respillaged",
+      "version": "1.2.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[输入法冲突修复] IMBlocker-5.4.6.1-forge+1.17-1.20.4.jar",
+      "source": "modrinth",
+      "title": "IMBlocker",
+      "version": "5.4.6.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[物品栏HUD+] inventoryhud.forge.1.20.1-3.4.26.jar",
+      "source": "modrinth",
+      "title": "InventoryHUD+",
+      "version": "3.4.26"
+    },
+    {
+      "enabled": true,
+      "fileName": "ironfurnaces-1.20.1-4.1.8.jar",
+      "source": "modrinth",
+      "title": "Iron Furnaces",
+      "version": "4.1.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[物品边框] ItemBorders-1.20.1-forge-1.2.2.jar",
+      "source": "modrinth",
+      "title": "Item Borders",
+      "version": "1.2.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[物品过滤器] item-filters-forge-2001.1.0-build.59.jar",
+      "source": "curseForge",
+      "title": "Item Filters",
+      "version": "item-filters-forge-2001.1.0-build.59.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "ItemProductionLib-1.20.1-1.0.2a-all.jar",
+      "source": "curseForge",
+      "title": "Item Production Lib",
+      "version": "ItemProductionLib-1.20.1-1.0.2a-all.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "item_split_bug_fix-1.20.1-1.4.jar",
+      "source": "modrinth",
+      "title": "Item Split Bug Fix",
+      "version": "1.20.1-1.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[玉 🔍] Jade-1.20.1-Forge-11.13.2.jar",
+      "source": "modrinth",
+      "title": "Jade 🔍",
+      "version": "11.13.2+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "JEI SlashBlade-1.0.4-beta.jar",
+      "source": "curseForge",
+      "title": "JEI SlashBlade",
+      "version": "JEI SlashBlade-1.0.4-beta.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "JEI Tetra-6.9.0-1.2.0-fix.jar",
+      "source": "curseForge",
+      "title": "JEI Tetra",
+      "version": "JEI Tetra-6.9.0-1.2.0-fix.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "jupiter-2.3.7-1.20.1-forge.jar",
+      "source": "modrinth",
+      "title": "Jupiter",
+      "version": "2.3.7-1.20.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[JEI物品管理器] jei-1.20.1-forge-15.20.0.116.jar",
+      "source": "modrinth",
+      "title": "Just Enough Items (JEI)",
+      "version": "15.20.0.116"
+    },
+    {
+      "enabled": true,
+      "fileName": "JustEnoughResources-1.20.1-1.4.0.247.jar",
+      "source": "modrinth",
+      "title": "Just Enough Resources (JER)",
+      "version": "1.4.0.247"
+    },
+    {
+      "enabled": true,
+      "fileName": "[通用拼音搜索] jecharacters-1.20.1-forge-4.5.16.jar",
+      "source": "modrinth",
+      "title": "JustEnoughCharacters",
+      "version": "4.5.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "konkrete_forge_1.8.0_MC_1.20-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Konkrete",
+      "version": "1.8.0-1.20-1.20.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "kotlinforforge-4.11.0-all.jar",
+      "source": "modrinth",
+      "title": "Kotlin for Forge",
+      "version": "4.11.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[氪Forge版] KryptonReforged-0.2.3.jar",
+      "source": "curseForge",
+      "title": "Krypton Reforged",
+      "version": "KryptonReforged-0.2.3.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "kubejs-forge-2001.6.5-build.16.jar",
+      "source": "modrinth",
+      "title": "KubeJS",
+      "version": "2001.6.5-build.16+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "kubejsadditions-forge-4.3.4.jar",
+      "source": "modrinth",
+      "title": "KubeJS Additions",
+      "version": "kubejsadditions-forge-4.3.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[莱特兰-扩充] l2complements-2.6.1.jar",
+      "source": "modrinth",
+      "title": "L2 Complements",
+      "version": "2.6.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[莱特兰-恶意] l2hostility-2.5.18.jar",
+      "source": "modrinth",
+      "title": "L2 Hostility",
+      "version": "2.5.18"
+    },
+    {
+      "enabled": true,
+      "fileName": "l2library-2.5.3.jar",
+      "source": "modrinth",
+      "title": "L2 Library",
+      "version": "2.5.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "L_Enders_Cataclysm-3.16.jar",
+      "source": "modrinth",
+      "title": "L_Ender's Cataclysm",
+      "version": "3.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自定义局域网联机] lanserverproperties-1.11.1-forge.jar",
+      "source": "curseForge",
+      "title": "Lan Server Properties",
+      "version": "1.20.1-1.11.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "legendarymonsters-1.9.8 MC 1.20.1.jar",
+      "source": "modrinth",
+      "title": "Legendary Monsters",
+      "version": "1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "lionfishapi-2.4-Fix.jar",
+      "source": "curseForge",
+      "title": "Lionfish API",
+      "version": "lionfishapi-2.4-Fix.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "lithostitched-forge-1.20.1-1.4.11.jar",
+      "source": "modrinth",
+      "title": "Lithostitched",
+      "version": "1.4.11-forge-1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "LoadedModsExporter-5.0.jar",
+      "source": "file",
+      "title": "LoadedModsExporter",
+      "version": "5.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "Log-Begone-Forge-1.20.1-1.0.8.jar",
+      "source": "modrinth",
+      "title": "Log Begone",
+      "version": "1.0.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "Log4j Loader Fix.jar",
+      "source": "curseForge",
+      "title": "Log4j Loader Fix",
+      "version": "Log4j Loader Fix"
+    },
+    {
+      "enabled": true,
+      "fileName": "lootr-forge-1.20-0.7.35.93.jar",
+      "source": "modrinth",
+      "title": "Lootr",
+      "version": "0.7.35.92"
+    },
+    {
+      "enabled": true,
+      "fileName": "MaFgLib-0.1.14-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "MaFgLib",
+      "version": "0.1.14-mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "MaxHealthFix-Forge-1.20.1-12.0.3.jar",
+      "source": "modrinth",
+      "title": "Max Health Fix",
+      "version": "12.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "meetyourfight-1.20.1-1.6.0.jar",
+      "source": "modrinth",
+      "title": "Meet Your Fight",
+      "version": "1.6.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "melody_forge_1.0.3_MC_1.20.1-1.20.4.jar",
+      "source": "modrinth",
+      "title": "Melody",
+      "version": "1.0.3-1.20.1-1.20.4-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[内存泄漏修复] memoryleakfix-forge-1.17+-1.1.5.jar",
+      "source": "modrinth",
+      "title": "Memory Leak Fix",
+      "version": "v1.1.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "midnightlib-forge-1.9.2+1.20.1.jar",
+      "source": "modrinth",
+      "title": "MidnightLib",
+      "version": "1.9.2+1.20.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[矿工乐事] miners_delight-1.20.1-1.2.3.jar",
+      "source": "modrinth",
+      "title": "Miner's Delight",
+      "version": "1.20.1-1.2.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[试验假人] dummmmmmy-1.20-2.0.9.jar",
+      "source": "modrinth",
+      "title": "MmmMmmMmmMmm",
+      "version": "1.20-2.0.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "[现代化 UI] ModernUI-Forge-1.20.1-3.12.0.1-universal.jar",
+      "source": "modrinth",
+      "title": "Modern UI",
+      "version": "3.12.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[现代化修复] modernfix-forge-5.26.2+mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "ModernFix",
+      "version": "5.26.2+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "moonlight-1.20-2.16.13-forge.jar",
+      "source": "modrinth",
+      "title": "Moonlight Lib",
+      "version": "1.20-2.16.13-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "mobackup-1.0.2.jar",
+      "source": "modrinth",
+      "title": "More Backpack Upgrades",
+      "version": "1.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[鼠标手势] MouseTweaks-forge-mc1.20.1-2.25.1.jar",
+      "source": "modrinth",
+      "title": "Mouse Tweaks",
+      "version": "1.20.1-2.25.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Mowzie的生物] mowziesmobs-1.7.3.jar",
+      "source": "modrinth",
+      "title": "Mowzie's Mobs",
+      "version": "1.7.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "mrqxs_Slashblade_Core-1.20.1-1.3.4-hotfix2.jar",
+      "source": "modrinth",
+      "title": "mrqx`s Slashblade Core",
+      "version": "1.3.4-hotfix2"
+    },
+    {
+      "enabled": true,
+      "fileName": "murasame-1.1.1.jar",
+      "source": "file",
+      "title": "Murasame",
+      "version": "1.1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "mutil-1.20.1-6.2.0.jar",
+      "source": "modrinth",
+      "title": "mutil",
+      "version": "6.2.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[假死修复：土豆版] nanhealthfixer-1.20.1-0.0.1.jar",
+      "source": "curseForge",
+      "title": "NaN Health Fixer",
+      "version": "nanhealthfixer-1.20.1-0.0.1.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[自然罗盘／生物群系指南针] NaturesCompass-1.20.1-1.11.2-forge.jar",
+      "source": "modrinth",
+      "title": "Nature's Compass",
+      "version": "1.20.1-1.11.2-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[下界乐事] nethersdelight-1.20.1-4.0.jar",
+      "source": "modrinth",
+      "title": "Nether's Delight",
+      "version": "1.20.1-4.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "obscure_tooltips-forge-1.20.1-3.10.0.jar",
+      "source": "modrinth",
+      "title": "Obscure Tooltips",
+      "version": "3.10.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "oculus-mc1.20.1-1.8.0.jar",
+      "source": "modrinth",
+      "title": "Oculus",
+      "version": "1.20.1-1.8.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[护甲上限突破] overloadedarmorbar-1.20.1-1.jar",
+      "source": "curseForge",
+      "title": "Overloaded Armor Bar",
+      "version": "overloadedarmorbar-1.20.1-1.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "Paper_Kite_Manor-1.0.1.jar",
+      "source": "modrinth",
+      "title": "Paper Kite Manor",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "PassiveSkillTree-1.20.1-BETA-0.6.14a-all.jar",
+      "source": "file",
+      "title": "Passive Skill Tree",
+      "version": "0.6.14a"
+    },
+    {
+      "enabled": true,
+      "fileName": "[帕秋莉手册] Patchouli-1.20.1-84.1-FORGE.jar",
+      "source": "modrinth",
+      "title": "Patchouli",
+      "version": "1.20.1-84.1-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "Placebo-1.20.1-8.6.3.jar",
+      "source": "modrinth",
+      "title": "Placebo",
+      "version": "8.6.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "[多态合成] polymorph-forge-0.49.10+1.20.1.jar",
+      "source": "modrinth",
+      "title": "Polymorph",
+      "version": "0.49.10+1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[预制建筑] prefab-1.10.0.1.jar",
+      "source": "modrinth",
+      "title": "Prefab",
+      "version": "1.10.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "PresenceFootsteps-1.20.1-1.9.1-beta.1.jar",
+      "source": "curseForge",
+      "title": "Presence Footsteps (Forge)",
+      "version": "1.20.1-1.9.1-beta.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "Prism-1.20.1-forge-1.0.5.jar",
+      "source": "modrinth",
+      "title": "Prism",
+      "version": "1.0.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "PuzzlesLib-v8.1.33-1.20.1-Forge.jar",
+      "source": "modrinth",
+      "title": "Puzzles Lib",
+      "version": "v8.1.33-1.20.1-Forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "[夸克] Quark-4.0-462.jar",
+      "source": "modrinth",
+      "title": "Quark",
+      "version": "1.20.1-4.0-462"
+    },
+    {
+      "enabled": true,
+      "fileName": "[快捷锻刀] quick_refine-1.0.jar",
+      "source": "curseForge",
+      "title": "Quick Refine",
+      "version": "quick_refine-1.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[精致存储] refinedstorage-1.12.4.jar",
+      "source": "curseForge",
+      "title": "Refined Storage",
+      "version": "v1.12.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "[精致存储附属] refinedstorageaddons-0.10.0.jar",
+      "source": "curseForge",
+      "title": "Refined Storage Addons",
+      "version": "v0.10.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "refinedstorage-linker-1.0.0.jar",
+      "source": "modrinth",
+      "title": "Refinedstorage Linker",
+      "version": "1.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "replantingcrops-1.20.1-5.5.jar",
+      "source": "modrinth",
+      "title": "Replanting Crops",
+      "version": "1.20.1-5.5-fabric+forge+neo"
+    },
+    {
+      "enabled": true,
+      "fileName": "[犀牛] rhino-forge-2001.2.3-build.10.jar",
+      "source": "modrinth",
+      "title": "Rhino",
+      "version": "2001.2.3-build.10+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "RSInfinityBooster-1.20.1-1.0+41.jar",
+      "source": "modrinth",
+      "title": "RSInfinityBooster",
+      "version": "1.20.1-1.0+41"
+    },
+    {
+      "enabled": true,
+      "fileName": "saturn-mc1.20.1-0.1.3.jar",
+      "source": "modrinth",
+      "title": "Saturn",
+      "version": "mc1.20.1-0.1.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "searchonmcmod-forge-1.20.x-0.0.8.jar",
+      "source": "modrinth",
+      "title": "Search on MCMOD",
+      "version": "0.0.8"
+    },
+    {
+      "enabled": true,
+      "fileName": "[简单备份] SimpleBackups-1.20.1-3.1.24.jar",
+      "source": "modrinth",
+      "title": "Simple Backups",
+      "version": "1.20.1-3.1.24"
+    },
+    {
+      "enabled": true,
+      "fileName": "simple_tetra_js-1.0.1.jar",
+      "source": "file",
+      "title": "Simple Tetra Js",
+      "version": "1.0.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[拔刀剑：重锋] SlashBladeResharped-1.20.1-1.8.60.jar",
+      "source": "modrinth",
+      "title": "SlashBlade:Resharped",
+      "version": "1.8.60"
+    },
+    {
+      "enabled": true,
+      "fileName": "[拔刀剑日系附属包] SJAP_Resharpened-1.20.1-1.2.16.jar",
+      "source": "modrinth",
+      "title": "SlashBladeJapaneseAddonPack",
+      "version": "1.2.16"
+    },
+    {
+      "enabled": true,
+      "fileName": "[钠／Embeddium：动态光源] sodiumdynamiclights-forge-1.0.10-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Sodium Dynamic Lights",
+      "version": "forge-1.20.1-1.0.10"
+    },
+    {
+      "enabled": true,
+      "fileName": "[钠／Embeddium：附属] sodiumextras-forge-1.0.7-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Sodium Extras",
+      "version": "forge-1.20.1-1.0.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "sodiumoptionsapi-forge-1.0.10-1.20.1.jar",
+      "source": "modrinth",
+      "title": "Sodium Options API",
+      "version": "forge-1.20.1-1.0.10"
+    },
+    {
+      "enabled": true,
+      "fileName": "[精妙背包] sophisticatedbackpacks-1.20.1-3.24.8.1386.jar",
+      "source": "curseForge",
+      "title": "Sophisticated Backpacks",
+      "version": "sophisticatedbackpacks-1.20.1-3.24.8.1386.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[精妙核心] sophisticatedcore-1.20.1-1.2.98.1199.jar",
+      "source": "curseForge",
+      "title": "Sophisticated Core",
+      "version": "sophisticatedcore-1.20.1-1.2.98.1199.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "soul-fire-d-forge-1.20.1-4.0.11.jar",
+      "source": "modrinth",
+      "title": "Soul Fire'd",
+      "version": "4.0.11"
+    },
+    {
+      "enabled": true,
+      "fileName": "summoningrituals-forge-1.20.1-2.0.8.jar",
+      "source": "modrinth",
+      "title": "Summoning Rituals",
+      "version": "1.20.1-2.0.8+forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "TerraBlender-forge-1.20.1-3.0.1.10.jar",
+      "source": "modrinth",
+      "title": "TerraBlender",
+      "version": "3.0.1.10"
+    },
+    {
+      "enabled": true,
+      "fileName": "tetra-1.20.1-6.9.0.jar",
+      "source": "modrinth",
+      "title": "tetra",
+      "version": "6.9.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "tetra_addition-6.9.0-1.1.jar",
+      "source": "curseForge",
+      "title": "Tetra Addition",
+      "version": "tetra_addition-6.9.0-1.1.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[易验锻造] [Forge1.20.1]TetraClip-1.0.5.jar",
+      "source": "modrinth",
+      "title": "TetraClip",
+      "version": "1.0.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "TetraOverHoning-6.9.0-1.0.0.jar",
+      "source": "curseForge",
+      "title": "TetraOverHoning",
+      "version": "TetraOverHoning-6.9.0-1.0.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "tetrawhetstone-1.1.0.jar",
+      "source": "curseForge",
+      "title": "tetrawhetstone",
+      "version": "tetrawhetstone-1.1.0.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "[暮色森林] twilightforest-1.20.1-4.3.2508-universal.jar",
+      "source": "curseForge",
+      "title": "The Twilight Forest",
+      "version": "Twilight Forest - MC 1.20.1 - 4.3.2508"
+    },
+    {
+      "enabled": true,
+      "fileName": "[车万女仆] touhoulittlemaid-1.5.3-forge+mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Touhou Little Maid",
+      "version": "1.5.3-forge+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "[车万女仆：万法皆通] touhou_little_maid_spell-1.8.2-forge+mc1.20.1-all.jar",
+      "source": "modrinth",
+      "title": "Touhou Little Maid: Spell",
+      "version": "1.8.2-forge+mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "Tweakerge-0.1.5-mc1.20.1.jar",
+      "source": "modrinth",
+      "title": "Tweakerge",
+      "version": "0.1.5-mc1.20.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "twilight_iris_xe_fix-1.0.0.jar",
+      "source": "modrinth",
+      "title": "Twilight Iris Xe Fix",
+      "version": "1.0.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "twilightdelight-2.1.1.jar",
+      "source": "curseForge",
+      "title": "Twilight's Flavors & Delight",
+      "version": "twilightdelight-2.1.1.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "uranus-2.2.6-bugfix.2-1.20.1-forge.jar",
+      "source": "modrinth",
+      "title": "Uranus",
+      "version": "2.2.6-bugfix.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "[传送石碑／指路石] waystones-forge-1.20.1-14.1.17.jar",
+      "source": "curseForge",
+      "title": "Waystones",
+      "version": "waystones-forge-1.20.1-14.1.17.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "DungeonsArise-1.20.x-2.1.58-release.jar",
+      "source": "modrinth",
+      "title": "When Dungeons Arise",
+      "version": "2.1.58-1.20.x"
+    },
+    {
+      "enabled": true,
+      "fileName": "DungeonsAriseSevenSeas-1.20.x-1.0.2-forge.jar",
+      "source": "modrinth",
+      "title": "When Dungeons Arise: Seven Seas",
+      "version": "1.0.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "visual_recipe_editor1.20.1-1.1.0.jar",
+      "source": "modrinth",
+      "title": "Workstation Recipe Exporter",
+      "version": "1.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Xaero的小地图] Xaeros_Minimap_25.2.10_Forge_1.20.jar",
+      "source": "modrinth",
+      "title": "Xaero's Minimap",
+      "version": "25.2.10_Forge_1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[Xaero的世界地图] XaerosWorldMap_1.39.12_Forge_1.20.jar",
+      "source": "modrinth",
+      "title": "Xaero's World Map",
+      "version": "1.39.12_Forge_1.20"
+    },
+    {
+      "enabled": true,
+      "fileName": "[妖怪们的归家] youkaishomecoming-2.6.9.jar",
+      "source": "modrinth",
+      "title": "Youkai's Homecoming",
+      "version": "2.6.9"
+    },
+    {
+      "enabled": true,
+      "fileName": "YungsApi-1.20-Forge-4.0.6.jar",
+      "source": "modrinth",
+      "title": "YUNG's API",
+      "version": "1.20-Forge-4.0.6"
+    },
+    {
+      "enabled": true,
+      "fileName": "YungsBetterEndIsland-1.20-Forge-2.0.6.jar",
+      "source": "modrinth",
+      "title": "YUNG's Better End Island",
+      "version": "1.20-Forge-2.0.6"
+    },
+    {
+      "enabled": true,
+      "fileName": "Zeta-1.0-31.jar",
+      "source": "modrinth",
+      "title": "Zeta",
+      "version": "1.20.1-1.0-31"
+    },
+    {
+      "enabled": true,
+      "fileName": "mcmodad-1.1.0-通用版本.jar",
+      "source": "file",
+      "title": "游友联机平台",
+      "version": "1.1.0-forge"
+    }
+  ],
+  "outcome": "exited",
+  "reachedWorld": true,
+  "startedAt": 1796200359543.0
+}

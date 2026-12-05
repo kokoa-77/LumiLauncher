@@ -1,0 +1,63 @@
+# 文件清单（只有名字和大小，不含文件本身）。格式：大小<TAB>相对路径；汇总行：[目录] 文件数 总大小
+9827	options.txt
+[config/] 97 个文件 130707 字节
+157	defaultconfigs/ftblibrary/ftblibrary-client.snbt
+158	defaultconfigs/ftbultimine/ftbultimine-client.snbt
+184	defaultconfigs/ftbultimine/ftbultimine-server.snbt
+2257347	mods/[等价交换重制版] ProjectE-1.20.1-PE1.0.1.jar
+177441	mods/[附魔灌注台] EnchantingInfuser-v8.0.3-1.20.1-Forge.jar
+120237	mods/[加速火把] Torcherino-forge-1.20.1-20.0.0.jar
+7080698	mods/[脚步声Forge版] PresenceFootsteps-1.20.1-1.9.1-beta.1.jar
+1109722	mods/[精妙背包] sophisticatedbackpacks-1.20.1-3.24.47.1814.jar
+1586336	mods/[精妙背包前置]Mod.jar
+129653	mods/[连锁破坏] ftb-ultimine-forge-2001.1.8.jar
+580602	mods/[连锁破坏前置1]Mod.jar
+780558	mods/[连锁破坏前置2]Mod.jar
+6291433	mods/[秘法涡流] ArcaneVortex [Alpha]-0.6.8-1.20.1-Forge.jar
+23209333	mods/[暮色森林] twilightforest-1.20.1-4.3.1809-universal.jar
+47428	mods/[苹果皮] appleskin-forge-mc1.20.1-2.5.1.jar
+1587585	mods/[实体渲染机制优化] entityculling-forge-1.10.2-mc1.20.1.jar
+76237	mods/[鼠标手势] MouseTweaks-forge-mc1.20.1-2.25.1.jar
+39746319	mods/[天境] aether-1.20.1-1.5.2-neoforge.jar
+123034	mods/[铁氧体磁芯] ferritecore-6.0.1-forge.jar
+1020346	mods/[无尽贪婪Neo] AvaritiaNeo-1.20.1-1.1.6.jar
+976160	mods/[现代化修复] modernfix-forge-5.27.44+mc1.20.1.jar
+110583	mods/[星光] starlight-1.1.2+forge.1cda73c.jar
+7442998	mods/[一键背包整理]Mod2.jar
+693301	mods/[一键背包整理前置]Mod.jar
+1457354	mods/[一键背包整理Next] InventoryProfilesNext-forge-1.20-1.10.20.jar
+52426062	mods/[永恒枪械工坊：零] tacz-1.20.1-1.1.7-hotfix2.jar
+552486	mods/[玉 🔍] Jade-1.20.1-Forge-11.13.2.jar
+1102507	mods/[砧板传承] ManaitaPlus Legacy-2.0.5.8.jar
+1409705	mods/[JEI物品管理器] jei-1.20.1-forge-15.20.0.130.jar
+1389566	mods/[Xaero的世界地图] xaeroworldmap-forge-1.20.1-1.40.16.jar
+2147217	mods/[Xaero的小地图] xaerominimap-forge-1.20.1-25.3.13.jar
+3581195	mods/BridgingMod-2.5.1+1.20.1.forge-release.jar
+1181413	mods/cloth-config-11.1.136-forge.jar
+1308950	mods/embeddium-0.3.23+mc1.20.1.jar
+80211	mods/gjeb-forge-1.20.1-1.3.0.39.jar
+59720	mods/hot_brother-1.0.0-r5.jar
+154065	mods/NoSeeNoTick-2.0.0-1.20.1.jar
+2806358	mods/oculus-mc1.20.1-1.6.15a.jar
+1342987	mods/PuzzlesLib-v8.1.33-1.20.1-Forge.jar
+1105891	mods/yet_another_config_lib_v3-3.6.6+1.20.1-forge.jar
+318	PCL/config.json
+10395	PCL/Logo.png
+277	PCL/Setup.ini
+41002293	resourcepacks/§cCozyUI§b+ §7v1.10 §0.zip
+272695583	resourcepacks/duyupack+1.20.1.zip
+11088963	resourcepacks/Faithful 32x - 1.20.1.zip
+8267879	resourcepacks/Impossible Difficulty Resourcepack v1.4.zip
+5424091	resourcepacks/Minecraft-Mod-Language-Modpack-Converted-1.20.1.zip
+2139266	resourcepacks/Stay_True_1.20.zip
+667541	resourcepacks/Xray_Ultimate_1.20.1_v4.2.5.zip
+[saves/] 812 个文件 685466346 字节
+1105442	shaderpacks/BSL_v8.4.zip
+160	shaderpacks/BSL_v8.4.zip.txt
+546925	shaderpacks/ComplementaryReimagined_r5.8.1.zip
+141	shaderpacks/ComplementaryReimagined_r5.8.1.zip.txt
+398018	shaderpacks/MakeUp-UltraFast-9.5a.zip
+100	shaderpacks/MakeUp-UltraFast-9.5a.zip.txt
+1241525	shaderpacks/Solas Shader V3.7.zip
+160	shaderpacks/Solas Shader V3.7.zip.txt
+[tacz/] 2940 个文件 72661165 字节

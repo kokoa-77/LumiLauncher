@@ -1,0 +1,2571 @@
+{
+  "arch": "x86_64",
+  "auxiliaryLoaders": [],
+  "classpath": {
+    "asmVersion": "9.9.1",
+    "duplicateResolvedCount": 0,
+    "resolvedConflicts": [],
+    "totalLibraries": 93
+  },
+  "diagnosis": null,
+  "diagnosisDetail": null,
+  "endedAt": 1796448931420,
+  "error": null,
+  "errorCode": null,
+  "exitCode": 0,
+  "exitCodeHex": null,
+  "gameVersion": "1.20.1",
+  "javaPath": "<path>\\.mcl-java\\java-runtime-gamma\\bin\\java.exe",
+  "javaVersion": "17.0.21.1",
+  "jvmArgs": [
+    "-Xmx10752M",
+    "-Dfile.encoding=UTF-8",
+    "-Dstdout.encoding=UTF-8",
+    "-Dstderr.encoding=UTF-8",
+    "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump",
+    "-Djava.library.path=<path> 数据\\versions\\1.20.1-forge-47.4.20\\natives-windows-x86_64",
+    "-Djna.tmpdir=<path> 数据\\versions\\1.20.1-forge-47.4.20\\natives-windows-x86_64",
+    "-Dorg.lwjgl.system.SharedLibraryExtractPath=<path> 数据\\versions\\1.20.1-forge-47.4.20\\natives-windows-x86_64",
+    "-Dio.netty.native.workdir=<path> 数据\\versions\\1.20.1-forge-47.4.20\\natives-windows-x86_64",
+    "-Dminecraft.launcher.brand=Lumi",
+    "-Dminecraft.launcher.version=0.9.0",
+    "-cp",
+    "<path>\\libraries\\cpw\\mods\\securejarhandler\\2.1.10\\securejarhandler-2.1.10.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm\\9.9.1\\asm-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-commons\\9.9.1\\asm-commons-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-tree\\9.9.1\\asm-tree-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-util\\9.9.1\\asm-util-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-analysis\\9.9.1\\asm-analysis-9.9.1.jar;<path> 数据\\libraries\\net\\minecraftforge\\accesstransformers\\8.0.4\\accesstransformers-8.0.4.jar;<path> 数据\\libraries\\org\\antlr\\antlr4-runtime\\4.9.1\\antlr4-runtime-4.9.1.jar;<path> 数据\\libraries\\net\\minecraftforge\\eventbus\\6.2.33\\eventbus-6.2.33.jar;<path> 数据\\libraries\\net\\minecraftforge\\forgespi\\7.0.1\\forgespi-7.0.1.jar;<path> 数据\\libraries\\net\\minecraftforge\\coremods\\5.2.4\\coremods-5.2.4.jar;<path> 数据\\libraries\\cpw\\mods\\modlauncher\\10.0.9\\modlauncher-10.0.9.jar;<path> 数据\\libraries\\net\\minecraftforge\\unsafe\\0.2.0\\unsafe-0.2.0.jar;<path> 数据\\libraries\\net\\minecraftforge\\mergetool\\1.1.5\\mergetool-1.1.5-api.jar;<path> 数据\\libraries\\com\\electronwill\\night-config\\core\\3.6.4\\core-3.6.4.jar;<path> 数据\\libraries\\com\\electronwill\\night-config\\toml\\3.6.4\\toml-3.6.4.jar;<path> 数据\\libraries\\org\\apache\\maven\\maven-artifact\\3.8.5\\maven-artifact-3.8.5.jar;<path> 数据\\libraries\\net\\jodah\\typetools\\0.6.3\\typetools-0.6.3.jar;<path> 数据\\libraries\\net\\minecrell\\terminalconsoleappender\\1.2.0\\terminalconsoleappender-1.2.0.jar;<path> 数据\\libraries\\org\\jline\\jline-reader\\3.12.1\\jline-reader-3.12.1.jar;<path> 数据\\libraries\\org\\jline\\jline-terminal\\3.12.1\\jline-terminal-3.12.1.jar;<path> 数据\\libraries\\org\\spongepowered\\mixin\\0.8.5\\mixin-0.8.5.jar;<path> 数据\\libraries\\org\\openjdk\\nashorn\\nashorn-core\\15.4\\nashorn-core-15.4.jar;<path> 数据\\libraries\\net\\minecraftforge\\JarJarSelector\\0.3.19\\JarJarSelector-0.3.19.jar;<path> 数据\\libraries\\net\\minecraftforge\\JarJarMetadata\\0.3.19\\JarJarMetadata-0.3.19.jar;<path> 数据\\libraries\\cpw\\mods\\bootstraplauncher\\1.1.2\\bootstraplauncher-1.1.2.jar;<path> 数据\\libraries\\net\\minecraftforge\\JarJarFileSystems\\0.3.19\\JarJarFileSystems-0.3.19.jar;<path> 数据\\libraries\\net\\minecraftforge\\fmlloader\\1.20.1-47.4.20\\fmlloader-1.20.1-47.4.20.jar;<path> 数据\\libraries\\net\\minecraftforge\\fmlearlydisplay\\1.20.1-47.4.20\\fmlearlydisplay-1.20.1-47.4.20.jar;<path> 数据\\libraries\\com\\github\\oshi\\oshi-core\\6.2.2\\oshi-core-6.2.2.jar;<path> 数据\\libraries\\com\\google\\code\\gson\\gson\\2.10\\gson-2.10.jar;<path> 数据\\libraries\\com\\google\\guava\\failureaccess\\1.0.1\\failureaccess-1.0.1.jar;<path> 数据\\libraries\\com\\google\\guava\\guava\\31.1-jre\\guava-31.1-jre.jar;<path> 数据\\libraries\\com\\ibm\\icu\\icu4j\\71.1\\icu4j-71.1.jar;<path> 数据\\libraries\\com\\mojang\\authlib\\4.0.43\\authlib-4.0.43.jar;<path> 数据\\libraries\\com\\mojang\\blocklist\\1.0.10\\blocklist-1.0.10.jar;<path> 数据\\libraries\\com\\mojang\\brigadier\\1.1.8\\brigadier-1.1.8.jar;<path> 数据\\libraries\\com\\mojang\\datafixerupper\\6.0.8\\datafixerupper-6.0.8.jar;<path> 数据\\libraries\\com\\mojang\\logging\\1.1.1\\logging-1.1.1.jar;<path> 数据\\libraries\\com\\mojang\\patchy\\2.2.10\\patchy-2.2.10.jar;<path> 数据\\libraries\\com\\mojang\\text2speech\\1.17.9\\text2speech-1.17.9.jar;<path> 数据\\libraries\\commons-codec\\commons-codec\\1.15\\commons-codec-1.15.jar;<path> 数据\\libraries\\commons-io\\commons-io\\2.11.0\\commons-io-2.11.0.jar;<path> 数据\\libraries\\commons-logging\\commons-logging\\1.2\\commons-logging-1.2.jar;<path> 数据\\libraries\\io\\netty\\netty-buffer\\4.1.82.Final\\netty-buffer-4.1.82.Final.jar;<path> 数据\\libraries\\io\\netty\\netty-codec\\4.1.82.Final\\netty-codec-4.1.82.Final.jar;<path> 数据\\libraries\\io\\netty\\netty-common\\4.1.82.Final\\netty-common-4.1.82.Final.jar;<path> 数据\\libraries\\io\\netty\\netty-handler\\4.1.82.Final\\netty-handler-4.1.82.Final.jar;<path> 数据\\libraries\\io\\netty\\netty-resolver\\4.1.82.Final\\netty-resolver-4.1.82.Final.jar;<path> 数据\\libraries\\io\\netty\\netty-transport-classes-epoll\\4.1.82.Final\\netty-transport-classes-epoll-4.1.82.Final.jar;<path> 数据\\libraries\\io\\netty\\netty-transport-native-unix-common\\4.1.82.Final\\netty-transport-native-unix-common-4.1.82.Final.jar;<path> 数据\\libraries\\io\\netty\\netty-transport\\4.1.82.Final\\netty-transport-4.1.82.Final.jar;<path> 数据\\libraries\\it\\unimi\\dsi\\fastutil\\8.5.9\\fastutil-8.5.9.jar;<path> 数据\\libraries\\net\\java\\dev\\jna\\jna-platform\\5.12.1\\jna-platform-5.12.1.jar;<path> 数据\\libraries\\net\\java\\dev\\jna\\jna\\5.12.1\\jna-5.12.1.jar;<path> 数据\\libraries\\net\\sf\\jopt-simple\\jopt-simple\\5.0.4\\jopt-simple-5.0.4.jar;<path> 数据\\libraries\\org\\apache\\commons\\commons-compress\\1.21\\commons-compress-1.21.jar;<path> 数据\\libraries\\org\\apache\\commons\\commons-lang3\\3.12.0\\commons-lang3-3.12.0.jar;<path> 数据\\libraries\\org\\apache\\httpcomponents\\httpclient\\4.5.13\\httpclient-4.5.13.jar;<path> 数据\\libraries\\org\\apache\\httpcomponents\\httpcore\\4.4.15\\httpcore-4.4.15.jar;<path> 数据\\libraries\\org\\apache\\logging\\log4j\\log4j-api\\2.19.0\\log4j-api-2.19.0.jar;<path> 数据\\libraries\\org\\apache\\logging\\log4j\\log4j-core\\2.19.0\\log4j-core-2.19.0.jar;<path> 数据\\libraries\\org\\apache\\logging\\log4j\\log4j-slf4j2-impl\\2.19.0\\log4j-slf4j2-impl-2.19.0.jar;<path> 数据\\libraries\\org\\joml\\joml\\1.10.5\\joml-1.10.5.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-glfw\\3.3.1\\lwjgl-glfw-3.3.1.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-glfw\\3.3.1\\lwjgl-glfw-3.3.1-natives-windows.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-glfw\\3.3.1\\lwjgl-glfw-3.3.1-natives-windows-arm64.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-glfw\\3.3.1\\lwjgl-glfw-3.3.1-natives-windows-x86.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-jemalloc\\3.3.1\\lwjgl-jemalloc-3.3.1.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-jemalloc\\3.3.1\\lwjgl-jemalloc-3.3.1-natives-windows.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-jemalloc\\3.3.1\\lwjgl-jemalloc-3.3.1-natives-windows-arm64.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-jemalloc\\3.3.1\\lwjgl-jemalloc-3.3.1-natives-windows-x86.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-openal\\3.3.1\\lwjgl-openal-3.3.1.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-openal\\3.3.1\\lwjgl-openal-3.3.1-natives-windows.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-openal\\3.3.1\\lwjgl-openal-3.3.1-natives-windows-arm64.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-openal\\3.3.1\\lwjgl-openal-3.3.1-natives-windows-x86.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-opengl\\3.3.1\\lwjgl-opengl-3.3.1.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-opengl\\3.3.1\\lwjgl-opengl-3.3.1-natives-windows.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-opengl\\3.3.1\\lwjgl-opengl-3.3.1-natives-windows-arm64.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-opengl\\3.3.1\\lwjgl-opengl-3.3.1-natives-windows-x86.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-stb\\3.3.1\\lwjgl-stb-3.3.1.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-stb\\3.3.1\\lwjgl-stb-3.3.1-natives-windows.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-stb\\3.3.1\\lwjgl-stb-3.3.1-natives-windows-arm64.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-stb\\3.3.1\\lwjgl-stb-3.3.1-natives-windows-x86.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-tinyfd\\3.3.1\\lwjgl-tinyfd-3.3.1.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-tinyfd\\3.3.1\\lwjgl-tinyfd-3.3.1-natives-windows.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-tinyfd\\3.3.1\\lwjgl-tinyfd-3.3.1-natives-windows-arm64.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl-tinyfd\\3.3.1\\lwjgl-tinyfd-3.3.1-natives-windows-x86.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl\\3.3.1\\lwjgl-3.3.1.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl\\3.3.1\\lwjgl-3.3.1-natives-windows.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl\\3.3.1\\lwjgl-3.3.1-natives-windows-arm64.jar;<path> 数据\\libraries\\org\\lwjgl\\lwjgl\\3.3.1\\lwjgl-3.3.1-natives-windows-x86.jar;<path> 数据\\libraries\\org\\slf4j\\slf4j-api\\2.0.1\\slf4j-api-2.0.1.jar;<path> 数据\\versions\\1.20.1\\1.20.1.jar",
+    "-Djava.net.preferIPv6Addresses=system",
+    "-DignoreList=bootstraplauncher,securejarhandler,asm-commons,asm-util,asm-analysis,asm-tree,asm,JarJarFileSystems,client-extra,fmlcore,javafmllanguage,lowcodelanguage,mclanguage,forge-,1.20.1-forge-47.4.20.jar,1.20.1.jar",
+    "-DmergeModules=jna-5.10.0.jar,jna-platform-5.10.0.jar",
+    "-DlibraryDirectory=<path> 数据\\libraries",
+    "-p",
+    "<path>\\libraries\\cpw\\mods\\bootstraplauncher\\1.1.2\\bootstraplauncher-1.1.2.jar;<path> 数据\\libraries\\cpw\\mods\\securejarhandler\\2.1.10\\securejarhandler-2.1.10.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-commons\\9.9.1\\asm-commons-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-util\\9.9.1\\asm-util-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-analysis\\9.9.1\\asm-analysis-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm-tree\\9.9.1\\asm-tree-9.9.1.jar;<path> 数据\\libraries\\org\\ow2\\asm\\asm\\9.9.1\\asm-9.9.1.jar;<path> 数据\\libraries\\net\\minecraftforge\\JarJarFileSystems\\0.3.19\\JarJarFileSystems-0.3.19.jar",
+    "--add-modules",
+    "ALL-MODULE-PATH",
+    "--add-opens",
+    "java.base/java.util.jar=cpw.mods.securejarhandler",
+    "--add-opens",
+    "java.base/java.lang.invoke=cpw.mods.securejarhandler",
+    "--add-exports",
+    "java.base/sun.security.util=cpw.mods.securejarhandler",
+    "--add-exports",
+    "jdk.naming.dns/com.sun.jndi.dns=java.naming",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:+UseG1GC",
+    "-XX:G1NewSizePercent=20",
+    "-XX:G1ReservePercent=20",
+    "-XX:MaxGCPauseMillis=50",
+    "-XX:G1HeapRegionSize=32M"
+  ],
+  "launcherVersion": "0.9.0",
+  "loader": "Forge 47.4.20",
+  "logWarnings": [
+    "[ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path> 数据\\libraries\\net\\minecraftforge\\fmlcore\\1.20.1-47.4.20\\fmlcore-1.20.1-47.4.20.jar is missing mods.toml file",
+    "[ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path> 数据\\libraries\\net\\minecraftforge\\javafmllanguage\\1.20.1-47.4.20\\javafmllanguage-1.20.1-47.4.20.jar is missing mods.toml file",
+    "[ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path> 数据\\libraries\\net\\minecraftforge\\lowcodelanguage\\1.20.1-47.4.20\\lowcodelanguage-1.20.1-47.4.20.jar is missing mods.toml file",
+    "[ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path> 数据\\libraries\\net\\minecraftforge\\mclanguage\\1.20.1-47.4.20\\mclanguage-1.20.1-47.4.20.jar is missing mods.toml file",
+    "[ne.mi.ja.se.JarSelector/]: Attempted to select two dependency jars from JarJar which have the same identification: Mod File:  and Mod File: . Using Mod File:",
+    "[ne.mi.ja.se.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: playeranimator. Using Mod File: <game-dir>\\mods\\player-animation-lib-forge-1.0.2-rc1+1.20.jar",
+    "[ne.mi.ja.se.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: l2library. Using Mod File: <game-dir>\\mods\\l2library-2.5.3.jar",
+    "[ne.mi.fm.lo.mo.ModFile/]: iss_magicfromtheeast-1.20.1-1.0.0b.jar contains an invalid 'accessTransformers' TOML entry. Should be e.g. accessTransformers = [\"META-INF/accesstransformer.cfg\", \"META-INF/extra_at.cfg\"] or accessTransformers = [",
+    "[ModernFix/]: Option 'mixin.perf.smart_ingredient_sync' overriden (by mods [crafttweaker]) to 'false'",
+    "[ModernFix/]: Option 'mixin.perf.dynamic_resources' overriden (by user configuration) to 'true'",
+    "[ModernFix/]: Option 'mixin.perf.faster_ingredients' overriden (by mods [prefab]) to 'false'",
+    "[Embeddium-Workarounds/]: Embeddium has applied one or more workarounds to prevent crashes or other issues on your system: [NVIDIA_THREADED_OPTIMIZATIONS]",
+    "[Embeddium-Workarounds/]: This is not necessarily an issue, but it may result in certain features or optimizations being disabled. You can sometimes fix these issues by upgrading your graphics driver.",
+    "[mixin/]: @Mixin target ichttt.mods.firstaid.common.util.ArmorUtils was not found pml.mixins.json:ArmorUtilsMixin from mod (unknown)",
+    "[mixin/]: @Mixin target com.oblivioussp.spartanweaponry.event.CommonEventHandler was not found pml.mixins.json:CommonEventHandlerMixin from mod (unknown)",
+    "[mixin/]: @Mixin target me.shedaniel.rei.plugin.client.exclusionzones.DefaultPotionEffectExclusionZones was not found minieffects.mixins.json:rei.DefaultPotionEffectExclusionZonesMixin from mod (unknown)",
+    "[mixin/]: @Mixin target com.oblivioussp.spartanweaponry.item.ThrowingWeaponItem was not found jlme.mixins.json:ThrowingWeaponItemMixin from mod (unknown)",
+    "[mixin/]: @Mixin target dev.emi.emi.screen.EmiScreenManager was not found jei_copy_recipe_json.mixins.json:EmiScreenManagerMixin from mod (unknown)",
+    "[mixin/]: @Mixin target com.simibubi.create.content.equipment.armor.BacktankBlockEntity was not found jadeaddons.mixins.json:create.BacktankBlockEntityAccess from mod (unknown)",
+    "[mixin/]: @Mixin target com.simibubi.create.content.equipment.blueprint.BlueprintOverlayRenderer was not found jadeaddons.mixins.json:create.BlueprintOverlayRendererAccess from mod (unknown)",
+    "[mixin/]: @Mixin target com.simibubi.create.content.logistics.filter.FilterItem was not found jadeaddons.mixins.json:create.FilterItemAccess from mod (unknown)",
+    "[Harium Config/]: Force-disabling mixin 'alloc.blockstate.StateMixin' as option 'mixin.alloc.blockstate' (added by mods [ferritecore]) disables it and children",
+    "[Harium Config/]: Force-disabling mixin 'entity.data_tracker.no_locks.DataTrackerMixin' as option 'mixin.entity.data_tracker.no_locks' (added by mods [harimt]) disables it and children",
+    "[mixin/]: @Mixin target com.natamus.guiclock.forge.events.ForgeGUIEvent was not found gnetum.mixins.json:compat.guiclock.ForgeGUIEventMixin from mod (unknown)",
+    "org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException: Found a remappable @Shadow annotation on animator in org.spongepowered.asm.mixin.transformer.MixinInfo$State@10b69457"
+  ],
+  "memoryMb": 10752,
+  "mods": [
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "0Pack2Reload-Forge-1.20.1-1.0.1.jar",
+      "source": null,
+      "title": "0Pack2Reload-Forge-1.20.1-1.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "0World2Create-Universal-1.19-1.20.X-1.0.0.jar",
+      "source": null,
+      "title": "0World2Create-Universal-1.19-1.20.X-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Alex 的洞穴] alexscaves-2.0.2.jar",
+      "source": null,
+      "title": "[Alex 的洞穴] alexscaves-2.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Alex 的生物] alexsmobs-1.22.9.jar",
+      "source": null,
+      "title": "[Alex 的生物] alexsmobs-1.22.9",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Alex生物衣壳体修复] capsidfix-1.0.0.jar",
+      "source": null,
+      "title": "[Alex生物衣壳体修复] capsidfix-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Alex的洞穴：维度] Dimensions-of-Alex's-Caves-1.20.1-1.0.4.jar",
+      "source": null,
+      "title": "[Alex的洞穴：维度] Dimensions-of-Alex's-Caves-1.20.1-1.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[FTB 任务] ftb-quests-forge-2001.4.22.jar",
+      "source": null,
+      "title": "[FTB 任务] ftb-quests-forge-2001.4.22",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[FTB 团队] ftb-teams-forge-2001.3.2.jar",
+      "source": null,
+      "title": "[FTB 团队] ftb-teams-forge-2001.3.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[FTB任务书增强] quest_enhance-1.20.1-forge-3.14.jar",
+      "source": null,
+      "title": "[FTB任务书增强] quest_enhance-1.20.1-forge-3.14",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Iron的法术与魔法书] irons_spellbooks-1.20.1-3.16.3.jar",
+      "source": null,
+      "title": "[Iron的法术与魔法书] irons_spellbooks-1.20.1-3.16.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[JEI工作方块] JustEnoughProfessions-forge-1.20.1-3.0.1.jar",
+      "source": null,
+      "title": "[JEI工作方块] JustEnoughProfessions-forge-1.20.1-3.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[JEI扩展] jeiintegration_1.20.1-10.0.0.jar",
+      "source": null,
+      "title": "[JEI扩展] jeiintegration_1.20.1-10.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[JEI物品管理器] jei-1.20.1-forge-15.20.0.106.jar",
+      "source": null,
+      "title": "[JEI物品管理器] jei-1.20.1-forge-15.20.0.106",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[JEI随意复制] JEI Copy Recipe Json-1.1.2-fix.jar",
+      "source": null,
+      "title": "[JEI随意复制] JEI Copy Recipe Json-1.1.2-fix",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[MC百科搜索] searchonmcmod-forge-1.20.x-0.1.0.jar",
+      "source": null,
+      "title": "[MC百科搜索] searchonmcmod-forge-1.20.x-0.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Mowzie的生物] mowziesmobs-1.8.2.jar",
+      "source": null,
+      "title": "[Mowzie的生物] mowziesmobs-1.8.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[RS 无限范围增幅卡] RSInfinityBooster-1.20.1-1.0+41.jar",
+      "source": null,
+      "title": "[RS 无限范围增幅卡] RSInfinityBooster-1.20.1-1.0+41",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[TaC：绿葡萄附属包] lradd-1.20.1-0.3.0.jar",
+      "source": null,
+      "title": "[TaC：绿葡萄附属包] lradd-1.20.1-0.3.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Xaero的世界地图] xaeroworldmap-forge-1.20.1-1.47.0.jar",
+      "source": null,
+      "title": "[Xaero的世界地图] xaeroworldmap-forge-1.20.1-1.47.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[Xaero的小地图] xaerominimap-forge-1.20.1-26.4.2.jar",
+      "source": null,
+      "title": "[Xaero的小地图] xaerominimap-forge-1.20.1-26.4.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[YUNG 的地牢优化] YungsBetterDungeons-1.20-Forge-4.0.4.jar",
+      "source": null,
+      "title": "[YUNG 的地牢优化] YungsBetterDungeons-1.20-Forge-4.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[YUNG 的末地岛屿优化] YungsBetterEndIsland-1.20-Forge-2.0.6.jar",
+      "source": null,
+      "title": "[YUNG 的末地岛屿优化] YungsBetterEndIsland-1.20-Forge-2.0.6",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[YUNG 的桥] YungsBridges-1.20-Forge-4.0.3.jar",
+      "source": null,
+      "title": "[YUNG 的桥] YungsBridges-1.20-Forge-4.0.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[YUNG 的矿井优化] YungsBetterMineshafts-1.20-Forge-4.0.4.jar",
+      "source": null,
+      "title": "[YUNG 的矿井优化] YungsBetterMineshafts-1.20-Forge-4.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[一键背包整理Next] InventoryProfilesNext-forge-1.20-1.10.20.jar",
+      "source": null,
+      "title": "[一键背包整理Next] InventoryProfilesNext-forge-1.20-1.10.20",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[下界传送门修正] netherportalfix-forge-1.20-13.0.1.jar",
+      "source": null,
+      "title": "[下界传送门修正] netherportalfix-forge-1.20-13.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[丰毛肥羊] AwesomeSheepSwell-forge-1.3.2+mc1.20.4.jar",
+      "source": null,
+      "title": "[丰毛肥羊] AwesomeSheepSwell-forge-1.3.2+mc1.20.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[任务拓展] questsadditions-1.4.7.jar",
+      "source": null,
+      "title": "[任务拓展] questsadditions-1.4.7",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[传奇怪物] legendarymonsters-2.1.22 MC 1.20.1.jar",
+      "source": null,
+      "title": "[传奇怪物] legendarymonsters-2.1.22 MC 1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[传送石碑／指路石] waystones-forge-1.20.1-14.1.21.jar",
+      "source": null,
+      "title": "[传送石碑／指路石] waystones-forge-1.20.1-14.1.21",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[修复GPU内存泄漏] gpumemleakfix-1.20.1-1.8.jar",
+      "source": null,
+      "title": "[修复GPU内存泄漏] gpumemleakfix-1.20.1-1.8",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[假死修复：土豆版] nanhealthfixer-1.20.1-0.0.1.jar",
+      "source": null,
+      "title": "[假死修复：土豆版] nanhealthfixer-1.20.1-0.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[内存泄漏修复] memoryleakfix-forge-1.17+-1.1.5.jar",
+      "source": null,
+      "title": "[内存泄漏修复] memoryleakfix-forge-1.17+-1.1.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[农夫乐事] FarmersDelight-1.20.1-1.3.2.jar",
+      "source": null,
+      "title": "[农夫乐事] FarmersDelight-1.20.1-1.3.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[冰山] Iceberg-1.20.1-forge-1.1.25.jar",
+      "source": null,
+      "title": "[冰山] Iceberg-1.20.1-forge-1.1.25",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[冰火传说-龙巢修复] iafdragonfix-2.0.5.jar",
+      "source": null,
+      "title": "[冰火传说-龙巢修复] iafdragonfix-2.0.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[冰火传说] iceandfire-2.1.13-1.20.1-beta-5.jar",
+      "source": null,
+      "title": "[冰火传说] iceandfire-2.1.13-1.20.1-beta-5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[冰火传说随意修复] iaf_patcher-1.2-all.jar",
+      "source": null,
+      "title": "[冰火传说随意修复] iaf_patcher-1.2-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[加速火把] Torcherino-forge-1.20.1-20.0.0.jar",
+      "source": null,
+      "title": "[加速火把] Torcherino-forge-1.20.1-20.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[动态光源] dynamiclights-1.20.1.2.jar",
+      "source": null,
+      "title": "[动态光源] dynamiclights-1.20.1.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[区块载入器] ChickenChunks-1.20.1-2.10.0.100-universal.jar",
+      "source": null,
+      "title": "[区块载入器] ChickenChunks-1.20.1-2.10.0.100-universal",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[可视化工作台] VisualWorkbench-v8.0.1-1.20.1-Forge.jar",
+      "source": null,
+      "title": "[可视化工作台] VisualWorkbench-v8.0.1-1.20.1-Forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[吃不停] AlwaysEat-5.2.jar",
+      "source": null,
+      "title": "[吃不停] AlwaysEat-5.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[地牢浮现之时] DungeonsArise-1.20.x-2.1.58-release.jar",
+      "source": null,
+      "title": "[地牢浮现之时] DungeonsArise-1.20.x-2.1.58-release",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[垃圾槽] trashslot-forge-1.20.1-15.1.5.jar",
+      "source": null,
+      "title": "[垃圾槽] trashslot-forge-1.20.1-15.1.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[塔罗牌：重制] tarotcards-2.3.5-forge-1.20.1.jar",
+      "source": null,
+      "title": "[塔罗牌：重制] tarotcards-2.3.5-forge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[多态合成] polymorph-forge-0.49.10+1.20.1.jar",
+      "source": null,
+      "title": "[多态合成] polymorph-forge-0.49.10+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[奇异饰品] artifacts-forge-9.5.19.jar",
+      "source": null,
+      "title": "[奇异饰品] artifacts-forge-9.5.19",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[属性修复] AttributeFix-Forge-1.20.1-21.0.5.jar",
+      "source": null,
+      "title": "[属性修复] AttributeFix-Forge-1.20.1-21.0.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[崩溃优化] notenoughcrashes-4.4.7+1.20.1-forge.jar",
+      "source": null,
+      "title": "[崩溃优化] notenoughcrashes-4.4.7+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[帕秋莉手册] Patchouli-1.20.1-85-FORGE.jar",
+      "source": null,
+      "title": "[帕秋莉手册] Patchouli-1.20.1-85-FORGE",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[建筑手杖] constructionwand-1.20.1-2.11.jar",
+      "source": null,
+      "title": "[建筑手杖] constructionwand-1.20.1-2.11",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[往来：旧情复燃] Contact-forge-1.2.3.jar",
+      "source": null,
+      "title": "[往来：旧情复燃] Contact-forge-1.2.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[悚怖钢] dreadsteel-1.20.1-1.2.0.jar",
+      "source": null,
+      "title": "[悚怖钢] dreadsteel-1.20.1-1.2.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[我的魂石] mine_fargo-1.2.42-all.jar",
+      "source": null,
+      "title": "[我的魂石] mine_fargo-1.2.42-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[战利品箱物品] loot_chest_item-1.0.2.jar",
+      "source": null,
+      "title": "[战利品箱物品] loot_chest_item-1.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[护甲显示上限突破] overloadedarmorbar-1.20.1-1.jar",
+      "source": null,
+      "title": "[护甲显示上限突破] overloadedarmorbar-1.20.1-1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[探险者指南针] ExplorersCompass-1.20.1-1.4.0-forge.jar",
+      "source": null,
+      "title": "[探险者指南针] ExplorersCompass-1.20.1-1.4.0-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[提升戒指] RingsOfAscension-1.20.1-2.0.2.jar",
+      "source": null,
+      "title": "[提升戒指] RingsOfAscension-1.20.1-2.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[旅人标题] TravelersTitles-1.20-Forge-4.0.2.jar",
+      "source": null,
+      "title": "[旅人标题] TravelersTitles-1.20-Forge-4.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[无尽贪婪：重生] Re-Avaritia-forge-1.20.1-1.4.1-release.jar",
+      "source": null,
+      "title": "[无尽贪婪：重生] Re-Avaritia-forge-1.20.1-1.4.1-release",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[星月核心] celestial_core-1.6.1.jar",
+      "source": null,
+      "title": "[星月核心] celestial_core-1.6.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[星月遗物] celestial_artifacts-1.6.1.jar",
+      "source": null,
+      "title": "[星月遗物] celestial_artifacts-1.6.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[星穹饰品] flame_chase_artifacts-1.1.56.jar",
+      "source": null,
+      "title": "[星穹饰品] flame_chase_artifacts-1.1.56",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[是，史蒂夫模型] ysm-2.6.5-forge+mc1.20.1-release.jar",
+      "source": null,
+      "title": "[是，史蒂夫模型] ysm-2.6.5-forge+mc1.20.1-release",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[暮色森林] twilightforest-1.20.1-4.3.2508-universal.jar",
+      "source": null,
+      "title": "[暮色森林] twilightforest-1.20.1-4.3.2508-universal",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[暮色风味乐事] twilightdelight-2.2.2.jar",
+      "source": null,
+      "title": "[暮色风味乐事] twilightdelight-2.2.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[更多熔炉] ironfurnaces-1.20.1-4.1.8.jar",
+      "source": null,
+      "title": "[更多熔炉] ironfurnaces-1.20.1-4.1.8",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[更多箱子] ironchest-1.20.1-14.4.4.jar",
+      "source": null,
+      "title": "[更多箱子] ironchest-1.20.1-14.4.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[更多背包升级] mobackup-1.0.2.jar",
+      "source": null,
+      "title": "[更多背包升级] mobackup-1.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[更多附魔和诅咒] extra_enchantments-1.20.1-1.7.2.jar",
+      "source": null,
+      "title": "[更多附魔和诅咒] extra_enchantments-1.20.1-1.7.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[更好的Boss血条] enhanced_boss_bars-1.20.1-1.0.0.jar",
+      "source": null,
+      "title": "[更好的Boss血条] enhanced_boss_bars-1.20.1-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[更好的F3] BetterF3-7.0.2-Forge-1.20.1.jar",
+      "source": null,
+      "title": "[更好的F3] BetterF3-7.0.2-Forge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[更美观的血条] colorfulhearts-forge-1.20.1-4.3.16.jar",
+      "source": null,
+      "title": "[更美观的血条] colorfulhearts-forge-1.20.1-4.3.16",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[末地乐事] ends_delight-2.6+forge.1.20.1.jar",
+      "source": null,
+      "title": "[末地乐事] ends_delight-2.6+forge.1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[末地：创世] endrem_forge-5.3.3-R-1.20.1.jar",
+      "source": null,
+      "title": "[末地：创世] endrem_forge-5.3.3-R-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[村民物品化／简单村民] easy-villagers-forge-1.20.1-1.1.39.jar",
+      "source": null,
+      "title": "[村民物品化／简单村民] easy-villagers-forge-1.20.1-1.1.39",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[极简血量显示] Neat-1.20.1-41-FORGE.jar",
+      "source": null,
+      "title": "[极简血量显示] Neat-1.20.1-41-FORGE",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[树叶快速腐烂] FastLeafDecay-32.jar",
+      "source": null,
+      "title": "[树叶快速腐烂] FastLeafDecay-32",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[永恒之门] GatewaysToEternity-1.20.1-4.2.6.jar",
+      "source": null,
+      "title": "[永恒之门] GatewaysToEternity-1.20.1-4.2.6",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[永恒枪械工坊：零] tacz-1.20.1-1.2.0.jar",
+      "source": null,
+      "title": "[永恒枪械工坊：零] tacz-1.20.1-1.2.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[泰拉饰品] TerraCurio-0.2.0.jar",
+      "source": null,
+      "title": "[泰拉饰品] TerraCurio-0.2.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[海洋乐事] oceansdelight-1.0.2-1.20.jar",
+      "source": null,
+      "title": "[海洋乐事] oceansdelight-1.0.2-1.20",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[火炬大师] torchmaster-20.1.9.jar",
+      "source": null,
+      "title": "[火炬大师] torchmaster-20.1.9",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[火花] spark-1.10.53-forge.jar",
+      "source": null,
+      "title": "[火花] spark-1.10.53-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[灾变] L_Enders_Cataclysm-3.31.jar",
+      "source": null,
+      "title": "[灾变] L_Enders_Cataclysm-3.31",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[熔炉性能优化] FastFurnace-1.20.1-8.0.2.jar",
+      "source": null,
+      "title": "[熔炉性能优化] FastFurnace-1.20.1-8.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[物品边框] ItemBorders-1.20.1-forge-1.2.2.jar",
+      "source": null,
+      "title": "[物品边框] ItemBorders-1.20.1-forge-1.2.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[物品过滤器] item-filters-forge-2001.1.0-build.59.jar",
+      "source": null,
+      "title": "[物品过滤器] item-filters-forge-2001.1.0-build.59",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[物理声效重制版] sound-physics-remastered-forge-1.20.1-1.5.1.jar",
+      "source": null,
+      "title": "[物理声效重制版] sound-physics-remastered-forge-1.20.1-1.5.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[犀牛] rhino-forge-2001.2.3-build.10.jar",
+      "source": null,
+      "title": "[犀牛] rhino-forge-2001.2.3-build.10",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[玉 🔍] Jade-1.20.1-Forge-11.13.1.jar",
+      "source": null,
+      "title": "[玉 🔍] Jade-1.20.1-Forge-11.13.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[现代化 UI] ModernUI-Forge-1.20.1-3.12.0.1-universal.jar",
+      "source": null,
+      "title": "[现代化 UI] ModernUI-Forge-1.20.1-3.12.0.1-universal",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[现代化修复] modernfix-forge-5.27.83+mc1.20.1.jar",
+      "source": null,
+      "title": "[现代化修复] modernfix-forge-5.27.83+mc1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[生活调味料：胡萝卜版] solcarrot-1.20.1-1.15.1.jar",
+      "source": null,
+      "title": "[生活调味料：胡萝卜版] solcarrot-1.20.1-1.15.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[生物群系音乐] biomemusic-1.20.1-4.1.jar",
+      "source": null,
+      "title": "[生物群系音乐] biomemusic-1.20.1-4.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[神化] Apotheosis-1.20.1-7.4.8.jar",
+      "source": null,
+      "title": "[神化] Apotheosis-1.20.1-7.4.8",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[神化：现代诸神黄昏] apotheosis_modern_ragnarok-forge-1.20.1-tacz1.1.8-7.0.0.jar",
+      "source": null,
+      "title": "[神化：现代诸神黄昏] apotheosis_modern_ragnarok-forge-1.20.1-tacz1.1.8-7.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[神秘遗物]Enigmaticlegacy-2.30.1-1.jar",
+      "source": null,
+      "title": "[神秘遗物]Enigmaticlegacy-2.30.1-1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[神秘遗物扩展] enigmaticaddons-1.2.5.jar",
+      "source": null,
+      "title": "[神秘遗物扩展] enigmaticaddons-1.2.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[祸乱鬼魅 [FORGE]] BOMD-Forge-1.20.1-1.1.2.jar",
+      "source": null,
+      "title": "[祸乱鬼魅 [FORGE]] BOMD-Forge-1.20.1-1.1.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[笼中生物] cagedmobs-1.20.1-forge-2.0.5.jar",
+      "source": null,
+      "title": "[笼中生物] cagedmobs-1.20.1-forge-2.0.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[等价交换重制版](已修改) ProjectE-1.20.1-PE1.0.1 .jar",
+      "source": null,
+      "title": "[等价交换重制版](已修改) ProjectE-1.20.1-PE1.0.1 ",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[简易刀剑] simplyswords-forge-1.56.0-1.20.1.jar",
+      "source": null,
+      "title": "[简易刀剑] simplyswords-forge-1.56.0-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[简易铁砧] EasyAnvils-v8.0.2-1.20.1-Forge.jar",
+      "source": null,
+      "title": "[简易铁砧] EasyAnvils-v8.0.2-1.20.1-Forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[简易附魔台] EasyMagic-v8.0.1-1.20.1-Forge.jar",
+      "source": null,
+      "title": "[简易附魔台] EasyMagic-v8.0.1-1.20.1-Forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[精妙核心] sophisticatedcore-1.20.1-1.3.79.2250.jar",
+      "source": null,
+      "title": "[精妙核心] sophisticatedcore-1.20.1-1.3.79.2250",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[精妙背包] sophisticatedbackpacks-1.20.1-3.24.65.2073.jar",
+      "source": null,
+      "title": "[精妙背包] sophisticatedbackpacks-1.20.1-3.24.65.2073",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[精致存储] refinedstorage-1.12.4.jar",
+      "source": null,
+      "title": "[精致存储] refinedstorage-1.12.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[精致存储附属] refinedstorageaddons-0.10.0.jar",
+      "source": null,
+      "title": "[精致存储附属] refinedstorageaddons-0.10.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[终焉图书馆] EndingLibrary-1.20.1-2.2.2-all.jar",
+      "source": null,
+      "title": "[终焉图书馆] EndingLibrary-1.20.1-2.2.2-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[经验机制改革] Clumps-forge-1.20.1-12.0.0.4.jar",
+      "source": null,
+      "title": "[经验机制改革] Clumps-forge-1.20.1-12.0.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[给您下药了] add_potion-46.0.14.0.jar",
+      "source": null,
+      "title": "[给您下药了] add_potion-46.0.14.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[脚步声Forge版] PresenceFootsteps-1.20.1-1.9.1-beta.1.jar",
+      "source": null,
+      "title": "[脚步声Forge版] PresenceFootsteps-1.20.1-1.9.1-beta.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[自定义局域网联机] lanserverproperties-1.11.1-forge.jar",
+      "source": null,
+      "title": "[自定义局域网联机] lanserverproperties-1.11.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[自定义游戏加载界面] drippyloadingscreen_forge_3.1.5_MC_1.20.1.jar",
+      "source": null,
+      "title": "[自定义游戏加载界面] drippyloadingscreen_forge_3.1.5_MC_1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[自然罗盘／生物群系指南针] NaturesCompass-1.20.1-1.12.0-forge.jar",
+      "source": null,
+      "title": "[自然罗盘／生物群系指南针] NaturesCompass-1.20.1-1.12.0-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[自然音效] AmbientSounds_FORGE_v6.3.8_mc1.20.1.jar",
+      "source": null,
+      "title": "[自然音效] AmbientSounds_FORGE_v6.3.8_mc1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[节气] EclipticSeasons-1.20.1-forge-0.13.10-hotfix-7-build-185-all.jar",
+      "source": null,
+      "title": "[节气] EclipticSeasons-1.20.1-forge-0.13.10-hotfix-7-build-185-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[苹果皮] appleskin-forge-mc1.20.1-2.5.1.jar",
+      "source": null,
+      "title": "[苹果皮] appleskin-forge-mc1.20.1-2.5.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[装箱乐事] cratedelight-26.07.01-1.20-forge.jar",
+      "source": null,
+      "title": "[装箱乐事] cratedelight-26.07.01-1.20-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[试验假人] dummmmmmy-1.20-2.0.12-forge.jar",
+      "source": null,
+      "title": "[试验假人] dummmmmmy-1.20-2.0.12-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[诡厄乐事] goetydelight-1.5.0fix4.jar",
+      "source": null,
+      "title": "[诡厄乐事] goetydelight-1.5.0fix4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[诡厄巫法] goety-2.5.59.2.jar",
+      "source": null,
+      "title": "[诡厄巫法] goety-2.5.59.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[诡厄巫法：启示录] GoetyRevelation-2.3.5.jar",
+      "source": null,
+      "title": "[诡厄巫法：启示录] GoetyRevelation-2.3.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[诡厄巫法：终末神亚波伦]-1.0.9-hotfix2.jar",
+      "source": null,
+      "title": "[诡厄巫法：终末神亚波伦]-1.0.9-hotfix2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[诡厄巫法：聚晶核心] goetygrae-1.0.8.jar",
+      "source": null,
+      "title": "[诡厄巫法：聚晶核心] goetygrae-1.0.8",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[诡厄灾变] goety_cataclysm-1.20-1.8.2.jar",
+      "source": null,
+      "title": "[诡厄灾变] goety_cataclysm-1.20-1.8.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[车万女仆] touhoulittlemaid-1.5.3-forge+mc1.20.1.jar",
+      "source": null,
+      "title": "[车万女仆] touhoulittlemaid-1.5.3-forge+mc1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[车万女仆：万法皆通] touhou_little_maid_spell-1.8.2-forge+mc1.20.1-all.jar",
+      "source": null,
+      "title": "[车万女仆：万法皆通] touhou_little_maid_spell-1.8.2-forge+mc1.20.1-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[输入法冲突修复] IMBlocker-5.5.4-forge+1.17-1.20.4.jar",
+      "source": null,
+      "title": "[输入法冲突修复] IMBlocker-5.5.4-forge+1.17-1.20.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[进度牌匾] AdvancementPlaques-1.20.1-forge-1.6.9.jar",
+      "source": null,
+      "title": "[进度牌匾] AdvancementPlaques-1.20.1-forge-1.6.9",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[连锁破坏] ftb-ultimine-forge-2001.1.8.jar",
+      "source": null,
+      "title": "[连锁破坏] ftb-ultimine-forge-2001.1.8",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[通用拼音搜索] jecharacters-1.20.1-forge-4.6.9.jar",
+      "source": null,
+      "title": "[通用拼音搜索] jecharacters-1.20.1-forge-4.6.9",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[铷 · 扩展] rubidium-extra-0.5.4.4+mc1.20.1-build.131.jar",
+      "source": null,
+      "title": "[铷 · 扩展] rubidium-extra-0.5.4.4+mc1.20.1-build.131",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[键位冲突显示] Controlling-forge-1.20.1-12.0.2.jar",
+      "source": null,
+      "title": "[键位冲突显示] Controlling-forge-1.20.1-12.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[附魔描述] EnchantmentDescriptions-Forge-1.20.1-17.1.21.jar",
+      "source": null,
+      "title": "[附魔描述] EnchantmentDescriptions-Forge-1.20.1-17.1.21",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[附魔灌注台] EnchantingInfuser-v8.0.3-1.20.1-Forge.jar",
+      "source": null,
+      "title": "[附魔灌注台] EnchantingInfuser-v8.0.3-1.20.1-Forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[附魔：无法破坏] indestructible-1.1.0.jar",
+      "source": null,
+      "title": "[附魔：无法破坏] indestructible-1.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[随意优化] randomoptimization-1.7.4-all.jar",
+      "source": null,
+      "title": "[随意优化] randomoptimization-1.7.4-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[韵律回响] reactivemusic-forge-1.3.5+1.20.1.jar",
+      "source": null,
+      "title": "[韵律回响] reactivemusic-forge-1.3.5+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[预制建筑] prefab-1.10.0.1.jar",
+      "source": null,
+      "title": "[预制建筑] prefab-1.10.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[预生成区块] Chunky-1.3.146.jar",
+      "source": null,
+      "title": "[预生成区块] Chunky-1.3.146",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[饰品与小玩意：重铸] trinketsandbaubles-1.3.1.jar",
+      "source": null,
+      "title": "[饰品与小玩意：重铸] trinketsandbaubles-1.3.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[鼠标手势] MouseTweaks-forge-mc1.20.1-2.25.1.jar",
+      "source": null,
+      "title": "[鼠标手势] MouseTweaks-forge-mc1.20.1-2.25.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ak-1.1.9-all.jar",
+      "source": null,
+      "title": "ak-1.1.9-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "alex-mobs-tweaks-omni-1.3.1.jar",
+      "source": null,
+      "title": "alex-mobs-tweaks-omni-1.3.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "alltheleaks-1.1.3+1.20.1-forge.jar",
+      "source": null,
+      "title": "alltheleaks-1.1.3+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "apotheosisnoflight-1.20.1-1.0.0.jar",
+      "source": null,
+      "title": "apotheosisnoflight-1.20.1-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ApothicAttributes-1.20.1-1.3.7.jar",
+      "source": null,
+      "title": "ApothicAttributes-1.20.1-1.3.7",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "architectbypass-1.1.0.jar",
+      "source": null,
+      "title": "architectbypass-1.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "architectury-9.2.14-forge.jar",
+      "source": null,
+      "title": "architectury-9.2.14-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "artifacts_crash_fix-0.1.jar",
+      "source": null,
+      "title": "artifacts_crash_fix-0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "asynclogger-2.2.2+1.20.1-forge.jar",
+      "source": null,
+      "title": "asynclogger-2.2.2+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "AsyncParticles-20.1.4.0-beta.2+1.20.1.jar",
+      "source": null,
+      "title": "AsyncParticles-20.1.4.0-beta.2+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "AttributeLimiter-1.20.1-1.0.0.jar",
+      "source": null,
+      "title": "AttributeLimiter-1.20.1-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "autofirebowenchant-1.0-1.20.1.jar",
+      "source": null,
+      "title": "autofirebowenchant-1.0-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "autofish-8.0.1-1.20.1-forge.jar",
+      "source": null,
+      "title": "autofish-8.0.1-1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "balm-forge-1.20.1-7.3.42.jar",
+      "source": null,
+      "title": "balm-forge-1.20.1-7.3.42",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "betterbiomeblend-forge-1.20.1-1.4.0.jar",
+      "source": null,
+      "title": "betterbiomeblend-forge-1.20.1-1.4.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "biomespy-1.3.3-all.jar",
+      "source": null,
+      "title": "biomespy-1.3.3-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "bladerenderfix-1.0.1.jar",
+      "source": null,
+      "title": "bladerenderfix-1.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Bookshelf-Forge-1.20.1-20.2.15.jar",
+      "source": null,
+      "title": "Bookshelf-Forge-1.20.1-20.2.15",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Brute Force Culling Revived-forge-1.20.1-2.2.jar",
+      "source": null,
+      "title": "Brute Force Culling Revived-forge-1.20.1-2.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "byepregen-1.20.1-1.1.2.4-all.jar",
+      "source": null,
+      "title": "byepregen-1.20.1-1.1.2.4-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "caelus-forge-3.2.0+1.20.1.jar",
+      "source": null,
+      "title": "caelus-forge-3.2.0+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "CerbonsAPI-Forge-1.20.1-1.1.0.jar",
+      "source": null,
+      "title": "CerbonsAPI-Forge-1.20.1-1.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "citadel-2.6.3-1.20.1.jar",
+      "source": null,
+      "title": "citadel-2.6.3-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "cloth-config-11.1.136-forge.jar",
+      "source": null,
+      "title": "cloth-config-11.1.136-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "CodeChickenLib-1.20.1-4.4.0.528-universal.jar",
+      "source": null,
+      "title": "CodeChickenLib-1.20.1-4.4.0.528-universal",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "collections_of_optimizations-3.8-all.jar",
+      "source": null,
+      "title": "collections_of_optimizations-3.8-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "CraftTweaker-forge-1.20.1-14.0.60.jar",
+      "source": null,
+      "title": "CraftTweaker-forge-1.20.1-14.0.60",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "CreativeCore_FORGE_v2.12.39_mc1.20.1.jar",
+      "source": null,
+      "title": "CreativeCore_FORGE_v2.12.39_mc1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "cupboard-1.20.1-4.0.jar",
+      "source": null,
+      "title": "cupboard-1.20.1-4.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "curios-forge-5.14.1+1.20.1.jar",
+      "source": null,
+      "title": "curios-forge-5.14.1+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "damagenumbers-1.4.0-forge.jar",
+      "source": null,
+      "title": "damagenumbers-1.4.0-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "deuf-1.20.1-1.3.jar",
+      "source": null,
+      "title": "deuf-1.20.1-1.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "dimdungeons-207-neoforge-1.20.1.jar",
+      "source": null,
+      "title": "dimdungeons-207-neoforge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "efficient_hashing-forge-1.0.0+1.20.1-mod.jar",
+      "source": null,
+      "title": "efficient_hashing-forge-1.0.0+1.20.1-mod",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "elainabroom_forge_1.20.1-1.0.7.jar",
+      "source": null,
+      "title": "elainabroom_forge_1.20.1-1.0.7",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "embeddium-0.3.31+mc1.20.1.jar",
+      "source": null,
+      "title": "embeddium-0.3.31+mc1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "enchanted_arsenal-1.0.1-forge-1.20.1.jar",
+      "source": null,
+      "title": "enchanted_arsenal-1.0.1-forge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "endfieldcurios-1.0.0-forge-1.20.1.jar",
+      "source": null,
+      "title": "endfieldcurios-1.0.0-forge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "endfieldcurse-1.1.1.jar",
+      "source": null,
+      "title": "endfieldcurse-1.1.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "endfieldfoods-1.0.0-forge-1.20.1.jar",
+      "source": null,
+      "title": "endfieldfoods-1.0.0-forge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "EnigmaticAddonsFix-1.20.1-0.1.0.jar",
+      "source": null,
+      "title": "EnigmaticAddonsFix-1.20.1-0.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "entity_model_features-3.3.12-1.20.1-forge.jar",
+      "source": null,
+      "title": "entity_model_features-3.3.12-1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "entity_texture_features-7.2.6-1.20.1-forge.jar",
+      "source": null,
+      "title": "entity_texture_features-7.2.6-1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fancymenu_forge_3.9.9_MC_1.20.1.jar",
+      "source": null,
+      "title": "fancymenu_forge_3.9.9_MC_1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fast-ip-ping-v1.0.12-mc1.20.4-forge.jar",
+      "source": null,
+      "title": "fast-ip-ping-v1.0.12-mc1.20.4-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Fastquit-3.0.2+1.20.1forge.jar",
+      "source": null,
+      "title": "Fastquit-3.0.2+1.20.1forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fastvancements-1.3.jar",
+      "source": null,
+      "title": "fastvancements-1.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ferritecore-6.0.1-forge.jar",
+      "source": null,
+      "title": "ferritecore-6.0.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fism+1.20.1-forge-1.0.6.jar",
+      "source": null,
+      "title": "fism+1.20.1-forge-1.0.6",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fix_attack_lag-1.2.0-1.20.1.jar",
+      "source": null,
+      "title": "fix_attack_lag-1.2.0-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "flerovium-forge-1.20.1-1.2.19-all.jar",
+      "source": null,
+      "title": "flerovium-forge-1.20.1-1.2.19-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "flickerfix-1.20.1-4.0.1.jar",
+      "source": null,
+      "title": "flickerfix-1.20.1-4.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "foxextra-1.0.4.jar",
+      "source": null,
+      "title": "foxextra-1.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fs-1.2.1-close.jar",
+      "source": null,
+      "title": "fs-1.2.1-close",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ftb-essentials-forge-2001.2.4.jar",
+      "source": null,
+      "title": "ftb-essentials-forge-2001.2.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ftb-library-forge-2001.2.13.jar",
+      "source": null,
+      "title": "ftb-library-forge-2001.2.13",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ftb-xmod-compat-forge-2.1.3.jar",
+      "source": null,
+      "title": "ftb-xmod-compat-forge-2.1.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fzzy_config-0.6.9+1.20.1+forge.jar",
+      "source": null,
+      "title": "fzzy_config-0.6.9+1.20.1+forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "fzzy_config-0.7.7+1.20.1+forge.jar",
+      "source": null,
+      "title": "fzzy_config-0.7.7+1.20.1+forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "gbf-1.0.2.jar",
+      "source": null,
+      "title": "gbf-1.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "geckolib-forge-1.20.1-4.8.4.jar",
+      "source": null,
+      "title": "geckolib-forge-1.20.1-4.8.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "GlitchCore-forge-1.20.1-0.0.1.1.jar",
+      "source": null,
+      "title": "GlitchCore-forge-1.20.1-0.0.1.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "glowingraidillagers-1.20-1.20.1-1.0.0.jar",
+      "source": null,
+      "title": "glowingraidillagers-1.20-1.20.1-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "gnetum-2.5.0+1.20.1-forge.jar",
+      "source": null,
+      "title": "gnetum-2.5.0+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "godslayer-1.5.jar",
+      "source": null,
+      "title": "godslayer-1.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "goetyawakenfix-1.0.2.jar",
+      "source": null,
+      "title": "goetyawakenfix-1.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "goetytwilightfix-1.0.1.jar",
+      "source": null,
+      "title": "goetytwilightfix-1.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "grandsigil-1.20.1-forge-1.5.2.jar",
+      "source": null,
+      "title": "grandsigil-1.20.1-forge-1.5.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "harimt-forge-1.20.1-2.0-all-hotfix.jar",
+      "source": null,
+      "title": "harimt-forge-1.20.1-2.0-all-hotfix",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Harium-mc1.20.1-2.0-cumulative-hotfix-v2.jar",
+      "source": null,
+      "title": "Harium-mc1.20.1-2.0-cumulative-hotfix-v2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "[自动汉化更新] I18nUpdateMod-3.7.0-all.jar",
+      "source": "modrinth",
+      "title": "I18nUpdateMod",
+      "version": "3.7.0"
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ImmediatelyFast-Forge-1.5.5+1.20.4.jar",
+      "source": null,
+      "title": "ImmediatelyFast-Forge-1.5.5+1.20.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "immersive_optimization-forge-1.20.1-0.2.0.jar",
+      "source": null,
+      "title": "immersive_optimization-forge-1.20.1-0.2.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "inventoryhud.forge.1.20.1-3.4.26 (1).jar",
+      "source": null,
+      "title": "inventoryhud.forge.1.20.1-3.4.26 (1)",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "irons_lib-1.20.1-2.1.0.jar",
+      "source": null,
+      "title": "irons_lib-1.20.1-2.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "irons_spells_enchantments-1.0.6.jar",
+      "source": null,
+      "title": "irons_spells_enchantments-1.0.6",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "irons_spells_js-1.20.1-6.5-3.16-r3-release.jar",
+      "source": null,
+      "title": "irons_spells_js-1.20.1-6.5-3.16-r3-release",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "iss_magicfromtheeast-1.20.1-1.0.0b.jar",
+      "source": null,
+      "title": "iss_magicfromtheeast-1.20.1-1.0.0b",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "JadeAddons-1.20.1-Forge-5.5.1.jar",
+      "source": null,
+      "title": "JadeAddons-1.20.1-Forge-5.5.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "jearchaeology-1.20.1-1.0.4.jar",
+      "source": null,
+      "title": "jearchaeology-1.20.1-1.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "jlme-1.20.1forge-ver1.8-all.jar",
+      "source": null,
+      "title": "jlme-1.20.1forge-ver1.8-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "jupiter-2.3.7-1.20.1-forge.jar",
+      "source": null,
+      "title": "jupiter-2.3.7-1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Kerria-1.3.2+1.20.1-forge.jar",
+      "source": null,
+      "title": "Kerria-1.3.2+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "konkrete_forge_1.8.0_MC_1.20-1.20.1.jar",
+      "source": null,
+      "title": "konkrete_forge_1.8.0_MC_1.20-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "kotlinforforge-4.12.0-all.jar",
+      "source": null,
+      "title": "kotlinforforge-4.12.0-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Krypton Reno-forge-1.20.1-26.1.1-1.20.1.jar",
+      "source": null,
+      "title": "Krypton Reno-forge-1.20.1-26.1.1-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "kubejs-forge-2001.6.5-build.26.jar",
+      "source": null,
+      "title": "kubejs-forge-2001.6.5-build.26",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "kubejs_curios_forge_1.20.1-1.0.4.jar",
+      "source": null,
+      "title": "kubejs_curios_forge_1.20.1-1.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "kubejs_goety-1.1.1+1.20.1.jar",
+      "source": null,
+      "title": "kubejs_goety-1.1.1+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "l2library-2.5.3.jar",
+      "source": null,
+      "title": "l2library-2.5.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ldip-2.1.jar",
+      "source": null,
+      "title": "ldip-2.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "legendreliclib-1.5.2.jar",
+      "source": null,
+      "title": "legendreliclib-1.5.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "libIPN-forge-1.20-4.0.2.jar",
+      "source": null,
+      "title": "libIPN-forge-1.20-4.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lightercitadel-1.0.jar",
+      "source": null,
+      "title": "lightercitadel-1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lightload-1.0.1.jar",
+      "source": null,
+      "title": "lightload-1.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lightmanscurrency-1.20.1-2.3.0.5.jar",
+      "source": null,
+      "title": "lightmanscurrency-1.20.1-2.3.0.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lightspeed-1.20.1-1.2.3.jar",
+      "source": null,
+      "title": "lightspeed-1.20.1-1.2.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lionfishapi-3.0.jar",
+      "source": null,
+      "title": "lionfishapi-3.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "littlemaidmoreaction-forge-0.9.79+1.20.1.jar",
+      "source": null,
+      "title": "littlemaidmoreaction-forge-0.9.79+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lmft-1.0.4+1.20.1-forge.jar",
+      "source": null,
+      "title": "lmft-1.0.4+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Log-Begone-Forge-1.20.1-1.0.8.jar",
+      "source": null,
+      "title": "Log-Begone-Forge-1.20.1-1.0.8",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lootjs-forge-1.20.1-2.13.1.jar",
+      "source": null,
+      "title": "lootjs-forge-1.20.1-2.13.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "lootr-forge-1.20-0.7.35.94.jar",
+      "source": null,
+      "title": "lootr-forge-1.20-0.7.35.94",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "MaFgLib-0.1.14-mc1.20.1.jar",
+      "source": null,
+      "title": "MaFgLib-0.1.14-mc1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "meetyourfight-1.20.1-1.6.2.jar",
+      "source": null,
+      "title": "meetyourfight-1.20.1-1.6.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "melody_forge_1.0.3_MC_1.20.1-1.20.4.jar",
+      "source": null,
+      "title": "melody_forge_1.0.3_MC_1.20.1-1.20.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "midnightlib-forge-1.9.2+1.20.1.jar",
+      "source": null,
+      "title": "midnightlib-forge-1.9.2+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "minghuanglongfix-1.1.4.jar",
+      "source": null,
+      "title": "minghuanglongfix-1.1.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "MiniEffects-1.20.1-forge-7.1.0.jar",
+      "source": null,
+      "title": "MiniEffects-1.20.1-forge-7.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "mixin-booster-0.1.3+1.20.1.jar",
+      "source": null,
+      "title": "mixin-booster-0.1.3+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "moonlight-1.20-2.16.34-forge.jar",
+      "source": null,
+      "title": "moonlight-1.20-2.16.34-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Not Enough Recipe Book-FORGE-0.4.1+1.20.1.jar",
+      "source": null,
+      "title": "Not Enough Recipe Book-FORGE-0.4.1+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "notrample-1.20.1-1.0.1.jar",
+      "source": null,
+      "title": "notrample-1.20.1-1.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "OctoLib-FORGE-0.5.0.1+1.20.1.jar",
+      "source": null,
+      "title": "OctoLib-FORGE-0.5.0.1+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "oculus-mc1.20.1-1.8.0.jar",
+      "source": null,
+      "title": "oculus-mc1.20.1-1.8.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "OELib-forge-1.20.1-0.2.4.1.jar",
+      "source": null,
+      "title": "OELib-forge-1.20.1-0.2.4.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "packetfixer-3.3.2-1.18-1.20.4-merged.jar",
+      "source": null,
+      "title": "packetfixer-3.3.2-1.18-1.20.4-merged",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Pehkui-3.8.2+1.20.1-forge.jar",
+      "source": null,
+      "title": "Pehkui-3.8.2+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Placebo-1.20.1-8.6.3.jar",
+      "source": null,
+      "title": "Placebo-1.20.1-8.6.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "player-animation-lib-forge-1.0.2-rc1+1.20.jar",
+      "source": null,
+      "title": "player-animation-lib-forge-1.0.2-rc1+1.20",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "pml-1.0.4b-all.jar",
+      "source": null,
+      "title": "pml-1.0.4b-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "prefab_goety_altars-1.0.4.jar",
+      "source": null,
+      "title": "prefab_goety_altars-1.0.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Prism-1.20.1-forge-1.0.5.jar",
+      "source": null,
+      "title": "Prism-1.20.1-forge-1.0.5",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "PuzzlesLib-v8.1.33-1.20.1-Forge.jar",
+      "source": null,
+      "title": "PuzzlesLib-v8.1.33-1.20.1-Forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "QEDMod-forge-0.0.4+1.20.1.jar",
+      "source": null,
+      "title": "QEDMod-forge-0.0.4+1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "qiyuemod-0.4.1fix.jar",
+      "source": null,
+      "title": "qiyuemod-0.4.1fix",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "quantified api-omni-2.2.3.jar",
+      "source": null,
+      "title": "quantified api-omni-2.2.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "recipe_generator-0.2.4_release-forge-1.20.1.jar",
+      "source": null,
+      "title": "recipe_generator-0.2.4_release-forge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "refinedpolymorph-0.1.1-1.20.1.jar",
+      "source": null,
+      "title": "refinedpolymorph-0.1.1-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "resourcefulconfig-forge-1.20.1-2.1.3.jar",
+      "source": null,
+      "title": "resourcefulconfig-forge-1.20.1-2.1.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "rs_integration-1.6.0.1.jar",
+      "source": null,
+      "title": "rs_integration-1.6.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "rsupgrade-1.0.0.jar",
+      "source": null,
+      "title": "rsupgrade-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "ruok-forge_1.20.1_Pre-Release_6-1.7.4.jar",
+      "source": null,
+      "title": "ruok-forge_1.20.1_Pre-Release_6-1.7.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Searchables-forge-1.20.1-1.0.3.jar",
+      "source": null,
+      "title": "Searchables-forge-1.20.1-1.0.3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "shadowizardlib-1.20.1-1.3.1.jar",
+      "source": null,
+      "title": "shadowizardlib-1.20.1-1.3.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "shenshi_relics_enchants-1.0.23.jar",
+      "source": null,
+      "title": "shenshi_relics_enchants-1.0.23",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "shenshi_relics_trinkets-1.0.22.jar",
+      "source": null,
+      "title": "shenshi_relics_trinkets-1.0.22",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "showmeurhalo-1.0.1.jar",
+      "source": null,
+      "title": "showmeurhalo-1.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "simplybows-forge-neoforge-0.1.4.jar",
+      "source": null,
+      "title": "simplybows-forge-neoforge-0.1.4",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "SimplyTooltips-forge-0.1.5-1.20.1.jar",
+      "source": null,
+      "title": "SimplyTooltips-forge-0.1.5-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "SJAP_Resharpened-1.20.1-1.2.16.jar",
+      "source": null,
+      "title": "SJAP_Resharpened-1.20.1-1.2.16",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "SlashBladeModelWarmUp-1.0.1.jar",
+      "source": null,
+      "title": "SlashBladeModelWarmUp-1.0.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "SlashBladeResharped-1.20.1-1.9.65.jar",
+      "source": null,
+      "title": "SlashBladeResharped-1.20.1-1.9.65",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "star_fantasy_library-0.2.40.jar",
+      "source": null,
+      "title": "star_fantasy_library-0.2.40",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "starfantasy_slashblade-0.2.9.jar",
+      "source": null,
+      "title": "starfantasy_slashblade-0.2.9",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "starlight-1.1.2+forge.1cda73c.jar",
+      "source": null,
+      "title": "starlight-1.1.2+forge.1cda73c",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "StarSourceBlade-mc1.20.1-1.2fix3.jar",
+      "source": null,
+      "title": "StarSourceBlade-mc1.20.1-1.2fix3",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "structure_layout_optimizer-forge-1.0.11.jar",
+      "source": null,
+      "title": "structure_layout_optimizer-forge-1.0.11",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "swampjawfix-1.0.0.jar",
+      "source": null,
+      "title": "swampjawfix-1.0.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "taa-1.4.5-1.20.1.jar",
+      "source": null,
+      "title": "taa-1.4.5-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "taczfix-1.0.2.jar",
+      "source": null,
+      "title": "taczfix-1.0.2",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "tcc-1.4.19.jar",
+      "source": null,
+      "title": "tcc-1.4.19",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "trenzalore-forge-3.3.10+mc1.20.1-all.jar",
+      "source": null,
+      "title": "trenzalore-forge-3.3.10+mc1.20.1-all",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "twilightfinalexpansion-1.3.0-forge-1.20.1.jar",
+      "source": null,
+      "title": "twilightfinalexpansion-1.3.0-forge-1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "UtilityWorlds-1.20.1_1.1.8.jar",
+      "source": null,
+      "title": "UtilityWorlds-1.20.1_1.1.8",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "vector_pierce-1.1.0.jar",
+      "source": null,
+      "title": "vector_pierce-1.1.0",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "wakes-1.20.1-Forge-1.4.1.jar",
+      "source": null,
+      "title": "wakes-1.20.1-Forge-1.4.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "Yakumoblade-1.1.4-1.20.1_Forge.jar",
+      "source": null,
+      "title": "Yakumoblade-1.1.4-1.20.1_Forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "YeetusExperimentus-Forge-2.3.0-build.4+mc1.20.1.jar",
+      "source": null,
+      "title": "YeetusExperimentus-Forge-2.3.0-build.4+mc1.20.1",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "yet_another_config_lib_v3-3.6.6+1.20.1-forge.jar",
+      "source": null,
+      "title": "yet_another_config_lib_v3-3.6.6+1.20.1-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "YungsApi-1.20-Forge-4.0.6.jar",
+      "source": null,
+      "title": "YungsApi-1.20-Forge-4.0.6",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "千里寻踪+Trace-Seeker-1.0.5-forge.jar",
+      "source": null,
+      "title": "千里寻踪+Trace-Seeker-1.0.5-forge",
+      "version": null
+    },
+    {
+      "dir": "mods",
+      "enabled": true,
+      "fileName": "（最新版）XiaoXingEEsStorageFoodEater-1.2.0.jar",
+      "source": null,
+      "title": "（最新版）XiaoXingEEsStorageFoodEater-1.2.0",
+      "version": null
+    }
+  ],
+  "os": "windows",
+  "outcome": "exited",
+  "patches": null,
+  "proxy": {
+    "loopback": false,
+    "loopbackPort": null,
+    "mode": "system",
+    "protocol": null
+  },
+  "reachedMainMenu": true,
+  "reachedWorld": true,
+  "startedAt": 1796448517424,
+  "timings": {
+    "prepareMs": 9274,
+    "spawnToMenuMs": 229846,
+    "spawnToWindowMs": 139122,
+    "spawnToWorldMs": 308883
+  }
+}

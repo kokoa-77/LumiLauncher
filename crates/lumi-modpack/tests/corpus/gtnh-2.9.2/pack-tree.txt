@@ -1,0 +1,11 @@
+# 文件清单（只有名字和大小，不含文件本身）。格式：大小<TAB>相对路径；汇总行：[目录] 文件数 总大小
+61043	gtnh_icon.png
+278	instance.cfg
+1350	mmc-pack.json
+[.minecraft/] 19015 个文件 898159712 字节
+7907045	libraries/lwjgl3ify-3.1.0-forgePatches.jar
+2442	patches/me.eigenraven.lwjgl3ify.forgepatches.json
+290	patches/me.eigenraven.lwjgl3ify.launchargs.json
+16355	patches/net.minecraft.json
+6266	patches/net.minecraftforge.json
+44961	patches/org.lwjgl3.json

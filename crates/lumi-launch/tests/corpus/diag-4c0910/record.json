@@ -1,0 +1,1718 @@
+{
+  "diagnosis": "unknown",
+  "endedAt": 1796291508514.0,
+  "error": null,
+  "errorCode": null,
+  "exitCode": 0,
+  "gameVersion": "1.7.10",
+  "javaVersion": "21.0.7",
+  "launcherVersion": "0.8.2",
+  "loader": "Forge 10.13.4.1614",
+  "memoryMb": 8192,
+  "mods": [
+    {
+      "enabled": true,
+      "fileName": "AdvancedSolarPanel-1.7.10-3.5.1.jar",
+      "source": "curseForge",
+      "title": "Advanced Solar Panel For 1.7.10 (Unofficial)",
+      "version": "AdvancedSolarPanel_1.7.10_Edition.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "adventurebackpack-1.4.28-GTNH.jar",
+      "source": "file",
+      "title": "adventurebackpack-1.4.28-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ae2fc-1.6.0-gtnh.jar",
+      "source": "file",
+      "title": "ae2fc-1.6.0-gtnh",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "AFSU-1.3.2-GTNH.jar",
+      "source": "file",
+      "title": "AFSU-1.3.2-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "akashictome-1.2.7.jar",
+      "source": "file",
+      "title": "akashictome-1.2.7",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "alchgrate-1.3.2-GTNH.jar",
+      "source": "file",
+      "title": "alchgrate-1.3.2-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "amazingtrophies-1.4.10.jar",
+      "source": "curseForge",
+      "title": "Amazing Trophies",
+      "version": "amazingtrophies-1.4.10.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "AmunRa-GC-0.8.14.jar",
+      "source": "file",
+      "title": "AmunRa-GC-0.8.14",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "angelica-2.2.46.jar",
+      "source": "modrinth",
+      "title": "Angelica",
+      "version": "2.2.46"
+    },
+    {
+      "enabled": true,
+      "fileName": "AngerMod-1.0.7.jar",
+      "source": "file",
+      "title": "AngerMod-1.0.7",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "AppleCore-3.3.13.jar",
+      "source": "modrinth",
+      "title": "AppleCore Unofficial 1.7.10",
+      "version": "3.3.13"
+    },
+    {
+      "enabled": true,
+      "fileName": "appliedenergistics2-rv3-beta-1104-GTNH.jar",
+      "source": "file",
+      "title": "appliedenergistics2-rv3-beta-1104-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "archaicfix-0.8.2.jar",
+      "source": "modrinth",
+      "title": "ArchaicFix",
+      "version": "0.8.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "ArchitectureCraft-1.12.19.jar",
+      "source": "file",
+      "title": "ArchitectureCraft-1.12.19",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "AsieLib-0.7.2.jar",
+      "source": "file",
+      "title": "AsieLib-0.7.2",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "aspectrecipeindex-1.1.7.jar",
+      "source": "file",
+      "title": "aspectrecipeindex-1.1.7",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Automagy-0.29.8-GTNH.jar",
+      "source": "file",
+      "title": "Automagy-0.29.8-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Avaritia-1.100.jar",
+      "source": "file",
+      "title": "Avaritia-1.100",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Avaritiaddons-1.9.7-GTNH.jar",
+      "source": "file",
+      "title": "Avaritiaddons-1.9.7-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "backhand-1.8.18.jar",
+      "source": "file",
+      "title": "backhand-1.8.18",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "backpack-2.6.18-GTNH.jar",
+      "source": "file",
+      "title": "backpack-2.6.18-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "battlegear2-1.6.8-backhand.jar",
+      "source": "file",
+      "title": "battlegear2-1.6.8-backhand",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BaublesExpanded-2.2.29-GTNH.jar",
+      "source": "curseForge",
+      "title": "Baubles-Expanded-GTNH",
+      "version": "BaublesExpanded-2.2.29-GTNH.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "bdlib-1.11.1-GTNH.jar",
+      "source": "file",
+      "title": "bdlib-1.11.1-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "beebetteratbees-0.4.8-GTNH.jar",
+      "source": "file",
+      "title": "beebetteratbees-0.4.8-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BetterAchievements-0.3.3.jar",
+      "source": "file",
+      "title": "BetterAchievements-0.3.3",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BetterBuildersWands-0.13.12-GTNH.jar",
+      "source": "file",
+      "title": "BetterBuildersWands-0.13.12-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "bettercrashes-1.4.7-GTNH.jar",
+      "source": "file",
+      "title": "bettercrashes-1.4.7-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "betterloadingscreen-1.7.19-GTNH.jar",
+      "source": "file",
+      "title": "betterloadingscreen-1.7.19-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "betterp2p-1.5.0.jar",
+      "source": "file",
+      "title": "betterp2p-1.5.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BetterQuesting-3.8.94-GTNH.jar",
+      "source": "file",
+      "title": "BetterQuesting-3.8.94-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BiblioCraft[v1.11.7][MC1.7.10].jar",
+      "source": "curseForge",
+      "title": "BiblioCraft",
+      "version": "BiblioCraft v1.11.7"
+    },
+    {
+      "enabled": true,
+      "fileName": "BiblioWoods[BiomesOPlenty][v1.9].jar",
+      "source": "curseForge",
+      "title": "BiblioCraft: BiblioWoods Biomes O'Plenty Edition",
+      "version": "BiblioWoods Biomes O' Plenty edition v1.9 for BiblioCraft v1.9.x+"
+    },
+    {
+      "enabled": true,
+      "fileName": "BiblioWoods[Forestry][v1.7].jar",
+      "source": "curseForge",
+      "title": "BiblioCraft: BiblioWoods Forestry Edition",
+      "version": "BiblioWoods Forestry edition v1.7 for BiblioCraft v1.9.x+"
+    },
+    {
+      "enabled": true,
+      "fileName": "BiblioWoods[Natura][v1.5].jar",
+      "source": "curseForge",
+      "title": "BiblioCraft: BiblioWoods Natura Edition",
+      "version": "BiblioWoods Natura edition v1.5 for BiblioCraft v1.9.x+"
+    },
+    {
+      "enabled": true,
+      "fileName": "binnie-mods-2.6.52.jar",
+      "source": "file",
+      "title": "binnie-mods-2.6.52",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+      "source": "modrinth",
+      "title": "Biomes O' Plenty",
+      "version": "2.1.0.2308"
+    },
+    {
+      "enabled": true,
+      "fileName": "BlockLimiter-0.7.1.jar",
+      "source": "file",
+      "title": "BlockLimiter-0.7.1",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "blockrenderer6343-1.4.25.jar",
+      "source": "file",
+      "title": "blockrenderer6343-1.4.25",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BloodArsenal-1.5.12.jar",
+      "source": "file",
+      "title": "BloodArsenal-1.5.12",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BloodMagic-1.9.19.jar",
+      "source": "file",
+      "title": "BloodMagic-1.9.19",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "bogosorter-1.3.55-GTNH.jar",
+      "source": "file",
+      "title": "bogosorter-1.3.55-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Botania-1.13.44-GTNH.jar",
+      "source": "file",
+      "title": "Botania-1.13.44-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BotanicHorizons-1.12.10-GTNH.jar",
+      "source": "file",
+      "title": "BotanicHorizons-1.12.10-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "bugtorch-1.3.1.jar",
+      "source": "modrinth",
+      "title": "BugTorch",
+      "version": "1.3.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "buildcraft-7.1.66.jar",
+      "source": "file",
+      "title": "buildcraft-7.1.66",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "buildcraft-compat-7.1.22.jar",
+      "source": "file",
+      "title": "buildcraft-compat-7.1.22",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "BuildCraftOilTweak-1.1.3.jar",
+      "source": "file",
+      "title": "BuildCraftOilTweak-1.1.3",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "CarpentersBlocks-3.7.3-GTNH.jar",
+      "source": "file",
+      "title": "CarpentersBlocks-3.7.3-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "catwalks-2.4.2-GTNH.jar",
+      "source": "file",
+      "title": "catwalks-2.4.2-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "chisel-2.17.38-GTNH.jar",
+      "source": "file",
+      "title": "chisel-2.17.38-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "chiseltones-1.2.0-GTNH.jar",
+      "source": "file",
+      "title": "chiseltones-1.2.0-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "chromatictooltips-1.0.38-GTNH.jar",
+      "source": "file",
+      "title": "chromatictooltips-1.0.38-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "chromatictooltipscompat-1.0.44-GTNH.jar",
+      "source": "file",
+      "title": "chromatictooltipscompat-1.0.44-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "chunkapi-mc1.7.10-0.8.4.jar",
+      "source": "modrinth",
+      "title": "ChunkAPI",
+      "version": "0.8.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "CodeChickenCore-1.4.24.jar",
+      "source": "modrinth",
+      "title": "CodeChickenCore Unofficial 1.7.10",
+      "version": "1.4.24"
+    },
+    {
+      "enabled": true,
+      "fileName": "CoFHCore-[1.7.10]3.1.4-329.jar",
+      "source": "curseForge",
+      "title": "CoFH Core",
+      "version": "CoFHCore-[1.7.10]3.1.4-329.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "CompactKineticGenerators-1.7.10-1.0.jar",
+      "source": "file",
+      "title": "CompactKineticGenerators-1.7.10-1.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Computronics-1.9.13-GTNH.jar",
+      "source": "file",
+      "title": "Computronics-1.9.13-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "controlling-2.1.10.jar",
+      "source": "file",
+      "title": "controlling-2.1.10",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "CookingForBlockheads-1.4.14-GTNH.jar",
+      "source": "file",
+      "title": "CookingForBlockheads-1.4.14-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "coretweaks-0.3.4.8-GTNH.jar",
+      "source": "file",
+      "title": "coretweaks-0.3.4.8-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "cosmeticarmorreworked-1.0.7-GTNH.jar",
+      "source": "file",
+      "title": "cosmeticarmorreworked-1.0.7-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "craftingtweaks-1.0.3.jar",
+      "source": "file",
+      "title": "craftingtweaks-1.0.3",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "CraftPresence-2.7.1+1.7.10-forge.jar",
+      "source": "modrinth",
+      "title": "CraftPresence",
+      "version": "2.7.1+1.7.10-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "CraftTweaker-3.4.8.jar",
+      "source": "file",
+      "title": "CraftTweaker-3.4.8",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "cropsnh-2.0.142.jar",
+      "source": "file",
+      "title": "cropsnh-2.0.142",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "custommainmenu-1.14.1.jar",
+      "source": "file",
+      "title": "custommainmenu-1.14.1",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "darkerer-1.1.0.jar",
+      "source": "modrinth",
+      "title": "Darkerer",
+      "version": "1.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "defaultkeys-1.3.4.jar",
+      "source": "file",
+      "title": "defaultkeys-1.3.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "defaultserverlist-1.7.4.jar",
+      "source": "modrinth",
+      "title": "DefaultServerList",
+      "version": "1.7.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "defaultworldgenerator-0.5.0.jar",
+      "source": "file",
+      "title": "defaultworldgenerator-0.5.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Draconic-Evolution-1.5.37-GTNH.jar",
+      "source": "file",
+      "title": "Draconic-Evolution-1.5.37-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "DummyCore-1.21.0.jar",
+      "source": "file",
+      "title": "DummyCore-1.21.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "duradisplay-1.4.7.jar",
+      "source": "file",
+      "title": "duradisplay-1.4.7",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "EMT-1.7.26.jar",
+      "source": "file",
+      "title": "EMT-1.7.26",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "endercore-0.5.15.jar",
+      "source": "file",
+      "title": "endercore-0.5.15",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "EnderIO-2.10.55.jar",
+      "source": "file",
+      "title": "EnderIO-2.10.55",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "EnderStorage-1.8.9.jar",
+      "source": "file",
+      "title": "EnderStorage-1.8.9",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "EnderZoo-1.3.6.jar",
+      "source": "file",
+      "title": "EnderZoo-1.3.6",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "endlessids-mc1.7.10-1.7.4.jar",
+      "source": "modrinth",
+      "title": "EndlessIDs",
+      "version": "1.7.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "EnhancedLootBags-1.3.5.jar",
+      "source": "curseForge",
+      "title": "EnhancedLootBags",
+      "version": "EnhancedLootBags-1.3.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "eternalsingularity-1.4.3.jar",
+      "source": "file",
+      "title": "eternalsingularity-1.4.3",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "etfuturum-2.6.66-GTNH.jar",
+      "source": "file",
+      "title": "etfuturum-2.6.66-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "extrautilities-1.2.12.jar",
+      "source": "curseForge",
+      "title": "Extra Utilities",
+      "version": "Extra Utilities 1.2.12"
+    },
+    {
+      "enabled": true,
+      "fileName": "esm-legacy-1.7.10-1.1.1.jar",
+      "source": "modrinth",
+      "title": "Extreme Sound Muffler: Legacy",
+      "version": "1.1.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "falsepatternlib-mc1.7.10-1.12.2.jar",
+      "source": "modrinth",
+      "title": "FalsePatternLib",
+      "version": "1.12.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "fether-2.0.9.jar",
+      "source": "curseForge",
+      "title": "Fether",
+      "version": "fether-2.0.9.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "findit-1.4.8.jar",
+      "source": "file",
+      "title": "findit-1.4.8",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "FloodLights-1.5.6.jar",
+      "source": "file",
+      "title": "FloodLights-1.5.6",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Forbidden.Magic-0.9.20-GTNH.jar",
+      "source": "file",
+      "title": "Forbidden.Magic-0.9.20-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Forestry-4.11.42.jar",
+      "source": "file",
+      "title": "Forestry-4.11.42",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ForgeMultipart-1.7.18.jar",
+      "source": "file",
+      "title": "ForgeMultipart-1.7.18",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ForgeRelocation-0.3.8.jar",
+      "source": "file",
+      "title": "ForgeRelocation-0.3.8",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ForgeRelocationFMP-0.2.1.jar",
+      "source": "file",
+      "title": "ForgeRelocationFMP-0.2.1",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "freecam-gtnh-1.0.13.jar",
+      "source": "file",
+      "title": "freecam-gtnh-1.0.13",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "gadomancy-1.5.20.jar",
+      "source": "file",
+      "title": "gadomancy-1.5.20",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Galacticraft-3.4.39-GTNH.jar",
+      "source": "file",
+      "title": "Galacticraft-3.4.39-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "GalaxySpace-1.1.144.4-GTNH.jar",
+      "source": "file",
+      "title": "GalaxySpace-1.1.144.4-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "gendustry-1.9.14-GTNH.jar",
+      "source": "file",
+      "title": "gendustry-1.9.14-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "gravisuiteneo-1.3.16.jar",
+      "source": "file",
+      "title": "gravisuiteneo-1.3.16",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "GraviSuite-1.7.10-2.0.3.jar",
+      "source": "curseForge",
+      "title": "Gravitation Suite 1.7.10",
+      "version": "GraviSuite_2.0.3"
+    },
+    {
+      "enabled": true,
+      "fileName": "gregtech-5.09.54.277.jar",
+      "source": "curseForge",
+      "title": "Gretech 5 Unofficial GTNH",
+      "version": "gregtech-5.09.54.277"
+    },
+    {
+      "enabled": true,
+      "fileName": "GTNewHorizonsCoreMod-2.9.106.jar",
+      "source": "curseForge",
+      "title": "GT New Horizons Core Mod",
+      "version": "GT-New-Horizons-Core-Mod-2.9.106"
+    },
+    {
+      "enabled": true,
+      "fileName": "gtnhlib-0.11.58.jar",
+      "source": "modrinth",
+      "title": "GTNH Lib",
+      "version": "0.11.58"
+    },
+    {
+      "enabled": true,
+      "fileName": "forgelin-2.0.3-GTNH.jar",
+      "source": "modrinth",
+      "title": "GTNH's Forgelin",
+      "version": "2.0.3-GTNH"
+    },
+    {
+      "enabled": true,
+      "fileName": "GTNH-TC-Wands-1.4.14.jar",
+      "source": "file",
+      "title": "GTNH-TC-Wands-1.4.14",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "gtnhcredits-1.4.0.jar",
+      "source": "file",
+      "title": "gtnhcredits-1.4.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "gtnhextlib-1.0.6.jar",
+      "source": "file",
+      "title": "gtnhextlib-1.0.6",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "GTTweaker-2.3.4.jar",
+      "source": "file",
+      "title": "GTTweaker-2.3.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "guidenh-1.3.60.jar",
+      "source": "file",
+      "title": "guidenh-1.3.60",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "HardcoreEnderExpansion-1.12.32-GTNH.jar",
+      "source": "file",
+      "title": "HardcoreEnderExpansion-1.12.32-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "harvestcraft-1.3.15-GTNH.jar",
+      "source": "file",
+      "title": "harvestcraft-1.3.15-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Healer-1.2.1.jar",
+      "source": "modrinth",
+      "title": "Healer",
+      "version": "1.2.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "HelpFixer-1.3.2.jar",
+      "source": "file",
+      "title": "HelpFixer-1.3.2",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "hodgepodge-2.7.227.jar",
+      "source": "modrinth",
+      "title": "Hodgepodge",
+      "version": "2.7.227"
+    },
+    {
+      "enabled": true,
+      "fileName": "holoinventory-2.5.18-GTNH.jar",
+      "source": "file",
+      "title": "holoinventory-2.5.18-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "HungerOverhaul-1.7.10-1.0.0.jenkins104.jar",
+      "source": "curseForge",
+      "title": "Hunger Overhaul",
+      "version": "HungerOverhaul-1.7.10-1.0.0.jenkins104.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "hydroenergy-1.4.26.jar",
+      "source": "file",
+      "title": "hydroenergy-1.4.26",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "IC2NuclearControl-2.7.17.jar",
+      "source": "file",
+      "title": "IC2NuclearControl-2.7.17",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ifu-1.12.4.jar",
+      "source": "file",
+      "title": "ifu-1.12.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "IguanaTweaksTConstruct-2.7.15.jar",
+      "source": "file",
+      "title": "IguanaTweaksTConstruct-2.7.15",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "industrialcraft-2-2.2.828-experimental.jar",
+      "source": "curseForge",
+      "title": "Industrial Craft",
+      "version": "industrialcraft-2-2.2.828-experimental.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "InfernalMobs-1.10.7-GTNH.jar",
+      "source": "file",
+      "title": "InfernalMobs-1.10.7-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "InGameInfoXML-2.9.8.jar",
+      "source": "file",
+      "title": "InGameInfoXML-2.9.8",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "IronChest-6.1.13.jar",
+      "source": "modrinth",
+      "title": "Iron Chest Unofficial",
+      "version": "6.1.13"
+    },
+    {
+      "enabled": true,
+      "fileName": "IronChestMinecarts-1.2.1.jar",
+      "source": "file",
+      "title": "IronChestMinecarts-1.2.1",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "irontankminecarts-1.0.12.jar",
+      "source": "file",
+      "title": "irontankminecarts-1.0.12",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "irontanks-1.4.7.jar",
+      "source": "file",
+      "title": "irontanks-1.4.7",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "JABBA-1.5.25.jar",
+      "source": "file",
+      "title": "JABBA-1.5.25",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "jarjar-0.4.1-beta.jar",
+      "source": "modrinth",
+      "title": "JarJar",
+      "version": "0.4.1-beta"
+    },
+    {
+      "enabled": true,
+      "fileName": "journeymap-1.7.10-5.2.23-fairplay.jar",
+      "source": "modrinth",
+      "title": "JourneyMap",
+      "version": "5.2.23"
+    },
+    {
+      "enabled": true,
+      "fileName": "littletiles-1.6.67.jar",
+      "source": "file",
+      "title": "littletiles-1.6.67",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "logisticspipes-1.5.39-GTNH.jar",
+      "source": "file",
+      "title": "logisticspipes-1.5.39-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "lootgames-2.2.14.jar",
+      "source": "file",
+      "title": "lootgames-2.2.14",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "LunatriusCore-1.2.1-GTNH.jar",
+      "source": "file",
+      "title": "LunatriusCore-1.2.1-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "lwjgl3ify-3.1.0.jar",
+      "source": "modrinth",
+      "title": "lwjgl3ify",
+      "version": "3.1.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "magicbees-2.10.15-GTNH.jar",
+      "source": "file",
+      "title": "magicbees-2.10.15-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "malisisdoors-1.19.13-GTNH.jar",
+      "source": "file",
+      "title": "malisisdoors-1.19.13-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Mantle-0.5.4.jar",
+      "source": "file",
+      "title": "Mantle-0.5.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "matter-manipulator-0.1.77-GTNH.jar",
+      "source": "file",
+      "title": "matter-manipulator-0.1.77-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "mobsinfo-0.6.2.jar",
+      "source": "modrinth",
+      "title": "Mobs Info",
+      "version": "0.6.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "modernmarkings-0.3.13-1.7.10.jar",
+      "source": "modrinth",
+      "title": "ModernMarkings",
+      "version": "0.3.13-1.7.10"
+    },
+    {
+      "enabled": true,
+      "fileName": "ModTweaker2-0.14.0.jar",
+      "source": "file",
+      "title": "ModTweaker2-0.14.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "modularui2-2.3.97-1.7.10.jar",
+      "source": "modrinth",
+      "title": "ModularUI",
+      "version": "2.3.97-1.7.10"
+    },
+    {
+      "enabled": true,
+      "fileName": "modularui-1.3.4.jar",
+      "source": "file",
+      "title": "modularui-1.3.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "MouseTweaks-2.5.4-GTNH.jar",
+      "source": "file",
+      "title": "MouseTweaks-2.5.4-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "MrTJPCore-1.3.8.jar",
+      "source": "file",
+      "title": "MrTJPCore-1.3.8",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Natura-2.8.25.jar",
+      "source": "file",
+      "title": "Natura-2.8.25",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "naturescompass-1.5.2-GTNH.jar",
+      "source": "file",
+      "title": "naturescompass-1.5.2-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "navigator-1.1.10.jar",
+      "source": "modrinth",
+      "title": "Navigator",
+      "version": "1.1.10"
+    },
+    {
+      "enabled": true,
+      "fileName": "NEIAddons-1.18.8.jar",
+      "source": "file",
+      "title": "NEIAddons-1.18.8",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "NEICustomDiagram-1.8.38.jar",
+      "source": "file",
+      "title": "NEICustomDiagram-1.8.38",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "NEIIntegration-1.5.3.jar",
+      "source": "file",
+      "title": "NEIIntegration-1.5.3",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "netherportalfix-1.4.0.jar",
+      "source": "file",
+      "title": "netherportalfix-1.4.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "NodalMechanics-1.3.4-GTNH.jar",
+      "source": "file",
+      "title": "NodalMechanics-1.3.4-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "nohotbarneeded-0.0.6.jar",
+      "source": "file",
+      "title": "nohotbarneeded-0.0.6",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "NotEnoughEnergistics-1.8.0.jar",
+      "source": "file",
+      "title": "NotEnoughEnergistics-1.8.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "NotEnoughItems-2.8.176-GTNH.jar",
+      "source": "modrinth",
+      "title": "NotEnoughItems Unofficial 1.7.10",
+      "version": "2.8.176-GTNH"
+    },
+    {
+      "enabled": true,
+      "fileName": "nutrition-1.0.3.jar",
+      "source": "file",
+      "title": "nutrition-1.0.3",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "oauth-1.3.4-GTNH.jar",
+      "source": "file",
+      "title": "oauth-1.3.4-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "OpenBlocks-1.12.25-GTNH.jar",
+      "source": "file",
+      "title": "OpenBlocks-1.12.25-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "OpenComputers-1.12.71-GTNH.jar",
+      "source": "file",
+      "title": "OpenComputers-1.12.71-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "OpenGlasses-1.6.9-GTNH.jar",
+      "source": "file",
+      "title": "OpenGlasses-1.6.9-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "OpenModsLibs-0.10.15.jar",
+      "source": "file",
+      "title": "OpenModsLibs-0.10.15",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "OpenModularTurrets-2.4.8.jar",
+      "source": "file",
+      "title": "OpenModularTurrets-2.4.8",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "openprinter-0.3.1-GTNH.jar",
+      "source": "file",
+      "title": "openprinter-0.3.1-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "opensecurity-1.2.2-GTNH.jar",
+      "source": "file",
+      "title": "opensecurity-1.2.2-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Opis-1.4.12-mapless.jar",
+      "source": "file",
+      "title": "Opis-1.4.12-mapless",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "overloadedarmorbar-1.1.2.jar",
+      "source": "file",
+      "title": "overloadedarmorbar-1.1.2",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "personalspace-1.0.42.jar",
+      "source": "modrinth",
+      "title": "Personal Space",
+      "version": "1.0.42"
+    },
+    {
+      "enabled": true,
+      "fileName": "PlayerAPI-1.5.0.jar",
+      "source": "file",
+      "title": "PlayerAPI-1.5.0",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "postea-1.2.9.jar",
+      "source": "file",
+      "title": "postea-1.2.9",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ProjectBlue-1.2.12-GTNH.jar",
+      "source": "file",
+      "title": "ProjectBlue-1.2.12-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ProjRed-4.12.51-GTNH.jar",
+      "source": "file",
+      "title": "ProjRed-4.12.51-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Railcraft-9.17.37.jar",
+      "source": "file",
+      "title": "Railcraft-9.17.37",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "randomboubles-1.1.7.jar",
+      "source": "file",
+      "title": "randomboubles-1.1.7",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "RandomThings-2.7.14.jar",
+      "source": "file",
+      "title": "RandomThings-2.7.14",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "RemoteIO-2.7.12.jar",
+      "source": "file",
+      "title": "RemoteIO-2.7.12",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "roguelike-1.6.6-GTNH.jar",
+      "source": "file",
+      "title": "roguelike-1.6.6-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "RWG-alpha-1.5.3.jar",
+      "source": "file",
+      "title": "RWG-alpha-1.5.3",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "rwg2-2.0.9.jar",
+      "source": "file",
+      "title": "rwg2-2.0.9",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "salisarcana-v2.7.0.jar",
+      "source": "modrinth",
+      "title": "Salis Arcana",
+      "version": "v2.7.0"
+    },
+    {
+      "enabled": true,
+      "fileName": "Schematica-1.12.8-GTNH.jar",
+      "source": "file",
+      "title": "Schematica-1.12.8-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ServerUtilities-2.5.4.jar",
+      "source": "modrinth",
+      "title": "ServerUtilities - GTNH",
+      "version": "2.5.4"
+    },
+    {
+      "enabled": true,
+      "fileName": "SGCraft-1.4.15-GTNH.jar",
+      "source": "file",
+      "title": "SGCraft-1.4.15-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "sharewhereiam-2.1.11.jar",
+      "source": "file",
+      "title": "sharewhereiam-2.1.11",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "simpleskinbackport-1.0.6-GTNH.jar",
+      "source": "file",
+      "title": "simpleskinbackport-1.0.6-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "sleepingbag-0.3.2.jar",
+      "source": "file",
+      "title": "sleepingbag-0.3.2",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "SpecialMobs-3.7.10.jar",
+      "source": "file",
+      "title": "SpecialMobs-3.7.10",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "SpiceOfLife-2.2.13-carrot.jar",
+      "source": "modrinth",
+      "title": "Spice of Life - Carrot Edition - Unofficial 1.7.10",
+      "version": "2.2.13-carrot"
+    },
+    {
+      "enabled": true,
+      "fileName": "StevesAddons-0.15.5.jar",
+      "source": "file",
+      "title": "StevesAddons-0.15.5",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "StevesCarts-2.3.15.jar",
+      "source": "file",
+      "title": "StevesCarts-2.3.15",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "StevesFactoryManager-1.3.13-GTNH.jar",
+      "source": "file",
+      "title": "StevesFactoryManager-1.3.13-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "StorageDrawers-2.2.31-GTNH.jar",
+      "source": "modrinth",
+      "title": "Storage Drawers Unofficial",
+      "version": "2.2.31-GTNH"
+    },
+    {
+      "enabled": true,
+      "fileName": "structurecompat-0.7.5.jar",
+      "source": "file",
+      "title": "structurecompat-0.7.5",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "structurelib-1.4.47.jar",
+      "source": "file",
+      "title": "structurelib-1.4.47",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "supersolarpanel-1.1.5.jar",
+      "source": "file",
+      "title": "supersolarpanel-1.1.5",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "SuperTic-1.5.6.jar",
+      "source": "file",
+      "title": "SuperTic-1.5.6",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Tainted-Magic-7.7.8-GTNH.jar",
+      "source": "file",
+      "title": "Tainted-Magic-7.7.8-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "tasknh-0.14.4.jar",
+      "source": "file",
+      "title": "tasknh-0.14.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "tcnodetracker-1.4.6.jar",
+      "source": "file",
+      "title": "tcnodetracker-1.4.6",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "TConstruct-1.14.124-GTNH.jar",
+      "source": "file",
+      "title": "TConstruct-1.14.124-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "TGregworks-1.7.10-GTNH-1.0.34.jar",
+      "source": "file",
+      "title": "TGregworks-1.7.10-GTNH-1.0.34",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Thaumcraft-1.7.10-4.2.3.5.jar",
+      "source": "curseForge",
+      "title": "Thaumcraft",
+      "version": "Thaumcraft-1.7.10-4.2.3.5.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "Thaumcraft4Tweaks-1.5.48.jar",
+      "source": "curseForge",
+      "title": "Thaumcraft 4 Tweaks",
+      "version": "Thaumcraft4Tweaks-1.5.48.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "ThaumcraftMobAspects-1.2.1-GTNH.jar",
+      "source": "file",
+      "title": "ThaumcraftMobAspects-1.2.1-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ThaumcraftResearchTweaks-1.4.1.jar",
+      "source": "file",
+      "title": "ThaumcraftResearchTweaks-1.4.1",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ThaumicHorizons-1.8.28.jar",
+      "source": "modrinth",
+      "title": "Thaumic Horizons",
+      "version": "1.8.28"
+    },
+    {
+      "enabled": true,
+      "fileName": "Thaumic-Based-1.9.22.jar",
+      "source": "file",
+      "title": "Thaumic-Based-1.9.22",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Thaumic-Exploration-1.5.29-GTNH.jar",
+      "source": "file",
+      "title": "Thaumic-Exploration-1.5.29-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "thaumicboots-1.5.13.jar",
+      "source": "file",
+      "title": "thaumicboots-1.5.13",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "thaumicenergistics-1.8.0-GTNH.jar",
+      "source": "file",
+      "title": "thaumicenergistics-1.8.0-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "thaumicinsurgence-0.4.1.jar",
+      "source": "file",
+      "title": "thaumicinsurgence-0.4.1",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ThaumicMachina-0.2.6-GTNH.jar",
+      "source": "file",
+      "title": "ThaumicMachina-0.2.6-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "ThaumicTinkerer-2.12.35.jar",
+      "source": "file",
+      "title": "ThaumicTinkerer-2.12.35",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "TiCTooltips-1.4.2.jar",
+      "source": "file",
+      "title": "TiCTooltips-1.4.2",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "tinkersdefense-1.3.5.jar",
+      "source": "file",
+      "title": "tinkersdefense-1.3.5",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "TMechworks-0.4.2.jar",
+      "source": "file",
+      "title": "TMechworks-0.4.2",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "TooMuchLoot-4.3.1-GTNH.jar",
+      "source": "file",
+      "title": "TooMuchLoot-4.3.1-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "torohealth-1.2.4.jar",
+      "source": "file",
+      "title": "torohealth-1.2.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Translocator-1.4.5.jar",
+      "source": "file",
+      "title": "Translocator-1.4.5",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "TwilightForest-2.7.47.jar",
+      "source": "file",
+      "title": "TwilightForest-2.7.47",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "txloader-1.9.2.jar",
+      "source": "modrinth",
+      "title": "TX Loader",
+      "version": "1.9.2"
+    },
+    {
+      "enabled": true,
+      "fileName": "UniLib-1.2.1+1.7.10-forge.jar",
+      "source": "modrinth",
+      "title": "UniLib",
+      "version": "1.2.1+1.7.10-forge"
+    },
+    {
+      "enabled": true,
+      "fileName": "+unimixins-all-1.7.10-0.3.1.jar",
+      "source": "modrinth",
+      "title": "UniMixins",
+      "version": "1.7.10-0.3.1"
+    },
+    {
+      "enabled": true,
+      "fileName": "Universal-Singularities-8.15.4.jar",
+      "source": "file",
+      "title": "Universal-Singularities-8.15.4",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "vendingmachine-0.4.105.jar",
+      "source": "file",
+      "title": "vendingmachine-0.4.105",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "VillageNames-4.5.22-GTNH.jar",
+      "source": "file",
+      "title": "VillageNames-4.5.22-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "visualprospecting-1.5.42.jar",
+      "source": "file",
+      "title": "visualprospecting-1.5.42",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Waila-1.19.36.jar",
+      "source": "file",
+      "title": "Waila-1.19.36",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "WailaHarvestability-1.3.6-GTNH.jar",
+      "source": "file",
+      "title": "WailaHarvestability-1.3.6-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "WAILAPlugins-0.7.2.jar",
+      "source": "file",
+      "title": "WAILAPlugins-0.7.2",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "WanionLib-1.10.1.jar",
+      "source": "file",
+      "title": "WanionLib-1.10.1",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "WarpTheory-1.5.11-GTNH.jar",
+      "source": "file",
+      "title": "WarpTheory-1.5.11-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "Wawla-1.3.5-GTNH.jar",
+      "source": "file",
+      "title": "Wawla-1.3.5-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "WirelessCraftingTerminal-1.12.17.jar",
+      "source": "file",
+      "title": "WirelessCraftingTerminal-1.12.17",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "witchery-1.7.10-0.24.1.jar",
+      "source": "curseForge",
+      "title": "Witchery",
+      "version": "witchery-1.7.10-0.24.1.jar"
+    },
+    {
+      "enabled": true,
+      "fileName": "WitcheryExtras-1.4.20.jar",
+      "source": "file",
+      "title": "WitcheryExtras-1.4.20",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "WitchingGadgets-1.8.54-GTNH.jar",
+      "source": "file",
+      "title": "WitchingGadgets-1.8.54-GTNH",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "WR-CBE-1.7.13.jar",
+      "source": "file",
+      "title": "WR-CBE-1.7.13",
+      "version": null
+    },
+    {
+      "enabled": true,
+      "fileName": "YAMCore-0.7.5.jar",
+      "source": "curseForge",
+      "title": "YAM Core",
+      "version": "YAMCore-0.7.5"
+    },
+    {
+      "enabled": true,
+      "fileName": "Ztones-1.7.10-2.2.2.jar",
+      "source": "file",
+      "title": "Ztones-1.7.10-2.2.2",
+      "version": null
+    }
+  ],
+  "outcome": "exited",
+  "reachedWorld": false,
+  "startedAt": 1796291498330.0
+}
