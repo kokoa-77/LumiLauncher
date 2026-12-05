@@ -5,7 +5,7 @@ use zip::write::SimpleFileOptions;
 use super::apply::*;
 use super::*;
 use crate::mrpack;
-use lumi_instance::{InstanceConfig, LoaderKind};
+use lumi_instance::{InstanceConfig, LoaderKind, LoaderRef};
 
 fn sha1_of(bytes: &[u8]) -> String {
     let mut h = Sha1::new();

@@ -1,5 +1,7 @@
 //! 分段窃取循环、字节流写入、非 Range 回退与辅助工具。
 
+use std::path::PathBuf;
+
 use super::*;
 
 #[allow(clippy::too_many_arguments)]

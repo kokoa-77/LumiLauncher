@@ -1,3 +1,9 @@
+use std::fs;
+use std::path::PathBuf;
+
+use lumi_foundation::config::SegmentMode;
+
+use super::super::throttle::DiskMediaKind;
 use super::super::to_hex;
 use super::*;
 

@@ -72,9 +72,11 @@ const MEM_BUDGET_MIB: usize = 32;
 const STALL_TIMEOUTS_SECS: &[u64] = &[10, 15, 20];
 
 mod engine;
+mod fetch;
 mod transfer;
 mod verify;
 pub use engine::*;
+use fetch::*;
 use verify::*;
 pub(crate) use verify::{
     ComputedHashes, LiveHashers, is_binary_target, looks_like_html_payload, parse_retry_after,

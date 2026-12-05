@@ -1,5 +1,9 @@
 //! 分段下载完成合并、接力校验与工作协程派发。
 
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
 use super::*;
 
 /// Zero-set_len Segment-0 Live-Hash Relay Single-Pass Merge（由调用方 `Downloader::download_one` 持有路径锁）。
