@@ -205,25 +205,6 @@ fn not_found() -> AppError {
     AppError::new("instance.not_found", "找不到这个实例，可能已经被删除")
 }
 
-/// 这个实例现在能不能整个复制、删除、导出：游戏开着、或者正在往里装东西（安装、更新、拖进来的、地图）时不行。
-pub(crate) fn ensure_idle(
-    state: &AppState,
-    id: &str,
-    name: &str,
-    action: &str,
-) -> Result<(), AppError> {
-    let dir = crate::game::game_dir_of(state, id).ok();
-    crate::instance_gate::check_idle(
-        &state.jobs,
-        &state.turns,
-        crate::game::instance_running(state, id),
-        dir.as_deref(),
-        id,
-        name,
-        action,
-    )
-}
-
 /// 动整个实例前拿「这个实例归我了」的凭证；凭证握在手里期间，别人只能排队或被拦。
 /// `extra_dir` 是复制的目标目录（还没建出来也一起锁住）。
 pub(crate) fn begin_op(

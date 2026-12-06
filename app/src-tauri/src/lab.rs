@@ -28,7 +28,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::error::AppError;
-use crate::instances::{UpgradeStarted, ensure_idle, start_upgrade_plan};
+use crate::instances::{UpgradeStarted, begin_op, start_upgrade_plan};
 use crate::state::AppState;
 use crate::turns::busy_error;
 use crate::window::MAIN_WINDOW;
@@ -46,10 +46,15 @@ fn resolve_instance(state: &AppState, instance_id: &str) -> Result<(PathBuf, Str
     Ok((dir, instance.config.game_version))
 }
 
-fn ensure_lab_idle(state: &AppState, instance_id: &str, action: &str) -> Result<PathBuf, AppError> {
+/// 拿到「这个实例归我了」的凭证，和实例目录一起返回；凭证握着期间别的操作进不来。
+fn ensure_lab_idle(
+    state: &AppState,
+    instance_id: &str,
+    action: &str,
+) -> Result<(PathBuf, crate::instance_gate::InstanceOp), AppError> {
     let (instance, dir) = load_lab_instance(state, instance_id)?;
-    ensure_idle(state, instance_id, &instance.config.name, action)?;
-    Ok(dir)
+    let op = begin_op(state, instance_id, &instance.config.name, action, None)?;
+    Ok((dir, op))
 }
 
 /// 读取指定单人存档的 `level.dat` 种子、出生点与玩家当前坐标。
@@ -315,8 +320,7 @@ pub async fn lab_tm_create_snapshot(
     world_folder: String,
     reason: String,
 ) -> Result<SnapshotSummary, AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "创建世界快照")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "创建世界快照")?;
     let packs_root = state.pack_store_root();
     tauri::async_runtime::spawn_blocking(move || {
         timemachine::create_snapshot(&dir, &packs_root, &world_folder, &reason)
@@ -353,8 +357,7 @@ pub async fn lab_tm_restore_snapshot(
     world_folder: String,
     snapshot_id: String,
 ) -> Result<RestoreOutcome, AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "还原世界快照")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "还原世界快照")?;
     let packs_root = state.pack_store_root();
     tauri::async_runtime::spawn_blocking(move || {
         timemachine::restore_snapshot(&dir, &packs_root, &world_folder, &snapshot_id)
@@ -375,8 +378,7 @@ pub async fn lab_tm_restore_chunks(
     dimension: String,
     coords: Vec<ChunkCoord>,
 ) -> Result<RestoreOutcome, AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "精准回溯区块")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "精准回溯区块")?;
     let packs_root = state.pack_store_root();
     tauri::async_runtime::spawn_blocking(move || {
         timemachine::restore_regions_or_chunks(
@@ -402,8 +404,7 @@ pub async fn lab_tm_delete_snapshot(
     world_folder: String,
     snapshot_id: String,
 ) -> Result<(), AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "删除快照")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "删除快照")?;
     tauri::async_runtime::spawn_blocking(move || {
         timemachine::delete_snapshot(&dir, &world_folder, &snapshot_id)
     })
@@ -444,8 +445,7 @@ pub async fn lab_repair_remove_entity(
     chunk_z: i32,
     entity_index: u32,
 ) -> Result<RepairOutcome, AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "清理问题实体")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "清理问题实体")?;
     let packs_root = state.pack_store_root();
     tauri::async_runtime::spawn_blocking(move || {
         repair::remove_entity(
@@ -473,8 +473,7 @@ pub async fn lab_repair_reset_chunks(
     dimension: String,
     coords: Vec<ChunkCoord>,
 ) -> Result<RepairOutcome, AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "重置损坏区块")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "重置损坏区块")?;
     let packs_root = state.pack_store_root();
     tauri::async_runtime::spawn_blocking(move || {
         repair::reset_corrupted_chunks(&dir, &packs_root, &world_folder, &dimension, coords)
@@ -495,8 +494,7 @@ pub async fn lab_repair_prune_chunks(
     max_inhabited_ticks: f64,
     spawn_protect_radius_chunks: u32,
 ) -> Result<RepairOutcome, AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "修剪荒野区块")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "修剪荒野区块")?;
     let packs_root = state.pack_store_root();
     tauri::async_runtime::spawn_blocking(move || {
         repair::prune_uninhabited_chunks(
@@ -612,8 +610,7 @@ pub async fn lab_schematic_import(
     token: String,
     target_world_folder: Option<String>,
 ) -> Result<InstanceSchematicEntry, AppError> {
-    let dir = ensure_lab_idle(&state, &instance_id, "导入蓝图")?;
-    let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "导入蓝图")?;
     let source_path = {
         let guard = state
             .picked_schematics

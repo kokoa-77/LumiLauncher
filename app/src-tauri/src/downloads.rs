@@ -328,14 +328,13 @@ pub async fn jobs_retry_failed(app: AppHandle, id: String) -> Result<String, App
 
     let turn = if let Some(inst_id) = old_snap.instance_id.as_deref() {
         let instance = crate::game::load_instance(&state, inst_id)?;
-        crate::instances::ensure_idle(&state, inst_id, &instance.config.name, "补齐失败文件")?;
-        let directory = instance.game_dir(&state.game())?;
-        Some(state.turns.try_take(&directory).ok_or_else(|| {
-            AppError::new(
-                "instance.busy",
-                format!("「{}」正在改动文件，先等这一步做完", instance.config.name),
-            )
-        })?)
+        Some(crate::instances::begin_op(
+            &state,
+            inst_id,
+            &instance.config.name,
+            "补齐失败文件",
+            None,
+        )?)
     } else {
         None
     };

@@ -21,9 +21,8 @@ use crate::game::{
     Pick, curseforge_id, downloader, inspect_file, load_instance, phase_label, pick, pick_java_for,
     report, report_loader,
 };
-use crate::instances::ensure_idle;
+use crate::instances::begin_op;
 use crate::state::AppState;
-use crate::turns::busy_error;
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -282,11 +281,14 @@ pub fn modpack_update_start(
     let start_setup = (|| -> Result<_, AppError> {
         let instance_id = plan.preview.instance_id.clone();
         let instance = load_instance(&state, &instance_id)?;
-        ensure_idle(&state, &instance_id, &instance.config.name, "更新整合包")?;
-
+        let turn = begin_op(
+            &state,
+            &instance_id,
+            &instance.config.name,
+            "更新整合包",
+            None,
+        )?;
         let game = state.game();
-        let directory = instance.game_dir(&game)?;
-        let turn = state.turns.try_take(&directory).ok_or_else(busy_error)?;
 
         let title = format!(
             "更新整合包 {} → {}",
@@ -427,9 +429,13 @@ pub async fn modpack_update_rollback(
     instance_id: String,
 ) -> Result<PackRollbackOutcome, AppError> {
     let instance = load_instance(&state, &instance_id)?;
-    ensure_idle(&state, &instance_id, &instance.config.name, "回滚整合包")?;
+    let _op = begin_op(
+        &state,
+        &instance_id,
+        &instance.config.name,
+        "回滚整合包",
+        None,
+    )?;
     let game = state.game();
-    let directory = instance.game_dir(&game)?;
-    let _turn = state.turns.try_take(&directory).ok_or_else(busy_error)?;
     Ok(update::rollback(&game, &instance_id).await?)
 }

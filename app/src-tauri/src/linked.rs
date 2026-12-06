@@ -523,8 +523,16 @@ pub fn linked_roots_remove(state: State<'_, AppState>, id: String) -> Result<u32
         .find(|r| id_of(&r.path) == id)
         .ok_or_else(|| AppError::new("linked.not_found", "找不到这个目录，可能已经移除了"))?;
     let game = state.game();
+    // 每个实例都拿到凭证才动手，一直握到移除完
+    let mut ops = Vec::new();
     for linked in instance::linked_to(&game, &target.path) {
-        crate::instances::ensure_idle(&state, &linked.id, &linked.config.name, "移除")?;
+        ops.push(crate::instances::begin_op(
+            &state,
+            &linked.id,
+            &linked.config.name,
+            "移除",
+            None,
+        )?);
     }
     let removed = instance::unlink_root(&game, &target.path);
     let key = path_key(&target.path);

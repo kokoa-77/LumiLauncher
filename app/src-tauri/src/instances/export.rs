@@ -10,7 +10,7 @@ use launcher_core::modpack::export::{
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
-use super::ensure_idle;
+use super::begin_op;
 use crate::error::AppError;
 use crate::game::load_instance;
 use crate::state::AppState;
@@ -162,7 +162,14 @@ pub async fn instances_export(
     options: ExportOptions,
 ) -> Result<Option<String>, AppError> {
     let instance = load_instance(&state, &instance_id)?;
-    ensure_idle(&state, &instance_id, &instance.config.name, "导出")?;
+    // 先看一眼，免得白弹窗；凭证不占着，弹窗可能开很久
+    drop(begin_op(
+        &state,
+        &instance_id,
+        &instance.config.name,
+        "导出",
+        None,
+    )?);
     let version = options.version.trim();
     let default_name = format!(
         "{}-{}.{}",
@@ -177,8 +184,8 @@ pub async fn instances_export(
     let Some(dest) = save_dialog(&app, default_name, options.format).await? else {
         return Ok(None);
     };
-    // 弹窗开着的时候可能开始了别的事，再看一次
-    ensure_idle(&state, &instance_id, &instance.config.name, "导出")?;
+    // 弹窗开着的时候可能开始了别的事：这次拿到凭证，一直握到导出做完，期间往里装东西的任务只能排队
+    let op = begin_op(&state, &instance_id, &instance.config.name, "导出", None)?;
 
     // 取出缓存计划（若匹配仍在后台或缓存失效，在后台任务中按需补全）
     let cached = token.and_then(|key| {
@@ -215,6 +222,7 @@ pub async fn instances_export(
         ExportFormat::Modrinth | ExportFormat::CurseForge
     );
     tauri::async_runtime::spawn(async move {
+        let _op = op;
         let state = app.state::<AppState>();
         let (mut plan, matched) = match cached {
             Some(entry) => (entry.plan, entry.matched),

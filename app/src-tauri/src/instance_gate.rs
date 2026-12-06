@@ -5,59 +5,10 @@
 
 use std::path::{Path, PathBuf};
 
-use launcher_core::jobs::{JobRegistry, JobState};
+use launcher_core::jobs::JobRegistry;
 
 use crate::error::AppError;
 use crate::turns::{InstanceTurns, Turn};
-
-/// 判断实例现在是不是空闲。`running` 是游戏有没有在跑，`dir` 是实例实际的游戏目录（读不到时为 `None`）。
-pub(crate) fn check_idle(
-    jobs: &JobRegistry,
-    turns: &InstanceTurns,
-    running: bool,
-    dir: Option<&Path>,
-    id: &str,
-    name: &str,
-    action: &str,
-) -> Result<(), AppError> {
-    if running {
-        return Err(AppError::new(
-            "instance.busy",
-            format!("「{name}」正在运行，先退出游戏再{action}"),
-        ));
-    }
-    let busy_keys = [
-        format!("launch:{id}"),
-        format!("instance-copy:{id}"),
-        format!("instance-export:{id}"),
-        format!("instance-upgrade:{id}"),
-        format!("modpack-update:{id}"),
-    ];
-    let busy_prefixes = [
-        format!("content:{id}:"),
-        format!("map-install:{id}:"),
-        format!("drop:{id}:"),
-    ];
-    let busy = jobs.list().into_iter().find(|job| {
-        job.state == JobState::Running
-            && (busy_keys.contains(&job.key)
-                || busy_prefixes.iter().any(|p| job.key.starts_with(p)))
-    });
-    if busy.is_none() && dir.is_some_and(|dir| turns.is_busy(dir)) {
-        return Err(AppError::new(
-            "instance.busy",
-            format!("「{name}」正在装东西，等它做完再{action}"),
-        ));
-    }
-    if let Some(job) = busy {
-        tracing::info!(instance = %id, job = %job.key, action, "实例正忙，先不动");
-        return Err(AppError::new(
-            "instance.busy",
-            format!("「{name}」正在{}，等它做完再{action}", job_label(&job.key)),
-        ));
-    }
-    Ok(())
-}
 
 /// 要动整个实例的那一方：谁、叫什么、实例实际目录在哪、游戏在不在跑。
 pub(crate) struct OpTarget<'a> {
@@ -70,6 +21,7 @@ pub(crate) struct OpTarget<'a> {
 }
 
 /// 拿到就是「这个实例归我了」；丢掉就放手。
+#[derive(Debug)]
 pub(crate) struct InstanceOp {
     _turns: Vec<Turn>,
 }
@@ -174,7 +126,7 @@ mod tests {
     use super::*;
     use launcher_core::jobs::ProgressUnit;
 
-    fn busy_message(result: Result<(), AppError>) -> String {
+    fn busy_message(result: Result<InstanceOp, AppError>) -> String {
         let error = result.expect_err("应当被拦下");
         assert_eq!(error.code, "instance.busy");
         error.message
@@ -185,7 +137,9 @@ mod tests {
         let jobs = JobRegistry::new();
         let turns = InstanceTurns::default();
         let dir = tempfile::tempdir().unwrap();
-        check_idle(&jobs, &turns, false, Some(dir.path()), "a", "甲", "删除").unwrap();
+        gate(&jobs, &turns)
+            .begin(&target("a", Some(dir.path())), "删除")
+            .unwrap();
     }
 
     #[test]
@@ -193,9 +147,14 @@ mod tests {
         let jobs = JobRegistry::new();
         let turns = InstanceTurns::default();
         let _job = jobs
-            .start("content:a:sodium", "装 Sodium", ProgressUnit::Bytes)
+            .start_with(
+                "content:a:sodium",
+                "装 Sodium",
+                ProgressUnit::Bytes,
+                meta_of("a"),
+            )
             .unwrap();
-        let message = busy_message(check_idle(&jobs, &turns, false, None, "a", "甲", "删除"));
+        let message = busy_message(gate(&jobs, &turns).begin(&target("a", None), "删除"));
         assert_eq!(message, "「甲」正在安装内容，等它做完再删除");
     }
 
@@ -206,7 +165,7 @@ mod tests {
         let _job = jobs
             .start("instance-copy:a", "复制实例", ProgressUnit::Bytes)
             .unwrap();
-        let message = busy_message(check_idle(&jobs, &turns, false, None, "a", "甲", "删除"));
+        let message = busy_message(gate(&jobs, &turns).begin(&target("a", None), "删除"));
         assert_eq!(message, "「甲」正在复制，等它做完再删除");
     }
 
@@ -214,7 +173,13 @@ mod tests {
     fn running_game_blocks() {
         let jobs = JobRegistry::new();
         let turns = InstanceTurns::default();
-        let message = busy_message(check_idle(&jobs, &turns, true, None, "a", "甲", "复制"));
+        let message = busy_message(gate(&jobs, &turns).begin(
+            &OpTarget {
+                running: true,
+                ..target("a", None)
+            },
+            "复制",
+        ));
         assert_eq!(message, "「甲」正在运行，先退出游戏再复制");
     }
 
@@ -224,15 +189,8 @@ mod tests {
         let turns = InstanceTurns::default();
         let dir = tempfile::tempdir().unwrap();
         let _turn = turns.try_take(dir.path()).unwrap();
-        let message = busy_message(check_idle(
-            &jobs,
-            &turns,
-            false,
-            Some(dir.path()),
-            "a",
-            "甲",
-            "导出",
-        ));
+        let message =
+            busy_message(gate(&jobs, &turns).begin(&target("a", Some(dir.path())), "导出"));
         assert_eq!(message, "「甲」正在装东西，等它做完再导出");
     }
 

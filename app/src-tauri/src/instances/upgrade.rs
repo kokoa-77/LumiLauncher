@@ -9,11 +9,10 @@ use launcher_core::upgrade::{self, UpgradeMode, UpgradeOptions, UpgradePreview, 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
-use super::ensure_idle;
+use super::begin_op;
 use crate::error::AppError;
 use crate::game::{load_instance, phase_label, pick_java_for, report, report_loader};
 use crate::state::AppState;
-use crate::turns::busy_error;
 
 // ---------- 版本切换 / 升级向导 ----------
 
@@ -124,11 +123,8 @@ pub(crate) fn start_upgrade_plan(
 ) -> Result<UpgradeStarted, AppError> {
     let instance_id = plan.preview.instance_id.clone();
     let instance = load_instance(state, &instance_id)?;
-    ensure_idle(state, &instance_id, &instance.config.name, "切换版本")?;
-
+    let turn = begin_op(state, &instance_id, &instance.config.name, "切换版本", None)?;
     let game = state.game();
-    let directory = instance.game_dir(&game)?;
-    let turn = state.turns.try_take(&directory).ok_or_else(busy_error)?;
 
     let target_label = match &plan.preview.target_loader {
         Some(loader) => format!(
