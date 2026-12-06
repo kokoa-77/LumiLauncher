@@ -33,9 +33,14 @@ const api = {
     return app.settings !== null && app.info !== null && useGameStore.getState().instancesLoaded;
   },
 
-  /** 截图前准备：关闭减少动效以保证视觉回归基线稳定 */
+  /**
+   * 截图前准备：关闭减少动效以保证视觉回归基线稳定。
+   * 截图期间不从后端重读设置：窗口回到前台时会和后端对账（`reconcileOnFocus`），
+   * 重读会把这里只改在内存里的主题、档位冲回设置文件里的值，截出来的图就对不上标签
+   */
   prepare(): void {
     patchAppearance({ reduceMotion: false });
+    useAppStore.setState({ refreshSettings: async () => undefined });
   },
 
   async setTheme(theme: "light" | "dark"): Promise<void> {
