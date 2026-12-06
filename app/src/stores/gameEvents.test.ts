@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const handlers = vi.hoisted(() => ({}) as Record<string, (event: { payload?: unknown }) => void>);
+// 订阅失败的事件名；已取消订阅的事件名
+const failing = vi.hoisted(() => new Set<string>());
+const stopped = vi.hoisted(() => [] as string[]);
+const logError = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/bindings", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/bindings")>();
@@ -10,8 +14,11 @@ vi.mock("@/lib/bindings", async (importOriginal) => {
     {
       get: (_target, name: string) => ({
         listen: async (callback: (event: { payload?: unknown }) => void) => {
+          if (failing.has(name)) throw new Error(`listen ${name} failed`);
           handlers[name] = callback;
-          return () => {};
+          return () => {
+            stopped.push(name);
+          };
         },
       }),
     },
@@ -25,18 +32,71 @@ vi.mock("@/lib/bindings", async (importOriginal) => {
       launchSessions: vi.fn(async () => []),
       deepLinkTake: vi.fn(async () => null),
       shortcutTake: vi.fn(async () => null),
+      windowProgress: vi.fn(async () => null),
     },
   };
 });
+vi.mock("@/lib/report", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/report")>()),
+  logError,
+}));
 vi.mock("./accounts", () => ({ initAccountEvents: async () => () => {} }));
 vi.mock("./claims", () => ({ initClaimEvents: async () => () => {} }));
 vi.mock("./drops", () => ({ initDropEvents: async () => () => {} }));
 
+import { commands } from "@/lib/bindings";
 import { useGameStore } from "./game";
 import { initGameEvents } from "./gameEvents";
 
 afterEach(() => {
   useGameStore.setState(useGameStore.getInitialState());
+  for (const key of Object.keys(handlers)) delete handlers[key];
+  failing.clear();
+  stopped.length = 0;
+  logError.mockClear();
+});
+
+const running = {
+  id: "job-1",
+  key: "content:inst-1:sodium",
+  state: "running",
+} as unknown as import("@/lib/bindings").JobSnapshot;
+
+describe("某一个事件订阅失败", () => {
+  it("别的订阅照常工作、能取消，日志写清是哪个事件", async () => {
+    failing.add("backupAsk");
+    useGameStore.setState({
+      refreshInstances: vi.fn(async () => {}),
+      refreshRecentWorlds: vi.fn(async () => {}),
+    });
+
+    const stop = await initGameEvents();
+
+    handlers.jobUpdated?.({ payload: running });
+    expect(useGameStore.getState().jobs["job-1"]?.state).toBe("running");
+    expect(logError).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("backupAsk"));
+
+    stop();
+    expect(stopped).toContain("jobUpdated");
+    expect(stopped).toContain("gameLogBatch");
+    expect(stopped).toHaveLength(8);
+  });
+
+  it("订完后读任务列表失败：记日志，照样返回取消函数", async () => {
+    vi.mocked(commands.jobsList).mockRejectedValueOnce(new Error("ipc down"));
+    useGameStore.setState({
+      refreshInstances: vi.fn(async () => {}),
+      refreshRecentWorlds: vi.fn(async () => {}),
+    });
+
+    const stop = await initGameEvents();
+
+    expect(logError).toHaveBeenCalled();
+    handlers.jobUpdated?.({ payload: running });
+    expect(useGameStore.getState().jobs["job-1"]?.state).toBe("running");
+    stop();
+    expect(stopped).toHaveLength(9);
+  });
 });
 
 describe("后端通知实例列表变了", () => {

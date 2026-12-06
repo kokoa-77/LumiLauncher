@@ -9,6 +9,7 @@ import {
   type SessionSnapshot,
 } from "@/lib/bindings";
 import i18n from "@/lib/i18n";
+import { listenEach } from "@/lib/listen";
 import { logError, reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { initAccountEvents } from "./accounts";
@@ -179,120 +180,137 @@ export async function initGameEvents(): Promise<() => void> {
   // 先读取首页的数据，进度、日志、补件和拖放监听同时建立。
   const instancesReady = store.getState().refreshInstances();
   void store.getState().refreshRecentWorlds();
-  const unlisten = await Promise.all([
-    events.jobUpdated.listen(({ payload }) => {
-      const previous = store.getState().jobs[payload.id];
-      store.setState((s) => ({
-        jobs: pruneFinishedJobs({ ...s.jobs, [payload.id]: payload }),
-      }));
-      // 拖进窗口装的文件：装完说一声，能直接开始游戏
-      if (payload.key.startsWith("drop:") && previous?.state === "running") {
-        const instanceId = payload.key.slice("drop:".length, payload.key.lastIndexOf(":"));
-        const watching = store.getState().tasksOpen;
-        if (payload.state === "succeeded") {
-          store.getState().bumpContent();
-          void store.getState().refreshRecentWorlds();
-          if (!watching)
-            toast.success(i18n.t("drop.done"), {
-              description: payload.title,
-              action: {
-                label: i18n.t("drop.play"),
-                onClick: () => void store.getState().launch(instanceId),
-              },
-            });
-        } else if (payload.state === "failed" && !watching) {
-          toast.error(i18n.t("drop.failed"), { description: payload.error ?? undefined });
+  const unlisten = await listenEach("游戏", {
+    jobUpdated: () =>
+      events.jobUpdated.listen(({ payload }) => {
+        const previous = store.getState().jobs[payload.id];
+        store.setState((s) => ({
+          jobs: pruneFinishedJobs({ ...s.jobs, [payload.id]: payload }),
+        }));
+        // 拖进窗口装的文件：装完说一声，能直接开始游戏
+        if (payload.key.startsWith("drop:") && previous?.state === "running") {
+          const instanceId = payload.key.slice("drop:".length, payload.key.lastIndexOf(":"));
+          const watching = store.getState().tasksOpen;
+          if (payload.state === "succeeded") {
+            store.getState().bumpContent();
+            void store.getState().refreshRecentWorlds();
+            if (!watching)
+              toast.success(i18n.t("drop.done"), {
+                description: payload.title,
+                action: {
+                  label: i18n.t("drop.play"),
+                  onClick: () => void store.getState().launch(instanceId),
+                },
+              });
+          } else if (payload.state === "failed" && !watching) {
+            toast.error(i18n.t("drop.failed"), { description: payload.error ?? undefined });
+          }
         }
-      }
-      if (
-        previous?.state !== payload.state &&
-        (payload.state === "succeeded" || payload.state === "failed")
-      ) {
-        onInstanceJob(payload, store);
-      }
-      const justFinished = previous?.state === "running" && payload.state === "succeeded";
-      if (!justFinished) return;
-      if (!payload.key.startsWith("launch:")) playLumiSound("complete");
-      if (payload.key.startsWith("instance-create:") || payload.key.startsWith("modpack-import:")) {
+        if (
+          previous?.state !== payload.state &&
+          (payload.state === "succeeded" || payload.state === "failed")
+        ) {
+          onInstanceJob(payload, store);
+        }
+        const justFinished = previous?.state === "running" && payload.state === "succeeded";
+        if (!justFinished) return;
+        if (!payload.key.startsWith("launch:")) playLumiSound("complete");
+        if (
+          payload.key.startsWith("instance-create:") ||
+          payload.key.startsWith("modpack-import:")
+        ) {
+          void store.getState().refreshInstances();
+          void store.getState().refreshRecentWorlds();
+        }
+        if (payload.key.startsWith("content:")) store.getState().bumpContent();
+        // 世界备份、恢复做完：备份列表要刷新；恢复后世界的天数、封面也变了
+        if (payload.key.startsWith("backup:")) {
+          store.getState().bumpBackups();
+          void store.getState().refreshRecentWorlds();
+        }
+      }),
+    backupAsk: () =>
+      events.backupAsk.listen(({ payload }) => {
+        store.setState({ backupAsk: payload });
+      }),
+    // 后台重新扫了挂上的别家目录，实例有变化
+    instancesChanged: () =>
+      events.instancesChanged.listen(() => {
         void store.getState().refreshInstances();
         void store.getState().refreshRecentWorlds();
-      }
-      if (payload.key.startsWith("content:")) store.getState().bumpContent();
-      // 世界备份、恢复做完：备份列表要刷新；恢复后世界的天数、封面也变了
-      if (payload.key.startsWith("backup:")) {
-        store.getState().bumpBackups();
-        void store.getState().refreshRecentWorlds();
-      }
-    }),
-    events.backupAsk.listen(({ payload }) => {
-      store.setState({ backupAsk: payload });
-    }),
-    // 后台重新扫了挂上的别家目录，实例有变化
-    events.instancesChanged.listen(() => {
-      void store.getState().refreshInstances();
-      void store.getState().refreshRecentWorlds();
-    }),
-    events.shortcutPlay.listen(({ payload }) => {
-      void instancesReady.then(() => playFromShortcut(payload));
-    }),
-    events.deepLinkReceived.listen(({ payload }) => {
-      useAppStore.getState().setDeepLink(payload);
-    }),
-    events.sessionUpdated.listen(({ payload }) => {
-      store.setState((s) => ({ sessions: { ...s.sessions, [payload.instanceId]: payload } }));
-      // 启动后「上次游玩」变了，首页顺序要更新
-      if (payload.state.kind === "starting") void store.getState().refreshInstances();
-      // 游戏退出后天数、游玩时长、截图都会变
-      if (payload.state.kind === "exited" || payload.state.kind === "crashed") {
-        void store.getState().refreshRecentWorlds();
-      }
-    }),
-    events.launchAuthBlocked.listen(({ payload }) => {
-      const { instanceId, world, serverAddress, memoryMb } = payload;
-      const retry = () =>
-        void store.getState().launch(instanceId, world ?? undefined, serverAddress ?? undefined, {
-          memoryMb: memoryMb ?? undefined,
+      }),
+    shortcutPlay: () =>
+      events.shortcutPlay.listen(({ payload }) => {
+        void instancesReady.then(() => playFromShortcut(payload));
+      }),
+    deepLinkReceived: () =>
+      events.deepLinkReceived.listen(({ payload }) => {
+        useAppStore.getState().setDeepLink(payload);
+      }),
+    sessionUpdated: () =>
+      events.sessionUpdated.listen(({ payload }) => {
+        store.setState((s) => ({ sessions: { ...s.sessions, [payload.instanceId]: payload } }));
+        // 启动后「上次游玩」变了，首页顺序要更新
+        if (payload.state.kind === "starting") void store.getState().refreshInstances();
+        // 游戏退出后天数、游玩时长、截图都会变
+        if (payload.state.kind === "exited" || payload.state.kind === "crashed") {
+          void store.getState().refreshRecentWorlds();
+        }
+      }),
+    launchAuthBlocked: () =>
+      events.launchAuthBlocked.listen(({ payload }) => {
+        const { instanceId, world, serverAddress, memoryMb } = payload;
+        const retry = () =>
+          void store.getState().launch(instanceId, world ?? undefined, serverAddress ?? undefined, {
+            memoryMb: memoryMb ?? undefined,
+          });
+        if (!showLaunchAuthIssue(payload, retry)) toast.error(getBackendErrorMessage(payload));
+      }),
+    launchRecordSaved: () =>
+      events.launchRecordSaved.listen(({ payload }) => {
+        store.setState((s) => ({
+          recordsVersion: {
+            ...s.recordsVersion,
+            [payload.instanceId]: (s.recordsVersion[payload.instanceId] ?? 0) + 1,
+          },
+        }));
+      }),
+    gameLogBatch: () =>
+      events.gameLogBatch.listen(({ payload }) => {
+        store.setState((s) => {
+          const limit =
+            s.logInstance === payload.instanceId ? MAX_LOG_LINES : MAX_BACKGROUND_LOG_LINES;
+          const incoming = tagLogLines(payload.lines);
+          const existing = s.logs[payload.instanceId] ?? [];
+          const merged =
+            existing.length + incoming.length <= limit
+              ? [...existing, ...incoming]
+              : [...existing, ...incoming].slice(-limit);
+          return { logs: { ...s.logs, [payload.instanceId]: merged } };
         });
-      if (!showLaunchAuthIssue(payload, retry)) toast.error(getBackendErrorMessage(payload));
-    }),
-    events.launchRecordSaved.listen(({ payload }) => {
-      store.setState((s) => ({
-        recordsVersion: {
-          ...s.recordsVersion,
-          [payload.instanceId]: (s.recordsVersion[payload.instanceId] ?? 0) + 1,
-        },
-      }));
-    }),
-    events.gameLogBatch.listen(({ payload }) => {
-      store.setState((s) => {
-        const limit =
-          s.logInstance === payload.instanceId ? MAX_LOG_LINES : MAX_BACKGROUND_LOG_LINES;
-        const incoming = tagLogLines(payload.lines);
-        const existing = s.logs[payload.instanceId] ?? [];
-        const merged =
-          existing.length + incoming.length <= limit
-            ? [...existing, ...incoming]
-            : [...existing, ...incoming].slice(-limit);
-        return { logs: { ...s.logs, [payload.instanceId]: merged } };
-      });
-    }),
-  ]);
+      }),
+  });
 
-  const [jobs, sessions, pendingDeepLink] = await Promise.all([
-    commands.jobsList(),
-    commands.launchSessions(),
-    commands.deepLinkTake().catch(() => null),
-  ]);
-  if (pendingDeepLink) {
-    useAppStore.getState().setDeepLink(pendingDeepLink);
+  // 读不到现有任务和会话时只记日志：监听已经订上了，取消函数照样要交出去
+  try {
+    const [jobs, sessions, pendingDeepLink] = await Promise.all([
+      commands.jobsList(),
+      commands.launchSessions(),
+      commands.deepLinkTake().catch(() => null),
+    ]);
+    if (pendingDeepLink) {
+      useAppStore.getState().setDeepLink(pendingDeepLink);
+    }
+    store.setState((current) => ({
+      jobs: { ...Object.fromEntries(jobs.map((j) => [j.id, j])), ...current.jobs },
+      sessions: {
+        ...Object.fromEntries(sessions.map((s) => [s.instanceId, s])),
+        ...current.sessions,
+      },
+    }));
+  } catch (error) {
+    logError(error, "读取现有任务和游戏会话");
   }
-  store.setState((current) => ({
-    jobs: { ...Object.fromEntries(jobs.map((j) => [j.id, j])), ...current.jobs },
-    sessions: {
-      ...Object.fromEntries(sessions.map((s) => [s.instanceId, s])),
-      ...current.sessions,
-    },
-  }));
   const stopProgress = followTaskbarProgress();
   // 桌面快捷方式只需要实例和会话，不等待存档、截图或补件列表。
   void commands
@@ -311,7 +329,7 @@ export async function initGameEvents(): Promise<() => void> {
   ]);
 
   return () => {
-    for (const stop of unlisten) stop();
+    unlisten();
     stopProgress();
     stopClaims();
     stopDrops();

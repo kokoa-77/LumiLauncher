@@ -14,6 +14,7 @@ import {
   events,
   type SkinModel,
 } from "@/lib/bindings";
+import { listenEach } from "@/lib/listen";
 import { logError, reportError } from "@/lib/report";
 
 /** 标题栏的首次运行引导步骤。 */
@@ -361,27 +362,29 @@ export const useAccountStore = create<AccountsStore>((set, get) => ({
 
 /** 订阅后端推送的登录四阶段进度与会话健康状态，并在空闲时温和预热一次选中账户。 */
 export async function initAccountEvents(): Promise<() => void> {
-  const unlisten = await Promise.all([
-    events.authProgressUpdated.listen(({ payload }) => {
-      useAccountStore.setState({
-        authStage: payload.stage,
-        authExpiresAt:
-          payload.expiresInSecs !== null ? Date.now() + payload.expiresInSecs * 1000 : null,
-      });
-    }),
-    events.accountHealthUpdated.listen(({ payload }) => {
-      useAccountStore.setState((s) => ({
-        health: {
-          ...s.health,
-          [payload.accountId]: {
-            status: payload.status,
-            verifiedAtMs: payload.verifiedAtMs,
-            errorCode: payload.errorCode,
+  const unlisten = await listenEach("账号", {
+    authProgressUpdated: () =>
+      events.authProgressUpdated.listen(({ payload }) => {
+        useAccountStore.setState({
+          authStage: payload.stage,
+          authExpiresAt:
+            payload.expiresInSecs !== null ? Date.now() + payload.expiresInSecs * 1000 : null,
+        });
+      }),
+    accountHealthUpdated: () =>
+      events.accountHealthUpdated.listen(({ payload }) => {
+        useAccountStore.setState((s) => ({
+          health: {
+            ...s.health,
+            [payload.accountId]: {
+              status: payload.status,
+              verifiedAtMs: payload.verifiedAtMs,
+              errorCode: payload.errorCode,
+            },
           },
-        },
-      }));
-    }),
-  ]);
+        }));
+      }),
+  });
   const timer = window.setTimeout(() => {
     const state = useAccountStore.getState();
     if (state.microsoftAvailable && state.selected && !state.onboarding) {
@@ -390,7 +393,7 @@ export async function initAccountEvents(): Promise<() => void> {
   }, 1500);
   return () => {
     window.clearTimeout(timer);
-    for (const stop of unlisten) stop();
+    unlisten();
   };
 }
 

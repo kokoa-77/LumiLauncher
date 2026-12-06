@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { type BundleRest, commands, type DropItem, events } from "@/lib/bindings";
 import i18n from "@/lib/i18n";
+import { listenEach } from "@/lib/listen";
 import { logError } from "@/lib/report";
 import { useFolderStore } from "./folders";
 
@@ -92,13 +93,16 @@ function received(dropped: DropItem[], rests: BundleRest[]) {
 
 /** 订阅拖放事件。返回取消订阅的函数。 */
 export async function initDropEvents(): Promise<() => void> {
-  const unlisten = await Promise.all([
-    events.filesDropped.listen(({ payload }) => received(payload.items, payload.rests)),
-    events.filesReading.listen(({ payload }) => useDropStore.setState({ reading: payload })),
-    events.fileDragHover.listen(({ payload }) => useDropStore.setState({ hovering: payload })),
-  ]);
+  const unlisten = await listenEach("拖放", {
+    filesDropped: () =>
+      events.filesDropped.listen(({ payload }) => received(payload.items, payload.rests)),
+    filesReading: () =>
+      events.filesReading.listen(({ payload }) => useDropStore.setState({ reading: payload })),
+    fileDragHover: () =>
+      events.fileDragHover.listen(({ payload }) => useDropStore.setState({ hovering: payload })),
+  });
   void commands.dropsShellReady().catch((error: unknown) => logError(error, "读取关联的整合包"));
   return () => {
-    for (const stop of unlisten) stop();
+    unlisten();
   };
 }

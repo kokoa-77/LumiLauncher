@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { type ClaimSnapshot, commands, events } from "@/lib/bindings";
 import i18n from "@/lib/i18n";
+import { listenEach } from "@/lib/listen";
+import { logError } from "@/lib/report";
 
 interface ClaimStore {
   /** 正在进行的补件（结束的会被删掉） */
@@ -61,21 +63,26 @@ function upsert(claim: ClaimSnapshot) {
 /** 订阅补件事件并读取当前状态。返回取消订阅的函数。 */
 export async function initClaimEvents(): Promise<() => void> {
   const store = useClaimStore;
-  const unlisten = await Promise.all([
-    events.claimUpdated.listen(({ payload }) => upsert(payload)),
-    events.fileDragHover.listen(({ payload }) => {
-      const { claims, shown } = store.getState();
-      // 拖文件进来时面板收着，就把最新的一个补件打开，让用户看到往哪放
-      const open = Object.values(claims).filter((c) => !isComplete(c));
-      const newest = open[open.length - 1];
-      store.setState({
-        dragging: payload,
-        shown: payload && !shown && newest ? newest.id : shown,
-      });
-    }),
-  ]);
-  for (const claim of await commands.claimList()) upsert(claim);
+  const unlisten = await listenEach("补件", {
+    claimUpdated: () => events.claimUpdated.listen(({ payload }) => upsert(payload)),
+    fileDragHover: () =>
+      events.fileDragHover.listen(({ payload }) => {
+        const { claims, shown } = store.getState();
+        // 拖文件进来时面板收着，就把最新的一个补件打开，让用户看到往哪放
+        const open = Object.values(claims).filter((c) => !isComplete(c));
+        const newest = open[open.length - 1];
+        store.setState({
+          dragging: payload,
+          shown: payload && !shown && newest ? newest.id : shown,
+        });
+      }),
+  });
+  try {
+    for (const claim of await commands.claimList()) upsert(claim);
+  } catch (error) {
+    logError(error, "读取补件列表");
+  }
   return () => {
-    for (const stop of unlisten) stop();
+    unlisten();
   };
 }
