@@ -391,11 +391,14 @@ impl DownloadEngine {
         Ok(h2)
     }
 
-    pub fn proxy_mode(&self) -> lumi_foundation::config::ProxyMode {
-        self.user_proxy
+    /// 这次请求实际有没有走代理（错误归因用）：跟随系统但系统没开代理时算直连。
+    pub fn effective_proxy_mode(&self) -> lumi_foundation::config::ProxyMode {
+        let mode = self
+            .user_proxy
             .read()
             .unwrap_or_else(|e| e.into_inner())
-            .mode
+            .mode;
+        crate::proxy_watch::effective_proxy_mode(mode, &self.proxy_watcher.snapshot())
     }
 
     /// 建连失败时 0ms 现场复查一次系统代理（不等后台轮询），若代理刚开/刚关立刻热重建三池。

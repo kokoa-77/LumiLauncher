@@ -333,7 +333,7 @@ impl DownloadEngine {
             net_total: self.net_total_sem(),
             net_batch: self.net_batch_sem(),
             doh: self.doh().clone(),
-            proxy_mode: self.proxy_mode(),
+            proxy_mode: self.effective_proxy_mode(),
         }
     }
 }

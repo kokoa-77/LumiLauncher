@@ -480,7 +480,7 @@ pub(super) fn classify_send_request_error(
                                 &source,
                                 Some(h),
                                 Some(eng.doh()),
-                                eng.proxy_mode(),
+                                eng.effective_proxy_mode(),
                             );
                             eng.metrics().push_event(
                                 TransferMetricEventKind::SniBypass,
@@ -497,7 +497,7 @@ pub(super) fn classify_send_request_error(
                                 &source,
                                 Some(h),
                                 Some(eng.doh()),
-                                eng.proxy_mode(),
+                                eng.effective_proxy_mode(),
                             );
                             return AttemptError::Retry {
                                 reason: diag.summary.clone(),
@@ -516,7 +516,7 @@ pub(super) fn classify_send_request_error(
                     &source,
                     failed_host.as_deref(),
                     Some(eng.doh()),
-                    eng.proxy_mode(),
+                    eng.effective_proxy_mode(),
                 );
                 return AttemptError::Retry {
                     reason: diag.summary.clone(),

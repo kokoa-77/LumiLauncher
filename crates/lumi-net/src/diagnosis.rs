@@ -189,4 +189,50 @@ mod tests {
         assert_eq!(integ.cause, RootCauseKind::IntegrityMismatch);
         assert_eq!(integ.primary_fix, QuickFixAction::SwitchOfficialCdnAndRetry);
     }
+
+    /// 一个真实的「连不上」错误：先占一个端口再放掉，连过去被拒绝。
+    async fn refused_error() -> reqwest::Error {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        client
+            .get(format!("http://127.0.0.1:{port}/a.jar.sha1"))
+            .send()
+            .await
+            .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn follow_system_without_a_system_proxy_is_not_blamed_on_proxy() {
+        use crate::proxy_watch::{SystemProxySnapshot, effective_proxy_mode};
+        let err = refused_error().await;
+
+        let off = SystemProxySnapshot::default();
+        let pac_only = SystemProxySnapshot {
+            auto_config_url: Some("http://wpad/wpad.dat".into()),
+            ..SystemProxySnapshot::default()
+        };
+        for snap in [&off, &pac_only] {
+            let mode = effective_proxy_mode(ProxyMode::System, snap);
+            let diag = classify_reqwest_error(&err, Some("maven.minecraftforge.net"), None, mode);
+            assert_ne!(diag.cause, RootCauseKind::ProxyUnreachable);
+            assert!(
+                !diag.summary.contains("代理") && !diag.explanation.contains("代理"),
+                "{diag:?}"
+            );
+        }
+
+        let on = SystemProxySnapshot {
+            enabled: true,
+            all_proxy: Some("http://127.0.0.1:7890".into()),
+            ..SystemProxySnapshot::default()
+        };
+        let system_on = effective_proxy_mode(ProxyMode::System, &on);
+        let custom = effective_proxy_mode(ProxyMode::Custom, &off);
+        for mode in [system_on, custom] {
+            let diag = classify_reqwest_error(&err, Some("maven.minecraftforge.net"), None, mode);
+            assert_eq!(diag.cause, RootCauseKind::ProxyUnreachable);
+        }
+    }
 }

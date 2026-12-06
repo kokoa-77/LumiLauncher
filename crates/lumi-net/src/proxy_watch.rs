@@ -32,6 +32,16 @@ impl SystemProxySnapshot {
     }
 }
 
+/// 这次请求实际有没有走代理，给错误归因用（只看设置的模式会冤枉没开代理的人）：
+/// 自定义代理算走了代理；跟随系统时只有系统真的开了静态代理才算，
+/// 系统没开、或者只设了 PAC 脚本（`reqwest` 不执行 PAC，实际直连）都按直连。
+pub fn effective_proxy_mode(mode: ProxyMode, snap: &SystemProxySnapshot) -> ProxyMode {
+    match mode {
+        ProxyMode::System if !snap.enabled => ProxyMode::Direct,
+        other => other,
+    }
+}
+
 /// 规范化代理条目；`socks` / `socks5` 强制升级为 `socks5h://` 防止本地 DNS 泄露。
 fn normalize_proxy_url(raw: &str, default_scheme: &str) -> Option<String> {
     let trimmed = raw.trim();

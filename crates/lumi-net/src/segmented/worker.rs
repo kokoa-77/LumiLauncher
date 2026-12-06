@@ -776,7 +776,12 @@ pub(super) fn handle_connect_error(
         && engine.doh().report_connect_failure(h, source)
             == TransportDnsAction::SniBlockedSwitchSource
     {
-        let diag = classify_reqwest_error(source, Some(h), Some(engine.doh()), engine.proxy_mode());
+        let diag = classify_reqwest_error(
+            source,
+            Some(h),
+            Some(engine.doh()),
+            engine.effective_proxy_mode(),
+        );
         engine.metrics().set_diagnosis(Some(diag.clone()));
         return SegmentedOutcome::NextUrl(format!("{}（已切换备选源）", diag.summary));
     }
@@ -784,7 +789,7 @@ pub(super) fn handle_connect_error(
         source,
         failed_host.as_deref(),
         Some(engine.doh()),
-        engine.proxy_mode(),
+        engine.effective_proxy_mode(),
     );
     SegmentedOutcome::Retry {
         reason: diag.summary,
