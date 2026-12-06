@@ -224,6 +224,34 @@ pub(crate) fn ensure_idle(
     )
 }
 
+/// 动整个实例前拿「这个实例归我了」的凭证；凭证握在手里期间，别人只能排队或被拦。
+/// `extra_dir` 是复制的目标目录（还没建出来也一起锁住）。
+pub(crate) fn begin_op(
+    state: &AppState,
+    id: &str,
+    name: &str,
+    action: &str,
+    extra_dir: Option<&std::path::Path>,
+) -> Result<crate::instance_gate::InstanceOp, AppError> {
+    let dir = crate::game::game_dir_of(state, id).ok();
+    let dir_of = |other: &str| crate::game::game_dir_of(state, other).ok();
+    crate::instance_gate::InstanceGate {
+        jobs: &state.jobs,
+        turns: &state.turns,
+        dir_of: &dir_of,
+    }
+    .begin(
+        &crate::instance_gate::OpTarget {
+            id,
+            name,
+            dir: dir.as_deref(),
+            running: crate::game::instance_running(state, id),
+            extra_dir,
+        },
+        action,
+    )
+}
+
 // ---------- 复制、删除 ----------
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -244,7 +272,6 @@ pub fn instances_copy(
     include_worlds: bool,
 ) -> Result<CopyStarted, AppError> {
     let instance = load_instance(&state, &instance_id)?;
-    ensure_idle(&state, &instance_id, &instance.config.name, "复制")?;
     // 挂上的别家版本复制出来是 Lumi 自己的实例，加载器要自己装
     if instance.is_linked()
         && let Some(loader) = &instance.config.loader
@@ -269,6 +296,14 @@ pub fn instances_copy(
         name,
         include_worlds,
     };
+    // 源实例和新实例的目录一起锁住，复制没做完前别人往里写、同名的第二个复制都进不来
+    let op = begin_op(
+        &state,
+        &instance_id,
+        &instance.config.name,
+        "复制",
+        game.instance_dir(&options.id).ok().as_deref(),
+    )?;
     let job = state.jobs.start_with(
         format!("instance-copy:{instance_id}"),
         format!("复制实例 {}", options.name),
@@ -286,6 +321,7 @@ pub fn instances_copy(
     };
     tauri::async_runtime::spawn(async move {
         let finished = tauri::async_runtime::spawn_blocking(move || {
+            let _op = op;
             let cancel = job.cancel_token();
             let copied = instance::copy(&game, &instance_id, &options, &cancel, |p| {
                 job.set_progress_detail(
@@ -316,7 +352,7 @@ pub async fn instances_delete(
     instance_id: String,
 ) -> Result<(), AppError> {
     let instance = load_instance(&state, &instance_id)?;
-    ensure_idle(&state, &instance_id, &instance.config.name, "删除")?;
+    let _op = begin_op(&state, &instance_id, &instance.config.name, "删除", None)?;
     let game = state.game();
     if let Some(link) = &instance.config.link {
         // 挂上的别家版本：只从 Lumi 里移除，别家的文件不动。先记下来，下次重新扫不加回来

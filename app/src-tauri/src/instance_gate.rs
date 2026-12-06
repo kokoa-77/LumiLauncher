@@ -3,9 +3,6 @@
 //! 复制、删除、导出、切换版本这类要动整个实例的操作，先问这里：游戏开着、
 //! 或者正在往里装东西（任务、目录锁）时不动，并说清楚为什么。
 
-// 入口 `begin` 在下一个提交里接上调用方，到时去掉这一行
-#![allow(dead_code)]
-
 use std::path::{Path, PathBuf};
 
 use launcher_core::jobs::{JobRegistry, JobState};
@@ -350,5 +347,74 @@ mod tests {
             instance_id: Some(id.to_owned()),
             ..launcher_core::jobs::JobMeta::default()
         }
+    }
+
+    #[test]
+    fn delete_is_refused_while_an_install_holds_the_directory() {
+        let jobs = JobRegistry::new();
+        let turns = InstanceTurns::default();
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("mods").join("sodium.jar");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, b"jar").unwrap();
+        let install = turns.try_take(dir.path()).unwrap();
+        let refused = gate(&jobs, &turns).begin(&target("a", Some(dir.path())), "删除");
+        assert!(refused.is_err());
+        assert!(file.exists(), "被拦下时一个文件都不少");
+        drop(install);
+        assert!(
+            gate(&jobs, &turns)
+                .begin(&target("a", Some(dir.path())), "删除")
+                .is_ok()
+        );
+    }
+
+    #[tokio::test]
+    async fn install_queues_behind_a_copy() {
+        let jobs = JobRegistry::new();
+        let turns = std::sync::Arc::new(InstanceTurns::default());
+        let source = tempfile::tempdir().unwrap();
+        let copy = gate(&jobs, &turns)
+            .begin(&target("a", Some(source.path())), "复制")
+            .unwrap();
+        let job = jobs
+            .start("content:a:x", "装模组", ProgressUnit::Bytes)
+            .unwrap();
+        let path = source.path().to_owned();
+        let shared = turns.clone();
+        let waiting = tokio::spawn(async move { shared.wait(&path, &job).await.is_some() });
+        tokio::task::yield_now().await;
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(!waiting.is_finished(), "复制没做完，安装只能排队");
+        drop(copy);
+        assert!(waiting.await.unwrap(), "复制放手后轮到安装");
+    }
+
+    #[test]
+    fn same_name_copies_cannot_start_twice() {
+        let jobs = JobRegistry::new();
+        let turns = InstanceTurns::default();
+        let root = tempfile::tempdir().unwrap();
+        let (src_a, src_b) = (root.path().join("a"), root.path().join("b"));
+        let new_dir = root.path().join("instances").join("copy-new");
+        std::fs::create_dir_all(&src_a).unwrap();
+        std::fs::create_dir_all(&src_b).unwrap();
+        let begin_copy = |id: &'static str, src: &Path| {
+            gate(&jobs, &turns).begin(
+                &OpTarget {
+                    extra_dir: Some(&new_dir),
+                    ..target(id, Some(src))
+                },
+                "复制",
+            )
+        };
+        let first = begin_copy("a", &src_a).unwrap();
+        assert!(
+            begin_copy("b", &src_b).is_err(),
+            "目标 ID 被占，第二个直接被拦"
+        );
+        assert!(!new_dir.exists(), "被拦下时不留任何东西");
+        drop(first);
+        assert!(begin_copy("b", &src_b).is_ok());
     }
 }
