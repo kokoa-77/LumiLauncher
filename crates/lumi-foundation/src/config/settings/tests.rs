@@ -80,25 +80,6 @@ fn old_download_settings_keep_their_values() {
 }
 
 #[test]
-fn old_settings_hide_the_lab() {
-    // 整改阶段 5：实验室入口默认藏起来。以前的设置文件没有这个字段，按关着读
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("settings.json");
-    std::fs::write(
-        &path,
-        r#"{ "appearance": { "theme": "dark", "autoCover": false } }"#,
-    )
-    .unwrap();
-    let appearance = SettingsStore::open(&path).get().appearance;
-    assert!(!appearance.show_lab);
-    assert!(!appearance.auto_cover, "其余字段照旧");
-    assert!(!Settings::default().appearance.show_lab);
-
-    std::fs::write(&path, r#"{ "appearance": { "showLab": true } }"#).unwrap();
-    assert!(SettingsStore::open(&path).get().appearance.show_lab);
-}
-
-#[test]
 fn accent_defaults_and_bounds() {
     // 后来加的主色：以前的设置文件没有，补成跟着世界变 + 天空蓝；越界的拉回来
     let dir = tempfile::tempdir().unwrap();

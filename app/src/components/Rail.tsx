@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
 import { logError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
-import { selectShowLab, useAppStore } from "@/stores/app";
 import { isActive, useGameStore } from "@/stores/game";
 import { LumiIcon, type LumiIconName } from "./art/LumiIcon";
 import { AmbientPing } from "./ui/AmbientPing";
@@ -234,7 +233,6 @@ export function SideRail({
   launching?: boolean;
 }) {
   const { t } = useTranslation();
-  const showLab = useAppStore(selectShowLab);
   const [creating, setCreating] = useState(false);
   const [creatingLoaded, setCreatingLoaded] = useState(false);
   const runningInstanceId = useGameStore(
@@ -314,17 +312,15 @@ export function SideRail({
             preload={preloadDiscover}
             onPress={setPressed}
           />
-          {showLab && (
-            <RailTab
-              to="/lab"
-              icon="lab"
-              label={t("nav.lab")}
-              shortcut="Ctrl 4"
-              immersive={immersive}
-              preload={preloadLab}
-              onPress={setPressed}
-            />
-          )}
+          <RailTab
+            to="/lab"
+            icon="lab"
+            label={t("nav.lab")}
+            shortcut="Ctrl 4"
+            immersive={immersive}
+            preload={preloadLab}
+            onPress={setPressed}
+          />
           <span
             aria-hidden
             className={`my-0.5 h-px w-4 ${immersive ? "bg-hero-chip-line/70" : "bg-line"}`}

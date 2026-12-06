@@ -1834,8 +1834,6 @@
     },
     "restartOnboarding": "重新进行初始设置",
     "restartOnboardingHint": "重新运行初始设置并保留现有账号、实例及存档。",
-    "showLab": "显示实验室",
-    "showLabHint": "在侧栏显示实验功能入口。实验功能仍在完善，可能不够稳定。",
     "restartOnboardingAction": "开始",
     "version": "版本 {{version}}",
     "backdrop": "窗口背景：{{backdrop}}",

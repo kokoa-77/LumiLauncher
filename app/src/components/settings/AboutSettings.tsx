@@ -7,12 +7,10 @@ import lumiMark from "@/assets/art/lumi-mark.png";
 import type { AppInfo } from "@/lib/bindings";
 import { reportError } from "@/lib/report";
 import { useAccountStore } from "@/stores/accounts";
-import { selectShowLab, useAppStore } from "@/stores/app";
 import { SceneBackground } from "../art/SceneBackground";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Segmented } from "../ui/Segmented";
-import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
 import {
   APP_LICENSE,
@@ -43,8 +41,6 @@ export function AboutSettings({
 }) {
   const { t, i18n } = useTranslation();
   const restartOnboarding = useAccountStore((s) => s.restartOnboarding);
-  const showLab = useAppStore(selectShowLab);
-  const updateSettings = useAppStore((s) => s.updateSettings);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [thirdPartyOpen, setThirdPartyOpen] = useState(false);
@@ -282,26 +278,6 @@ export function AboutSettings({
             >
               {t("settings.restartOnboardingAction")}
             </Button>
-          }
-        />
-      </Group>
-
-      {/* 实验功能默认不在侧栏露面（v1.0 前功能冻结），想用的人在这里打开 */}
-      <Group>
-        <Row
-          label={t("settings.showLab")}
-          hint={t("settings.showLabHint")}
-          control={
-            <Switch
-              label={t("settings.showLab")}
-              checked={showLab}
-              onChange={(next) =>
-                void updateSettings((s) => ({
-                  ...s,
-                  appearance: { ...s.appearance, showLab: next },
-                }))
-              }
-            />
           }
         />
       </Group>

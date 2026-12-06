@@ -192,9 +192,6 @@ pub struct Appearance {
     /// 模组下载/更新时可选为文件名加上 `[中文名]` 前缀（默认关）
     #[serde(default)]
     pub mod_chinese_prefix: bool,
-    /// 侧栏显示实验室入口（默认关：实验功能还在完善；老设置文件没有这个字段也按关读）
-    #[serde(default)]
-    pub show_lab: bool,
 }
 
 /// 默认主色：天空蓝（和 `lib/themeEngine.ts` 的 `DEFAULT_ACCENT` 一样）
@@ -219,7 +216,6 @@ impl Default for Appearance {
             accent_chroma: DEFAULT_ACCENT_CHROMA,
             ui_scale_percent: 100,
             mod_chinese_prefix: false,
-            show_lab: false,
         }
     }
 }
