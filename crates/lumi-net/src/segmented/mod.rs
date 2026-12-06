@@ -490,12 +490,9 @@ pub(crate) async fn download_segmented(
                 if v_n > peak_bps {
                     peak_bps = v_n;
                 }
-                if delta > 0
-                    && !host_for_profile.is_empty()
-                    && let Some(optimizer) = engine.edge_switching()
-                {
+                if delta > 0 && !host_for_profile.is_empty() {
                     let hist_peak = cached_profile.as_ref().map(|p| p.peak_bps);
-                    let outcome = optimizer.evaluate_active_pop_window(
+                    let outcome = engine.edge_optimizer().evaluate_active_pop_window(
                         &host_for_profile,
                         v_n,
                         Instant::now(),
@@ -503,7 +500,7 @@ pub(crate) async fn download_segmented(
                         engine.metrics(),
                     );
                     if matches!(outcome, super::edge_opt::PopWindowOutcome::NoActiveSelection) {
-                        optimizer.maybe_spawn_probe(
+                        engine.edge_optimizer().maybe_spawn_probe(
                             engine,
                             &host_for_profile,
                             &final_url,

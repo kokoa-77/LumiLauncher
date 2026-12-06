@@ -257,11 +257,6 @@ impl DownloadEngine {
         &self.edge_optimizer
     }
 
-    /// 下载路径用的比测器：节点比测与切换关着时（[`crate::edge_opt::EDGE_POP_SWITCHING`]）是 `None`。
-    pub fn edge_switching(&self) -> Option<&Arc<OfficialEdgeOptimizer>> {
-        crate::edge_opt::EDGE_POP_SWITCHING.then_some(&self.edge_optimizer)
-    }
-
     pub fn tail_hedges_launched(&self) -> u32 {
         self.tail_hedges_launched.load(Ordering::Acquire)
     }
