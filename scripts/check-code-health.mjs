@@ -8,6 +8,7 @@
 // 5. Zero `as any` / `@ts-ignore` regressions in app/src
 // 6. Settings are written through the single entry only (scripts/lib/settings-entry.mjs)
 // 7. Swallowed-error ratchet: per-file `let _ =` (Rust) and empty catch / no-op .catch (TS) may not grow
+// 8. Every `events.xxx.listen(...)` keeps its unlisten handle (scripts/lib/listen-cleanup.mjs)
 //
 // Run with `--update-baseline` to regenerate scripts/code-health-baseline.json after intentional refactors.
 
@@ -16,6 +17,7 @@ import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { collectIpcCallSites, loadTypeScript, parseBindings } from "./lib/ipc-usage.mjs";
+import { findDroppedListens } from "./lib/listen-cleanup.mjs";
 import { checkSettingsEntry } from "./lib/settings-entry.mjs";
 import { compareSwallows, countRustSwallows, findTsSwallows } from "./lib/swallowed-errors.mjs";
 
@@ -267,6 +269,15 @@ for (const file of hygieneTargets) {
 const rustSources = rustFiles.map((f) => ({ rel: normRel(f), text: readFileSync(f, "utf8") }));
 for (const v of checkSettingsEntry(rustSources, ipcSites)) {
   violations.push(`Settings written outside the single entry: ${v}`);
+}
+
+// 8. Event subscriptions keep their unlisten handle
+for (const { rel, text } of callSiteFiles) {
+  for (const d of findDroppedListens(tsc, rel, text)) {
+    violations.push(
+      `Dropped unlisten handle in ${rel}:${d.line} (events.${d.name}.listen): keep the returned handle and call it on cleanup`,
+    );
+  }
 }
 
 // 5. TypeScript escape-hatch guard (`@ts-ignore`, `@ts-nocheck`)
