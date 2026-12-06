@@ -526,6 +526,7 @@ fn is_high_signal_warning(msg: &str) -> bool {
         || lower.contains("invalidmixinexception")
         || lower.contains("mixinapplyerror")
         || lower.contains("agentloadexception")
+        || lower.contains("agent jar not found")
         || lower.contains("error opening zip file or jar manifest missing")
         || lower.contains("exception_access_violation")
         || lower.contains("problematic frame:")
