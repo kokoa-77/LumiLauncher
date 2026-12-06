@@ -1,6 +1,8 @@
 //! 用真实样本（`tests/corpus/`）喂 `SessionTracker`，检查结局判定（#18）。
 //! 样本日志是截取过的，`[… 省略 N 行 …]` 那一行不是游戏输出，照样喂进去也无害。
 
+#![allow(clippy::expect_used)]
+
 use std::fs;
 use std::path::PathBuf;
 
