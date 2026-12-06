@@ -175,7 +175,7 @@ impl Downloader {
                         }
                         SegmentedOutcome::NextUrl(reason) => {
                             credit.rollback();
-                            last_reason = reason;
+                            last_reason = switched_source_reason(reason, has_other_candidate);
                             seg_fall_to_next_url = true;
                             break;
                         }
@@ -339,6 +339,7 @@ impl Downloader {
                         http_status,
                     }) => {
                         credit.rollback();
+                        let reason = switched_source_reason(reason, has_other_candidate);
                         tracing::debug!(url = %cand.url, reason, "换下一个下载地址");
                         last_reason = reason;
                         if diagnosis.is_some() {
@@ -926,5 +927,14 @@ impl Downloader {
 
         let received = written - resume_from;
         Ok(received)
+    }
+}
+
+/// 「（已切换备选源）」只在后面确实还有地址可换时才写；只有一个地址时照实说失败原因。
+fn switched_source_reason(reason: String, has_other_candidate: bool) -> String {
+    if has_other_candidate {
+        format!("{reason}（已切换备选源）")
+    } else {
+        reason
     }
 }

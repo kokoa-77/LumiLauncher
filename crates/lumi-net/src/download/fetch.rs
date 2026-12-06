@@ -487,7 +487,7 @@ pub(super) fn classify_send_request_error(
                                 format!("{h} 握手重置，自动切换备选源"),
                             );
                             return AttemptError::NextUrl {
-                                reason: format!("{}（已切换备选源）", diag.summary),
+                                reason: diag.summary.clone(),
                                 diagnosis: Some(diag),
                                 http_status: None,
                             };

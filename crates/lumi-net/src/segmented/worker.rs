@@ -783,7 +783,7 @@ pub(super) fn handle_connect_error(
             engine.effective_proxy_mode(),
         );
         engine.metrics().set_diagnosis(Some(diag.clone()));
-        return SegmentedOutcome::NextUrl(format!("{}（已切换备选源）", diag.summary));
+        return SegmentedOutcome::NextUrl(diag.summary);
     }
     let diag = classify_reqwest_error(
         source,

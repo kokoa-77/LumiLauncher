@@ -1011,3 +1011,39 @@ async fn sha256_and_sha512_verify_and_reject_tamper() {
 
     serve.abort();
 }
+
+/// 2026-12-05 阶段 1 真机日志：只有一个地址的文件连不上，失败原因却写「（已切换备选源）」。
+#[tokio::test]
+async fn single_url_failure_does_not_claim_a_switched_source() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+
+    let doh = Arc::new(Doh::new(false).unwrap());
+    let watcher = Arc::new(ProxyWatcher::new());
+    let engine = Arc::new(DownloadEngine::new(doh, watcher, &ProxySettings::default()).unwrap());
+    let downloader = Downloader::from_engine(engine, DownloadPriority::Interactive, 1);
+    let dir = tempfile::tempdir().unwrap();
+    let result = downloader
+        .download_all(
+            &[DownloadItem {
+                urls: vec![format!("https://127.0.0.1:{port}/jvm.lib")],
+                path: dir.path().join("jvm.lib"),
+                sha1: Some("aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d".to_owned()),
+                size: Some(5),
+                ..Default::default()
+            }],
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await;
+    let Err(DownloadError::Failed(failures)) = result else {
+        panic!("应当下载失败：{result:?}");
+    };
+    assert_eq!(failures.len(), 1);
+    assert!(
+        !failures[0].reason.contains("已切换备选源"),
+        "{}",
+        failures[0].reason
+    );
+}
