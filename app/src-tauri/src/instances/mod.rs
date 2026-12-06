@@ -233,6 +233,12 @@ pub(crate) fn begin_op(
     )
 }
 
+/// 放手时告诉界面「实例列表变了」
+fn changed_notifier(app: &AppHandle) -> impl FnOnce() + Send + 'static {
+    let app = app.clone();
+    move || crate::events::emit(&app, crate::events::InstancesChanged)
+}
+
 // ---------- 复制、删除 ----------
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -247,6 +253,7 @@ pub struct CopyStarted {
 #[tauri::command]
 #[specta::specta]
 pub fn instances_copy(
+    app: AppHandle,
     state: State<'_, AppState>,
     instance_id: String,
     name: String,
@@ -284,7 +291,8 @@ pub fn instances_copy(
         &instance.config.name,
         "复制",
         game.instance_dir(&options.id).ok().as_deref(),
-    )?;
+    )?
+    .notify_on_done(changed_notifier(&app));
     let job = state.jobs.start_with(
         format!("instance-copy:{instance_id}"),
         format!("复制实例 {}", options.name),
@@ -329,11 +337,13 @@ pub fn instances_copy(
 #[tauri::command]
 #[specta::specta]
 pub async fn instances_delete(
+    app: AppHandle,
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<(), AppError> {
     let instance = load_instance(&state, &instance_id)?;
-    let _op = begin_op(&state, &instance_id, &instance.config.name, "删除", None)?;
+    let _op = begin_op(&state, &instance_id, &instance.config.name, "删除", None)?
+        .notify_on_done(changed_notifier(&app));
     let game = state.game();
     if let Some(link) = &instance.config.link {
         // 挂上的别家版本：只从 Lumi 里移除，别家的文件不动。先记下来，下次重新扫不加回来

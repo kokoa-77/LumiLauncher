@@ -20,10 +20,35 @@ pub(crate) struct OpTarget<'a> {
     pub extra_dir: Option<&'a Path>,
 }
 
-/// 拿到就是「这个实例归我了」；丢掉就放手。
-#[derive(Debug)]
+/// 拿到就是「这个实例归我了」；丢掉就放手（先放锁，再通知）。
 pub(crate) struct InstanceOp {
-    _turns: Vec<Turn>,
+    turns: Vec<Turn>,
+    on_done: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl InstanceOp {
+    /// 放手时调一次 `f`（比如通知界面实例列表变了）
+    pub(crate) fn notify_on_done(mut self, f: impl FnOnce() + Send + 'static) -> Self {
+        self.on_done = Some(Box::new(f));
+        self
+    }
+}
+
+impl Drop for InstanceOp {
+    fn drop(&mut self) {
+        self.turns.clear();
+        if let Some(done) = self.on_done.take() {
+            done();
+        }
+    }
+}
+
+impl std::fmt::Debug for InstanceOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InstanceOp")
+            .field("turns", &self.turns.len())
+            .finish_non_exhaustive()
+    }
 }
 
 pub(crate) struct InstanceGate<'a> {
@@ -68,7 +93,10 @@ impl InstanceGate<'_> {
             tracing::info!(instance = %target.id, job = %key, action, "实例正忙，先不动");
             return Err(busy(name, job_label(&key), action));
         }
-        Ok(InstanceOp { _turns: turns })
+        Ok(InstanceOp {
+            turns,
+            on_done: None,
+        })
     }
 
     /// 这个实例上没做完的任务的键（任务的实例 ID 一样，或实例所在目录一样）
@@ -398,5 +426,51 @@ mod tests {
         );
         drop(prep);
         assert!(turns.try_take(files.path()).is_some());
+    }
+
+    #[test]
+    fn notifies_once_when_the_op_is_released() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let jobs = JobRegistry::new();
+        let turns = InstanceTurns::default();
+        let dir = tempfile::tempdir().unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let op = gate(&jobs, &turns)
+            .begin(&target("a", Some(dir.path())), "删除")
+            .unwrap()
+            .notify_on_done(move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+            });
+        assert_eq!(calls.load(Ordering::SeqCst), 0, "凭证在手时不通知");
+        drop(op);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(
+            turns.try_take(dir.path()).is_some(),
+            "通知时锁已经放掉，前端马上刷新也读得到"
+        );
+    }
+
+    #[test]
+    fn refused_begin_does_not_notify() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let jobs = JobRegistry::new();
+        let turns = InstanceTurns::default();
+        let dir = tempfile::tempdir().unwrap();
+        let _held = turns.try_take(dir.path()).unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let refused = gate(&jobs, &turns)
+            .begin(&target("a", Some(dir.path())), "删除")
+            .map(|op| {
+                op.notify_on_done(move || {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                })
+            });
+        assert!(refused.is_err());
+        drop(refused);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 }

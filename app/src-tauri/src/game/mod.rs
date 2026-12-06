@@ -378,6 +378,7 @@ pub fn instances_create(
                 tracing::info!(instance = %instance.id, "实例已创建");
                 job.set_instance(instance.id);
                 job.succeed();
+                crate::events::emit(&app, crate::events::InstancesChanged);
             }
             Err(error) if job.is_cancelled() => {
                 tracing::info!(error = %error.message, "新建实例已取消");

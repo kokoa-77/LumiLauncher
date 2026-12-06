@@ -214,7 +214,11 @@ fn start_file_import(
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         let result = import_plan(&app, &state, &job, &plan, name.as_deref(), &resume_key).await;
+        let imported = result.is_ok();
         finish_import(&state, job, result);
+        if imported {
+            crate::events::emit(&app, crate::events::InstancesChanged);
+        }
     });
     Ok(job_id)
 }
@@ -429,7 +433,11 @@ pub fn modpack_install(
             Ok(instance)
         }
         .await;
+        let imported = result.is_ok();
         finish_import(&state, job, result);
+        if imported {
+            crate::events::emit(&app, crate::events::InstancesChanged);
+        }
     });
     Ok(job_id)
 }
