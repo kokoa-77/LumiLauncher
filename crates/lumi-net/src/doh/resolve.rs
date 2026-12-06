@@ -444,22 +444,30 @@ impl Doh {
 
         // 先检查 Fake-IP / TUN 租约与旁路冷却状态机
         let now = Instant::now();
-        let tun_action = {
+        let (mut tun_action, suspect_ip) = {
             let mut state = self.tun_state.lock().unwrap_or_else(|e| e.into_inner());
             match *state {
-                TunLeaseState::TunActive { lease_until } if now < lease_until => 1, // direct TUN
+                TunLeaseState::TunActive { lease_until } if now < lease_until => (1, None), // direct TUN
                 TunLeaseState::TunActive { .. } => {
                     *state = TunLeaseState::Normal;
-                    0
+                    (0, None)
                 }
-                TunLeaseState::FakeIpBypass { until } if now < until => 2, // bypass system_peek -> DoH
+                TunLeaseState::FakeIpSuspect { probe_ip } => (0, Some(probe_ip)),
+                TunLeaseState::FakeIpBypass { until } if now < until => (2, None), // bypass system_peek -> DoH
                 TunLeaseState::FakeIpBypass { .. } => {
                     *state = TunLeaseState::Normal;
-                    0
+                    (0, None)
                 }
-                TunLeaseState::Normal => 0,
+                TunLeaseState::Normal => (0, None),
             }
         };
+        if let Some(ip) = suspect_ip {
+            tun_action = if self.confirm_tun_alive(ip).await {
+                1
+            } else {
+                2
+            };
+        }
 
         if tun_action == 1
             && let Ok(addrs) = self.system_lookup_prioritized(&host).await
@@ -589,6 +597,34 @@ impl Doh {
         Ok(addrs)
     }
 
+    /// `FakeIpSuspect` 时试连 Fake-IP：本机接得住就续 TUN 租约、继续交给代理，接不住才进 20s 旁路。
+    /// 返回试连结果；并发的几次解析各试一次，只有第一个看到待确认状态的负责改状态和写日志。
+    pub(super) async fn confirm_tun_alive(&self, ip: IpAddr) -> bool {
+        let alive = tun_accepts_fake_ip(ip).await;
+        let now = Instant::now();
+        let mut state = self.tun_state.lock().unwrap_or_else(|e| e.into_inner());
+        let first = matches!(*state, TunLeaseState::FakeIpSuspect { .. });
+        if alive {
+            if first {
+                tracing::info!(ip = %ip, "试连 Fake-IP 成功，TUN 还开着：继续交由代理接管");
+                *state = TunLeaseState::TunActive {
+                    lease_until: now + TUN_LEASE_DURATION,
+                };
+            }
+            drop(state);
+            *self
+                .last_fake_ip_ok
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(now);
+        } else if first {
+            tracing::warn!(ip = %ip, "试连 Fake-IP 失败（TUN 已关闭），切入 20s DoH 旁路冷却");
+            *state = TunLeaseState::FakeIpBypass {
+                until: now + FAKE_IP_BYPASS_DURATION,
+            };
+        }
+        alive
+    }
+
     /// 传输建连成功滑动续期 TUN 租约并清理临时 RST / 降级状态。
     pub fn report_connect_ok(&self, host: &str) {
         let key = normalize_host(host);
@@ -661,11 +697,16 @@ impl Doh {
                 .unwrap_or_else(|e| e.into_inner())
                 .is_some_and(|at| now.duration_since(at) <= FAKE_IP_RECENT_OK_WINDOW);
             if matches!(kind, ConnectFailureKind::TimeoutOrUnreachable) && !recent_tun_ok {
-                tracing::warn!(host = %key, ip = %record.ip, "Fake-IP 建连失败，切入 20s DoH 旁路冷却");
-                *self.tun_state.lock().unwrap_or_else(|e| e.into_inner()) =
-                    TunLeaseState::FakeIpBypass {
-                        until: now + FAKE_IP_BYPASS_DURATION,
+                // 一次失败分不清是 TUN 关了还是单个节点抖动（超时的错误长得一样），
+                // 先记为待确认，下一次解析前试连这个 Fake-IP 再定（见 `confirm_tun_alive`）
+                let mut tun = self.tun_state.lock().unwrap_or_else(|e| e.into_inner());
+                if !matches!(*tun, TunLeaseState::FakeIpBypass { until } if now < until) {
+                    tracing::info!(host = %key, ip = %record.ip, "Fake-IP 建连失败，下次解析前先试连确认 TUN 是否还在");
+                    *tun = TunLeaseState::FakeIpSuspect {
+                        probe_ip: record.ip,
                     };
+                }
+                drop(tun);
                 self.cache
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())

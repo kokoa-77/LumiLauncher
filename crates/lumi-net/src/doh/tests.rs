@@ -22,7 +22,7 @@ fn poison_prone_overseas_hosts_strictly_exclude_domestic_dns() {
 }
 
 #[test]
-fn tun_lease_fake_ip_bypass_and_epoch_reset_work() {
+fn tun_lease_fake_ip_suspect_and_epoch_reset_work() {
     let doh = Doh::new(true).unwrap();
     *doh.tun_state.lock().unwrap() = TunLeaseState::TunActive {
         lease_until: Instant::now() + Duration::from_secs(8),
@@ -41,9 +41,10 @@ fn tun_lease_fake_ip_bypass_and_epoch_reset_work() {
     );
     assert_eq!(action, TransportDnsAction::RetryOnceSingleStream);
     assert!(!doh.is_tun_active());
+    // 一次失败先待确认（下一次解析前试连），是否进旁路由试连结果决定
     assert!(matches!(
         *doh.tun_state.lock().unwrap(),
-        TunLeaseState::FakeIpBypass { .. }
+        TunLeaseState::FakeIpSuspect { .. }
     ));
 
     doh.on_network_epoch_change();
@@ -347,4 +348,86 @@ fn preferred_pop_ip_takes_priority_and_clears_on_failure_and_epoch() {
     assert_eq!(doh.preferred_pop_ip("cdn.modrinth.com"), Some(third_ip));
     doh.on_network_epoch_change();
     assert_eq!(doh.preferred_pop_ip("cdn.modrinth.com"), None);
+}
+
+/// 开着 TUN 时的测试环境：系统 DNS 给 Fake-IP，DoH 节点连不上（不碰外网），
+/// 试连 Fake-IP 时改连 `probe_target`。
+async fn tun_fixture(host: &str, fake: IpAddr, probe_target: SocketAddr) -> Arc<Doh> {
+    probe::SYSTEM_DNS_STUB.with(|stub| {
+        stub.borrow_mut()
+            .insert(host.to_owned(), vec![SocketAddr::new(fake, 0)]);
+    });
+    probe::TUN_PROBE_STUB.with(|stub| {
+        stub.borrow_mut().insert(fake, probe_target);
+    });
+    let dead_doh = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dead_doh_addr = dead_doh.local_addr().unwrap();
+    drop(dead_doh);
+    let doh = Arc::new(
+        Doh::with_servers(true, vec![format!("http://{dead_doh_addr}/dns-query")]).unwrap(),
+    );
+    doh.last_served.lock().unwrap().insert(
+        host.to_owned(),
+        ServedRecord {
+            ip: fake,
+            provider_id: None,
+        },
+    );
+    doh
+}
+
+/// 2026-12-05 整改阶段 2 真机验收第 3 条（s3 全新数据导入 Fabulously Optimized）：
+/// 开着 Clash TUN，导入刚开始时 `cdn.modrinth.com` 的一个连接失败一次，Lumi 当成「TUN 关了」
+/// 全局切进 20 秒 DoH 旁路，重试全落在旁路里，导入失败两次。TUN 开着时本机能立刻接住 TCP，
+/// 这时应该接着用 Fake-IP 重试，而不是切旁路。
+#[tokio::test]
+async fn single_fake_ip_failure_with_live_tun_keeps_using_fake_ip() {
+    let tun = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let tun_addr = tun.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((sock, _)) = tun.accept().await {
+            held.push(sock);
+        }
+    });
+    let host = "cdn.modrinth.com";
+    let fake: IpAddr = "198.18.0.251".parse().unwrap();
+    let doh = tun_fixture(host, fake, tun_addr).await;
+
+    doh.report_connect_failure_kind(host, ConnectFailureKind::TimeoutOrUnreachable);
+    let addrs = doh
+        .clone()
+        .lookup(host.to_owned())
+        .await
+        .expect("TUN 还开着，重试时应接着用 Fake-IP，不该报解析失败");
+    assert_eq!(addrs[0].ip(), fake);
+    assert!(
+        !matches!(
+            *doh.tun_state.lock().unwrap(),
+            TunLeaseState::FakeIpBypass { .. }
+        ),
+        "TUN 还开着，不能全局切进 DoH 旁路"
+    );
+}
+
+/// 守护：TUN 真关了（Fake-IP 连不上），旁路照旧生效、照旧拦住残留的 Fake-IP。
+#[tokio::test]
+async fn single_fake_ip_failure_with_dead_tun_still_enters_bypass() {
+    let dead_tun = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dead_tun_addr = dead_tun.local_addr().unwrap();
+    drop(dead_tun);
+    let host = "cdn.modrinth.com";
+    let fake: IpAddr = "198.18.0.251".parse().unwrap();
+    let doh = tun_fixture(host, fake, dead_tun_addr).await;
+
+    doh.report_connect_failure_kind(host, ConnectFailureKind::TimeoutOrUnreachable);
+    let resolved = doh.clone().lookup(host.to_owned()).await;
+    assert!(
+        resolved.is_err(),
+        "TUN 关了、DoH 也不通时不能交出残留的 Fake-IP：{resolved:?}"
+    );
+    assert!(matches!(
+        *doh.tun_state.lock().unwrap(),
+        TunLeaseState::FakeIpBypass { .. }
+    ));
 }

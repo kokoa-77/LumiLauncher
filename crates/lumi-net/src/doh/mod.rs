@@ -4,6 +4,8 @@
 //! - `PoisonProneOverseas`（`neoforged.net` / `modrinth.com` / `curseforge.com` / `forgecdn.net` / `github.com` 等）
 //!   严格隔离在 `OverseasClean`（`1.0.0.1` / `1.1.1.1` / `9.9.9.9`），绝不回退国内 DNS 防缓存污染；
 //! - 30s TUN 租约 + 20s `FakeIpBypass` 冷却：关闭 Clash TUN 后击穿 Windows `Dnscache` 残留 `198.18.x.y`；
+//!   Fake-IP 建连失败后先进 `FakeIpSuspect`，下一次解析前试连该 Fake-IP 的 TCP：TUN 开着时本机立刻接住，
+//!   继续交给代理；连不上才判定 TUN 已关、进旁路（单个节点抖动不再误杀全局）；
 //! - 每次主连接仅投放 1 个优选主 IP 并记 `last_served`，精准支持 `1-Rotate → 2-RST → SniBlocked(60s)` 闭环。
 
 use std::collections::HashMap;
@@ -85,6 +87,9 @@ const HEDGE_DELAY: Duration = Duration::from_millis(180);
 const TUN_LEASE_DURATION: Duration = Duration::from_secs(30);
 const FAKE_IP_RECENT_OK_WINDOW: Duration = Duration::from_secs(5);
 const FAKE_IP_BYPASS_DURATION: Duration = Duration::from_secs(20);
+/// 试连 Fake-IP 的 TCP：TUN 开着时由本机协议栈立刻接住（真机日志里 1 毫秒内），1 秒足够。
+const TUN_PROBE_TIMEOUT: Duration = Duration::from_secs(1);
+const TUN_PROBE_PORT: u16 = 443;
 const SNI_BLOCKED_DURATION: Duration = Duration::from_secs(60);
 const HOST_DEGRADED_DURATION: Duration = Duration::from_secs(120);
 const FIRST_RST_WINDOW: Duration = Duration::from_secs(60);
@@ -147,8 +152,16 @@ pub enum ConnectFailureKind {
 #[derive(Debug, Clone)]
 enum TunLeaseState {
     Normal,
-    TunActive { lease_until: Instant },
-    FakeIpBypass { until: Instant },
+    TunActive {
+        lease_until: Instant,
+    },
+    /// Fake-IP 建连失败了一次，还不能断定 TUN 已关：下一次解析前先试连 `probe_ip` 的 TCP。
+    FakeIpSuspect {
+        probe_ip: IpAddr,
+    },
+    FakeIpBypass {
+        until: Instant,
+    },
 }
 
 #[derive(Debug, Clone)]

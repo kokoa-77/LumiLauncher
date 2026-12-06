@@ -291,7 +291,35 @@ pub fn filter_rebinding_addrs(
     Ok(filtered)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// 测试里假装系统 DNS 的回答（比如开着 TUN 时全是 Fake-IP），只在本线程生效。
+    pub(super) static SYSTEM_DNS_STUB: std::cell::RefCell<HashMap<String, Vec<SocketAddr>>> =
+        std::cell::RefCell::new(HashMap::new());
+    /// 测试里把「试连 Fake-IP」改连到本机地址：本机有人接 = TUN 还开着，没人接 = TUN 关了。
+    pub(super) static TUN_PROBE_STUB: std::cell::RefCell<HashMap<IpAddr, SocketAddr>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
+/// 试连 Fake-IP 的 TCP，判断代理的 TUN 还在不在：开着时本机协议栈立刻接住，关了就连不上。
+/// 不经过代理设置，只看这一层；连上后马上断开，不发任何数据。
+pub(super) async fn tun_accepts_fake_ip(ip: IpAddr) -> bool {
+    let target = SocketAddr::new(ip, TUN_PROBE_PORT);
+    #[cfg(test)]
+    let target = TUN_PROBE_STUB
+        .with(|stub| stub.borrow().get(&ip).copied())
+        .unwrap_or(target);
+    matches!(
+        tokio::time::timeout(TUN_PROBE_TIMEOUT, tokio::net::TcpStream::connect(target)).await,
+        Ok(Ok(_))
+    )
+}
+
 pub(super) async fn system_lookup(host: &str) -> Result<Vec<SocketAddr>, BoxError> {
+    #[cfg(test)]
+    if let Some(addrs) = SYSTEM_DNS_STUB.with(|stub| stub.borrow().get(host).cloned()) {
+        return Ok(addrs);
+    }
     let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host, 0)).await?.collect();
     if addrs.is_empty() {
         return Err(format!("{host} 解析不到地址").into());
