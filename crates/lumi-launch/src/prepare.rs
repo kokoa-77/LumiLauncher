@@ -475,7 +475,7 @@ where
     let memory_mb = ctx
         .memory
         .resolve_for_inventory(&inventory, &game_dir, recommended);
-    tracing::debug!(
+    tracing::info!(
         files = inventory.files.len(),
         opened_jars = inventory.opened_jars(),
         "模组清单：{} 个文件，探测 {} 个 jar",
