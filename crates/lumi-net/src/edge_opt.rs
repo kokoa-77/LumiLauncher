@@ -23,6 +23,13 @@ use super::download::{DownloadEngine, looks_like_html_payload};
 use super::http::USER_AGENT;
 use super::metrics::{TransferMetricEventKind, TransferMetricsHub};
 
+/// 整改阶段 5 冻结：官方 CDN 节点比测与切换先关掉，观察一个版本。代码和它自己的单测留着，
+/// 阶段 6 再决定删不删。下载路径只经 [`DownloadEngine::edge_switching`] 拿比测器。
+pub const EDGE_POP_SWITCHING: bool = false;
+
+/// 整改阶段 5 冻结：批尾小文件对冲请求先关掉，观察一个版本（同上）。
+pub const TAIL_HEDGING: bool = false;
+
 /// 允许执行官方多 `/24` POP 优选的 100% 官方 CDN 域名白名单（绝不含认证/皮肤/API 域名）。
 pub const OFFICIAL_CDN_POP_HOSTS: &[&str] = &[
     "piston-data.mojang.com",

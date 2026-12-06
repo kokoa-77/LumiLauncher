@@ -428,8 +428,10 @@ async fn tampered_source_and_ssrf_redirect_are_blocked_and_fallback() {
     assert!(engine.runtime_metrics().fallbacks >= 1);
 }
 
+/// 整改阶段 5 冻结批尾对冲：一批 5 个小文件、最后一个第一次请求卡 5 秒，
+/// 也不再另开连接去抢（对冲次数为 0），文件照样等到下完、校验通过。
 #[tokio::test]
-async fn batch_tail_hedge_rescues_stalled_small_file() {
+async fn batch_tail_hedge_stays_off_while_frozen() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let payloads: Vec<Vec<u8>> = (0..5)
@@ -514,14 +516,14 @@ async fn batch_tail_hedge_rescues_stalled_small_file() {
         .unwrap();
     let elapsed = started.elapsed();
 
+    assert_eq!(engine.tail_hedges_launched(), 0, "冻结期间不发对冲请求");
+    assert_eq!(engine.tail_hedges_won(), 0);
     assert!(
-        elapsed < Duration::from_secs(2),
-        "批尾对冲应迅速绕过 5s 卡死连接，实际耗时 {elapsed:?}"
+        elapsed >= Duration::from_secs(4),
+        "没有对冲，就要等卡住的那次请求自己回来，实际耗时 {elapsed:?}"
     );
     assert_eq!(report.downloaded, 5);
     assert_eq!(last_done.load(Ordering::Acquire), total_expected);
-    assert!(engine.tail_hedges_launched() >= 1);
-    assert!(engine.tail_hedges_won() >= 1);
     for (i, expected) in payloads.iter().enumerate() {
         assert_eq!(&std::fs::read(&items[i].path).unwrap(), expected);
     }
@@ -1172,4 +1174,15 @@ async fn retry_does_not_download_finished_files_again() {
         .unwrap();
     assert_eq!(retry.skipped, 1);
     assert_eq!(hits.load(AtomicOrdering::SeqCst), 1, "重试时不应再请求");
+}
+
+/// 整改阶段 5 冻结官方 CDN 节点比测与切换：引擎对下载路径不交出比测器，
+/// 三个调用点（单流吞吐窗口、分段吞吐窗口里的评估和发起比测）都从这一个入口走。
+/// 真的比测只对 HTTPS 的官方 CDN 域名发生，本地假服务器触发不了，所以锁住入口。
+#[test]
+fn edge_pop_switching_is_off_while_frozen() {
+    let doh = Arc::new(Doh::new(true).unwrap());
+    let watcher = Arc::new(ProxyWatcher::new());
+    let engine = DownloadEngine::new(doh, watcher, &ProxySettings::default()).unwrap();
+    assert!(engine.edge_switching().is_none());
 }

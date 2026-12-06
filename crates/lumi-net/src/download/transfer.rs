@@ -230,7 +230,7 @@ impl Downloader {
                 let attempt_started = Instant::now();
                 let host_sni_blocked =
                     url_host(&cand.url).is_some_and(|h| doh.is_some_and(|d| d.is_sni_blocked(&h)));
-                let hedge_delay = if attempt == 0 && !use_spare {
+                let hedge_delay = if crate::edge_opt::TAIL_HEDGING && attempt == 0 && !use_spare {
                     self.engine.as_ref().and_then(|eng| {
                         tail_hedger.eligible_delay(
                             eng.is_metered(),
@@ -292,9 +292,10 @@ impl Downloader {
                         if received >= 512 * 1024
                             && elapsed_secs >= 1.5
                             && let Some(engine) = &self.engine
+                            && let Some(optimizer) = engine.edge_switching()
                             && let Some(host) = url_host(&cand.url)
                         {
-                            engine.edge_optimizer().on_window_throughput(
+                            optimizer.on_window_throughput(
                                 engine,
                                 &host,
                                 &cand.url,
