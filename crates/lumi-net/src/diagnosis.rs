@@ -93,17 +93,25 @@ pub fn classify_reqwest_error(
     if matches!(proxy_mode, ProxyMode::Custom | ProxyMode::System)
         && (err.is_connect() || has_refused)
     {
+        // 自定义代理：先给「改用直连重试」，再给「前往代理设置」；跟随系统反过来。两个按钮不能一样
+        let (primary_fix, secondary_fix) = if proxy_mode == ProxyMode::Custom {
+            (
+                QuickFixAction::SwitchDirectAndRetry,
+                QuickFixAction::OpenProxySettings,
+            )
+        } else {
+            (
+                QuickFixAction::OpenProxySettings,
+                QuickFixAction::SwitchDirectAndRetry,
+            )
+        };
         return FailureDiagnosis {
             cause: RootCauseKind::ProxyUnreachable,
             host: host_owned,
             summary: "代理服务器未响应或端口不可达".to_owned(),
             explanation: format!("当前处于代理模式，无法连通代理出口或目标地址（{err}）。"),
-            primary_fix: if proxy_mode == ProxyMode::Custom {
-                QuickFixAction::SwitchDirectAndRetry
-            } else {
-                QuickFixAction::OpenProxySettings
-            },
-            secondary_fix: Some(QuickFixAction::SwitchDirectAndRetry),
+            primary_fix,
+            secondary_fix: Some(secondary_fix),
         };
     }
 
@@ -233,6 +241,20 @@ mod tests {
         for mode in [system_on, custom] {
             let diag = classify_reqwest_error(&err, Some("maven.minecraftforge.net"), None, mode);
             assert_eq!(diag.cause, RootCauseKind::ProxyUnreachable);
+        }
+    }
+
+    #[tokio::test]
+    async fn proxy_unreachable_offers_two_different_fixes() {
+        let err = refused_error().await;
+        for mode in [ProxyMode::Custom, ProxyMode::System] {
+            let diag = classify_reqwest_error(&err, Some("maven.minecraftforge.net"), None, mode);
+            assert_eq!(diag.cause, RootCauseKind::ProxyUnreachable);
+            assert_ne!(
+                Some(diag.primary_fix),
+                diag.secondary_fix,
+                "{mode:?} 下主次按钮不能一样"
+            );
         }
     }
 }
