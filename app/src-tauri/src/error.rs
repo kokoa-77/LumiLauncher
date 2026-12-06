@@ -84,7 +84,8 @@ impl From<launcher_core::install::InstallError> for AppError {
         use launcher_core::install::InstallError;
         use launcher_core::net::DownloadError;
         match &error {
-            InstallError::Download(DownloadError::Cancelled) => {
+            InstallError::Download(DownloadError::Cancelled)
+            | InstallError::Http(launcher_core::net::HttpError::Cancelled) => {
                 AppError::new("job.cancelled", "已取消")
             }
             InstallError::Download(DownloadError::Failed(failures)) => {

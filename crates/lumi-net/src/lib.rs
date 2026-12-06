@@ -32,7 +32,7 @@ pub use download::{
 };
 pub use http::{
     ClientBundle, HttpError, build_auth_client, build_client, expand_official_fallbacks, get_bytes,
-    get_bytes_with_doh, get_json, official_fallback_urls,
+    get_bytes_cancellable, get_bytes_with_doh, get_json, official_fallback_urls,
 };
 pub use lumi_foundation::hex::to_hex;
 pub use lumi_foundation::hydrator::{HydrateRequest, Hydrator, NoopHydrator};

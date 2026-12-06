@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use reqwest::Client;
 use serde::de::DeserializeOwned;
+use tokio_util::sync::CancellationToken;
 
 use lumi_foundation::config::ProxySettings;
 
@@ -48,6 +49,8 @@ pub enum HttpError {
     },
     #[error("所有下载源都失败了（最后一个错误：{last}）")]
     AllSourcesFailed { last: String },
+    #[error("已取消")]
+    Cancelled,
 }
 
 /// 三池分层 HTTP 客户端集合（同一网络代际内共享，支持热切换）：
@@ -409,14 +412,29 @@ pub fn build_auth_client(
 pub(super) fn client_builder() -> reqwest::ClientBuilder {
     Client::builder()
         .user_agent(USER_AGENT)
-        .connect_timeout(Duration::from_secs(5))
+        .connect_timeout(DOWNLOAD_CONNECT_TIMEOUT)
         .read_timeout(Duration::from_secs(30))
         .pool_max_idle_per_host(32)
 }
 
+/// 下载类客户端的建连超时。国内连 Forge 官方仓库光握手常常超过 5 秒（2026-12-05 群友问题二）。
+const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// 小请求（版本清单、元数据、`.sha1`）同一地址的重试间隔；共试 `len + 1` 次。
+const SMALL_RETRY_DELAYS_MS: [u64; 2] = [500, 1500];
+
 /// 按顺序尝试候选地址，返回第一个成功的响应内容。
 pub async fn get_bytes(client: &Client, urls: &[String]) -> Result<Vec<u8>, HttpError> {
-    get_bytes_with_doh(client, urls, None).await
+    get_bytes_inner(client, urls, None, None).await
+}
+
+/// 同 [`get_bytes`]，重试等待和请求进行中都能被 `cancel` 打断（返回 [`HttpError::Cancelled`]）。
+pub async fn get_bytes_cancellable(
+    client: &Client,
+    urls: &[String],
+    cancel: &CancellationToken,
+) -> Result<Vec<u8>, HttpError> {
+    get_bytes_inner(client, urls, None, Some(cancel)).await
 }
 
 /// 按顺序尝试候选地址，并向可选 [`Doh`] 回传建连成功/失败状态以联动主机降级与官方互备 CDN 秒切。
@@ -425,10 +443,20 @@ pub async fn get_bytes_with_doh(
     urls: &[String],
     doh: Option<&Doh>,
 ) -> Result<Vec<u8>, HttpError> {
+    get_bytes_inner(client, urls, doh, None).await
+}
+
+async fn get_bytes_inner(
+    client: &Client,
+    urls: &[String],
+    doh: Option<&Doh>,
+    cancel: Option<&CancellationToken>,
+) -> Result<Vec<u8>, HttpError> {
     let mut last = String::from("没有可用的地址");
     for url in urls {
-        match get_one_with_doh(client, url, doh).await {
+        match get_one_retrying(client, url, doh, cancel).await {
             Ok(bytes) => return Ok(bytes),
+            Err(HttpError::Cancelled) => return Err(HttpError::Cancelled),
             Err(error) => {
                 tracing::warn!(url, error = %error, "请求失败，尝试下一个下载源");
                 last = error.to_string();
@@ -446,12 +474,14 @@ pub async fn get_json<T: DeserializeOwned>(
 ) -> Result<T, HttpError> {
     let mut last = String::from("没有可用的地址");
     for url in urls {
-        let parsed = get_one(client, url).await.and_then(|bytes| {
-            serde_json::from_slice(&bytes).map_err(|source| HttpError::Decode {
-                url: url.clone(),
-                source,
-            })
-        });
+        let parsed = get_one_retrying(client, url, None, None)
+            .await
+            .and_then(|bytes| {
+                serde_json::from_slice(&bytes).map_err(|source| HttpError::Decode {
+                    url: url.clone(),
+                    source,
+                })
+            });
         match parsed {
             Ok(value) => return Ok(value),
             Err(error) => {
@@ -463,8 +493,70 @@ pub async fn get_json<T: DeserializeOwned>(
     Err(HttpError::AllSourcesFailed { last })
 }
 
-async fn get_one(client: &Client, url: &str) -> Result<Vec<u8>, HttpError> {
-    get_one_with_doh(client, url, None).await
+/// 值得对同一地址再试一次的失败：连不上、超时、连接中断、5xx、429。
+/// 404 这类确定的回答、重定向被拦、内容格式不对都不重试。
+fn is_retryable(error: &HttpError) -> bool {
+    match error {
+        HttpError::Request { source, .. } => {
+            !source.is_redirect()
+                && !source.is_builder()
+                && (source.is_connect()
+                    || source.is_timeout()
+                    || source.is_request()
+                    || source.is_body())
+        }
+        HttpError::Status { status, .. } => *status >= 500 || *status == 429,
+        _ => false,
+    }
+}
+
+/// 在基础间隔上加 0–20% 的抖动，避免很多请求同一时刻一起重试。
+fn jittered(base_ms: u64) -> Duration {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| u64::from(d.subsec_nanos()))
+        .unwrap_or(0);
+    Duration::from_millis(base_ms + nanos % (base_ms / 5 + 1))
+}
+
+async fn get_one_retrying(
+    client: &Client,
+    url: &str,
+    doh: Option<&Doh>,
+    cancel: Option<&CancellationToken>,
+) -> Result<Vec<u8>, HttpError> {
+    let mut attempt = 0;
+    loop {
+        let result = match cancel {
+            Some(token) => tokio::select! {
+                biased;
+                () = token.cancelled() => return Err(HttpError::Cancelled),
+                r = get_one_with_doh(client, url, doh) => r,
+            },
+            None => get_one_with_doh(client, url, doh).await,
+        };
+        let error = match result {
+            Ok(bytes) => return Ok(bytes),
+            Err(error) => error,
+        };
+        let Some(base_ms) = SMALL_RETRY_DELAYS_MS.get(attempt).copied() else {
+            return Err(error);
+        };
+        if !is_retryable(&error) {
+            return Err(error);
+        }
+        attempt += 1;
+        tracing::info!(url, attempt, error = %error, "请求失败，稍后重试同一地址");
+        let wait = tokio::time::sleep(jittered(base_ms));
+        match cancel {
+            Some(token) => tokio::select! {
+                biased;
+                () = token.cancelled() => return Err(HttpError::Cancelled),
+                () = wait => {}
+            },
+            None => wait.await,
+        }
+    }
 }
 
 async fn get_one_with_doh(
@@ -629,6 +721,74 @@ mod tests {
         for (path, agent) in &seen {
             assert_eq!(agent, USER_AGENT, "{path} 的 UA 不对");
         }
+    }
+
+    /// 本机假服务器：前 `drop_first` 个连接读完请求直接断开，之后按 `status` 回应。
+    /// 返回地址和累计连接数。
+    async fn flaky_server(
+        drop_first: usize,
+        status: &'static str,
+    ) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counter = hits.clone();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let n = counter.fetch_add(1, Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let mut buffer = vec![0u8; 4096];
+                    let _ = socket.read(&mut buffer).await;
+                    if n < drop_first {
+                        return; // 不回应直接断开，模拟连接中断
+                    }
+                    let response = format!(
+                        "HTTP/1.1 {status}\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello"
+                    );
+                    let _ = socket.write_all(response.as_bytes()).await;
+                });
+            }
+        });
+        (base, hits)
+    }
+
+    #[tokio::test]
+    async fn small_request_retries_interrupted_connections() {
+        let (base, hits) = flaky_server(2, "200 OK").await;
+        let client = client_builder().no_proxy().build().unwrap();
+        let bytes = get_bytes(&client, &[format!("{base}/a.jar.sha1")])
+            .await
+            .expect("前两次断开、第三次给内容，应当成功");
+        assert_eq!(bytes, b"hello");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn small_request_does_not_retry_not_found() {
+        let (base, hits) = flaky_server(0, "404 Not Found").await;
+        let client = client_builder().no_proxy().build().unwrap();
+        let result = get_bytes(&client, &[format!("{base}/missing.sha1")]).await;
+        assert!(result.is_err());
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn small_request_retry_wait_stops_on_cancel() {
+        let (base, hits) = flaky_server(usize::MAX, "200 OK").await;
+        let client = client_builder().no_proxy().build().unwrap();
+        let cancel = CancellationToken::new();
+        let trigger = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            trigger.cancel();
+        });
+        let started = std::time::Instant::now();
+        let result = get_bytes_cancellable(&client, &[format!("{base}/a.jar.sha1")], &cancel).await;
+        assert!(matches!(result, Err(HttpError::Cancelled)), "{result:?}");
+        // 第一次重试要等 0.5 秒，取消应当在那之前就返回
+        assert!(started.elapsed() < Duration::from_millis(450));
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[test]

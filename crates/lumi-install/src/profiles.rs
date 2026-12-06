@@ -154,7 +154,7 @@ pub(super) async fn install(
                 let declared_size = artifact.map_or(library.size, |a| a.size);
                 let hash = match expected.filter(|s| is_sha1(Some(s))) {
                     Some(hash) => Some(hash.to_ascii_lowercase()),
-                    None => match fetch_maven_sha1(ctx.client, &url).await {
+                    None => match fetch_maven_sha1(ctx.client, &url, ctx.cancel).await {
                         Ok(hash) => Some(hash),
                         Err(_) if allow_missing_hash => None,
                         Err(err) => return Err(err),

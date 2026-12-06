@@ -37,8 +37,8 @@ use lumi_foundation::fs::{read_json, safe_join, write_atomic, write_json_atomic}
 use lumi_foundation::paths::GameDir;
 use lumi_meta::{Library, MavenCoord, VersionJson};
 use lumi_net::{
-    DownloadError, DownloadItem, DownloadProgress, Downloader, get_bytes, official_fallback_urls,
-    sha1_file,
+    DownloadError, DownloadItem, DownloadProgress, Downloader, get_bytes_cancellable,
+    official_fallback_urls, sha1_file,
 };
 use lumi_platform::process::hidden_command;
 
@@ -273,7 +273,7 @@ where
 
     // 2. 安装器
     let installer = ctx.work_dir.join("installer.jar");
-    let installer_sha1 = fetch_maven_sha1(ctx.client, &src.installer_url).await?;
+    let installer_sha1 = fetch_maven_sha1(ctx.client, &src.installer_url, ctx.cancel).await?;
     let item = DownloadItem {
         urls: vec![src.installer_url.clone()],
         path: installer.clone(),
@@ -525,9 +525,14 @@ where
 }
 
 /// Maven 仓库每个文件旁边都有 `.sha1`，用它校验安装器。
-pub(super) async fn fetch_maven_sha1(client: &Client, url: &str) -> Result<String, InstallError> {
+/// `.sha1` 是官方哈希的来源，只从官方仓库拿，不走玩家自填的下载端点。
+pub(super) async fn fetch_maven_sha1(
+    client: &Client,
+    url: &str,
+    cancel: &CancellationToken,
+) -> Result<String, InstallError> {
     let candidates = official_fallback_urls(&format!("{url}.sha1"), None);
-    let bytes = get_bytes(client, &candidates).await?;
+    let bytes = get_bytes_cancellable(client, &candidates, cancel).await?;
     let text = String::from_utf8_lossy(&bytes);
     let hash = text
         .split_whitespace()
