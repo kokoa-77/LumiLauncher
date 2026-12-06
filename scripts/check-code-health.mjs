@@ -2,7 +2,7 @@
 // Lumi Launcher Code Health & Ratchet Gate (Phase D).
 // Enforces:
 // 1. 100% dev/preview IPC coverage (every command in bindings.ts has a mock in dev/preview.tsx)
-// 2. Zero unused IPC commands (every command in bindings.ts is called in app/src)
+// 2. Zero unused IPC commands and events (a real call site in app/src, read from the syntax tree)
 // 3. File LOC ratchet (new files <= 1200 LOC Rust / <= 800 LOC TS/TSX; legacy grandfathered files may not grow)
 // 4. Zero hardcoded local paths or leaked secrets in source code
 // 5. Zero `as any` / `@ts-ignore` regressions in app/src
@@ -12,6 +12,11 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { collectIpcUsage, loadTypeScript, parseBindings } from "./lib/ipc-usage.mjs";
+
+// 前端暂时没有真实调用点、但这一阶段不删的命令 / 事件（删命令是减法，放到阶段 6）。每条写原因。
+const IPC_UNUSED_ALLOW = {};
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const baselinePath = join(root, "scripts", "code-health-baseline.json");
@@ -86,22 +91,42 @@ if (missingPreview.length > 0) {
 }
 
 const appSrcFiles = walk(join(root, "app/src"), [".ts", ".tsx"]);
-const nonGeneratedAppText = appSrcFiles
-  .filter((f) => {
-    const r = normRel(f);
-    return r !== "app/src/lib/bindings.ts" && r !== "app/src/dev/preview.tsx";
-  })
-  .map((f) => readFileSync(f, "utf8"))
-  .join("\n");
+// 真实调用点：读语法树，只认从 bindings 导入的 `commands.xxx` / `events.xxx`。
+// 生成文件、预览假后端、测试文件里的调用不算「前端用上了」。
+const callSiteFiles = appSrcFiles
+  .map((f) => ({ rel: normRel(f), full: f }))
+  .filter(
+    ({ rel }) =>
+      rel !== "app/src/lib/bindings.ts" &&
+      rel !== "app/src/dev/preview.tsx" &&
+      !/\.test\.tsx?$/.test(rel),
+  )
+  .map(({ rel, full }) => ({ rel, text: readFileSync(full, "utf8") }));
+const ipcUsage = collectIpcUsage(loadTypeScript(root), callSiteFiles);
+const bindingEvents = parseBindings(bindingsText).events;
 
 const unusedIpc = ipcEntries
-  .filter(({ fnName }) => !new RegExp(`\\b${fnName}\\b`).test(nonGeneratedAppText))
+  .filter(({ fnName }) => !ipcUsage.commands.has(fnName) && !(fnName in IPC_UNUSED_ALLOW))
   .map(({ fnName, cmdName }) => `${fnName} (${cmdName})`);
+const unusedEvents = bindingEvents.filter(
+  (name) => !ipcUsage.events.has(name) && !(name in IPC_UNUSED_ALLOW),
+);
 
 if (unusedIpc.length > 0) {
   violations.push(
     `Unused IPC command(s) exported in bindings.ts (${unusedIpc.length}): ${unusedIpc.join(", ")}`,
   );
+}
+if (unusedEvents.length > 0) {
+  violations.push(
+    `Unused event(s) exported in bindings.ts (${unusedEvents.length}): ${unusedEvents.join(", ")}`,
+  );
+}
+const staleAllow = Object.keys(IPC_UNUSED_ALLOW).filter(
+  (name) => ipcUsage.commands.has(name) || ipcUsage.events.has(name),
+);
+if (staleAllow.length > 0) {
+  warnings.push(`IPC_UNUSED_ALLOW entries now used — remove them: ${staleAllow.join(", ")}`);
 }
 
 // 3. File LOC ratchet
@@ -212,5 +237,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `Code health: OK (${ipcEntries.length} IPC commands 100% mocked & used, ${Object.keys(currentOversized).length} grandfathered files under ratchet, hygiene clean)`,
+  `Code health: OK (${ipcEntries.length} IPC commands mocked & called, ${bindingEvents.length} events subscribed, ${Object.keys(currentOversized).length} grandfathered files under ratchet, hygiene clean)`,
 );
