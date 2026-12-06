@@ -15,6 +15,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak, mpsc};
 use std::time::{Duration, Instant};
 
@@ -110,6 +111,8 @@ struct Inner {
     events: broadcast::Sender<JobSnapshot>,
     throttle: Duration,
     history: Option<History>,
+    /// 启动器正在关闭：这之后结束的任务都记成「已中断」
+    closing: AtomicBool,
 }
 
 /// 任务注册表。克隆是廉价的（内部共享同一份状态）。
@@ -184,6 +187,7 @@ impl JobRegistry {
                 events,
                 throttle,
                 history,
+                closing: AtomicBool::new(false),
             }),
         }
     }
@@ -381,6 +385,40 @@ impl JobRegistry {
         }
     }
 
+    /// 关闭启动器前收尾：取消所有进行中的任务，最多等 `timeout` 让它们自己结束，
+    /// 还没结束的直接记成「已中断」（结束时间是现在），然后同步写一次历史文件。
+    pub fn shutdown(&self, timeout: Duration) {
+        self.inner.closing.store(true, Ordering::SeqCst);
+        let active: Vec<String> = {
+            let state = self.lock();
+            state
+                .records
+                .iter()
+                .filter(|(_, r)| !r.snapshot.state.is_finished())
+                .map(|(id, r)| {
+                    r.token.cancel();
+                    r.pause.resume();
+                    id.clone()
+                })
+                .collect()
+        };
+        if !active.is_empty() {
+            tracing::info!(
+                count = active.len(),
+                "关闭启动器，取消 {} 个进行中的任务",
+                active.len()
+            );
+        }
+        let deadline = Instant::now() + timeout;
+        while self.has_active_jobs() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        for id in &active {
+            self.finish(id, JobState::Interrupted, None);
+        }
+        self.save_now();
+    }
+
     /// 当前是否有尚未结束（运行中或已暂停）的任务。
     pub fn has_active_jobs(&self) -> bool {
         let state = self.lock();
@@ -569,6 +607,14 @@ impl JobRegistry {
             if record.snapshot.state.is_finished() {
                 return;
             }
+            // 启动器正在关闭：没做完的都算「已中断」，下次打开能重试，不当成失败
+            let closing =
+                self.inner.closing.load(Ordering::SeqCst) && final_state != JobState::Succeeded;
+            let (final_state, error) = if closing {
+                (JobState::Interrupted, None)
+            } else {
+                (final_state, error)
+            };
             record.snapshot.state = final_state;
             record.snapshot.error = error;
             record.snapshot.failed_count = failed_count;
@@ -589,6 +635,7 @@ impl JobRegistry {
             }
             snapshot
         };
+        let final_state = snapshot.state;
         match final_state {
             JobState::Failed => tracing::warn!(
                 job = %id,

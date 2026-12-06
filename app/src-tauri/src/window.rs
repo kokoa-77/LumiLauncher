@@ -487,6 +487,13 @@ pub fn on_event(handle: &AppHandle, event: RunEvent) {
                 }
             }
         }
+        RunEvent::Exit => {
+            // 关窗口、托盘退出、系统关机都走到这里：取消进行中的任务，历史写完整，
+            // 外部 Java（Forge 处理器）随任务被丢弃一起结束，下次打开显示「已中断」并能重试
+            if let Some(state) = handle.try_state::<AppState>() {
+                state.jobs.shutdown(std::time::Duration::from_secs(3));
+            }
+        }
         RunEvent::WindowEvent {
             label,
             event: WindowEvent::Destroyed,

@@ -417,3 +417,60 @@ async fn pause_resume_and_cancel_while_paused_work_cleanly() {
     assert!(!waiter.await.unwrap());
     job.cancelled();
 }
+
+#[test]
+fn shutdown_marks_a_hung_job_interrupted_and_writes_the_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("jobs-history.json");
+    let jobs = history_registry(&path);
+    let hung = jobs
+        .start("modpack-import:file:x", "导入整合包", ProgressUnit::Bytes)
+        .unwrap();
+    hung.set_step("补全游戏文件");
+    std::thread::sleep(Duration::from_millis(30));
+
+    let before = now_millis() as f64;
+    jobs.shutdown(Duration::from_millis(100));
+
+    assert!(hung.is_cancelled(), "关闭时先取消进行中的任务");
+    let saved = read_json::<RawHistory>(&path).unwrap().unwrap();
+    let job = &saved.jobs[0]["job"];
+    assert_eq!(job["state"], "interrupted");
+    assert!(
+        job["finishedAt"].as_f64().unwrap() >= before,
+        "结束时间记关闭的时刻，不是最后一步的开始时间"
+    );
+    // 下次启动读出来也是「已中断」，耗时是真的耗时
+    let reopened = history_registry(&path);
+    let restored = &reopened.history()[0];
+    assert_eq!(restored.state, JobState::Interrupted);
+    assert!(restored.finished_at.unwrap() - restored.started_at >= 30.0);
+    drop(hung);
+}
+
+#[test]
+fn handle_dropped_while_closing_is_interrupted_not_failed() {
+    let jobs = registry();
+    let job = jobs.start("k", "t", ProgressUnit::Items).unwrap();
+    let token = job.cancel_token();
+    // 模拟任务被取消后 future 被丢弃：句柄没结束就析构
+    let worker = std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        runtime.block_on(token.cancelled());
+        drop(job);
+    });
+
+    let started = Instant::now();
+    jobs.shutdown(Duration::from_secs(5));
+    worker.join().unwrap();
+
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "任务自己结束就不用等满超时"
+    );
+    let snapshot = &jobs.list()[0];
+    assert_eq!(snapshot.state, JobState::Interrupted);
+    assert!(snapshot.error.is_none(), "不记「任务意外中断」那条失败");
+}
