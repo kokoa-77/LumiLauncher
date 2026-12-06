@@ -97,7 +97,7 @@
 - **校验文件完整性**：下载后可与同一发布页的 `SHA256SUMS.txt` 核对：
 
 ```powershell
-Get-FileHash .\LumiLauncher_0.9.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\LumiLauncher_0.9.1_x64-setup.exe -Algorithm SHA256
 ```
 
 输出的值应与 `SHA256SUMS.txt` 中对应文件的那一行完全一致。
