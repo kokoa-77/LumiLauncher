@@ -75,9 +75,19 @@ pub struct JarProbe {
     pub service_providers: Vec<String>,
     pub manifest_entries: BTreeMap<String, String>,
     pub embedded_probes: Vec<JarProbe>,
+    /// 各清单格式声明的图标路径（键：`neoforge` / `forge` / `mcmod` / `quilt` / `fabric`），读图标字节用。
+    pub icon_paths: BTreeMap<String, String>,
 }
 
 impl JarProbe {
+    /// 模组自带图标在压缩包里的路径。顺序和旧的列表页一致：先 `mods.toml`，再 `mcmod.info`、Quilt、Fabric。
+    pub fn icon_path(&self) -> Option<&str> {
+        ["neoforge", "forge", "mcmod", "quilt", "fabric"]
+            .iter()
+            .find_map(|key| self.icon_paths.get(*key))
+            .map(String::as_str)
+    }
+
     /// 按大小写不敏感键名读取 `META-INF/MANIFEST.MF` 条目。
     pub fn manifest_value(&self, key: &str) -> Option<&str> {
         let wanted = key.to_ascii_lowercase();

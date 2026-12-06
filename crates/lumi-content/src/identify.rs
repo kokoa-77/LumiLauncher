@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 
 use base64::Engine as _;
 use lumi_foundation::fs::{read_json, write_atomic, write_json_atomic};
-use lumi_foundation::jsonc::parse_lenient_json;
 
 pub(crate) const CACHE_FILE: &str = "identity.json";
 const CACHE_FORMAT: u32 = 1;
@@ -221,6 +220,13 @@ pub struct LocalMeta {
 
 /// 读模组 / 材质包 / 光影包里自带的说明。读不了（不是压缩包、格式不认识）返回默认值。
 pub fn read_local_meta(file: &Path) -> LocalMeta {
+    let probe = crate::jar_probe::probe_jar(file).ok();
+    local_meta_from_probe(file, probe.as_ref())
+}
+
+/// 同上，但模组元数据直接用已经探测好的结果，只再打开压缩包读图标字节。
+/// 探针不是模组（或没探测）时按材质包处理。
+pub fn local_meta_from_probe(file: &Path, probe: Option<&crate::jar_probe::JarProbe>) -> LocalMeta {
     let Ok(handle) = std::fs::File::open(file) else {
         return LocalMeta::default();
     };
@@ -237,57 +243,19 @@ pub fn read_local_meta(file: &Path) -> LocalMeta {
         Some(bytes)
     };
 
-    // 模组元数据统一交给 jar_probe 解析，这里只额外提取图标字节
-    if let Ok(probe) = crate::jar_probe::probe_jar(file)
+    if let Some(probe) = probe
         && (probe.mod_id.is_some()
             || probe.is_optifine
             || probe.is_language_provider_or_library
             || probe.loader.is_some())
     {
-        let mut icon_path: Option<String> = None;
-        for toml_path in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
-            if let Some(text) = read(toml_path).map(|b| String::from_utf8_lossy(&b).into_owned()) {
-                icon_path = first_mods_table(&text).get("logoFile").cloned();
-                break;
-            }
-        }
-        if icon_path.is_none()
-            && let Some(json) = read("mcmod.info").and_then(|b| parse_lenient_json(&b))
-            && let Some(entry) = json
-                .as_array()
-                .and_then(|arr| arr.first())
-                .or_else(|| json["modList"].as_array().and_then(|arr| arr.first()))
-        {
-            icon_path = entry["logoFile"]
-                .as_str()
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned);
-        }
-        if icon_path.is_none()
-            && let Some(json) = read("quilt.mod.json").and_then(|b| parse_lenient_json(&b))
-        {
-            icon_path = json["quilt_loader"]["metadata"]["icon"]
-                .as_str()
-                .map(str::to_owned);
-        }
-        if icon_path.is_none()
-            && let Some(json) = read("fabric.mod.json").and_then(|b| parse_lenient_json(&b))
-        {
-            icon_path = match &json["icon"] {
-                serde_json::Value::String(path) => Some(path.clone()),
-                serde_json::Value::Object(sizes) => sizes
-                    .iter()
-                    .max_by_key(|(size, _)| size.parse::<u32>().unwrap_or(0))
-                    .and_then(|(_, path)| path.as_str().map(str::to_owned)),
-                _ => None,
-            };
-        }
-        let icon = icon_path
+        let icon = probe
+            .icon_path()
             .and_then(|p| read(p.trim_start_matches('/')))
             .filter(|i| i.len() <= MAX_ICON_BYTES);
         return LocalMeta {
-            title: probe.name.or(probe.mod_id),
-            version: probe.version,
+            title: probe.name.clone().or_else(|| probe.mod_id.clone()),
+            version: probe.version.clone(),
             icon,
         };
     }
@@ -301,28 +269,6 @@ pub fn read_local_meta(file: &Path) -> LocalMeta {
         };
     }
     LocalMeta::default()
-}
-
-/// 用标准 TOML 解析 `mods.toml` / `neoforge.mods.toml` 里第一个 `[[mods]]` 表的字符串键值（完整支持多行字面量与行内表）。
-pub(crate) fn first_mods_table(text: &str) -> BTreeMap<String, String> {
-    let mut fields = BTreeMap::new();
-    let Ok(parsed) = toml::from_str::<toml::Value>(text) else {
-        return fields;
-    };
-    let Some(first) = parsed
-        .get("mods")
-        .and_then(|v| v.as_array())
-        .and_then(|arr| arr.first())
-        .and_then(|v| v.as_table())
-    else {
-        return fields;
-    };
-    for (key, value) in first {
-        if let Some(s) = value.as_str() {
-            fields.insert(key.clone(), s.to_owned());
-        }
-    }
-    fields
 }
 
 /// 把图标存进仓库的 icons/ 下，返回文件名
@@ -440,12 +386,8 @@ modId="balm"
         // 官方模板的写法：表头和值后面都带注释
         let toml =
             "[[mods]] #mandatory\nmodId=\"antarchy\" #mandatory\ndisplayName = 'Antarchy' # 名字\n";
-        let fields = first_mods_table(toml);
-        assert_eq!(fields.get("modId").map(String::as_str), Some("antarchy"));
-        assert_eq!(
-            fields.get("displayName").map(String::as_str),
-            Some("Antarchy")
-        );
+        let meta = meta_of(&[("META-INF/mods.toml", toml.as_bytes())]);
+        assert_eq!(meta.title.as_deref(), Some("Antarchy"));
     }
 
     #[test]
@@ -480,6 +422,82 @@ modId="balm"
         assert_eq!(meta.icon.as_deref(), Some(&b"large"[..]));
     }
 
+    fn meta_of(entries: &[(&str, &[u8])]) -> LocalMeta {
+        let file = jar(entries);
+        let from_path = read_local_meta(file.path());
+        let probe = crate::jar_probe::probe_jar(file.path()).ok();
+        assert_eq!(
+            from_path,
+            local_meta_from_probe(file.path(), probe.as_ref())
+        );
+        from_path
+    }
+
+    #[test]
+    fn icons_and_titles_come_from_every_manifest_format() {
+        let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/corpus/universal-all-jars");
+        let kff = std::fs::read(corpus.join("kotlinforforge-4.12.0-kffmod-mods.toml")).unwrap();
+        let fabric = std::fs::read(corpus.join("i18nupdatemod-3.7.0-fabric.mod.json")).unwrap();
+        // 真实元数据：Forge 一份、Fabric 一份、同一个 jar 里两份都有（`-all` 通用包）
+        let forge_only = meta_of(&[("META-INF/mods.toml", &kff)]);
+        let fabric_only = meta_of(&[("fabric.mod.json", &fabric)]);
+        assert_eq!(forge_only.title.as_deref(), Some("Kotlin For Forge"));
+        assert_eq!(fabric_only.title.as_deref(), Some("I18nUpdateMod"));
+        assert_eq!(
+            meta_of(&[("META-INF/mods.toml", &kff), ("fabric.mod.json", &fabric)]).title,
+            forge_only.title
+        );
+
+        let toml = br#"[[mods]]
+modId="m"
+displayName="M"
+version="1"
+logoFile="/logo.png"
+"#;
+        let png: &[u8] = b"\x89PNGx";
+        for name in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
+            let meta = meta_of(&[(name, toml), ("logo.png", png)]);
+            assert_eq!(meta.title.as_deref(), Some("M"), "{name}");
+            assert_eq!(meta.icon.as_deref(), Some(png), "{name}");
+        }
+        let legacy = meta_of(&[
+            (
+                "mcmod.info",
+                br#"[{"modid":"l","name":"L","version":"1","logoFile":"a.png"}]"#,
+            ),
+            ("a.png", b"icon"),
+        ]);
+        assert_eq!(legacy.icon.as_deref(), Some(&b"icon"[..]));
+        let wrapped = meta_of(&[
+            (
+                "mcmod.info",
+                br#"{"modList":[{"modid":"l","name":"L","logoFile":"a.png"}]}"#,
+            ),
+            ("a.png", b"icon"),
+        ]);
+        assert_eq!(wrapped.icon.as_deref(), Some(&b"icon"[..]));
+        let quilt = meta_of(&[
+            (
+                "quilt.mod.json",
+                br#"{"quilt_loader":{"id":"q","version":"1","metadata":{"name":"Q","icon":"q.png"}}}"#,
+            ),
+            ("q.png", b"qicon"),
+        ]);
+        assert_eq!(quilt.icon.as_deref(), Some(&b"qicon"[..]));
+        let single = meta_of(&[
+            (
+                "fabric.mod.json",
+                br#"{"id":"f","name":"F","version":"1","icon":"f.png"}"#,
+            ),
+            ("f.png", b"ficon"),
+        ]);
+        assert_eq!(single.icon.as_deref(), Some(&b"ficon"[..]));
+        let pack = meta_of(&[("pack.mcmeta", b"{}"), ("pack.png", b"pk")]);
+        assert_eq!(pack.icon.as_deref(), Some(&b"pk"[..]));
+        assert_eq!(meta_of(&[("readme.txt", b"x")]), LocalMeta::default());
+    }
+
     #[test]
     fn non_archives_have_no_metadata() {
         let file = tempfile::NamedTempFile::new().unwrap();
@@ -508,12 +526,8 @@ modId="balm"
     #[test]
     fn reads_multiline_mods_toml_and_legacy_mcmod_info() {
         let toml = "[[mods]]\nmodId=\"coolmod\"\ndisplayName=\"Cool # Mod\"\ndescription='''\nLine 1\nLine 2\n'''\n";
-        let fields = first_mods_table(toml);
-        assert_eq!(fields.get("modId").map(String::as_str), Some("coolmod"));
-        assert_eq!(
-            fields.get("displayName").map(String::as_str),
-            Some("Cool # Mod")
-        );
+        let meta = meta_of(&[("META-INF/mods.toml", toml.as_bytes())]);
+        assert_eq!(meta.title.as_deref(), Some("Cool # Mod"));
 
         let mcmod = br#"[{"modid":"legacycraft","name":"Legacy Craft","version":"1.7.10-1.0"}]"#;
         let file = jar(&[("mcmod.info", mcmod)]);

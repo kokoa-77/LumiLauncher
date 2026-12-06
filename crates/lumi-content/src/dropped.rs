@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::bundle::looks_like_schematic;
-use super::identify::read_local_meta;
+use super::identify::local_meta_from_probe;
 use lumi_foundation::fs::safe_file_name;
 use lumi_foundation::zip_name::decode_entry_name;
 
@@ -255,7 +255,7 @@ fn inspect_archive(mut found: Dropped, mut archive: zip::ZipArchive<File>) -> Dr
             || !probe.embedded_ids.is_empty()
             || probe.is_optifine)
     {
-        let meta = read_local_meta(&found.path);
+        let meta = local_meta_from_probe(&found.path, Some(&probe));
         found.kind = DropKind::Mod;
         found.loaders = probe
             .loader_ids
@@ -290,7 +290,7 @@ fn inspect_archive(mut found: Dropped, mut archive: zip::ZipArchive<File>) -> Dr
         } else {
             DropKind::ResourcePack
         };
-        found.icon = read_local_meta(&found.path).icon;
+        found.icon = local_meta_from_probe(&found.path, None).icon;
         return found;
     }
     // 地图，或者一包东西（一堆模组、光影、地图塞在一个 zip 里）

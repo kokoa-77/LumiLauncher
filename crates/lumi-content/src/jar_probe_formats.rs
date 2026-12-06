@@ -41,6 +41,12 @@ pub(super) fn parse_mods_toml(bytes: &[u8], is_neoforge: bool, probe: &mut JarPr
         return;
     };
     if let Some(first) = mods.first() {
+        if let Some(logo) = first.get("logoFile").and_then(|v| v.as_str()) {
+            probe
+                .icon_paths
+                .entry(loader_kind.to_owned())
+                .or_insert_with(|| logo.to_owned());
+        }
         if probe.mod_id.is_none() {
             probe.mod_id = first
                 .get("modId")
@@ -209,6 +215,18 @@ pub(super) fn parse_fabric_mod_json(
     }
     push_unique_lower(&mut probe.loader_ids, "fabric");
 
+    let icon = match &root["icon"] {
+        JsonValue::String(path) => Some(path.clone()),
+        JsonValue::Object(sizes) => sizes
+            .iter()
+            .max_by_key(|(size, _)| size.parse::<u32>().unwrap_or(0))
+            .and_then(|(_, path)| path.as_str().map(str::to_owned)),
+        _ => None,
+    };
+    if let Some(icon) = icon {
+        probe.icon_paths.entry("fabric".to_owned()).or_insert(icon);
+    }
+
     if probe.mod_id.is_none() {
         probe.mod_id = json_str(&root, "id");
     }
@@ -350,6 +368,12 @@ pub(super) fn parse_quilt_mod_json(
         probe.loader = Some("quilt".to_owned());
     }
     push_unique_lower(&mut probe.loader_ids, "quilt");
+    if let Some(icon) = ql["metadata"]["icon"].as_str() {
+        probe
+            .icon_paths
+            .entry("quilt".to_owned())
+            .or_insert_with(|| icon.to_owned());
+    }
     if probe.mod_id.is_none() {
         probe.mod_id = json_str(ql, "id");
     }
@@ -531,6 +555,9 @@ pub(super) fn parse_mcmod_info(bytes: &[u8], probe: &mut JarProbe) {
     }
     push_unique_lower(&mut probe.loader_ids, "forge");
 
+    if let Some(logo) = json_str(entry, "logoFile").filter(|s| !s.is_empty()) {
+        probe.icon_paths.entry("mcmod".to_owned()).or_insert(logo);
+    }
     if probe.mod_id.is_none() {
         probe.mod_id = json_str(entry, "modid");
     }
