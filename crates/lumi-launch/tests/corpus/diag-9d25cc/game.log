@@ -1,0 +1,137 @@
+[00:00:09] [/WARN]: 2026-12-02 16:32:48,990 main WARN Advanced terminal features are not available in this environment
+[00:00:09] [/INFO]: [16:32:49] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--username, <player>, --version, 1.20.1-forge-47.4.16, --gameDir, <game-dir>, --assetsDir, <path>\assets, --assetIndex, 5, --uuid, <uuid>, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi, --launchTarget, forgeclient, --fml.forgeVersion, 47.4.16, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412]
+[00:00:09] [/INFO]: [16:32:49] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.2 by Oracle Corporation; OS Windows 11 arch amd64 version 10.0
+[00:00:10] [/INFO]: [16:32:49] [main/INFO] [ne.mi.fm.lo.ImmediateWindowHandler/]: Loading ImmediateWindowProvider fmlearlywindow
+[00:00:10] [/INFO]: [16:32:49] [main/INFO] [EARLYDISPLAY/]: Trying GL version 4.6
+[00:00:10] [/INFO]: [16:32:50] [main/INFO] [EARLYDISPLAY/]: Requested GL version 4.6 got version 4.6
+[00:00:10] [/INFO]: [16:32:50] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/<path>/libraries/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar%23100!/ Service=ModLauncher Env=CLIENT
+[00:00:10] [/INFO]: [16:32:50] [pool-2-thread-1/INFO] [EARLYDISPLAY/]: GL info: NVIDIA GeForce RTX 5090 D v2/PCIe/SSE2 GL version 4.6.0 NVIDIA 621.40, NVIDIA Corporation
+[00:00:11] [/WARN]: [16:32:50] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\fmlcore\1.20.1-47.4.16\fmlcore-1.20.1-47.4.16.jar is missing mods.toml file
+[00:00:11] [/WARN]: [16:32:50] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\javafmllanguage\1.20.1-47.4.16\javafmllanguage-1.20.1-47.4.16.jar is missing mods.toml file
+[00:00:11] [/WARN]: [16:32:50] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\lowcodelanguage\1.20.1-47.4.16\lowcodelanguage-1.20.1-47.4.16.jar is missing mods.toml file
+[00:00:11] [/WARN]: [16:32:50] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\mclanguage\1.20.1-47.4.16\mclanguage-1.20.1-47.4.16.jar is missing mods.toml file
+[00:00:11] [/WARN]: [16:32:51] [main/WARN] [ne.mi.ja.se.JarSelector/]: Attempted to select two dependency jars from JarJar which have the same identification: Mod File:  and Mod File: . Using Mod File:
+[00:00:11] [/WARN]: [16:32:51] [main/WARN] [ne.mi.ja.se.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: midnightlib. Using Mod File: <game-dir>\mods\midnightlib-forge-1.9.2+1.20.1.jar
+[00:00:11] [/WARN]: [16:32:51] [main/WARN] [ne.mi.ja.se.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: terrablender. Using Mod File: <game-dir>\mods\TerraBlender-forge-1.20.1-3.0.1.10.jar
+[00:00:11] [/WARN]: [16:32:51] [main/WARN] [ne.mi.ja.se.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: architectury. Using Mod File: <game-dir>\mods\architectury-9.2.14-forge.jar
+[00:00:11] [/WARN]: [16:32:51] [main/WARN] [ne.mi.ja.se.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: l2library. Using Mod File: <game-dir>\mods\l2library-2.5.3.jar
+[00:00:11] [/INFO]: [16:32:51] [main/INFO] [ne.mi.fm.lo.mo.JarInJarDependencyLocator/]: Found 50 dependencies adding them to mods collection
+[00:00:13] [/INFO]: [16:32:53] [main/INFO] [mixin/]: Compatibility level set to JAVA_17
+[00:00:14] [/ERROR]: [16:32:53] [main/ERROR] [mixin/]: Mixin config yacl.mixins.json does not specify "minVersion" property
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [mixin/]: Successfully loaded Mixin Connector [com.aizistral.enigmaticlegacy.MixinConnector]
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeclient' with arguments [--version, 1.20.1-forge-47.4.16, --gameDir, <game-dir>, --assetsDir, <path>\assets, --uuid, <uuid>, --username, <player>, --assetIndex, 5, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi]
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [co.ab.sa.co.Saturn/]: Loaded Saturn config file with 4 configurable options
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [ModernFix/]: Loaded configuration file for ModernFix 5.26.2+mc1.20.1: 98 options available, 0 override(s) found
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [ModernFix/]: Applying Nashorn fix
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [ModernFix/]: Applied Forge config corruption patch
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [ModernFix/]: Configuring Minecraft's max.bg.threads option with 13 threads
+[00:00:14] [/WARN]: [16:32:53] [main/WARN] [mixin/]: Reference map 'simple_tetra_js.refmap.json' for simple_tetra_js.mixins.json could not be read. If this is a development environment you can ignore this message
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [Embeddium/]: Loaded configuration file for Embeddium: 272 options available, 3 override(s) found
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [Embeddium-GraphicsAdapterProbe/]: Searching for graphics cards...
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [Embeddium-GraphicsAdapterProbe/]: Found graphics card: GraphicsAdapterInfo[vendor=UNKNOWN, name=Virtual Desktop Monitor, version=DriverVersion=9.39.12.893]
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [Embeddium-GraphicsAdapterProbe/]: Found graphics card: GraphicsAdapterInfo[vendor=UNKNOWN, name=GameViewer Virtual Display Adapter, version=DriverVersion=15.6.5.199]
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [Embeddium-GraphicsAdapterProbe/]: Found graphics card: GraphicsAdapterInfo[vendor=UNKNOWN, name=Zako Display Adapter, version=DriverVersion=100.0.17.2]
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [Embeddium-GraphicsAdapterProbe/]: Found graphics card: GraphicsAdapterInfo[vendor=NVIDIA, name=NVIDIA GeForce RTX 5090 D v2, version=DriverVersion=32.0.16.2140]
+[00:00:14] [/WARN]: [16:32:53] [main/WARN] [Embeddium-Workarounds/]: Embeddium has applied one or more workarounds to prevent crashes or other issues on your system: [NVIDIA_THREADED_OPTIMIZATIONS]
+[00:00:14] [/WARN]: [16:32:53] [main/WARN] [Embeddium-Workarounds/]: This is not necessarily an issue, but it may result in certain features or optimizations being disabled. You can sometimes fix these issues by upgrading your graphics driver.
+[00:00:14] [/INFO]: [16:32:53] [main/INFO] [STDOUT/]: [com.k1sak1.goetyawaken.mixin.GoetyAwakenMixinConfigPlugin:<clinit>:21]: [GoetyAwaken] Loaded mods from EarlyConfig: [saturn, kubejs, alexsmobs, papercraft_magic_decoration, sodiumextras, playeranimator, item_split_bug_fix, prefab, slashblade, jeitetra, rubidium, goety, modernfix, yungsapi, maxhealthfix, environmental, simple_tetra_js, enigmaticdelicacy, ending_library, balm, goetydargui, jeresources, soul_fire_d, cloth_config, embeddium, refinedstorage, goetyawaken, advancementplaques, replantingcrops, ftbxmodcompat, celestial_core, ironfurnaces, jupiter, goetydelight, mafglib, curios, oculus, sbr_core, constructionwand, buer, transition, betterendisland, visual_recipe_editor, searchonmcmod, twilight_iris_xe_fix, l2library, krypton, illageandspillage, customstartinggear, codechickenlib, enchantinginfuser, extra_enchantments, salwayseat, mowziesmobs, l2tabs, editenchanting, ftblibrary, endertrigon, guitween, customskinloader, jei, lithostitched, mobackup, attributefix, more_mod_tetra, alex_caves_dimensions, murasame, flerovium, caelus, l2harvester60x, fragmentum, naturescompass, l2screentracker, goety_cataclysm, midnightlib, iceandfire, memoryleakfix, puzzlesaccessapi, dungeons_arise_seven_seas, forge, logbegone, drippyloadingscreen, dungeons_arise, minecraft, simplebackups, terrablender, fabric_api_base, mousetweaks, ftbquests, itemproductionlib, spectrelib, chickenchunks, kotlinforforge, xaerominimap, touhou_little_maid_spell, tetraclip, universal_summoning, fix_attack_lag, polymorph, zeta, entityculling, graemod, mob_weapon_api, appleskin, lootr, embeddium_extra, modernui, puzzleslib, aquaculture, l2harvester05x, cosmeticarmorreworked, refinedstoragelinker, opack2reload, goety_revelation, tetra, kuma_api, youkaishomecoming, geckolib, tetra_over_honing, great_scrollable_tooltips, kubejsadditions, gpumemleakfix, sophisticatedcore, nanhealthfixer, xaeroworldmap, prism, placebo, citadel, goety_spillage, tetrawhetstone, cobweb, spawnermod, bookshelf, sophisticatedbackpacks, tweakerge, ends_delight, bygonenether, carryon, sodiumoptionsapi, melody, ftbteams, l2damagetracker, fzzy_config, dummmmmmy, twilightforest, celestial_artifacts, sodiumdynamiclights, konkrete, rsinfinitybooster, farmersdelight, entity_model_features, entity_texture_features, extraholopage, colorfulhearts, lionfishapi, touhou_little_maid, cataclysm, patchouli, revelationfix, collective, cullleaves, cerbons_api, art_of_forging, ftbultimine, enigmaticlegacy, twilightdelight, architectury, lanserverproperties, capsidfix, rhino, itemfilters, summoningrituals, l2complements, trender, waystones, clumps, artifacts, crackerslib, itemborders, enigmaticaddons, quick_refine, badmobs, celestial_overhaul, explorerscompass, tetra_addition, bosses_of_mass_destruction, blueprint, uranus, enhanced_boss_bars, skinlayers3d, log4jloaderfix, slashblade_addon, tetra_attribute_rebalancing, meetyourfight, alexscaves, enchdesc, moonlight, damagedisplay, jade, obscure_tooltips, l2harvester, nethersdelight, skilltree, atmospheric, iceberg, quark, mutil, loadedmodsexporter, legendary_monsters, freecam, jei_slashblade, jecharacters, l2hostility, inventoryhud, miners_delight, mcmodad, fancymenu, ferritecore, yet_another_config_lib_v3, l2itemselector, refinedstorageaddons, packetfixer, expandability, overloadedarmorbar, betterfoliage, imblocker, ibeeditor, presencefootsteps]
+[00:00:14] [/WARN]: [16:32:54] [main/WARN] [mixin/]: Reference map 'puzzlesaccessapi.common.refmap.json' for puzzlesaccessapi.common.mixins.json could not be read. If this is a development environment you can ignore this message
+[00:00:14] [/WARN]: [16:32:54] [main/WARN] [mixin/]: Reference map 'universal_summoning.refmap.json' for universal_summoning.mixins.json could not be read. If this is a development environment you can ignore this message
+[00:00:14] [/WARN]: [16:32:54] [main/WARN] [mixin/]: Reference map 'mob_weapon_api.refmap.json' for mob_weapon_api.mixins.json could not be read. If this is a development environment you can ignore this message
+[… 省略 350 行 …]
+[00:00:20] [/WARN]: [16:32:59] [Render thread/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/<path>/libraries/net/minecraft/client/1.20.1-20230612.114412/client-1.20.1-20230612.114412-srg.jar%23564!/data/.mcassetsroot' uses unexpected schema
+[00:00:20] [/INFO]: [16:32:59] [Render thread/INFO] [mojang/YggdrasilAuthenticationService]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[00:00:20] [/INFO]: [16:33:00] [Render thread/INFO] [minecraft/Minecraft]: Setting user: <player>
+[00:00:21] [/INFO]: [16:33:00] [Render thread/INFO] [ModernFix/]: Bypassed Mojang DFU
+[00:00:21] [/INFO]: [16:33:00] [Render thread/INFO] [mixin/]: BeforeConstant is searching for constants in method with descriptor (Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/GuiMessageTag;)V
+[… 省略 14 行 …]
+[00:00:21] [/INFO]: [16:33:00] [Render thread/INFO] [mixin/]:     BeforeConstant found a matching constant TYPE at ordinal 4
+[00:00:21] [/INFO]: [16:33:00] [Render thread/INFO] [mixin/]:     BeforeConstant found a matching constant TYPE at ordinal 5
+[00:00:21] [/INFO]: [16:33:00] [Render thread/INFO] [minecraft/Minecraft]: Backend library: LWJGL version 3.3.1 build 7
+[00:00:21] [/INFO]: [16:33:00] [Render thread/INFO] [KubeJS/]: Loaded client.properties
+[00:00:21] [/INFO]: [16:33:00] [Render thread/INFO] [ModernUI-MC/Init]: Created MuiForgeAPI
+[… 省略 2251 行 …]
+[00:02:37] [/WARN]: [16:35:17] [Render thread/WARN] [minecraft/SoundEngine]: Missing sound for event: alexscaves:luxtructosaurus_breath
+[00:02:37] [/INFO]: [16:35:17] [Render thread/INFO] [mojang/Library]: OpenAL initialized on device OpenAL Soft on 扬声器 (Realtek USB Audio)
+[00:02:37] [/INFO]: [16:35:17] [Render thread/INFO] [minecraft/SoundEngine]: Sound engine started
+[00:02:37] [/INFO]: [16:35:17] [Render thread/INFO] [minecraft/SoundEngine]: [FANCYMENU] Reloading AudioResourceHandler after Minecraft SoundEngine reload..
+[00:02:37] [/INFO]: [16:35:17] [Render thread/INFO] [ModernUI-MC/Init]: Font 'Noto Sans' failed to load or invalid
+[… 省略 437 行 …]
+[00:02:48] [/WARN]: [16:35:28] [Render thread/WARN] [ModernUI-MC/Init]: Gui scale 1.3333333333333333 should be an integer, some mods break this
+[00:02:48] [/INFO]: [16:35:28] [Render thread/INFO] [ModernUI-MC/TextLayout]: Reloaded text layout engine, res level: 2 to 1, locale: zh_CN, layout RTL: false
+[00:02:48] [/WARN]: [16:35:28] [Render thread/WARN] [ModernFix/]: Game took 160.364 seconds to start
+[00:02:48] [/INFO]: [16:35:28] [Render thread/INFO] [ModernUI-MC/TextLayout]: Reloaded text layout engine, res level: 1 to 2, locale: zh_CN, layout RTL: false
+[00:02:54] [/WARN]: [16:35:34] [Forge Version Check/WARN] [ne.mi.fm.VersionChecker/]: Failed to process update information
+[… 省略 2486 行 …]
+[00:04:09] [/INFO]: [16:36:49] [Netty Local Client IO #0/INFO] [ne.mi.ne.NetworkHooks/]: Connected to a modded server.
+[00:04:09] [/WARN]: [16:36:49] [Server thread/WARN] [minecraft/SynchedEntityData]: defineId called for: class net.minecraft.world.entity.player.Player from class tschipp.carryon.common.carry.CarryOnDataManager
+[00:04:10] [/INFO]: [16:36:49] [Server thread/INFO] [minecraft/PlayerList]: <player>[local:E:d5d4d3b0] logged in with entity id 190 at (696.6191151841955, 130.0625, 641.9098233384112)
+[00:04:10] [/INFO]: [16:36:49] [Server thread/INFO] [ModernFix/]: Using enhanced recipe sync for player <player>
+[00:04:10] [/INFO]: [16:36:49] [Render thread/INFO] [xa.hu.mi.MinimapLogs/]: New Xaero hud session initialized!
+[… 省略 1164 行 …]
+[00:05:51] [/INFO]: [16:38:30] [Server thread/INFO] [minecraft/ServerGamePacketListenerImpl]: <player> lost connection: 连接中断
+[00:05:51] [/INFO]: [16:38:30] [Server thread/INFO] [minecraft/MinecraftServer]: <player> [初阶使徒] [伪-万众归一]退出了游戏
+[00:05:51] [/INFO]: [16:38:31] [Server thread/INFO] [minecraft/ServerGamePacketListenerImpl]: Stopping singleplayer server as player logged out
+[00:05:51] [/INFO]: [16:38:31] [Server thread/INFO] [Touhou Little Maid: Spell/]: 停服时释放了 0 个归隐之地强加载区块
+[00:05:51] [/INFO]: [16:38:31] [Server thread/INFO] [Touhou Little Maid: Spell/]: RetreatManager shutdown
+[00:05:51] [/INFO]: [16:38:31] [Server thread/INFO] [co.lu.Gr.GraeMod/]: [EntityCountManager] Cleaned up, total entities removed this session: 0
+[00:05:51] [/INFO]: [16:38:31] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[00:05:51] [/INFO]: [16:38:31] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[00:05:51] [/INFO]: [16:38:31] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[… 省略 2581 行 …]
+[00:06:05] [/INFO]: [16:38:44] [Server thread/INFO] [minecraft/IntegratedServer]: Changing simulation distance to 8, from 0
+[00:06:06] [/INFO]: [16:38:45] [Netty Local Client IO #1/INFO] [ne.mi.ne.NetworkHooks/]: Connected to a modded server.
+[00:06:06] [/INFO]: [16:38:45] [Server thread/INFO] [minecraft/PlayerList]: <player>[local:E:bd3a03c6] logged in with entity id 5724 at (-71.91742507640735, 79.0, -154.04756564324364)
+[00:06:06] [/INFO]: [16:38:45] [Server thread/INFO] [ModernFix/]: Using enhanced recipe sync for player <player>
+[00:06:06] [/INFO]: [16:38:45] [Server thread/INFO] [minecraft/MinecraftServer]: [天启之主] <player>[亵渎祭司]加入了游戏
+[… 省略 1013 行 …]
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [minecraft/ServerGamePacketListenerImpl]: <player> lost connection: 连接中断
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [minecraft/MinecraftServer]: [天启之主] <player>[亵渎祭司]退出了游戏
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [minecraft/ServerGamePacketListenerImpl]: Stopping singleplayer server as player logged out
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [Touhou Little Maid: Spell/]: 停服时释放了 0 个归隐之地强加载区块
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [Touhou Little Maid: Spell/]: RetreatManager shutdown
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.lu.Gr.GraeMod/]: [EntityCountManager] Cleaned up, total entities removed this session: 0
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[… 省略 154 行 …]
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.absorber from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.preserver from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.freakager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.old_freakager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.old_magispeller from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.boss_randomizer from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.igniter from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.engineer from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.twittollager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.magispeller from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.spiritcaller from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.crocofang from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.absorber from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.preserver from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.freakager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.old_freakager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.old_magispeller from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.boss_randomizer from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.igniter from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.engineer from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.twittollager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.magispeller from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.spiritcaller from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.crocofang from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.absorber from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.preserver from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.freakager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.old_freakager from Raids to prevent a post-mod-removal crash
+[00:08:41] [/INFO]: [16:41:21] [Server thread/INFO] [co.ye.il.IllageAndSpillage/]: Removed entity.illageandspillage.old_magispeller from Raids to prevent a post-mod-removal crash
+[00:08:42] [/INFO]: [16:41:21] [Server thread/INFO] [Touhou Little Maid: Spell/]: RetreatManager static state cleared
+[00:08:42] [/INFO]: [16:41:21] [Render thread/INFO] [ChunkBuilder/]: Stopping worker threads
+[00:08:42] [/INFO]: [16:41:21] [Render thread/INFO] [Entity Texture Features/]: [ETF]: emissive suffixes loaded: [_e]
+[00:08:42] [/WARN]: [16:41:21] [Render thread/WARN] [ModernUI-MC/Init]: Gui scale 5.908333333333333 should be an integer, some mods break this
+[00:08:42] [/INFO]: [16:41:21] [Render thread/INFO] [ModernUI-MC/TextLayout]: Reloaded text layout engine, res level: 3 to 5, locale: zh_CN, layout RTL: false
+[00:08:43] [/INFO]: Shutting down culling task!
+[00:08:43] [/INFO]: [16:41:22] [Render thread/INFO] [minecraft/Minecraft]: Stopping!
+[00:08:43] [/INFO]: [16:41:22] [Render thread/INFO] [inventoryhud/]: Curios disabled
+[00:08:43] [/INFO]: [16:41:22] [Render thread/INFO] [ModernUI-MC/TextLayout]: Reloaded text layout engine, res level: 5 to 3, locale: zh_CN, layout RTL: false
+[00:08:43] [/INFO]: [16:41:22] [Render thread/INFO] [Entity Texture Features/]: [ETF]: emissive suffixes loaded: [_e]
+[00:08:44] [/ERROR]: Exception in thread "Thread-0"

@@ -1,0 +1,138 @@
+[00:00:14] [main/INFO]: ModLauncher running: args [--username, <player>, --version, 1.21.1-NeoForge_21.1.244, --gameDir, <game-dir>, --assetsDir, <path>\.minecraft\assets, --assetIndex, 17, --uuid, <uuid>, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi, --quickPlaySingleplayer, 小云朵之家 (1), --fml.neoForgeVersion, 21.1.244, --fml.fmlVersion, 4.0.43, --fml.mcVersion, 1.21.1, --fml.neoFormVersion, 20240808.144430, --launchTarget, forgeclient]
+[00:00:14] [main/INFO]: JVM identified as Microsoft OpenJDK 64-Bit Server VM 21.0.7+6-LTS
+[00:00:14] [main/INFO]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.7 by Microsoft; OS Windows 11 arch amd64 version 10.0
+[00:00:15] [main/INFO]: Searching for graphics cards...
+[00:00:15] [main/INFO]: Found graphics adapter: AdapterInfo{vendor=NVIDIA, description='NVIDIA GeForce RTX 2070 SUPER', adapterType=0x0000231B, openglIcdFilePath='<path>', openglIcdVersion=32.0.16.2140}
+[00:00:15] [main/WARN]: Sodium has applied one or more workarounds to prevent crashes or other issues on your system: [NVIDIA_THREADED_OPTIMIZATIONS_BROKEN]
+[00:00:15] [main/WARN]: This is not necessarily an issue, but it may result in certain features or optimizations being disabled. You can sometimes fix these issues by upgrading your graphics driver.
+[00:00:15] [main/INFO]: Modifying process environment to apply workarounds for the NVIDIA graphics driver...
+[00:00:15] [main/INFO]: Loading ImmediateWindowProvider fmlearlywindow
+[00:00:15] [main/INFO]: Trying GL version 4.6
+[00:00:15] [main/INFO]: Requested GL version 4.6 got version 4.6
+[00:00:15] [main/INFO]: Loaded CustomSkinLoader Bootstrap transformation service with 4 other service(s)
+[00:00:15] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/<path>/.minecraft/libraries/net/fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/sponge-mixin-0.15.2+mixin.0.8.7.jar%23175!/ Service=ModLauncher Env=CLIENT
+[00:00:15] [main/INFO]: Initializing CustomSkinLoader Bootstrap transformation service
+[00:00:15] [/INFO]: [2026-12-02 10:35:45] [INFO]: I18nUpdate Mod 3.7.0 is loaded in 1.21.1 with Forge
+[00:00:15] [pool-2-thread-1/INFO]: GL info: NVIDIA GeForce RTX 2070 SUPER/PCIe/SSE2 GL version 4.6.0 NVIDIA 621.40, NVIDIA Corporation
+[00:00:15] [/INFO]: [2026-12-02 10:35:45] [INFO]: Using fastest url: http://downloader1.meitangdehulu.com:22943/
+[00:00:16] [/INFO]: [2026-12-02 10:35:45] [INFO]: Downloading: http://downloader1.meitangdehulu.com:22943/Minecraft-Mod-Language-Modpack-1-20.zip -> <home>\AppData\Local\.i18nupdatemod\1.20\Minecraft-Mod-Language-Modpack-1-20.zip.tmp
+[00:00:23] [/INFO]: [2026-12-02 10:35:52] [INFO]: Downloading: http://downloader1.meitangdehulu.com:22943/Minecraft-Mod-Language-Modpack-1-19.zip -> <home>\AppData\Local\.i18nupdatemod\1.19\Minecraft-Mod-Language-Modpack-1-19.zip.tmp
+[00:00:25] [/INFO]: [2026-12-02 10:35:55] [INFO]: Converting: <home>\AppData\Local\.i18nupdatemod\1.21\Minecraft-Mod-Language-Modpack-1-21.zip
+[00:00:26] [/INFO]: [2026-12-02 10:35:55] [INFO]: Converting: <home>\AppData\Local\.i18nupdatemod\1.20\Minecraft-Mod-Language-Modpack-1-20.zip
+[00:00:26] [/INFO]: [2026-12-02 10:35:55] [INFO]: Converting: <home>\AppData\Local\.i18nupdatemod\1.19\Minecraft-Mod-Language-Modpack-1-19.zip
+[00:00:26] [/INFO]: [2026-12-02 10:35:56] [INFO]: Converted: [<home>\AppData\Local\.i18nupdatemod\1.21\Minecraft-Mod-Language-Modpack-1-21.zip, <home>\AppData\Local\.i18nupdatemod\1.20\Minecraft-Mod-Language-Modpack-1-20.zip, <home>\AppData\Local\.i18nupdatemod\1.19\Minecraft-Mod-Language-Modpack-1-19.zip] -> <home>\AppData\Local\.i18nupdatemod\1.21.1\Minecraft-Mod-Language-Modpack-Converted-1.21.1.zip
+[00:00:26] [/INFO]: [2026-12-02 10:35:56] [INFO]: Synchronized: <home>\AppData\Local\.i18nupdatemod\1.21.1\Minecraft-Mod-Language-Modpack-Converted-1.21.1.zip -> <game-dir>\resourcepacks\Minecraft-Mod-Language-Modpack-Converted-1.21.1.zip
+[00:00:26] [main/INFO]: Initializing customskinloader-locator for official mappings in <game-dir>
+[00:00:26] [main/INFO]: Releasing CustomSkinLoader Common jar to <game-dir>\CustomSkinLoader\Core\CustomSkinLoader-Common.jar
+[00:00:27] [main/INFO]: Initialized customskinloader-locator with mod folder <game-dir>\CustomSkinLoader\Core and Common jar <game-dir>\CustomSkinLoader\Core\CustomSkinLoader-Common.jar
+[00:00:27] [main/INFO]: Found mod file "client-1.21.1-20240808.144430-srg.jar" [locator: production client provider +net.neoforged:neoforge:21.1.244:client]
+[00:00:27] [main/INFO]: Found mod file "neoforge-21.1.244-universal.jar" [locator: PathBasedLocator[name=neoforge, paths=[<path>\.minecraft\libraries\net\neoforged\neoforge\21.1.244\neoforge-21.1.244-universal.jar]], reader: mod manifest]
+[00:00:27] [main/INFO]: Found mod file "net.caffeinemc.sodium-neoforge-0.8.13-beta.1+mc1.21.1-mod.jar" [locator: net.caffeinemc.mods.sodium.service.SodiumServiceModLocator@1a8b81e8, reader: mod manifest]
+[… 省略 277 行 …]
+[00:00:38] [/WARN]: [10:36:07] [Render thread/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/<path>/.minecraft/libraries/net/minecraft/client/1.21.1-20240808.144430/client-1.21.1-20240808.144430-srg.jar%23241!/data/.mcassetsroot' uses unexpected schema
+[00:00:38] [/INFO]: [10:36:07] [Render thread/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[00:00:38] [/INFO]: [10:36:07] [Render thread/INFO] [minecraft/Minecraft]: Setting user: <player>
+[00:00:38] [/INFO]: [10:36:07] [Render thread/INFO] [LambDynamicLights/]: [LambDynLights] Initializing LambDynamicLights...
+[00:00:38] [/INFO]: [10:36:07] [Render thread/INFO] [LambDynamicLights|Config/]: [LambDynLights] Configuration loaded.
+[00:00:38] [/INFO]: [10:36:07] [Render thread/INFO] [minecraft/Minecraft]: Backend library: LWJGL version 3.3.3+5
+[00:00:38] [/INFO]: [10:36:07] [Render thread/INFO] [ModernUI-MC/Init]: Created MuiForgeAPI
+[00:00:38] [/INFO]: [10:36:07] [Render thread/INFO] [ModernUI-MC/Init]: Detected OpenGL 4.6 Core Profile from FML Early Window
+[… 省略 1773 行 …]
+[00:01:07] [/INFO]: [10:36:37] [Render thread/INFO] [Sound Physics - General/]: Aux slot 4 created
+[00:01:07] [/INFO]: [10:36:37] [Render thread/INFO] [Sound Physics - General/]: EFX ready
+[00:01:07] [/INFO]: [10:36:37] [Render thread/INFO] [minecraft/SoundEngine]: Sound engine started
+[00:01:07] [/INFO]: [10:36:37] [Render thread/INFO] [ModernUI-MC/Init]: Font 'Noto Sans' failed to load or invalid
+[00:01:07] [/INFO]: [10:36:37] [Render thread/INFO] [ModernUI-MC/Init]: Font 'San Francisco' failed to load or invalid
+[… 省略 2802 行 …]
+[00:01:14] [/INFO]: 	... 61 more
+[00:01:14] [/INFO]: [10:36:43] [Render thread/FATAL] [ne.ne.ne.co.NeoForgeMod/]: Preparing crash report with UUID <uuid>
+[00:01:14] [/INFO]: ---- Minecraft Crash Report ----
+[00:01:14] [/INFO]: // Don't be sad, have a hug! <3
+[00:01:14] [/INFO]: Time: 2026-12-02 10:36:43
+[… 省略 316 行 …]
+[00:01:14] [/INFO]: 	Launched Version: 1.21.1-NeoForge_21.1.244
+[00:01:14] [/INFO]: 	Launcher name: Lumi
+[00:01:14] [/INFO]: 	Backend library: LWJGL version 3.3.3+5
+[00:01:14] [/INFO]: 	Backend API: NVIDIA GeForce RTX 2070 SUPER/PCIe/SSE2 GL version 4.6.0 NVIDIA 621.40, NVIDIA Corporation
+[00:01:14] [/INFO]: 	Window size: 854x480
+[… 省略 39 行 …]
+[00:01:14] [/INFO]: 		[苹果皮] appleskin-neoforge-mc1.21-3.0.9.jar         |AppleSkin                     |appleskin                     |3.0.9+mc1.21        |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		architectury-13.0.11-neoforge.jar                 |Architectury                  |architectury                  |13.0.11             |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		better_modlist-21.1.0.jar                         |Better ModList                |mod_menu                      |21.1.0              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		cfm_wap-1.21.1-neoforge-1.2.0.jar                 |CFM Refurbished: Watt about Po|cfm_wap                       |1.2.0               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		citresewn-neoforge-1.21.1-0.jar                   |CITResewn                     |citresewn                     |0                   |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		cloth-config-15.0.140-neoforge.jar                |Cloth Config v15 API          |cloth_config                  |15.0.140            |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		curios-neoforge-9.5.1+1.21.1.jar                  |Curios API                    |curios                        |9.5.1+1.21.1        |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		CustomSkinLoader-Common.jar                       |CustomSkinLoader              |customskinloader              |15.0.1              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[实体模型特性] entity_model_features-3.2.4-1.21-neoforge|Entity Model Features         |entity_model_features         |3.2.4               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[实体声音特性] entity_sound_features-0.8.1-1.21-neoforge|Entity Sound Features         |entity_sound_features         |0.8.1               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[实体纹理特性] entity_texture_features_1.21-neoforge-7.1|Entity Texture Features       |entity_texture_features       |7.1                 |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[实体渲染机制优化] entityculling-neoforge-1.10.5-mc1.21.1.|EntityCulling                 |entityculling                 |1.10.5              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		EuphoriaPatcher-1.9.3-r5.8.1-neoforge.jar         |Euphoria Patcher              |euphoria_patcher              |1.9.3-r5.8.1-neoforg|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[农夫乐事] FarmersDelight-1.21.1-1.3.2.jar            |Farmer's Delight              |farmersdelight                |1.3.2               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		fabric-api-base-0.4.42+d1308ded19.jar             |Forgified Fabric API Base     |fabric_api_base               |0.4.42+d1308ded19   |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		fabric-block-view-api-v2-1.0.10+9afaaf8c19.jar    |Forgified Fabric BlockView API|fabric_block_view_api_v2      |1.0.10+9afaaf8c19   |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		fabric-renderer-indigo-1.7.0-slim+4198af7119.jar  |Forgified Fabric Renderer - In|fabric_renderer_indigo        |1.7.0-slim+4198af711|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		fabric-renderer-api-v1-3.4.1+9125b6dc19.jar       |Forgified Fabric Renderer API |fabric_renderer_api_v1        |3.4.1+9125b6dc19    |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		fabric-rendering-data-attachment-v1-0.3.48+73761d2|Forgified Fabric Rendering Dat|fabric_rendering_data_attachme|0.3.48+73761d2e19   |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		framework-neoforge-1.21.1-0.13.11.jar             |Framework                     |framework                     |0.13.11             |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[一键背包整理Next] InventoryProfilesNext-neoforge-1.21.1|Inventory Profiles Next       |inventoryprofilesnext         |2.2.5               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		iris-neoforge-1.8.14-beta.1+mc1.21.1.jar          |Iris                          |iris                          |1.8.14-beta.1+mc1.21|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[玉 🔍] Jade-1.21.1-NeoForge-15.10.5.jar           |Jade                          |jade                          |15.10.5+neoforge    |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		jupiter-2.3.7-1.21.1-neoforge.jar                 |Jupiter                       |jupiter                       |2.3.7               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[通用拼音搜索] jecharacters-1.21.1-neoforge-4.5.27.jar  |Just Enough Characters        |jecharacters                  |4.5.27              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[JEI物品管理器] jei-1.21.1-neoforge-19.43.0.393.jar    |Just Enough Items             |jei                           |19.43.0.393         |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		JustEnoughResources-NeoForge-1.21.1-1.6.0.17.jar  |Just Enough Resources         |jeresources                   |1.6.0.17            |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[森罗物语：兼容] kaleidoscope_compat-2.9.7-neoforge+mc1.2|Kaleidoscope Compat           |kaleidoscope_compat           |2.9.7-neoforge+mc1.2|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[森罗物语：厨房] kaleidoscopecookery-1.4.1-neoforge+mc1.2|Kaleidoscope Cookery          |kaleidoscope_cookery          |1.4.1-neoforge+mc1.2|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[森罗物语：玩偶] kaleidoscopedoll-1.4.1-neoforge+mc1.21.1|Kaleidoscope Doll             |kaleidoscope_doll             |1.4.1-neoforge+mc1.2|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[森罗物语：酒馆] kaleidoscopetavern-1.2.0-neoforge+mc1.21|Kaleidoscope Tavern           |kaleidoscope_tavern           |1.2.0-neoforge+mc1.2|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		thedarkcolour.kffmod-5.12.0.jar                   |Kotlin For Forge              |kotlinforforge                |5.12.0              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		l2core-3.0.8+16.jar                               |L2Core                        |l2core                        |3.0.8+16            |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[Lambd的动态光源] lambdynamiclights-4.8.10+1.21.1.jar  |LambDynamicLights             |lambdynlights                 |4.8.10+1.21.1       |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		lambdynamiclights-api-4.8.10+1.21.1-mojmap.jar    |LambDynamicLights (API)       |lambdynlights_api             |4.8.10+1.21.1       |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		lambdynamiclights-4.8.10+1.21.1-neoforge.jar      |LambDynamicLights (Runtime)   |lambdynlights_runtime         |4.8.10+1.21.1       |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[自定义局域网联机] lanserverproperties-1.13.2-neoforge.jar|Lan Server Properties         |lanserverproperties           |1.13.2              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		Lexicon-1.21-(v.1.8.2-NEO).jar                    |Lexicon                       |lexicon                       |1.8.2               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		libIPN-neoforge-1.21.1-6.6.3.jar                  |libIPN                        |libipn                        |6.6.3               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[锂] lithium-neoforge-0.15.4+mc1.21.1.jar          |Lithium                       |lithium                       |0.15.4+mc1.21.1     |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		client-1.21.1-20240808.144430-srg.jar             |Minecraft                     |minecraft                     |1.21.1              |Manifest: a1:d4:5e:04:4f:d3:d6:e0:7b:37:97:cf:77:b0:de:ad:4a:47:ce:8c:96:49:5f:0a:cf:8c:ae:b2:6d:4b:8a:3f
+[00:01:14] [/INFO]: 		[现代化 UI] ModernUI-NeoForge-1.21.1-3.13.0.1-univers|Modern UI                     |modernui                      |3.13.0.1            |Manifest: 01:c4:52:25:b1:6e:5f:ac:fe:88:35:7e:cf:65:2f:69:1d:56:db:2b:93:f8:dd:7c:93:47:04:8c:e4:22:13:91
+[00:01:14] [/INFO]: 		[鼠标手势] MouseTweaks-neoforge-mc1.21-2.26.1.jar     |Mouse Tweaks                  |mousetweaks                   |2.26.1              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		refurbished_furniture-neoforge-1.21.1-1.0.22.jar  |MrCrayfish's Furniture Mod: Re|refurbished_furniture         |1.0.22              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		continuity-3.0.0+0.0.1+1.21.1.neoforge-all.jar    |NeoContinuity                 |continuity                    |3.0.0+0.0.1+1.21.1.n|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		neoforge-21.1.244-universal.jar                   |NeoForge                      |neoforge                      |21.1.244            |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[帕秋莉手册] Patchouli-1.21.1-93-NEOFORGE.jar          |Patchouli                     |patchouli                     |1.21.1-93-NEOFORGE  |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		TextPlaceholderAPI-neoforge-e1a427d5b9.jar        |Placeholder API Neoforge      |placeholder_api               |2.4.1+1.21          |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		PlayerAnimationLibNeoforge-1.1.5+mc.1.21.1.jar    |Player Animation Library      |player_animation_library      |1.1.5+mc.1.21.1     |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		PresenceFootsteps-1.21.1-1.12.0-beta.1-1.21NeoForg|Presence Footsteps (NeoForge) |presencefootsteps             |1.21.1-1.12.0-beta.1|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		pridelib-1.2.4+1.21.1-mojmap.jar                  |Pride Lib                     |pride                         |1.2.4+1.21.1        |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		resourcefulconfig-neoforge-1.21-3.0.11.jar        |Resourcefulconfig             |resourcefulconfig             |3.0.11              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[救救我的答辩网络] smsn-neoforge-1.4.3-1.21.1.jar         |Save My Shit Network          |smsn                          |1.4.3-1.21.1        |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		ScalableLux-neoforge-0.3.0-alpha.0.6-all.jar      |ScalableLux                   |scalablelux                   |0.1.0.1+neoforge.1cb|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		net.caffeinemc.sodium-neoforge-0.8.13-beta.1+mc1.2|Sodium                        |sodium                        |0.8.13-beta.1+mc1.21|Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[钠 · 扩展] sodium-extra-neoforge-0.9.3+mc1.21.1.jar |Sodium Extra                  |sodium_extra                  |0.9.3+mc1.21.1      |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[物理声效重制版] sound-physics-remastered-neoforge-1.21.1|Sound Physics Remastered      |sound_physics_remastered      |1.21.1-1.5.1        |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		spruceui-6.2.5+1.21.1-mojmap.jar                  |SpruceUI                      |spruceui                      |6.2.5+1.21.1        |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		takeaseat-1.0.1.jar                               |Take a Seat                   |takeaseat                     |1.0.1               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[暮色森林] twilightforest-1.21.1-4.8.3345-universal.ja|The Twilight Forest           |twilightforest                |4.8.3345            |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		TRansition-1.0.21-1.21.1-neoforge-SNAPSHOT.jar    |TRansition                    |transition                    |1.0.21              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		TRender-1.0.15-1.21.1-neoforge-SNAPSHOT.jar       |TRender                       |trender                       |1.0.15              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[暮色风味乐事] twilightdelight-3.2.2.jar                |Twilight Flavors & Delight    |twilightdelight               |3.2.2               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[Xaero的小地图] xaerominimap-neoforge-1.21.1-26.4.2.ja|Xaero's Minimap               |xaerominimap                  |26.4.2              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		[Xaero的世界地图] xaeroworldmap-neoforge-1.21.1-1.44.2.|Xaero's World Map             |xaeroworldmap                 |1.44.2              |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		xaerolib-neoforge-1.21.1-1.7.1.jar                |XaeroLib                      |xaerolib                      |1.7.1               |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 		yumi-mc-foundation-1.0.0-beta.1+1.21.1-mojmap.jar |Yumi Minecraft Libraries: Foun|yumi_mc_core                  |1.0.0-beta.1+1.21.1 |Manifest: NOSIGNATURE
+[00:01:14] [/INFO]: 	Crash Report UUID: <uuid>
+[00:01:14] [/INFO]: 	FML: 4.0.43
+[00:01:14] [/INFO]: 	NeoForge: 21.1.244
+[00:01:14] [/INFO]: 	Fragments: Back Stack Index: 0
+[00:01:14] [/INFO]: FragmentManager misc state:
+[00:01:14] [/INFO]:   mHost=icyllis.modernui.mc.UIManager$HostCallbacks@6331bd71
+[00:01:14] [/INFO]:   mContainer=icyllis.modernui.mc.UIManager$HostCallbacks@6331bd71
+[00:01:14] [/INFO]:   mCurState=7 mStateSaved=false mStopped=false mDestroyed=false
+[00:01:14] [/INFO]: [10:36:43] [Render thread/FATAL] [ne.ne.ne.co.NeoForgeMod/]: Preparing crash report with UUID <uuid>
+[00:01:14] [/INFO]: #@!@# Game crashed! Crash report saved to: #@!@# <game-dir>\crash-reports\crash-2026-12-02_10.36.43-client.txt
+[00:01:14] [/WARN]: WARN StatusConsoleListener Error parsing URI <path>\.minecraft\assets\log_configs\client-1.12.xml
+[00:01:14] [/WARN]: WARN StatusConsoleListener Unable to register Log4j shutdown hook because JVM is shutting down. Using SimpleLogger
+[00:01:15] [Server thread/INFO]: Successfully initialized permission handler neoforge:default_handler

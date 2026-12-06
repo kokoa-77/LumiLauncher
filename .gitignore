@@ -8,6 +8,8 @@ dist/
 # Local debug data
 .mcl/
 *.log
+# 真实样本里脱敏后的游戏日志要进仓库（check-corpus 守着）
+!crates/*/tests/corpus/**/*.log
 
 # Editor & OS files
 .idea/

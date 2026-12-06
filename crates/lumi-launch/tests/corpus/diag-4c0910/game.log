@@ -1,0 +1,161 @@
+[00:00:03] [/WARN]: WARNING: package sun.lwawt.macosx not in java.desktop
+[00:00:04] [RFB-Main/INFO]: Successfully scanned 339 paths for RFB plugins.
+[00:00:04] [/INFO]: 12月 03, 2026 4:51:42 上午 io.netty.util.internal.PlatformDependent <clinit>
+[00:00:04] [/INFO]: 信息: Your platform does not provide complete low-level API for accessing direct buffers reliably. Unless explicitly requested, heap buffer will always be preferred to avoid potential system unstability.
+[00:00:04] [RFB-Main/INFO]: [LetsEncryptHelper] Starting patcher
+[00:00:04] [RFB-Main/INFO]: [LetsEncryptHelper] Added certificates to trust store.
+[00:00:05] [RFB-Main/INFO]: Found bundled artifact: com.falsepattern:falsepatternlib-mc1.7.10:1.12.2 from jar:file:/<path>/instances/GTNH%202.9.2/mods/falsepatternlib-mc1.7.10-1.12.2.jar!/META-INF/deps.json
+[00:00:05] [RFB-Main/INFO]: Found bundled artifact: com.falsepattern:falsepatternlib-mc1.7.10:1.12.2:dev from jar:file:/<path>/instances/GTNH%202.9.2/mods/falsepatternlib-mc1.7.10-1.12.2.jar!/META-INF/deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:1.3.5:downgraded-17 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps17.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: it.unimi.dsi:fastutil:8.5.18 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: org.joml:joml:1.10.8 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: com.mojang:brigadier:1.0.18 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: com.github.GTNewHorizons:DataFixerUpper-J8:10.0.21-2:preshadow from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: it.unimi.dsi:fastutil:8.5.18 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: org.joml:joml:1.10.8 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: com.mojang:brigadier:1.0.18 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: com.github.GTNewHorizons:DataFixerUpper-J8:10.0.21-2:preshadow from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: it.unimi.dsi:fastutil:8.5.18 from jar:file:/<path>/instances/GTNH%202.9.2/mods/endlessids-mc1.7.10-1.7.4.jar!/META-INF/EIDdeps.json
+[00:00:05] [RFB-Main/INFO]: Found dependency: xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:2.0.1:downgraded-17 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps17.json
+[00:00:05] [RFB-Main/INFO]: Replacing dependency xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:1.3.5 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps17.json with version 2.0.1 from jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps17.json
+[00:00:05] [RFB-Main/INFO]: -----------------------------------------------------------
+[00:00:05] [RFB-Main/INFO]: FalsePatternLib is downloading dependencies. Please wait...
+[00:00:05] [RFB-Main/INFO]: -----------------------------------------------------------
+[00:00:05] [Dependency Download Thread/INFO]: Adding library com.mojang:brigadier:1.0.18, requested by mod jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps.json
+[00:00:05] [Dependency Download Thread/INFO]: Adding library xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:2.0.1-downgraded-17, requested by mod jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps17.json
+[00:00:05] [Dependency Download Thread/INFO]: Adding library com.github.GTNewHorizons:DataFixerUpper-J8:10.0.21-2-preshadow, requested by mod jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps.json
+[00:00:05] [Dependency Download Thread/INFO]: Adding library it.unimi.dsi:fastutil:8.5.18, requested by mod jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhextlib-1.0.6.jar!/META-INF/gtnhextlib_deps.json
+[00:00:06] [Dependency Download Thread/INFO]: Adding library org.joml:joml:1.10.8, requested by mod jar:file:/<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!/META-INF/gtnhlib_deps.json
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin falsepatternlib@1.0.0 (falsepatternlib): com.falsepattern.lib.internal.asm.RFBLoadingPlugin (jar:file:///<path>/instances/GTNH%202.9.2/mods/falsepatternlib-mc1.7.10-1.12.2.jar!META-INF/rfb-plugin/falsepatternlib.properties)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin gtnhlib@0.11.58 (GTNHLib): com.gtnewhorizon.gtnhlib.core.rfb.GTNHLibRfbPlugin (jar:file:///<path>/instances/GTNH%202.9.2/mods/gtnhlib-0.11.58.jar!META-INF/rfb-plugin/gtnhlib.properties)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin hodgepodge@2.7.227 (Hodgepodge): com.mitchej123.hodgepodge.core.rfb.HodgepodgeRfbPlugin (jar:file:///<path>/instances/GTNH%202.9.2/mods/hodgepodge-2.7.227.jar!META-INF/rfb-plugin/hodgepodge.properties)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin jarjar@0.4.1-beta (JarJar): com.mitchej123.jarjar.rfb.plugin.JarJarRfbPlugin (jar:file:///<path>/instances/GTNH%202.9.2/mods/jarjar-0.4.1-beta.jar!META-INF/rfb-plugin/jarjar.properties)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin java@21.0.7 (Java): com.gtnewhorizons.rfbplugins.compat.DummyJavaPlugin (jar:file:/<path>/instances/GTNH%202.9.2/Lumi/libraries/lwjgl3ify-3.1.0-forgePatches.jar!/com/gtnewhorizons/retrofuturabootstrap/plugin/PluginLoader.class)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin lwjgl3ify@3.1.0 (LWJGL3ify): me.eigenraven.lwjgl3ify.rfb.Lwjgl3ifyRfbPlugin (jar:file:///<path>/instances/GTNH%202.9.2/mods/lwjgl3ify-3.1.0.jar!META-INF/rfb-plugin/lwjgl3ify.properties)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin angelica@2.2.46 (Angelica): com.gtnewhorizons.angelica.loading.rfb.AngelicaRfbPlugin (jar:file:///<path>/instances/GTNH%202.9.2/mods/angelica-2.2.46.jar!META-INF/rfb-plugin/angelica.properties)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin rfb@1.1.1 (RetroFuturaBootstrap): com.gtnewhorizons.rfbplugins.compat.DummyRfbPlugin (jar:file:/<path>/instances/GTNH%202.9.2/Lumi/libraries/lwjgl3ify-3.1.0-forgePatches.jar!/com/gtnewhorizons/retrofuturabootstrap/plugin/PluginLoader.class)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin rfb-asm-safety@1.1.1 (RFB ASM Safety): com.gtnewhorizons.rfbplugins.compat.AsmSafetyPlugin (jar:file:///<path>/instances/GTNH%202.9.2/Lumi/libraries/lwjgl3ify-3.1.0-forgePatches.jar!META-INF/rfb-plugin/rfb-asm-safety.properties)
+[00:00:06] [RFB-Main/INFO]: Constructed RFB plugin rfb-modern-java@1.1.1 (RFB modern Java compatibility plugin): com.gtnewhorizons.rfbplugins.compat.ModernJavaCompatibilityPlugin (jar:file:///<path>/instances/GTNH%202.9.2/Lumi/libraries/lwjgl3ify-3.1.0-forgePatches.jar!META-INF/rfb-plugin/rfb-modern-java.properties)
+[00:00:06] [RFB-Main/INFO]: Constructing tweaker cpw.mods.fml.common.launcher.FMLTweaker
+[00:00:06] [RFB-Main/INFO]: Installing tweaker cpw.mods.fml.common.launcher.FMLTweaker
+[… 省略 1145 行 …]
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Tweaker is org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Injecting Mixin Config for visualprospecting-1.5.42.jar
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Coremod is com.sinthoras.visualprospecting.mixinplugin.VisualProspectingEarlyMixinLoader
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining Waila-1.19.36.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WailaHarvestability-1.3.6-GTNH.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WAILAPlugins-0.7.2.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WanionLib-1.10.1.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WarpTheory-1.5.11-GTNH.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining Wawla-1.3.5-GTNH.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WirelessCraftingTerminal-1.12.17.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining witchery-1.7.10-0.24.1.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WitcheryExtras-1.4.20.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Tweaker is org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Injecting Mixin Config for WitcheryExtras-1.4.20.jar
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Coremod is alkalus.main.mixins.WitcheryExtrasCore
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WitchingGadgets-1.8.54-GTNH.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Tweaker is org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Injecting Mixin Config for WitchingGadgets-1.8.54-GTNH.jar
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Coremod is witchinggadgets.core.EarlyMixinLoader
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining WR-CBE-1.7.13.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining YAMCore-0.7.5.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Examining Ztones-1.7.10-2.2.2.jar to load
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Constructing tweaker cpw.mods.fml.common.launcher.FMLInjectionAndSortingTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Constructing tweaker org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Constructing tweaker org.spongepowered.asm.mixin.EnvironmentStateTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Constructing tweaker me.eigenraven.lwjgl3ify.relauncher.Lwjgl3ifyRelauncherTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [FML]: Lwjgl3ify reparseable status: true (name: lwjgl3ify-3.1.0.jar)
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/WARN]: [04:51:47] [RFB-Main/WARN] [LaunchWrapper]: Duplicate tweaker class org.spongepowered.asm.launch.MixinTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Constructing tweaker cpw.mods.fml.common.launcher.FMLDeobfTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Installing tweaker cpw.mods.fml.common.launcher.FMLInjectionAndSortingTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Installing tweaker cpw.mods.fml.common.launcher.FMLInjectionAndSortingTweaker
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Installing tweaker cpw.mods.fml.relauncher.CoreModManager$FMLPluginWrapper
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [LaunchWrapper]: Installing tweaker cpw.mods.fml.relauncher.CoreModManager$FMLPluginWrapper
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [coretweaks]: Replacing cpw.mods.fml.common.asm.transformers.SideTransformer with 2 wrappers: [CachedTransformerWrapper, PatternConditionalTransformerWrapper]
+[00:00:09] [/ERROR]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: java.lang.RuntimeException: java.lang.NoSuchMethodError: 'org.apache.commons.io.input.BoundedInputStream$Builder org.apache.commons.io.input.BoundedInputStream.builder()'
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at com.gtnewhorizons.retrofuturabootstrap.MainStartOnFirstThread.lambda$main$1(MainStartOnFirstThread.java:51)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at java.base/java.lang.Thread.run(Thread.java:1583)
+[00:00:09] [/ERROR]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: Caused by: java.lang.NoSuchMethodError: 'org.apache.commons.io.input.BoundedInputStream$Builder org.apache.commons.io.input.BoundedInputStream.builder()'
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at System//org.apache.commons.compress.harmony.unpack200.Pack200UnpackerAdapter.newBoundedInputStream(Pack200UnpackerAdapter.java:79)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at System//org.apache.commons.compress.harmony.unpack200.Archive.<init>(Archive.java:78)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at System//org.apache.commons.compress.harmony.unpack200.Pack200UnpackerAdapter.unpack(Pack200UnpackerAdapter.java:186)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at Launch//me.eigenraven.lwjgl3ify.redirects.Pack200$UnpackerImpl.unpack(Pack200.java:61)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at Launch//cpw.mods.fml.common.patcher.ClassPatchManager.setup(ClassPatchManager.java:161)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at Launch//cpw.mods.fml.common.asm.FMLSanityChecker.injectData(FMLSanityChecker.java:181)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at System//cpw.mods.fml.relauncher.CoreModManager$FMLPluginWrapper.injectIntoClassLoader(CoreModManager.java:132)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at System//net.minecraft.launchwrapper.Launch.rfb$realLaunch(Launch.java:235)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at System//net.minecraft.launchwrapper.Launch.launch(Launch.java:35)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at System//net.minecraft.launchwrapper.Launch.main(Launch.java:60)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at com.gtnewhorizons.retrofuturabootstrap.Main.main(Main.java:207)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	at com.gtnewhorizons.retrofuturabootstrap.MainStartOnFirstThread.lambda$main$1(MainStartOnFirstThread.java:47)
+[00:00:09] [/INFO]: [04:51:47] [RFB-Main/INFO] [STDERR]: [java.lang.Throwable$WrappedPrintStream:println:785]: 	... 1 more
+[00:00:10] [/ERROR]: Exception in thread "RFB-Main"

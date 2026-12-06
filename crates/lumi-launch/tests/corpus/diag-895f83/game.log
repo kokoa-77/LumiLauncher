@@ -1,0 +1,131 @@
+[只保留最近的部分输出]
+[00:02:13] [main/WARN]: [mixin/]: @Mixin target dev.emi.emi.screen.EmiScreenManager was not found jei_copy_recipe_json.mixins.json:EmiScreenManagerMixin from mod (unknown)
+[00:02:13] [main/WARN]: [mixin/]: Error loading class: com/simibubi/create/content/equipment/armor/BacktankBlockEntity (java.lang.ClassNotFoundException: com.simibubi.create.content.equipment.armor.BacktankBlockEntity)
+[00:02:13] [main/WARN]: [mixin/]: @Mixin target com.simibubi.create.content.equipment.armor.BacktankBlockEntity was not found jadeaddons.mixins.json:create.BacktankBlockEntityAccess from mod (unknown)
+[00:02:13] [main/WARN]: [mixin/]: Error loading class: com/simibubi/create/content/equipment/blueprint/BlueprintOverlayRenderer (java.lang.ClassNotFoundException: com.simibubi.create.content.equipment.blueprint.BlueprintOverlayRenderer)
+[00:02:13] [main/WARN]: [mixin/]: @Mixin target com.simibubi.create.content.equipment.blueprint.BlueprintOverlayRenderer was not found jadeaddons.mixins.json:create.BlueprintOverlayRendererAccess from mod (unknown)
+[00:02:13] [main/WARN]: [mixin/]: Error loading class: com/simibubi/create/content/logistics/filter/FilterItem (java.lang.ClassNotFoundException: com.simibubi.create.content.logistics.filter.FilterItem)
+[00:02:13] [main/WARN]: [mixin/]: @Mixin target com.simibubi.create.content.logistics.filter.FilterItem was not found jadeaddons.mixins.json:create.FilterItemAccess from mod (unknown)
+[00:02:13] [main/WARN]: [Harium Config/]: Force-disabling mixin 'alloc.blockstate.StateMixin' as option 'mixin.alloc.blockstate' (added by mods [ferritecore]) disables it and children
+[00:02:13] [main/WARN]: [Harium Config/]: Force-disabling mixin 'entity.data_tracker.no_locks.DataTrackerMixin' as option 'mixin.entity.data_tracker.no_locks' (added by mods [harimt]) disables it and children
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.spark.Issue447 will be loaded as it matches versions: 1.10.53 in *
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.ForgeServerSparkPluginMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.moonlight.UntrackedIssue001 will be loaded as it matches versions: 1.20-2.16.34 in [1.20-2.13.32,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.FakeLevelManagerMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.minecraft.UntrackedIssue002 will be loaded as it matches versions: 1.20.1 in 1.20.1
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.EntityTickListMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.minecraft.UntrackedIssue001 will be loaded as it matches versions: 1.20.1 in 1.20.1
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.irons_spellbooks.UntrackedIssue001 will be loaded as it matches versions: 1.20.1-3.16.3 in [1.20.1-3.4.0,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.ServerPlayerEventsMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.forge.UntrackedIssue003 will be loaded as it matches versions: 47.4.20 in *
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.EntityMixin2, main.RandomizableContainerBlockEntityMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.forge.UntrackedIssue002 will be loaded as it matches versions: 47.4.20 in [47.2,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [accessor.FakePlayerNetHandlerAccessor, accessor.ConnectionAccessor]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.forge.UntrackedIssue001 will be loaded as it matches versions: 47.4.20 in [47.2,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.ServerPlayerMixin, main.PlayerListMixin, accessor.PlayerAdvancementsAccessor]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.forge.Issue10684 will be loaded as it matches versions: 47.4.20 in *
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.curios.UntrackedIssue001 will be loaded as it matches versions: 5.14.1+1.20.1 in [5.9.1,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.CuriosEventHandlerMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.betterf3.UntrackedIssue001 will be loaded as it matches versions: 7.0.2 in [7.0.2,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.LocationModuleMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.architectury.UntrackedIssue001 will be loaded as it matches versions: 9.2.14 in [9.0.8,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.common.mods.alexsmobs.Issue2165 will be loaded as it matches versions: 1.22.9 in [1.22.5,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.client.mods.xaerominimap.UntrackedIssue001 will be loaded as it matches versions: 26.4.2 in *
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Extra dependecy Mod jei matches versions: 15.20.0.106 in [15.8.2.24,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.client.mods.twilightforest.UntrackedIssue001 will be loaded as it matches versions: 4.3.2508 in [4.3.2508,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.client.mods.touhou_little_maid.UntrackedIssue001 will be loaded as it matches versions: 1.5.3-forge+mc1.20.1 in [1.5.3-forge,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.client.mods.mowziesmobs.UntrackedIssue002 will be loaded as it matches versions: 1.8.2 in [1.7.0,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Mixins added to allowed list: [main.MMModelAnimatorMixin, main.RenderUmvuthiMixin, main.RenderGeomancyBaseMixin]
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.client.mods.mousetweaks.UntrackedIssue001 will be loaded as it matches versions: 2.25.1 in [2.25.1,)
+[00:02:14] [main/INFO]: [AllTheLeaks/]: Class dev.uncandango.alltheleaks.leaks.client.mods.minecraft.UntrackedIssue001 will be loaded as it matches versions: 1.20.1 in 1.20.1
+[… 省略 217 行 …]
+[00:02:27] [Render thread/WARN]: [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/<path>/libraries/net/minecraft/client/1.20.1-20230612.114412/client-1.20.1-20230612.114412-srg.jar%23779!/data/.mcassetsroot' uses unexpected schema
+[00:02:27] [Render thread/INFO]: [mojang/YggdrasilAuthenticationService]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[00:02:28] [Render thread/INFO]: [minecraft/Minecraft]: Setting user: <player>
+[00:02:28] [Render thread/INFO]: [ModernFix/]: Bypassed Mojang DFU
+[00:02:28] [Render thread/INFO]: [mixin/]: BeforeConstant is searching for constants in method with descriptor (Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/GuiMessageTag;)V
+[… 省略 14 行 …]
+[00:02:28] [Render thread/INFO]: [mixin/]:     BeforeConstant found a matching constant TYPE at ordinal 4
+[00:02:28] [Render thread/INFO]: [mixin/]:     BeforeConstant found a matching constant TYPE at ordinal 5
+[00:02:28] [Render thread/INFO]: [minecraft/Minecraft]: Backend library: LWJGL version 3.3.1 build 7
+[00:02:28] [Render thread/INFO]: [KubeJS/]: Loaded client.properties
+[00:02:29] [Render thread/INFO]: [ModernUI-MC/Init]: Created MuiForgeAPI
+[… 省略 3722 行 …]
+[00:03:59] [Render thread/INFO]: [Sound Physics - General/]: Aux slot 4 created
+[00:03:59] [Render thread/INFO]: [Sound Physics - General/]: EFX ready
+[00:03:59] [Render thread/INFO]: [minecraft/SoundEngine]: Sound engine started
+[00:03:59] [Render thread/INFO]: [minecraft/SoundEngine]: [FANCYMENU] Reloading AudioResourceHandler after Minecraft SoundEngine reload..
+[00:03:59] [Render thread/INFO]: [ModernUI-MC/Init]: Font 'Noto Sans' failed to load or invalid
+[… 省略 236 行 …]
+[00:04:35] [Render thread/INFO]: [littlemaidmoreaction/]: [LMA/YsmReload] 源动画文件变化 — 清缓存, 运行时重合并
+[00:04:35] [Render thread/INFO]: [littlemaidmoreaction/]: [LMA/YsmReload] tick 补全 42 个模型文件
+[00:04:35] [Render thread/WARN]: [ModernFix/]: Game took 265.83 seconds to start
+[00:04:36] [Render thread/INFO]: [de.ke.fa.cu.la.ScreenCustomizationLayerHandler/]: [FANCYMENU] ScreenCustomizationLayer registered: select_world_screen
+[00:04:36] [Render thread/INFO]: [mixin/]: Mixing MixinWorldListEntry from enigmaticlegacy.mixins.json into net.minecraft.client.gui.screens.worldselection.WorldSelectionList$WorldListEntry
+[… 省略 5104 行 …]
+[00:05:17] [Render thread/WARN]: [io.ne.ut.in.SystemPropertyUtil/]: Unable to parse the boolean system property 'java.net.preferIPv6Addresses':system - using the default value: false
+[00:05:18] [Netty Local Client IO #0/INFO]: [ne.mi.ne.NetworkHooks/]: Connected to a modded server.
+[00:05:18] [Server thread/INFO]: [minecraft/PlayerList]: <player>[local:E:bd1a4ff2] logged in with entity id 223 at (-11.5, 68.0, 61.5)
+[00:05:18] [Render thread/INFO]: [xa.hu.mi.MinimapLogs/]: Minimap required item set to nothing.
+[00:05:18] [Render thread/INFO]: [xa.hu.mi.MinimapLogs/]: New Xaero hud session initialized!
+[… 省略 956 行 …]
+[00:06:48] [Render thread/INFO]: [me.je.li.lo.PluginCaller/]: Sending Runtime Unavailable...
+[00:06:48] [Render thread/INFO]: [me.je.fo.pl.fo.ForgeGuiPlugin/]: Stopping JEI GUI
+[00:06:48] [Render thread/INFO]: [me.je.li.lo.PluginCaller/]: Sending Runtime Unavailable took 3.121 ms
+[00:06:48] [Render thread/INFO]: [inventoryhud/]: Curios disabled
+[00:06:48] [Render thread/INFO]: [fastquit/]: Disconnected "新的世界" from the client.
+[00:06:48] [Render thread/INFO]: [ChunkBuilder/]: Stopping worker threads
+[00:06:48] [Render thread/INFO]: [Entity Texture Features/]: [ETF]: emissive suffixes loaded: [_e]
+[00:06:48] [Server thread/INFO]: [minecraft/ServerGamePacketListenerImpl]: <player> lost connection: 连接中断
+[00:06:48] [Server thread/INFO]: [minecraft/MinecraftServer]: <player>退出了游戏
+[00:06:48] [Render thread/INFO]: [reactivemusic/]: [ReactiveMusic]: trying forceStopMusicOnValid: MAIN_MENU_
+[00:06:48] [Render thread/INFO]: [reactivemusic/]: [ReactiveMusic]: doing forceStopMusicOnValid: MAIN_MENU_
+[00:06:48] [Render thread/INFO]: [reactivemusic/]: [ReactiveMusic]: trying forceStartMusicOnValid: MAIN_MENU_
+[00:06:48] [Render thread/INFO]: [reactivemusic/]: [ReactiveMusic]: doing forceStartMusicOnValid: MAIN_MENU_
+[00:06:48] [Server thread/INFO]: [minecraft/ServerGamePacketListenerImpl]: Stopping singleplayer server as player logged out
+[00:06:48] [/INFO]: [Goety Delight] Server stopping, clearing cache...
+[00:06:48] [/INFO]: [Goety Delight] Cache cleared
+[00:06:48] [Server thread/INFO]: [Touhou Little Maid: Spell/]: 停服时释放了 0 个归隐之地强加载区块
+[00:06:48] [Server thread/INFO]: [Touhou Little Maid: Spell/]: RetreatManager shutdown
+[00:06:48] [Server thread/INFO]: [co.ax.as.co.ParallelProcessor/]: Waiting for Async tickPool to shutdown...
+[00:06:48] [Server thread/INFO]: [RS Integration/]: [RSI-AsyncMgr] Shutdown audit complete: no active ownership remains
+[00:06:48] [Server thread/INFO]: [minecraft/MinecraftServer]: Stopping server
+[00:06:48] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving players
+[00:06:48] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving worlds
+[00:06:48] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:overworld
+[00:06:49] [Immersive Optimization Worker/INFO]: [Immersive Optimization/]: Shutting down Immersive Optimization worker
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/twilightforest:twilight_forest
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/alex_caves_dimensions:toxic_caves
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/alex_caves_dimensions:abyssal_chasm
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/irons_spellbooks:pocket_dimension
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/alex_caves_dimensions:candy_cavity
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/alex_caves_dimensions:magnetic_caves
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/dimdungeons:build_dimension
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/touhou_little_maid_spell:the_retreat
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/dimdungeons:dungeon_dimension
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/alex_caves_dimensions:primordial_caves
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/alex_caves_dimensions:forlorn_hollows
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (新的世界): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (twilight_forest): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (toxic_caves): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (abyssal_chasm): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (pocket_dimension): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (candy_cavity): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (magnetic_caves): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (build_dimension): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (the_retreat): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (dungeon_dimension): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (primordial_caves): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (forlorn_hollows): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[00:06:49] [Server thread/INFO]: [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:06:50] [Finalizer/WARN]: [ModernFix/]: One or more BufferBuilders have been leaked, ModernFix will attempt to correct this.
+[00:06:50] [Server thread/INFO]: [Touhou Little Maid: Spell/]: RetreatManager static state cleared
+[00:06:50] [Render thread/INFO]: [de.ke.fa.ut.re.ui.cu.CursorHandler/]: [FANCYMENU] Releasing FancyMenu-owned GLFW cursors during client shutdown..
+[00:06:50] [Render thread/INFO]: [de.ke.fa.ut.re.ResourceHandlers/]: [FANCYMENU] Releasing all resources during client shutdown..
+[00:06:50] [Server thread/INFO]: [fastquit/]: 成功保存“新的世界” (2s)
+[00:06:50] [Render thread/INFO]: [minecraft/Minecraft]: Stopping!
+[00:06:50] [Render thread/INFO]: [inventoryhud/]: Curios disabled
