@@ -97,7 +97,7 @@ Download the latest version from the **[Official Website](https://lumilauncher.o
 - **Verify integrity:** compare the file's SHA-256 hash against `SHA256SUMS.txt` on the same release page:
 
 ```powershell
-Get-FileHash .\LumiLauncher_0.9.2_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\LumiLauncher_0.9.3_x64-setup.exe -Algorithm SHA256
 ```
 
 The output must match the line for that file in `SHA256SUMS.txt`.
