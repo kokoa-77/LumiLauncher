@@ -1,0 +1,109 @@
+[00:00:10] [main/WARN]: Advanced terminal features are not available in this environment
+[00:00:10] [main/INFO]: [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--username, <player>, --version, 1.20.1-forge-47.4.28, --gameDir, <path>\instances\FBCMakeMods-Forge, --assetsDir, <path>\assets, --assetIndex, 5, --uuid, <uuid>, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi, --launchTarget, forgeclient, --fml.forgeVersion, 47.4.28, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412]
+[00:00:10] [main/INFO]: [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.21.1 by Microsoft; OS Windows 11 arch amd64 version 10.0
+[00:00:11] [main/INFO]: [ne.mi.fm.lo.ImmediateWindowHandler/]: Loading ImmediateWindowProvider fmlearlywindow
+[00:00:12] [main/INFO]: [EARLYDISPLAY/]: Trying GL version 4.6
+[00:00:12] [main/INFO]: [EARLYDISPLAY/]: Requested GL version 4.6 got version 4.6
+[00:00:12] [/INFO]: [ArcaneVortex] ModTransformationService 静态加载
+[00:00:12] [main/INFO]: [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/<path>/libraries/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar%23100!/ Service=ModLauncher Env=CLIENT
+[00:00:12] [pool-2-thread-1/INFO]: [EARLYDISPLAY/]: GL info: NVIDIA GeForce RTX 2070 SUPER/PCIe/SSE2 GL version 4.6.0 NVIDIA 621.40, NVIDIA Corporation
+[00:00:13] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\fmlcore\1.20.1-47.4.28\fmlcore-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:13] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\javafmllanguage\1.20.1-47.4.28\javafmllanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:13] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\lowcodelanguage\1.20.1-47.4.28\lowcodelanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:13] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\mclanguage\1.20.1-47.4.28\mclanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:13] [main/WARN]: [ne.mi.ja.se.JarSelector/]: Attempted to select two dependency jars from JarJar which have the same identification: Mod File:  and Mod File: . Using Mod File:
+[00:00:13] [main/INFO]: [ne.mi.fm.lo.mo.JarInJarDependencyLocator/]: Found 25 dependencies adding them to mods collection
+[00:00:16] [main/INFO]: [mixin/]: Compatibility level set to JAVA_17
+[00:00:16] [main/ERROR]: [mixin/]: Mixin config noseenotick.mixins.json does not specify "minVersion" property
+[00:00:16] [main/ERROR]: [mixin/]: Mixin config yacl.mixins.json does not specify "minVersion" property
+[00:00:16] [main/INFO]: [mixin/]: Successfully loaded Mixin Connector [ca.spottedleaf.starlight.mixin.MixinConnector]
+[00:00:16] [main/INFO]: [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeclient' with arguments [--version, 1.20.1-forge-47.4.28, --gameDir, <path>\instances\FBCMakeMods-Forge, --assetsDir, <path>\assets, --uuid, <uuid>, --username, <player>, --assetIndex, 5, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi]
+[00:00:16] [main/INFO]: [ModernFix/]: Loaded configuration file for ModernFix 5.27.44+mc1.20.1: 109 options available, 0 override(s) found
+[00:00:16] [main/INFO]: [ModernFix/]: Applying Nashorn fix
+[00:00:16] [main/INFO]: [ModernFix/]: Applied Forge config corruption patch
+[00:00:16] [main/INFO]: [ModernFix/]: Configuring Minecraft's max.bg.threads option with 9 threads
+[00:00:17] [main/WARN]: [mixin/]: Reference map 'puzzlesaccessapi.common.refmap.json' for puzzlesaccessapi.common.mixins.json could not be read. If this is a development environment you can ignore this message
+[00:00:17] [main/INFO]: [Embeddium/]: Loaded configuration file for Embeddium: 92 options available, 3 override(s) found
+[00:00:17] [main/INFO]: [Embeddium-GraphicsAdapterProbe/]: Searching for graphics cards...
+[00:00:17] [main/INFO]: [Embeddium-GraphicsAdapterProbe/]: Found graphics card: GraphicsAdapterInfo[vendor=NVIDIA, name=NVIDIA GeForce RTX 2070 SUPER, version=DriverVersion=32.0.16.2140]
+[00:00:17] [main/WARN]: [Embeddium-Workarounds/]: Embeddium has applied one or more workarounds to prevent crashes or other issues on your system: [NVIDIA_THREADED_OPTIMIZATIONS]
+[00:00:17] [main/WARN]: [Embeddium-Workarounds/]: This is not necessarily an issue, but it may result in certain features or optimizations being disabled. You can sometimes fix these issues by upgrading your graphics driver.
+[00:00:17] [main/INFO]: [Puzzles Lib/]: Loading 47 mods:
+[00:00:17] [/INFO]: 	- aether 1.20.1-1.5.2-neoforge
+[00:00:17] [/INFO]: 		|-- cumulus_menus 1.20.1-1.0.1-neoforge
+[00:00:17] [/INFO]: 		|-- curios 5.6.1+1.20.1
+[00:00:17] [/INFO]: 		\-- nitrogen_internals 1.20.1-1.0.12-neoforge
+[00:00:17] [/INFO]: 	- appleskin 2.5.1+mc1.20.1
+[00:00:17] [/INFO]: 	- arcanevortex 0.6.8
+[00:00:17] [/INFO]: 	- architectury 9.2.14
+[00:00:17] [/INFO]: 	- avaritia 1.1.6
+[00:00:17] [/INFO]: 	- bridgingmod 2.5.1+1.20.1
+[… 省略 176 行 …]
+[00:00:27] [Render thread/WARN]: [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/<path>/libraries/net/minecraft/client/1.20.1-20230612.114412/client-1.20.1-20230612.114412-srg.jar%23231!/data/.mcassetsroot' uses unexpected schema
+[00:00:27] [Render thread/INFO]: [mojang/YggdrasilAuthenticationService]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[00:00:28] [Render thread/INFO]: [minecraft/Minecraft]: Setting user: <player>
+[00:00:28] [Render thread/INFO]: [ModernFix/]: Bypassed Mojang DFU
+[00:00:28] [Render thread/INFO]: [minecraft/Minecraft]: Backend library: LWJGL version 3.3.1 build 7
+[00:00:28] [Render thread/WARN]: [Embeddium-NvidiaWorkarounds/]: Applying workaround: Prevent the NVIDIA OpenGL driver from using broken optimizations (NVIDIA_THREADED_OPTIMIZATIONS)
+[00:00:28] [Render thread/INFO]: [Embeddium-PostlaunchChecks/]: OpenGL Vendor: NVIDIA Corporation
+[… 省略 57 行 …]
+[00:00:30] [modloading-worker-0/INFO]: [de.ar.ne.fo.NetworkManagerImpl/]: Registering S2C receiver with id ftblibrary:edit_nbt
+[00:00:30] [modloading-worker-0/INFO]: [de.ar.ne.fo.NetworkManagerImpl/]: Registering C2S receiver with id ftblibrary:edit_nbt_response
+[00:00:30] [modloading-worker-0/INFO]: [de.ar.ne.fo.NetworkManagerImpl/]: Registering S2C receiver with id ftblibrary:sync_known_server_registries
+[00:00:30] [modloading-worker-0/INFO]: [de.ar.ne.fo.NetworkManagerImpl/]: Registering S2C receiver with id ftblibrary:edit_config
+[00:00:30] [modloading-worker-0/INFO]: [PFSolver/]: Presence Footsteps starting
+[00:00:30] [modloading-worker-0/INFO]: [YetAnotherConfigLib/]: Deserializing YACLConfig from '<path>\instances\FBCMakeMods-Forge\config\yacl.json5'
+[00:00:30] [modloading-worker-0/INFO]: [Puzzles Lib/]: Constructing common components for enchantinginfuser:main
+[00:00:30] [modloading-worker-0/INFO]: [Puzzles Lib/]: Constructing common components for puzzleslib:main
+[00:00:30] [modloading-worker-0/INFO]: [Puzzles Lib/]: Constructing client components for enchantinginfuser:main
+[00:00:30] [modloading-worker-0/INFO]: [Puzzles Lib/]: Constructing client components for puzzleslib:main
+[00:00:30] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/boss/Hydra . m_8024_()V merged successfully
+[00:00:30] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/CharmEffect . m_8119_()V merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/BreathAttackGoal . m_8045_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/PhantomWatchAndAttackGoal . m_8037_()V merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/RedcapShyGoal . m_8045_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/HoverSummonGoal . m_8036_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/HoverSummonGoal . m_8045_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/HoverThenDropGoal . m_8036_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/HoverThenDropGoal . m_8045_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/HoverBeamGoal . m_8036_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: twilightforest/entity/ai/goal/HoverBeamGoal . m_8045_()Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [th.ko.te.KotlinForForge/]: Kotlin For Forge Enabled!
+[00:00:31] [modloading-worker-0/INFO]: [Inventory Profiles Next/]: [Inventory Profiles Next] Inventory Profiles Next - init in Kotlin
+[00:00:31] [modloading-worker-0/INFO]: [libIPN/]: [libIPN] libIPN - init in Kotlin
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/tacz/guns/item/ModernKineticGunScriptAPI . lambda$shootOnce$2(ZLcom/tacz/guns/resource/pojo/data/gun/GunData;ILcom/tacz/guns/resource/pojo/data/gun/BulletData;Lcom/tacz/guns/api/entity/IGunOperator;FFIZ)Z merged successfully
+[00:00:31] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/aetherteam/aether/entity/monster/dungeon/Mimic . m_7327_(Lnet/minecraft/world/entity/Entity;)Z merged successfully
+[00:00:32] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: net/minecraft/world/damagesource/CombatTracker . m_289194_(Lnet/minecraft/world/damagesource/DamageSource;F)V merged successfully
+[00:00:32] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: net/minecraft/world/damagesource/CombatTracker . m_19296_()V merged successfully
+[00:00:33] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/Sword/OrangeSummer/OrangeSummer . m_7579_(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;)Z merged successfully
+[00:00:33] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/Sword/OrangeSummer/OrangeSummer . lambda$registerModes$2(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V merged successfully
+[00:00:33] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/LittleWoodenSword/LittleWoodenSword . onLeftClickEntity(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;)Z merged successfully
+[00:00:33] [modloading-worker-0/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/TestSword/TestSword . onLeftClickEntity(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;)Z merged successfully
+[00:00:33] [modloading-worker-0/INFO]: [STDOUT/]: [com.erchien.arcanevortex.Content.JEI.JEIIntegration:init:12]: JEI detected, enabling integration
+[00:00:33] [modloading-worker-0/INFO]: [co.er.ar.ArcaneVortex/]: ArcaneVortex 已成功加载!
+[00:00:35] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/Sword/ZSWJ/ZSWJBeamEntity . updateTargetPosition()V merged successfully
+[00:00:35] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/Sword/ZSWJ/ZSWJBeamEntity . isTargetValid()Z merged successfully
+[00:00:35] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/Sword/ZSWJ/ZSWJBeamEntity . lambda$damageEntitiesInBeam$2(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;FFLnet/minecraft/world/entity/LivingEntity;)Z merged successfully
+[00:00:35] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Content/Item/Sword/ZSWJ/ZSWJBeamEntity . lambda$findNearestHostile$0(Lnet/minecraft/world/entity/LivingEntity;)Z merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/aetherteam/aether/entity/monster/Swet$HuntGoal . m_8036_()Z merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/aetherteam/aether/entity/monster/Swet$HuntGoal . m_8045_()Z merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/aetherteam/aether/entity/ai/goal/MostDamageTargetGoal . m_8045_()Z merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/aetherteam/aether/entity/ai/goal/MostDamageTargetGoal . tickAggro()V merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/aetherteam/aether/entity/monster/dungeon/boss/ValkyrieQueen$ThunderCrystalAttackGoal . m_8036_()Z merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: cn/blockforge/generated/hotbrother/entity/HotBrotherEntity . lambda$performSlam$0(Lnet/minecraft/world/entity/LivingEntity;)Z merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: cn/blockforge/generated/hotbrother/entity/SlamAttackGoal . m_8036_()Z merged successfully
+[00:00:36] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: cn/blockforge/generated/hotbrother/entity/SlamAttackGoal . m_8037_()V merged successfully
+[00:00:36] [Render thread/INFO]: [ModernFix/]: Instantiating Mojang DFU
+[00:00:37] [Datafixer Bootstrap/INFO]: [mojang/DataFixerBuilder]: 188 Datafixer optimizations took 225 milliseconds
+[00:00:37] [Render thread/INFO]: [ModernFix/]: Replacing search trees with 'JEI' provider
+[00:00:48] [Render thread/INFO]: [tacz/GunPackFinder]: Start scanning for gun packs in <path>\instances\FBCMakeMods-Forge\tacz
+[00:00:48] [Render thread/INFO]: [tacz/GunPackFinder]: - tacz_default_gun, Main namespace: tacz
+[00:00:48] [Render thread/INFO]: [tacz/GunPackFinder]: Found 1 possible gunpack(s) and added them to resource set.
+[00:00:49] [Render thread/INFO]: [Embeddium/]: Block minecraft:large_fern had its color provider replaced and will not use per-vertex coloring
+[00:00:49] [Render thread/INFO]: [Embeddium/]: Block minecraft:grass had its color provider replaced and will not use per-vertex coloring
+[00:00:49] [Render thread/INFO]: [Embeddium/]: Block minecraft:tall_grass had its color provider replaced and will not use per-vertex coloring
+[00:00:49] [Render thread/INFO]: [Embeddium/]: Block minecraft:fern had its color provider replaced and will not use per-vertex coloring
+[00:00:49] [Render thread/INFO]: [Oculus/]: Hardware information:
+[00:00:49] [Render thread/INFO]: [Oculus/]: CPU: 12x 12th Gen Intel(R) Core(TM) i5-12400F
+[00:00:49] [Render thread/INFO]: [Oculus/]: GPU: NVIDIA GeForce RTX 2070 SUPER/PCIe/SSE2 (Supports OpenGL 4.6.0 NVIDIA 621.40)
+[00:00:49] [Render thread/INFO]: [Oculus/]: OS: Windows 11 (10.0)

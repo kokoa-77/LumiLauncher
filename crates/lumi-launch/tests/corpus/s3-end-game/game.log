@@ -1,0 +1,115 @@
+[00:00:12] [main/WARN]: Advanced terminal features are not available in this environment
+[00:00:12] [main/INFO]: [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--username, <player>, --version, 1.20.1-forge-47.4.28, --gameDir, <path>\instances\FBCMakeMods-Forge, --assetsDir, <path>\assets, --assetIndex, 5, --uuid, <uuid>, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi, --launchTarget, forgeclient, --fml.forgeVersion, 47.4.28, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412]
+[00:00:12] [main/INFO]: [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.21.1 by Microsoft; OS Windows 11 arch amd64 version 10.0
+[00:00:13] [main/INFO]: [ne.mi.fm.lo.ImmediateWindowHandler/]: Loading ImmediateWindowProvider fmlearlywindow
+[00:00:13] [main/INFO]: [EARLYDISPLAY/]: Trying GL version 4.6
+[00:00:13] [main/INFO]: [EARLYDISPLAY/]: Requested GL version 4.6 got version 4.6
+[00:00:13] [/INFO]: [ArcaneVortex] ModTransformationService 静态加载
+[00:00:13] [main/INFO]: [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/<path>/libraries/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar%23100!/ Service=ModLauncher Env=CLIENT
+[00:00:14] [pool-2-thread-1/INFO]: [EARLYDISPLAY/]: GL info: NVIDIA GeForce RTX 2070 SUPER/PCIe/SSE2 GL version 4.6.0 NVIDIA 621.40, NVIDIA Corporation
+[00:00:14] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\fmlcore\1.20.1-47.4.28\fmlcore-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:14] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\javafmllanguage\1.20.1-47.4.28\javafmllanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:14] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\lowcodelanguage\1.20.1-47.4.28\lowcodelanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:14] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\mclanguage\1.20.1-47.4.28\mclanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:15] [main/WARN]: [ne.mi.ja.se.JarSelector/]: Attempted to select two dependency jars from JarJar which have the same identification: Mod File:  and Mod File: . Using Mod File:
+[00:00:15] [main/INFO]: [ne.mi.fm.lo.mo.JarInJarDependencyLocator/]: Found 25 dependencies adding them to mods collection
+[00:00:18] [main/INFO]: [mixin/]: Compatibility level set to JAVA_17
+[00:00:18] [main/ERROR]: [mixin/]: Mixin config noseenotick.mixins.json does not specify "minVersion" property
+[00:00:18] [main/ERROR]: [mixin/]: Mixin config yacl.mixins.json does not specify "minVersion" property
+[00:00:18] [main/INFO]: [mixin/]: Successfully loaded Mixin Connector [ca.spottedleaf.starlight.mixin.MixinConnector]
+[00:00:18] [main/INFO]: [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeclient' with arguments [--version, 1.20.1-forge-47.4.28, --gameDir, <path>\instances\FBCMakeMods-Forge, --assetsDir, <path>\assets, --uuid, <uuid>, --username, <player>, --assetIndex, 5, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi]
+[00:00:18] [main/INFO]: [ModernFix/]: Loaded configuration file for ModernFix 5.27.44+mc1.20.1: 109 options available, 0 override(s) found
+[00:00:18] [main/INFO]: [ModernFix/]: Applying Nashorn fix
+[00:00:18] [main/INFO]: [ModernFix/]: Applied Forge config corruption patch
+[00:00:18] [main/INFO]: [ModernFix/]: Configuring Minecraft's max.bg.threads option with 9 threads
+[00:00:18] [main/WARN]: [mixin/]: Reference map 'puzzlesaccessapi.common.refmap.json' for puzzlesaccessapi.common.mixins.json could not be read. If this is a development environment you can ignore this message
+[00:00:18] [main/INFO]: [Embeddium/]: Loaded configuration file for Embeddium: 92 options available, 3 override(s) found
+[00:00:18] [main/INFO]: [Embeddium-GraphicsAdapterProbe/]: Searching for graphics cards...
+[00:00:19] [main/INFO]: [Embeddium-GraphicsAdapterProbe/]: Found graphics card: GraphicsAdapterInfo[vendor=NVIDIA, name=NVIDIA GeForce RTX 2070 SUPER, version=DriverVersion=32.0.16.2140]
+[00:00:19] [main/WARN]: [Embeddium-Workarounds/]: Embeddium has applied one or more workarounds to prevent crashes or other issues on your system: [NVIDIA_THREADED_OPTIMIZATIONS]
+[00:00:19] [main/WARN]: [Embeddium-Workarounds/]: This is not necessarily an issue, but it may result in certain features or optimizations being disabled. You can sometimes fix these issues by upgrading your graphics driver.
+[00:00:19] [main/INFO]: [Puzzles Lib/]: Loading 47 mods:
+[00:00:19] [/INFO]: 	- aether 1.20.1-1.5.2-neoforge
+[00:00:19] [/INFO]: 		|-- cumulus_menus 1.20.1-1.0.1-neoforge
+[00:00:19] [/INFO]: 		|-- curios 5.6.1+1.20.1
+[00:00:19] [/INFO]: 		\-- nitrogen_internals 1.20.1-1.0.12-neoforge
+[00:00:19] [/INFO]: 	- appleskin 2.5.1+mc1.20.1
+[00:00:19] [/INFO]: 	- arcanevortex 0.6.8
+[00:00:19] [/INFO]: 	- architectury 9.2.14
+[00:00:19] [/INFO]: 	- avaritia 1.1.6
+[00:00:19] [/INFO]: 	- bridgingmod 2.5.1+1.20.1
+[… 省略 176 行 …]
+[00:00:30] [Render thread/WARN]: [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/<path>/libraries/net/minecraft/client/1.20.1-20230612.114412/client-1.20.1-20230612.114412-srg.jar%23231!/data/.mcassetsroot' uses unexpected schema
+[00:00:30] [Render thread/INFO]: [mojang/YggdrasilAuthenticationService]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[00:00:31] [Render thread/INFO]: [minecraft/Minecraft]: Setting user: <player>
+[00:00:31] [Render thread/INFO]: [ModernFix/]: Bypassed Mojang DFU
+[00:00:31] [Render thread/INFO]: [minecraft/Minecraft]: Backend library: LWJGL version 3.3.1 build 7
+[00:00:31] [Render thread/WARN]: [Embeddium-NvidiaWorkarounds/]: Applying workaround: Prevent the NVIDIA OpenGL driver from using broken optimizations (NVIDIA_THREADED_OPTIMIZATIONS)
+[00:00:31] [Render thread/INFO]: [Embeddium-PostlaunchChecks/]: OpenGL Vendor: NVIDIA Corporation
+[… 省略 299 行 …]
+[00:01:43] [Render thread/WARN]: [minecraft/SoundEngine]: Missing sound for event: aether:entity.sentry.ambient
+[00:01:43] [Render thread/INFO]: [mojang/Library]: OpenAL initialized on device OpenAL Soft on 扬声器 (Realtek(R) Audio)
+[00:01:43] [Render thread/INFO]: [minecraft/SoundEngine]: Sound engine started
+[00:01:43] [Render thread/INFO]: [minecraft/TextureAtlas]: Created: 4096x2048x4 minecraft:textures/atlas/blocks.png-atlas
+[00:01:43] [Render thread/INFO]: [minecraft/TextureAtlas]: Created: 512x256x4 minecraft:textures/atlas/signs.png-atlas
+[… 省略 58 行 …]
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:black_hole_pro could not find uniform named pitch in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:sky_block could not find sampler named Sampler0 in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:sky_block could not find uniform named ColorModulator in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:sky_block could not find uniform named uColor in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find sampler named Sampler0 in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find sampler named TargetTexture in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named ColorModulator in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named uColor in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named uType in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named time in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find sampler named Sampler0 in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find sampler named TargetTexture in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named ColorModulator in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named uColor in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named uType in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp could not find uniform named time in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:glow_edge could not find sampler named TargetTexture in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:glow_edge could not find uniform named ColorModulator in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:rainbow_slime_block could not find uniform named yaw in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:rainbow_slime_block could not find uniform named pitch in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:star_sky could not find uniform named IViewRotMat in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:star_sky could not find uniform named cameraPosition in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:volumetric_shader could not find uniform named screenSize in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:ragnarok_block could not find uniform named ColorModulator in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:water_block could not find uniform named screenSize in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:fantasy_block could not find uniform named screenSize in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:cosmic could not find sampler named Sampler2 in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:rendertype_glass_sphere could not find sampler named Sampler0 in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:rendertype_glass_sphere could not find uniform named GameTime in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:black_world could not find sampler named ColorSampler in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:black_world could not find uniform named cameraPos in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:black_world could not find uniform named time in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:black_world could not find uniform named yaw in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:black_world could not find uniform named pitch in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:partial_darkness could not find sampler named ColorSampler in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:partial_darkness could not find uniform named cameraPos in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find sampler named Sampler0 in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find sampler named TargetTexture in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named ColorModulator in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named uColor in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named uType in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named screenSize in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find sampler named Sampler0 in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find sampler named TargetTexture in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named ColorModulator in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named uColor in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named uType in the specified shader program.
+[00:01:44] [Render thread/WARN]: [minecraft/ShaderInstance]: Shader arcanevortex:warp_world could not find uniform named screenSize in the specified shader program.
+[00:01:44] [Render thread/INFO]: [minecraft/TextureAtlas]: Created: 1024x1024x0 minecraft:textures/atlas/particles.png-atlas
+[00:01:44] [Render thread/INFO]: [minecraft/TextureAtlas]: Created: 512x512x0 minecraft:textures/atlas/paintings.png-atlas
+[00:01:44] [Render thread/INFO]: [minecraft/TextureAtlas]: Created: 256x256x0 minecraft:textures/atlas/mob_effects.png-atlas
+[00:01:44] [Render thread/INFO]: [minecraft/TextureAtlas]: Created: 1024x512x0 jei:textures/atlas/gui.png-atlas
+[00:01:44] [Render thread/INFO]: [xa.li.XaeroLib/]: Successfully reloaded the XaeroLib shaders!
+[00:01:46] [Render thread/INFO]: [minecraft/TextureAtlas]: Created: 32x16x0 twilightforest:textures/atlas/magic_paintings.png-atlas
+[00:01:46] [Render thread/INFO]: [YetAnotherConfigLib/]: Successfully loaded image 'bridgingmod:textures/gui/config/bridging.webp'
+[00:01:46] [Render thread/INFO]: [PFSolver/]: Skipping non-result value minecraft:lantern=UNASSIGNED
+[00:01:46] [Render thread/INFO]: [PFSolver/]: Skipping non-result value minecraft:soul_lantern=UNASSIGNED
+[00:01:46] [Render thread/INFO]: [Oculus/]: Creating pipeline for dimension NamespacedId{namespace='minecraft', name='overworld'}
+[00:01:46] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/aetherteam/aether/client/AetherMusicManager . getSituationalMusic()Lnet/minecraft/sounds/Music; merged successfully
+[00:01:48] [Render thread/WARN]: [ModernFix/]: Game took 100.056 seconds to start
