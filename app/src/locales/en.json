@@ -3361,7 +3361,7 @@
       },
       "world-repair": {
         "title": "World Repair Bench",
-        "desc": "Read-only inspection of corrupted chunks, runaway entities, and chunk heatmaps. Your world files are never changed."
+        "desc": "Inspect corrupted chunks, runaway entities, and chunk heatmaps with automatic Time Machine safety snapshots."
       },
       "timemachine": {
         "title": "Lumi Time Machine",
@@ -3551,8 +3551,8 @@
       "noWorldsHint": "Launch the game to create or import a world first."
     },
     "repair": {
-      "safetyTitle": "Read-only Check",
-      "safetyHint": "This tool only scans and lists corrupted chunks and suspect entities. It never changes your world files.",
+      "safetyTitle": "Protected by Automatic Safety Snapshots",
+      "safetyHint": "Before removing entities, resetting corrupted chunks, or pruning wilderness, Lumi automatically creates a Time Machine snapshot.",
       "dimensionLabel": "Dimension",
       "scanBtn": "Rescan World",
       "regionsTag": "{{count}} regions",
@@ -3561,16 +3561,24 @@
       "entitiesTag": "{{count}} suspect entities",
       "crashHintTitle": "Crash Log Clue",
       "corruptTitle": "Corrupted Chunks",
+      "resetChunksBtn": "Reset Corrupted Chunks",
       "noCorruptChunks": "No corrupted or malformed chunks detected",
       "entitiesTitle": "Runaway & Suspect Entities",
       "noProblemEntities": "No problem entities flagged",
       "fromCrashTag": "In Crash Report",
-      "pruneTitle": "InhabitedTime Heatmap",
-      "pruneHint": "Groups chunks by how long players stayed in them. Chunks at or below the limit count as pass-through wilderness.",
+      "removeEntityBtn": "Remove Entity",
+      "removedEntityToast": "Removed {{count}} entity (safety point: {{safety}})",
+      "resetChunksToast": "Reset {{count}} corrupted chunk(s) (safety point: {{safety}})",
+      "pruneTitle": "InhabitedTime Heatmap & Wilderness Pruning",
+      "pruneHint": "Keep your spawn protection radius and active builds untouched while trimming low-activity pass-through chunks.",
       "heatLow": "Wilderness {{count}}",
       "heatMed": "Visited {{count}}",
       "heatActive": "Active Base {{count}}",
       "maxTicksLabel": "Max Inhabited Ticks",
+      "protectRadiusLabel": "Spawn Protect Radius (Chunks)",
+      "pruneBtn": "Prune Wilderness",
+      "invalidThreshold": "Please enter valid non-negative numbers",
+      "prunedToast": "Pruned {{count}} wilderness chunk(s) (safety point: {{safety}})",
       "heatmapGridTitle": "2D Chunk Activity Heatmap",
       "heatmapRange": "Chunk X: {{minX}}..{{maxX}} · Z: {{minZ}}..{{maxZ}}",
       "heatLegendEmpty": "Empty / Unscanned",

@@ -17,7 +17,7 @@ use launcher_core::launch::bisect::{self, BisectOutcome, BisectSessionView};
 use launcher_core::saves::atlas::{
     self, SlimeGridResult, StrongholdRay, StrongholdResult, WorldAtlasInfo,
 };
-use launcher_core::saves::repair::{self, WorldHealthReport};
+use launcher_core::saves::repair::{self, RepairOutcome, WorldHealthReport};
 use launcher_core::saves::schematic::{self, InstanceSchematicEntry, SchematicSummary};
 use launcher_core::saves::timemachine::{
     self, ChunkCoord, RestoreOutcome, SnapshotDiff, SnapshotSummary,
@@ -426,8 +426,7 @@ pub async fn lab_tm_delete_snapshot(
     .map_err(|e| AppError::new("lab.tm.delete", e.to_string()))
 }
 
-// ---------- 世界修护台（只读扫描：损坏区块、卡死实体、荒野热力图） ----------
-// 整改阶段 5：删实体、重置区块、修剪荒野三个写命令已撤下（核心库里的实现先留着，阶段 6 再清）
+// ---------- 世界修护台（损块扫描 / 卡死实体剔除 / 荒野修剪） ----------
 
 /// 只读巡检指定存档与维度的 `.mca` 区块损坏、卡死实体与荒野热力图。
 #[tauri::command]
@@ -445,6 +444,84 @@ pub async fn lab_repair_scan_world(
     .await
     .map_err(|e| AppError::new("lab.repair.scan", "扫描存档健康度失败").with_detail(e))?
     .map_err(|e| AppError::new("lab.repair.scan", e.to_string()))
+}
+
+/// 精准移除指定区块内导致崩溃或卡顿的异常实体（自动先创建时光机保护快照）。
+#[tauri::command]
+#[specta::specta]
+pub async fn lab_repair_remove_entity(
+    state: State<'_, AppState>,
+    instance_id: String,
+    world_folder: String,
+    dimension: String,
+    chunk_x: i32,
+    chunk_z: i32,
+    entity_index: u32,
+) -> Result<RepairOutcome, AppError> {
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "清理问题实体")?;
+    let packs_root = state.pack_store_root();
+    tauri::async_runtime::spawn_blocking(move || {
+        repair::remove_entity(
+            &dir,
+            &packs_root,
+            &world_folder,
+            &dimension,
+            chunk_x,
+            chunk_z,
+            entity_index,
+        )
+    })
+    .await
+    .map_err(|e| AppError::new("lab.repair.entity", "移除异常实体失败").with_detail(e))?
+    .map_err(|e| AppError::new("lab.repair.entity", e.to_string()))
+}
+
+/// 重置已损坏区块槽位以便游戏按种子安全重生成（自动先创建时光机保护快照）。
+#[tauri::command]
+#[specta::specta]
+pub async fn lab_repair_reset_chunks(
+    state: State<'_, AppState>,
+    instance_id: String,
+    world_folder: String,
+    dimension: String,
+    coords: Vec<ChunkCoord>,
+) -> Result<RepairOutcome, AppError> {
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "重置损坏区块")?;
+    let packs_root = state.pack_store_root();
+    tauri::async_runtime::spawn_blocking(move || {
+        repair::reset_corrupted_chunks(&dir, &packs_root, &world_folder, &dimension, coords)
+    })
+    .await
+    .map_err(|e| AppError::new("lab.repair.reset_chunks", "重置区块失败").with_detail(e))?
+    .map_err(|e| AppError::new("lab.repair.reset_chunks", e.to_string()))
+}
+
+/// 清理出生点保护圈外停留时间极短的无人荒野区块（自动先创建时光机保护快照）。
+#[tauri::command]
+#[specta::specta]
+pub async fn lab_repair_prune_chunks(
+    state: State<'_, AppState>,
+    instance_id: String,
+    world_folder: String,
+    dimension: String,
+    max_inhabited_ticks: f64,
+    spawn_protect_radius_chunks: u32,
+) -> Result<RepairOutcome, AppError> {
+    let (dir, _op) = ensure_lab_idle(&state, &instance_id, "修剪荒野区块")?;
+    let packs_root = state.pack_store_root();
+    tauri::async_runtime::spawn_blocking(move || {
+        repair::prune_uninhabited_chunks(
+            &dir,
+            &packs_root,
+            &world_folder,
+            &dimension,
+            max_inhabited_ticks,
+            spawn_protect_radius_chunks,
+        )
+    })
+    .await
+    .map_err(|e| AppError::new("lab.repair.prune", "修剪荒野区块失败").with_detail(e))?
+    .map_err(|e| AppError::new("lab.repair.prune", e.to_string()))
 }
 
 // ---------- 投影工坊（.litematic / .schem / 原版 .nbt 蓝图解析与安全导入） ----------
