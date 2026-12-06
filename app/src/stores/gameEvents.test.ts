@@ -33,6 +33,7 @@ vi.mock("@/lib/bindings", async (importOriginal) => {
       deepLinkTake: vi.fn(async () => null),
       shortcutTake: vi.fn(async () => null),
       windowProgress: vi.fn(async () => null),
+      appLog: vi.fn(async () => null),
     },
   };
 });
@@ -45,7 +46,9 @@ vi.mock("./claims", () => ({ initClaimEvents: async () => () => {} }));
 vi.mock("./drops", () => ({ initDropEvents: async () => () => {} }));
 
 import { commands } from "@/lib/bindings";
+import { useAppStore } from "./app";
 import { useGameStore } from "./game";
+import * as gameEvents from "./gameEvents";
 import { initGameEvents } from "./gameEvents";
 
 afterEach(() => {
@@ -54,6 +57,7 @@ afterEach(() => {
   failing.clear();
   stopped.length = 0;
   logError.mockClear();
+  gameEvents.resetReconcileForTest();
 });
 
 const running = {
@@ -115,5 +119,41 @@ describe("后端通知实例列表变了", () => {
     expect(refreshInstances).toHaveBeenCalledTimes(1);
     expect(refreshRecentWorlds).toHaveBeenCalledTimes(1);
     stop();
+  });
+});
+
+describe("窗口回到前台时和后端对账", () => {
+  const finished = { ...running, state: "succeeded" } as typeof running;
+
+  it("事件丢了：对账后任务变成已结束，设置也重新读", async () => {
+    useGameStore.setState({
+      refreshInstances: vi.fn(async () => {}),
+      refreshRecentWorlds: vi.fn(async () => {}),
+    });
+    const refreshSettings = vi.fn(async () => {});
+    useAppStore.setState({ refreshSettings });
+    const stop = await initGameEvents();
+    handlers.jobUpdated?.({ payload: running });
+    vi.mocked(commands.jobsList).mockResolvedValueOnce([finished]);
+
+    await gameEvents.reconcileOnFocus?.(Date.now() + 60_000);
+
+    expect(useGameStore.getState().jobs["job-1"]?.state).toBe("succeeded");
+    expect(refreshSettings).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("5 秒内最多对一次", async () => {
+    useAppStore.setState({ refreshSettings: vi.fn(async () => {}) });
+    const reconcile = gameEvents.reconcileOnFocus;
+    expect(reconcile).toBeDefined();
+    const t0 = Date.now() + 120_000;
+    vi.mocked(commands.jobsList).mockClear();
+    await reconcile?.(t0);
+    await reconcile?.(t0 + 1_000);
+    await reconcile?.(t0 + 4_999);
+    expect(commands.jobsList).toHaveBeenCalledTimes(1);
+    await reconcile?.(t0 + 5_000);
+    expect(commands.jobsList).toHaveBeenCalledTimes(2);
   });
 });

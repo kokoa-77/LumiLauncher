@@ -174,6 +174,69 @@ function followTaskbarProgress() {
   });
 }
 
+/** 窗口回到前台时和后端对账的最短间隔 */
+export const RECONCILE_INTERVAL_MS = 5_000;
+let lastReconcileAt = Number.NEGATIVE_INFINITY;
+
+/** 以后端为准合并：同一个 ID 用后端的，后端没有的保留；返回合并结果和变了几条 */
+function mergeFromBackend<T>(
+  current: Record<string, T>,
+  fresh: T[],
+  key: (item: T) => string,
+): { next: Record<string, T>; changed: number } {
+  const next = { ...current };
+  let changed = 0;
+  for (const item of fresh) {
+    const id = key(item);
+    if (JSON.stringify(current[id]) !== JSON.stringify(item)) changed++;
+    next[id] = item;
+  }
+  return { next, changed };
+}
+
+/**
+ * 窗口回到前台：重新读任务、游戏会话和设置，补上睡眠唤醒、界面卡顿时漏掉的事件。
+ * 5 秒内最多一次；不刷新实例列表（要读每个实例的目录，实例变化由 instancesChanged 管）。
+ */
+export async function reconcileOnFocus(now = Date.now()): Promise<void> {
+  if (now - lastReconcileAt < RECONCILE_INTERVAL_MS) return;
+  lastReconcileAt = now;
+  const store = useGameStore;
+  const [jobs, sessions, settings] = await Promise.allSettled([
+    commands.jobsList(),
+    commands.launchSessions(),
+    useAppStore.getState().refreshSettings(),
+  ]);
+  let jobChanges = 0;
+  let sessionChanges = 0;
+  if (jobs.status === "fulfilled") {
+    const merged = mergeFromBackend(store.getState().jobs, jobs.value, (j) => j.id);
+    jobChanges = merged.changed;
+    if (jobChanges > 0) store.setState({ jobs: pruneFinishedJobs(merged.next) });
+  } else {
+    logError(jobs.reason, "回到前台时读取任务列表");
+  }
+  if (sessions.status === "fulfilled") {
+    const merged = mergeFromBackend(store.getState().sessions, sessions.value, (s) => s.instanceId);
+    sessionChanges = merged.changed;
+    if (sessionChanges > 0) store.setState({ sessions: merged.next });
+  } else {
+    logError(sessions.reason, "回到前台时读取游戏会话");
+  }
+  if (settings.status === "rejected") logError(settings.reason, "回到前台时读取设置");
+  commands
+    .appLog(
+      "info",
+      `窗口回到前台，和后端对账：任务 ${jobChanges} 条、会话 ${sessionChanges} 条有变化`,
+    )
+    .catch((error: unknown) => console.error("写入启动器日志失败", error));
+}
+
+/** 测试用：清掉对账节流的计时 */
+export function resetReconcileForTest() {
+  lastReconcileAt = Number.NEGATIVE_INFINITY;
+}
+
 /** 订阅后端事件并读取初始状态。返回取消订阅的函数。 */
 export async function initGameEvents(): Promise<() => void> {
   const store = useGameStore;
@@ -311,6 +374,8 @@ export async function initGameEvents(): Promise<() => void> {
   } catch (error) {
     logError(error, "读取现有任务和游戏会话");
   }
+  // 刚读过：这一刻算作对过一次账，紧接着的回到前台不再重复读
+  lastReconcileAt = Date.now();
   const stopProgress = followTaskbarProgress();
   // 桌面快捷方式只需要实例和会话，不等待存档、截图或补件列表。
   void commands

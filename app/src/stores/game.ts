@@ -549,4 +549,4 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 }));
 
-export { initGameEvents, isActive, rememberCopy } from "./gameEvents";
+export { initGameEvents, isActive, reconcileOnFocus, rememberCopy } from "./gameEvents";

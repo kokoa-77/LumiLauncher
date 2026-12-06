@@ -29,7 +29,7 @@ import { router } from "./router";
 import { useAccountStore } from "./stores/accounts";
 import { useAppStore, useEffectsLevel } from "./stores/app";
 import { initDownloadMetricsEvents } from "./stores/downloadMetrics";
-import { initGameEvents, useGameStore } from "./stores/game";
+import { initGameEvents, reconcileOnFocus, useGameStore } from "./stores/game";
 import { useUpdateStore } from "./stores/updates";
 
 let windowThemeQueue: Promise<void> = Promise.resolve();
@@ -265,6 +265,8 @@ export function App() {
       if (root.lumiIdle === "true") delete root.lumiIdle;
       lastWakeAt = performance.now();
       scheduleIdle(AFK_IDLE_MS);
+      // 回到前台和后端对一次账（5 秒内最多一次），补上离开时漏掉的事件
+      void reconcileOnFocus();
     };
 
     const syncPause = () => {
