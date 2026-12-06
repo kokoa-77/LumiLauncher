@@ -358,7 +358,10 @@ fn parses_mod_java_requirements_including_nested_jij_and_or_ranges() {
         ],
     );
 
-    assert_eq!(mods_required_java(dir.path()), Some(25));
+    assert_eq!(
+        mods_required_java_for(dir.path(), None, Some(LoaderKind::Fabric)),
+        Some(25)
+    );
 
     // 若 fabric_loader_dependencies.json 显式屏蔽了 java 依赖，则不再强制抬升
     let cfg = dir.path().join("config");
@@ -368,7 +371,10 @@ fn parses_mod_java_requirements_including_nested_jij_and_or_ranges() {
         br#"{"version":1,"overrides":{"c2me":{"-depends":{"java":"*"}}}}"#,
     )
     .unwrap();
-    assert_eq!(mods_required_java(dir.path()), None);
+    assert_eq!(
+        mods_required_java_for(dir.path(), None, Some(LoaderKind::Fabric)),
+        None
+    );
 }
 
 #[test]
@@ -665,7 +671,10 @@ versionRange="[1.17.1,)"
     );
 
     let scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
-    let (_, parsed) = scan_enabled_mods(&mods, scope, Some(LoaderKind::Forge));
+    let (_, parsed) = scan_enabled_mods(
+        &ModInventory::scan_mods_dir(&mods, scope),
+        Some(LoaderKind::Forge),
+    );
     let issues = evaluate_mods(
         &parsed,
         Some(LoaderKind::Forge),
@@ -711,7 +720,10 @@ versionRange="[1.20.1,1.20.2)"
     );
 
     let scope = ModScanScope::for_loader(Some("1.20.1"), Some(LoaderKind::Forge));
-    let (_, parsed) = scan_enabled_mods(&mods, scope, Some(LoaderKind::Forge));
+    let (_, parsed) = scan_enabled_mods(
+        &ModInventory::scan_mods_dir(&mods, scope),
+        Some(LoaderKind::Forge),
+    );
     let issues = evaluate_mods(
         &parsed,
         Some(LoaderKind::Forge),
@@ -761,7 +773,10 @@ versionRange="[1.17.1,)"
     );
 
     let scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
-    let (_, parsed) = scan_enabled_mods(&mods, scope, Some(LoaderKind::Forge));
+    let (_, parsed) = scan_enabled_mods(
+        &ModInventory::scan_mods_dir(&mods, scope),
+        Some(LoaderKind::Forge),
+    );
     let aux = vec!["LiteLoader".to_owned(), "OptiFine".to_owned()];
     let issues = evaluate_mods(
         &parsed,

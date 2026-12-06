@@ -5,8 +5,8 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use lumi_content::jar_probe::{JarProbe, probe_jar};
-use lumi_content::mod_scan::{ModScanScope, ScannedModFile, scan_mods_dir_scoped};
+use lumi_content::jar_probe::JarProbe;
+use lumi_content::mod_scan::{ModInventory, ScannedModFile};
 use lumi_foundation::jsonc::parse_lenient_json;
 use lumi_instance::LoaderKind;
 use lumi_meta::range::{JavaVersionSet, VersionSet};
@@ -84,34 +84,30 @@ pub(crate) fn load_fabric_dep_overrides(instance_dir: &Path) -> FabricDepOverrid
     out
 }
 
+/// 从清单里取已启用的、认得出身份的模组（jar 元数据来自清单的探针，不重新打开）。
 pub(super) fn scan_enabled_mods(
-    mods_dir: &Path,
-    scope: ModScanScope<'_>,
+    inventory: &ModInventory,
     instance_loader: Option<LoaderKind>,
 ) -> (u32, Vec<ScannedMod>) {
-    let files: Vec<ScannedModFile> = scan_mods_dir_scoped(mods_dir, scope)
-        .into_iter()
-        .filter(|m| m.enabled)
-        .collect();
-    let checked = u32::try_from(files.len()).unwrap_or(u32::MAX);
-    let mut parsed = Vec::with_capacity(files.len());
-    for file in files {
-        let Ok(probe) = probe_jar(&file.path) else {
+    let checked = u32::try_from(inventory.enabled().count()).unwrap_or(u32::MAX);
+    let mut parsed = Vec::with_capacity(checked as usize);
+    for (file, probe) in inventory.files.iter().zip(inventory.probes()) {
+        let Some(probe) = probe else {
             continue;
         };
-        if !probe.has_recognized_identity() {
+        if !file.enabled || !probe.has_recognized_identity() {
             continue;
         }
-        let mod_ids = collect_top_ids(&probe);
+        let mod_ids = collect_top_ids(probe);
         let display_name = probe
             .name
             .clone()
             .or_else(|| probe.mod_id.clone())
             .unwrap_or_else(|| file.file_name.clone());
-        let java_range = effective_mod_java_range(&probe, instance_loader);
+        let java_range = effective_mod_java_range(probe, instance_loader);
         parsed.push(ScannedMod {
-            file,
-            probe,
+            file: file.clone(),
+            probe: probe.clone(),
             display_name,
             mod_ids,
             java_range,

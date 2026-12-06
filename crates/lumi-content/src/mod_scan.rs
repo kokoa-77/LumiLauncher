@@ -164,11 +164,37 @@ pub fn scan_mods_dir_scoped(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<Sca
 
 /// 一次启动里「这个实例有哪些模组文件」的清单：范围由实例配置（游戏版本 + 加载器）定，
 /// 只活在内存里，不写缓存文件。各处扫模组都从这里取，范围只有这一种算法。
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ModInventory {
     pub files: Vec<ScannedModFile>,
     /// 第一次有人要元数据时才打开 jar，每个只开一次；和 `files` 一一对应，停用的是 `None`
     probes: std::sync::OnceLock<Vec<Option<crate::jar_probe::JarProbe>>>,
+    /// 每个文件的相对路径、大小、修改时间：拿上一份清单的探针来复用时，靠它确认文件没变
+    fingerprint: Vec<FileStamp>,
+    /// 这份清单自己打开了多少个 jar（复用来的不算）
+    opened: std::sync::atomic::AtomicUsize,
+}
+
+impl Clone for ModInventory {
+    fn clone(&self) -> Self {
+        Self {
+            files: self.files.clone(),
+            probes: self.probes.clone(),
+            fingerprint: self.fingerprint.clone(),
+            opened: std::sync::atomic::AtomicUsize::new(self.opened_jars()),
+        }
+    }
+}
+
+type FileStamp = (String, u64, Option<std::time::SystemTime>);
+
+fn stamp_of(file: &ScannedModFile) -> FileStamp {
+    let meta = std::fs::metadata(&file.path).ok();
+    (
+        file.rel_path.clone(),
+        meta.as_ref().map_or(0, std::fs::Metadata::len),
+        meta.and_then(|m| m.modified().ok()),
+    )
 }
 
 impl ModInventory {
@@ -203,11 +229,46 @@ impl ModInventory {
         }
     }
 
+    /// 按显式范围扫实例目录（`mods/` 在它下面）。
+    pub fn scan_scoped(instance_dir: &Path, scope: ModScanScope<'_>) -> Self {
+        Self::from_files(scan_mod_files_scoped(instance_dir, scope))
+    }
+
+    /// 直接扫一个 `mods/` 目录。
+    pub fn scan_mods_dir(mods_dir: &Path, scope: ModScanScope<'_>) -> Self {
+        Self::from_files(scan_mods_dir_scoped(mods_dir, scope))
+    }
+
+    /// 和 [`ModInventory::scan_or_root`] 一样，但如果上一份清单里的文件一个都没变（路径、大小、
+    /// 修改时间都一样），直接拿它已经打开过的探针，不再打开 jar。
+    pub fn scan_reusing(
+        instance_dir: &Path,
+        config: Option<&lumi_instance::InstanceConfig>,
+        prior: Option<&ModInventory>,
+    ) -> Self {
+        let fresh = Self::scan_or_root(instance_dir, config);
+        if let Some(prior) = prior
+            && prior.fingerprint == fresh.fingerprint
+            && let Some(probes) = prior.probes.get()
+        {
+            let _ = fresh.probes.set(probes.clone());
+        }
+        fresh
+    }
+
     fn from_files(files: Vec<ScannedModFile>) -> Self {
+        let fingerprint = files.iter().map(stamp_of).collect();
         Self {
             files,
             probes: std::sync::OnceLock::new(),
+            fingerprint,
+            opened: std::sync::atomic::AtomicUsize::new(0),
         }
+    }
+
+    /// 这份清单自己打开过多少个 jar。
+    pub fn opened_jars(&self) -> usize {
+        self.opened.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// 每个已启用文件的 jar 元数据（探针），和 `files` 一一对应；停用的、打不开的是 `None`。
@@ -217,9 +278,12 @@ impl ModInventory {
             self.files
                 .iter()
                 .map(|f| {
-                    f.enabled
-                        .then(|| crate::jar_probe::probe_jar(&f.path).ok())
-                        .flatten()
+                    if !f.enabled {
+                        return None;
+                    }
+                    self.opened
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    crate::jar_probe::probe_jar(&f.path).ok()
                 })
                 .collect()
         })

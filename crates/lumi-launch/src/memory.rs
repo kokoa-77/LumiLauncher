@@ -131,15 +131,6 @@ pub fn instance_wanted_mb(
     wanted_from_files(&inventory.files, instance_dir, recommended)
 }
 
-pub fn instance_wanted_mb_scoped(
-    instance_dir: &Path,
-    recommended: Option<u32>,
-    scope: lumi_content::mod_scan::ModScanScope<'_>,
-) -> (usize, u64) {
-    let scanned = lumi_content::mod_scan::scan_mod_files_scoped(instance_dir, scope);
-    wanted_from_files(&scanned, instance_dir, recommended)
-}
-
 fn wanted_from_files(
     scanned: &[lumi_content::mod_scan::ScannedModFile],
     instance_dir: &Path,
@@ -194,20 +185,18 @@ pub fn auto_memory_mb(system: Option<SystemMemory>, wanted: u64) -> u32 {
 }
 
 impl MemoryChoice {
-    /// 结合游戏版本、加载器扫描口径与工作负载档位计算最终内存（MB）。
-    pub fn resolve_for_instance_scoped(
+    /// 用现成的模组清单（范围由实例的游戏版本和加载器定）与工作负载档位计算最终内存（MB）。
+    pub fn resolve_for_inventory(
         self,
+        inventory: &lumi_content::mod_scan::ModInventory,
         instance_dir: &Path,
         recommended: Option<u32>,
-        game_version: Option<&str>,
-        loader: Option<lumi_instance::LoaderKind>,
     ) -> u32 {
         match self {
             MemoryChoice::Manual(mb) => mb,
             MemoryChoice::Auto => {
                 let system = system_memory();
-                let scope = lumi_content::mod_scan::ModScanScope::for_loader(game_version, loader);
-                let (mods, wanted) = instance_wanted_mb_scoped(instance_dir, recommended, scope);
+                let (mods, wanted) = wanted_from_files(&inventory.files, instance_dir, recommended);
                 let amount = auto_memory_mb(system, wanted);
                 tracing::info!(amount, mods, ?recommended, ?system, "自动分配内存");
                 amount
@@ -574,8 +563,9 @@ mod tests {
     #[test]
     fn manual_choice_is_used_as_is() {
         let dir = tempfile::tempdir().unwrap();
+        let inventory = lumi_content::mod_scan::ModInventory::scan_root_only(dir.path());
         let resolve = |choice: MemoryChoice, recommended| {
-            choice.resolve_for_instance_scoped(dir.path(), recommended, None, None)
+            choice.resolve_for_inventory(&inventory, dir.path(), recommended)
         };
         assert_eq!(resolve(MemoryChoice::Manual(6144), None), 6144);
         assert!(resolve(MemoryChoice::Auto, Some(6016)) >= 256);

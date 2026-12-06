@@ -178,6 +178,12 @@ pub fn launch_start(
                 result = crate::accounts::ready(&app, &state, &selection, &cancel) => result,
             }
         };
+        // 预检留下的模组清单（有就复用，没有就开始游戏时自己扫一份）
+        let prior_inventory = state
+            .mod_inventories
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&crate::turns::directory_key(&directory));
         let prepare_started = std::time::Instant::now();
         let prepared = async {
             let account = verify_account().await?;
@@ -212,6 +218,7 @@ pub fn launch_start(
                     options: &options,
                     launcher_name: LAUNCHER_NAME,
                     launcher_version: env!("CARGO_PKG_VERSION"),
+                    prior_mod_inventory: prior_inventory.as_deref(),
                 };
                 prepare(&ctx, &instance_id, quick_play, |progress| match progress {
                     PrepareProgress::Loader(loader) => report_loader(&job, &loader),
@@ -682,10 +689,34 @@ pub async fn launch_preflight(
             .unwrap_or(21);
         let selected_major =
             resolve_preflight_java_major(pinned_java_id.as_deref(), &installs, base_req);
-        launcher_core::launch::preflight::check(&game, &instance, selected_major)
+        // 预检和随后的开始游戏共用一份模组清单：jar 在这里打开一遍，开始游戏时文件没变就直接复用
+        let inventory = instance.game_dir(&game).ok().map(|dir| {
+            let inventory = std::sync::Arc::new(
+                launcher_core::content::mod_scan::ModInventory::scan(&dir, &instance.config),
+            );
+            (dir, inventory)
+        });
+        let report = match &inventory {
+            Some((_, inventory)) => launcher_core::launch::preflight::check_with(
+                &game,
+                &instance,
+                selected_major,
+                inventory,
+            ),
+            None => launcher_core::launch::preflight::check(&game, &instance, selected_major),
+        };
+        (report, inventory)
     })
     .await
     .map_err(|e| AppError::new("launch.failed", "启动前检查失败").with_detail(e))?;
+    let (report, inventory) = report;
+    if let Some((dir, inventory)) = inventory {
+        state
+            .mod_inventories
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(crate::turns::directory_key(&dir), inventory);
+    }
     if !report.issues.is_empty() {
         tracing::info!(
             instance = %instance_id,

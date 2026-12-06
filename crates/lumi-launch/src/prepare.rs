@@ -71,6 +71,8 @@ pub struct PrepareContext<'a> {
     pub options: &'a LaunchOptions,
     pub launcher_name: &'a str,
     pub launcher_version: &'a str,
+    /// 启动前预检时建好的模组清单：文件一个都没变就直接拿它已经打开过的 jar 元数据，不再打开
+    pub prior_mod_inventory: Option<&'a lumi_content::mod_scan::ModInventory>,
 }
 
 /// 用户在设置里调的启动参数（全局设置和实例单独设置合起来的结果）。
@@ -394,14 +396,29 @@ where
             lumi_meta::patches::apply(version, bundle, &game_dir).map_err(InstallError::from)?;
     }
 
-    let instance_game_ver = instance
-        .as_ref()
-        .map(|i| i.config.game_version.as_str())
-        .or(Some(version.id.as_str()));
     let instance_loader_kind = instance
         .as_ref()
         .and_then(|i| i.config.loader.as_ref())
         .map(|l| l.kind);
+
+    // 这一次启动的模组清单：列一次目录，jar 只在第一次要元数据时打开一遍，
+    // 选 Java、认附加加载器、估内存都读它（预检时建好的、文件没变的直接复用）
+    let inventory = {
+        let scan_dir = game_dir.clone();
+        let config = instance.as_ref().map(|i| i.config.clone());
+        let prior = ctx.prior_mod_inventory.cloned();
+        std::sync::Arc::new(
+            tokio::task::spawn_blocking(move || {
+                lumi_content::mod_scan::ModInventory::scan_reusing(
+                    &scan_dir,
+                    config.as_ref(),
+                    prior.as_ref(),
+                )
+            })
+            .await
+            .map_err(|e| LaunchError::Process(std::io::Error::other(e)))?,
+        )
+    };
 
     // 先确定本次启动实际使用的 Java，并按其真实可执行架构构造 Environment，
     // 确保 Apple Silicon Rosetta x64 Java / Windows on ARM64 x64 Java 精准拉取对应架构的 natives 与库。
@@ -410,7 +427,7 @@ where
         instance_patches.as_ref(),
         &game_dir,
         ctx.java,
-        instance_game_ver,
+        &inventory,
         instance_loader_kind,
     )
     .await;
@@ -442,31 +459,28 @@ where
     let recommended = instance
         .as_ref()
         .and_then(|i| i.config.recommended_memory_mb);
-    let version_id_str = installed.version.id.clone();
-    let instance_game_ver = instance
-        .as_ref()
-        .map(|i| i.config.game_version.as_str())
-        .or(Some(version_id_str.as_str()));
     let mut auxiliary_loaders = installed.version.detect_auxiliary_loaders();
-    let config_for_scan = instance.as_ref().map(|i| i.config.clone());
-    let scan_dir = game_dir.clone();
-    let from_mods = tokio::task::spawn_blocking(move || {
-        lumi_content::mod_scan::ModInventory::scan_or_root(&scan_dir, config_for_scan.as_ref())
-            .auxiliary_loaders()
-    })
-    .await
-    .map_err(|e| LaunchError::Process(std::io::Error::other(e)))?;
+    let from_mods = {
+        let inventory = inventory.clone();
+        tokio::task::spawn_blocking(move || inventory.auxiliary_loaders())
+            .await
+            .map_err(|e| LaunchError::Process(std::io::Error::other(e)))?
+    };
     for aux in from_mods {
         if !auxiliary_loaders.iter().any(|existing| existing == &aux) {
             auxiliary_loaders.push(aux);
         }
     }
     let classpath_summary = Some(installed.classpath_summary.clone());
-    let memory_mb = ctx.memory.resolve_for_instance_scoped(
-        &game_dir,
-        recommended,
-        instance_game_ver,
-        instance_loader_kind,
+    let memory_mb = ctx
+        .memory
+        .resolve_for_inventory(&inventory, &game_dir, recommended);
+    tracing::debug!(
+        files = inventory.files.len(),
+        opened_jars = inventory.opened_jars(),
+        "模组清单：{} 个文件，探测 {} 个 jar",
+        inventory.files.len(),
+        inventory.opened_jars()
     );
     let mut extra_jvm = extra_jvm_args(ctx.options.gc, java.major, &ctx.options.jvm_args);
     if lumi_platform::hal::needs_start_on_first_thread()
@@ -535,7 +549,7 @@ async fn java_request_for(
     patches: Option<&lumi_meta::patches::InstancePatches>,
     game_dir: &Path,
     locator: &JavaLocator,
-    game_version: Option<&str>,
+    inventory: &std::sync::Arc<lumi_content::mod_scan::ModInventory>,
     loader: Option<LoaderKind>,
 ) -> JavaRequest {
     let mut request = JavaRequest::of(version);
@@ -573,9 +587,9 @@ async fn java_request_for(
     }
 
     let dir = game_dir.to_path_buf();
-    let gv = game_version.map(str::to_owned);
+    let inventory = inventory.clone();
     let mod_major = tokio::task::spawn_blocking(move || {
-        super::preflight::mods_required_java_for(&dir, gv.as_deref(), loader)
+        super::preflight::mods_required_java_in(&dir, &inventory, loader)
     })
     .await
     .ok()

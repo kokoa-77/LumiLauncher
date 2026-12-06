@@ -202,8 +202,16 @@ impl JarProbe {
     }
 }
 
+/// 到现在为止 `probe_jar` 打开过多少个 jar（启动日志统计「每个 jar 只开一遍」用，测试里也用）。
+pub fn probe_open_count() -> usize {
+    PROBE_OPENS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static PROBE_OPENS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// 从磁盘路径探测 JAR / `.litemod` 归档元数据。
 pub fn probe_jar(path: &Path) -> io::Result<JarProbe> {
+    PROBE_OPENS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let file = File::open(path)?;
     probe_reader(file, 0)
 }

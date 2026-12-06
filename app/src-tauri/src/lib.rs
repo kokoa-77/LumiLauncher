@@ -658,6 +658,7 @@ pub fn run() {
                 java_prefs: JavaPrefsStore::open(data_dir.join("java.json")),
                 gpu_ledger: data_dir.join("gpu-preferences.json"),
                 exports: Mutex::default(),
+                mod_inventories: Mutex::default(),
                 turns: turns::InstanceTurns::default(),
                 recovery: recovery::RecoveryNotes::default(),
                 names: launcher_core::content::names::NameBook::default(),

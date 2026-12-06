@@ -103,6 +103,10 @@ pub struct AppState {
     pub exports: Mutex<HashMap<String, PathBuf>>,
     /// 同一个实例同一时间只做一件改文件的事
     pub turns: crate::turns::InstanceTurns,
+    /// 启动前预检刚建好的模组清单（按实例目录），开始游戏时拿去复用已经打开过的 jar 元数据，
+    /// 取走即删；文件变了会在复用时重新打开，不会用到旧的
+    pub mod_inventories:
+        Mutex<HashMap<PathBuf, Arc<launcher_core::content::mod_scan::ModInventory>>>,
     /// 启动时退回的没做完的改动，等界面来拿
     pub recovery: crate::recovery::RecoveryNotes,
     /// 装过的文件教会的中文名、两个平台的关联（按游戏目录缓存，识别缓存变了才重读）

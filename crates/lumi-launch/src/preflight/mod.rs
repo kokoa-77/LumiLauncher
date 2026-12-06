@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 
-use lumi_content::mod_scan::ModScanScope;
+use lumi_content::mod_scan::{ModInventory, ModScanScope};
 use lumi_foundation::paths::GameDir;
 use lumi_instance::{Instance, LoaderKind};
 use lumi_meta::MetaError;
@@ -68,40 +68,41 @@ pub fn mods_required_java_for(
     game_version: Option<&str>,
     loader: Option<LoaderKind>,
 ) -> Option<u32> {
-    let overrides = load_fabric_dep_overrides(instance_dir);
     let scope = ModScanScope::for_loader(game_version, loader);
-    let (_, parsed) = scan_enabled_mods(&instance_dir.join("mods"), scope, loader);
-    highest_mod_java(&parsed, &overrides).map(|(major, _)| major)
+    let inventory = ModInventory::scan_scoped(instance_dir, scope);
+    mods_required_java_in(instance_dir, &inventory, loader)
 }
 
-/// 扫描实例 `mods/`（自动读取 `.lumi/instance.json` 的版本与加载器口径）声明的最高最低 Java 主版本要求。
-pub fn mods_required_java(instance_dir: &Path) -> Option<u32> {
-    let meta_path = instance_dir
-        .join(lumi_foundation::paths::META_DIR)
-        .join("instance.json");
-    if let Ok(Some(cfg)) =
-        lumi_foundation::fs::read_json::<lumi_instance::InstanceConfig>(&meta_path)
-    {
-        return mods_required_java_for(
-            instance_dir,
-            Some(cfg.game_version.as_str()),
-            cfg.loader.as_ref().map(|l| l.kind),
-        );
-    }
+/// 同上，但用现成的模组清单（jar 只打开一遍）。
+pub fn mods_required_java_in(
+    instance_dir: &Path,
+    inventory: &ModInventory,
+    loader: Option<LoaderKind>,
+) -> Option<u32> {
     let overrides = load_fabric_dep_overrides(instance_dir);
-    let scope = ModScanScope {
-        game_version: None,
-        include_version_subdir: true,
-    };
-    let (_, parsed) = scan_enabled_mods(&instance_dir.join("mods"), scope, None);
+    let (_, parsed) = scan_enabled_mods(inventory, loader);
     highest_mod_java(&parsed, &overrides).map(|(major, _)| major)
 }
 
-/// 对一个实例做本地快速启动预检。
+/// 对一个实例做本地快速启动预检（自己扫一份模组清单）。
 pub fn check(
     game: &GameDir,
     instance: &Instance,
     selected_java_major: Option<u32>,
+) -> PreflightReport {
+    let inventory = instance.game_dir(game).ok().map_or_else(
+        || ModInventory::scan_root_only(Path::new("")),
+        |dir| ModInventory::scan(&dir, &instance.config),
+    );
+    check_with(game, instance, selected_java_major, &inventory)
+}
+
+/// 用现成的模组清单做预检；之后启动流程可以接着用同一份清单里已经打开过的 jar 元数据。
+pub fn check_with(
+    game: &GameDir,
+    instance: &Instance,
+    selected_java_major: Option<u32>,
+    inventory: &ModInventory,
 ) -> PreflightReport {
     let started = Instant::now();
     let mut issues = Vec::new();
@@ -112,11 +113,11 @@ pub fn check(
         .as_deref()
         .map(load_fabric_dep_overrides)
         .unwrap_or_default();
-    let scope = ModScanScope::for_loader(Some(&instance.config.game_version), loader_kind);
-    let (checked_mods, parsed) = instance_dir
-        .as_deref()
-        .map(|dir| scan_enabled_mods(&dir.join("mods"), scope, loader_kind))
-        .unwrap_or((0, Vec::new()));
+    let (checked_mods, parsed) = if instance_dir.is_some() {
+        scan_enabled_mods(inventory, loader_kind)
+    } else {
+        (0, Vec::new())
+    };
 
     let version_info = resolve_local_version(
         &instance.files(game),
@@ -313,7 +314,8 @@ pub(crate) fn check_mods_dir_with_overrides(
     overrides: &FabricDepOverrides,
 ) -> (u32, Vec<PreflightIssue>) {
     let scope = ModScanScope::for_loader(None, instance_loader);
-    let (checked, parsed) = scan_enabled_mods(mods_dir, scope, instance_loader);
+    let inventory = ModInventory::scan_mods_dir(mods_dir, scope);
+    let (checked, parsed) = scan_enabled_mods(&inventory, instance_loader);
     let issues = evaluate_mods(&parsed, instance_loader, None, &[], overrides);
     (checked, issues)
 }
