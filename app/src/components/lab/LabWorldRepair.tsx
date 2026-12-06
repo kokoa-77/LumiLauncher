@@ -1,7 +1,6 @@
-import { AlertTriangle, RefreshCw, Scissors, ShieldCheck, Trash2, Wrench } from "lucide-react";
+import { AlertTriangle, RefreshCw, ShieldCheck, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TextInput } from "@/components/ui/Field";
@@ -14,7 +13,6 @@ import { unwrap } from "@/lib/api";
 import {
   commands,
   type InstanceSummary,
-  type ProblemEntity,
   type WorldHealthReport,
   type WorldView,
 } from "@/lib/bindings";
@@ -34,11 +32,9 @@ export function LabWorldRepair({ instance }: { instance: InstanceSummary }) {
   const [loadingWorlds, setLoadingWorlds] = useState(true);
 
   const [scanning, setScanning] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<WorldHealthReport | null>(null);
 
   const [maxTicks, setMaxTicks] = useState("1200");
-  const [protectRadius, setProtectRadius] = useState("16");
 
   useEffect(() => {
     let cancelled = false;
@@ -83,83 +79,6 @@ export function LabWorldRepair({ instance }: { instance: InstanceSummary }) {
       void scan();
     }
   }, [scan, worldFolder]);
-
-  const handleRemoveEntity = async (ent: ProblemEntity) => {
-    if (!worldFolder) return;
-    setBusy(true);
-    try {
-      const outcome = unwrap(
-        await commands.labRepairRemoveEntity(
-          instance.id,
-          worldFolder,
-          dimension,
-          ent.chunkX,
-          ent.chunkZ,
-          ent.entityIndex,
-        ),
-      );
-      toast.success(
-        t("lab.repair.removedEntityToast", {
-          count: outcome.removedEntities,
-          safety: outcome.safetySnapshotId,
-        }),
-      );
-      await scan();
-    } catch (error) {
-      reportError(error, t("lab.repair.removeEntityBtn"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleResetCorrupted = async () => {
-    if (!worldFolder || !report || report.corruptedChunks.length === 0) return;
-    setBusy(true);
-    try {
-      const coords = report.corruptedChunks.map((c) => ({ x: c.chunkX, z: c.chunkZ }));
-      const outcome = unwrap(
-        await commands.labRepairResetChunks(instance.id, worldFolder, dimension, coords),
-      );
-      toast.success(
-        t("lab.repair.resetChunksToast", {
-          count: outcome.removedChunks,
-          safety: outcome.safetySnapshotId,
-        }),
-      );
-      await scan();
-    } catch (error) {
-      reportError(error, t("lab.repair.resetChunksBtn"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePruneWilderness = async () => {
-    if (!worldFolder) return;
-    const ticks = Number.parseFloat(maxTicks.trim());
-    const radius = Number.parseInt(protectRadius.trim(), 10);
-    if (!Number.isFinite(ticks) || ticks < 0 || !Number.isFinite(radius) || radius < 0) {
-      toast.error(t("lab.repair.invalidThreshold"));
-      return;
-    }
-    setBusy(true);
-    try {
-      const outcome = unwrap(
-        await commands.labRepairPruneChunks(instance.id, worldFolder, dimension, ticks, radius),
-      );
-      toast.success(
-        t("lab.repair.prunedToast", {
-          count: outcome.removedChunks,
-          safety: outcome.safetySnapshotId,
-        }),
-      );
-      await scan();
-    } catch (error) {
-      reportError(error, t("lab.repair.pruneBtn"));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const wildernessStats = useMemo(() => {
     if (!report) return { total: 0, lowActivity: 0, medium: 0, active: 0 };
@@ -268,7 +187,7 @@ export function LabWorldRepair({ instance }: { instance: InstanceSummary }) {
         <Button
           variant="secondary"
           size="sm"
-          disabled={scanning || busy || !worldFolder}
+          disabled={scanning || !worldFolder}
           onClick={() => void scan()}
         >
           {scanning ? (
@@ -306,17 +225,6 @@ export function LabWorldRepair({ instance }: { instance: InstanceSummary }) {
                 title={t("lab.repair.corruptTitle")}
                 count={report.corruptedChunks.length}
               />
-              {report.corruptedChunks.length > 0 && (
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void handleResetCorrupted()}
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                  <span>{t("lab.repair.resetChunksBtn")}</span>
-                </Button>
-              )}
             </div>
 
             {report.corruptedChunks.length === 0 ? (
@@ -376,15 +284,6 @@ export function LabWorldRepair({ instance }: { instance: InstanceSummary }) {
                       </div>
                       <p className="mt-1 text-fg-muted text-xs">{ent.reason}</p>
                     </div>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void handleRemoveEntity(ent)}
-                    >
-                      <Trash2 className="size-4" aria-hidden />
-                      <span>{t("lab.repair.removeEntityBtn")}</span>
-                    </Button>
                   </li>
                 ))}
               </ul>
@@ -468,26 +367,6 @@ export function LabWorldRepair({ instance }: { instance: InstanceSummary }) {
                   {t("lab.repair.maxTicksLabel")}
                 </span>
               </div>
-              <div className="w-40">
-                <TextInput
-                  value={protectRadius}
-                  onChange={(e) => setProtectRadius(e.target.value)}
-                  placeholder="16"
-                  aria-label={t("lab.repair.protectRadiusLabel")}
-                />
-                <span className="mt-1 block text-fg-muted text-xs">
-                  {t("lab.repair.protectRadiusLabel")}
-                </span>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={busy || wildernessStats.lowActivity === 0}
-                onClick={() => void handlePruneWilderness()}
-              >
-                <Scissors className="size-4" aria-hidden />
-                <span>{t("lab.repair.pruneBtn")}</span>
-              </Button>
             </div>
           </section>
         </>

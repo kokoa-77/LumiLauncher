@@ -3676,24 +3676,6 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     ],
     crashHint: null,
   }),
-  lab_repair_remove_entity: () => ({
-    safetySnapshotId: "tm-safety-entity",
-    modifiedChunks: 1,
-    removedChunks: 0,
-    removedEntities: 1,
-  }),
-  lab_repair_reset_chunks: () => ({
-    safetySnapshotId: "tm-safety-reset",
-    modifiedChunks: 0,
-    removedChunks: 1,
-    removedEntities: 0,
-  }),
-  lab_repair_prune_chunks: () => ({
-    safetySnapshotId: "tm-safety-prune",
-    modifiedChunks: 0,
-    removedChunks: 12,
-    removedEntities: 0,
-  }),
   lab_schematic_list: () => [
     {
       fileName: "oak_villa.litematic",

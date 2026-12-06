@@ -826,6 +826,57 @@ mod tests {
         assert_eq!(prune_out.removed_chunks, 1);
     }
 
+    /// 目录下每个文件（相对路径 → 内容），用来比对扫描前后有没有改动
+    fn tree_contents(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+        let mut out = BTreeMap::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let rel = path.strip_prefix(root).unwrap().to_path_buf();
+                    out.insert(rel, fs::read(&path).unwrap());
+                }
+            }
+        }
+        out
+    }
+
+    /// 整改阶段 5：世界修复只剩扫描。扫描前后实例目录里的每个文件内容都不变，也不多出文件（不打快照）。
+    #[test]
+    fn scan_world_health_never_touches_the_world() {
+        let dir = TempDir::new().unwrap();
+        let inst = dir.path().join("inst");
+        let world = inst.join("saves/scan-only");
+        fs::create_dir_all(world.join("region")).unwrap();
+        fs::create_dir_all(world.join("entities")).unwrap();
+        let lvl = Value::Compound(BTreeMap::from([(
+            "Data".to_owned(),
+            Value::Compound(BTreeMap::from([
+                ("SpawnX".to_owned(), Value::Int(0)),
+                ("SpawnZ".to_owned(), Value::Int(0)),
+            ])),
+        )]));
+        fs::write(world.join("level.dat"), nbt::write_gzip_nbt(&lvl).unwrap()).unwrap();
+        let many_llamas: Vec<&str> = vec!["minecraft:llama"; 505];
+        let mca = build_mca_from_records(&[
+            (0, make_chunk_nbt(10_000, &[])),
+            (5, make_chunk_nbt(10, &[])),
+            (6, b"not-valid-zlib-chunk".to_vec()),
+        ]);
+        fs::write(world.join("region/r.0.0.mca"), &mca).unwrap();
+        let ent_mca = build_mca_from_records(&[(0, make_chunk_nbt(0, &many_llamas))]);
+        fs::write(world.join("entities/r.0.0.mca"), &ent_mca).unwrap();
+
+        let before = tree_contents(&inst);
+        let report = scan_world_health(&inst, "scan-only", "minecraft:overworld").unwrap();
+        assert_eq!(report.corrupted_chunks.len(), 1, "损坏区块照样报出来");
+        assert!(!report.problem_entities.is_empty(), "可疑实体照样报出来");
+        assert_eq!(tree_contents(&inst), before);
+    }
+
     #[test]
     fn rejects_crafted_oversized_mca_offset_safely() {
         let mut fake = vec![0u8; 2 * SECTOR_SIZE];

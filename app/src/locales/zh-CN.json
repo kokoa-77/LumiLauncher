@@ -3121,7 +3121,7 @@
       },
       "world-repair": {
         "title": "世界修护台",
-        "desc": "安全勘探损坏区块、卡死实体与荒野热力图，所有修复前自动创建时光机保护快照。"
+        "desc": "只读勘探损坏区块、卡死实体与荒野热力图，不改动存档文件。"
       },
       "timemachine": {
         "title": "微光时光机",
@@ -3311,8 +3311,8 @@
       "noWorldsHint": "先进入游戏新建或导入一个世界后再使用此工具。"
     },
     "repair": {
-      "safetyTitle": "自动时光机兜底保护",
-      "safetyHint": "剔除异常实体、重置损坏区块或修剪荒野前，Lumi 都会自动为当前世界创建保护快照。",
+      "safetyTitle": "只读检查",
+      "safetyHint": "这里只扫描并列出损坏区块和可疑实体，不改动存档文件。",
       "dimensionLabel": "目标维度",
       "scanBtn": "重新勘探",
       "regionsTag": "{{count}} 个区域文件",
@@ -3321,24 +3321,16 @@
       "entitiesTag": "{{count}} 个可疑实体",
       "crashHintTitle": "崩溃日志线索匹配",
       "corruptTitle": "损坏区块清单",
-      "resetChunksBtn": "一键重置损坏区块",
       "noCorruptChunks": "未发现损坏或格式异常的区块",
       "entitiesTitle": "高危 / 卡死实体排查",
       "noProblemEntities": "未发现异常滞留或崩溃关联实体",
       "fromCrashTag": "命中崩溃报告",
-      "removeEntityBtn": "剔除实体",
-      "removedEntityToast": "已移除 {{count}} 个问题实体（保护点：{{safety}}）",
-      "resetChunksToast": "已安全重置 {{count}} 个损坏区块（保护点：{{safety}}）",
-      "pruneTitle": "荒野区块热力分析与轻量修剪",
-      "pruneHint": "保留出生点保护圈及长期停留区块，清理仅路过一次的低活跃荒野以大幅压缩存档体积。",
+      "pruneTitle": "荒野区块热力分析",
+      "pruneHint": "按区块的停留时长统计活跃程度，停留时长不超过上限的区块计为路过荒野。",
       "heatLow": "路过荒野 {{count}}",
       "heatMed": "短期停留 {{count}}",
       "heatActive": "常用建筑区 {{count}}",
       "maxTicksLabel": "停留上限（Ticks）",
-      "protectRadiusLabel": "出生点保护半径（区块）",
-      "pruneBtn": "清理无人荒野",
-      "invalidThreshold": "请输入有效的非负数值阈值",
-      "prunedToast": "已清理 {{count}} 个无人荒野区块（保护点：{{safety}}）",
       "heatmapGridTitle": "2D 区块停留热度图（高亮越深停留越久）",
       "heatmapRange": "Chunk X: {{minX}}..{{maxX}} · Z: {{minZ}}..{{maxZ}}",
       "heatLegendEmpty": "未生成 / 空",

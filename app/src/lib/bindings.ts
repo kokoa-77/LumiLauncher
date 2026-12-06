@@ -541,12 +541,6 @@ export const commands = {
 	labTmDeleteSnapshot: (instanceId: string, worldFolder: string, snapshotId: string) => typedError<null, AppError>(__TAURI_INVOKE("lab_tm_delete_snapshot", { instanceId, worldFolder, snapshotId })),
 	/**  只读巡检指定存档与维度的 `.mca` 区块损坏、卡死实体与荒野热力图。 */
 	labRepairScanWorld: (instanceId: string, worldFolder: string, dimension: string) => typedError<WorldHealthReport, AppError>(__TAURI_INVOKE("lab_repair_scan_world", { instanceId, worldFolder, dimension })),
-	/**  精准移除指定区块内导致崩溃或卡顿的异常实体（自动先创建时光机保护快照）。 */
-	labRepairRemoveEntity: (instanceId: string, worldFolder: string, dimension: string, chunkX: number, chunkZ: number, entityIndex: number) => typedError<RepairOutcome, AppError>(__TAURI_INVOKE("lab_repair_remove_entity", { instanceId, worldFolder, dimension, chunkX, chunkZ, entityIndex })),
-	/**  重置已损坏区块槽位以便游戏按种子安全重生成（自动先创建时光机保护快照）。 */
-	labRepairResetChunks: (instanceId: string, worldFolder: string, dimension: string, coords: ChunkCoord[]) => typedError<RepairOutcome, AppError>(__TAURI_INVOKE("lab_repair_reset_chunks", { instanceId, worldFolder, dimension, coords })),
-	/**  清理出生点保护圈外停留时间极短的无人荒野区块（自动先创建时光机保护快照）。 */
-	labRepairPruneChunks: (instanceId: string, worldFolder: string, dimension: string, maxInhabitedTicks: number | null, spawnProtectRadiusChunks: number) => typedError<RepairOutcome, AppError>(__TAURI_INVOKE("lab_repair_prune_chunks", { instanceId, worldFolder, dimension, maxInhabitedTicks, spawnProtectRadiusChunks })),
 	/**  列出实例 `schematics/` 与各世界 `generated/minecraft/structures/` 下现有蓝图。 */
 	labSchematicList: (instanceId: string) => typedError<InstanceSchematicEntry[], AppError>(__TAURI_INVOKE("lab_schematic_list", { instanceId })),
 	/**  解析实例内蓝图（传 `rel_path`）或弹窗挑选外部 `.litematic` / `.schem` / `.nbt` 文件（安全限流 `32 MiB`）。 */
@@ -2586,13 +2580,6 @@ export type RecoveryNote = {
 
 /**  版本发布通道（正式版 / 测试版 / 预览版）。 */
 export type ReleaseType = "release" | "beta" | "alpha";
-
-export type RepairOutcome = {
-	safetySnapshotId: string,
-	modifiedChunks: number,
-	removedChunks: number,
-	removedEntities: number,
-};
 
 /**  针对某款旧版本或跨加载器模组的生态平替建议。 */
 export type ReplacementSuggestion = {
