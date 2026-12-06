@@ -194,7 +194,10 @@ impl SessionTracker {
 
     /// 进程退出时调用，返回最终状态。
     pub fn on_exit(&mut self, code: Option<i32>) -> GameState {
-        let normal_stop = code == Some(0) && !self.crashed;
+        // 退出码 0 只有在「进过主菜单」或「日志里有 Stopping!」时才算正常：
+        // 启动期就抛异常、游戏没起来却以 0 退出的（GTNH 样本 diag-4c0910）要记崩溃
+        let normal_stop =
+            code == Some(0) && !self.crashed && (self.reached_main_menu || self.stopped_cleanly);
         let crashed = if normal_stop {
             false
         } else {
@@ -203,6 +206,7 @@ impl SessionTracker {
             self.crashed
                 || (!self.reached_main_menu && code.is_some_and(|c| c != 0))
                 || (code.is_none() && !self.stopped_cleanly)
+                || (code == Some(0) && !self.reached_main_menu && !self.stopped_cleanly)
         };
         self.state = if crashed {
             GameState::Crashed {

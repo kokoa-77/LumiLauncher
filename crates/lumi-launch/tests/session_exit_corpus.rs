@@ -58,3 +58,25 @@ fn a_hung_game_killed_while_loading_stays_a_crash() {
         GameState::Crashed { .. }
     ));
 }
+
+/// `diag-4c0910`（GTNH，1.7.10）：启动期 `RFB-Main` 线程抛 `NoSuchMethodError`，游戏根本没起来，
+/// 但退出码是 0。没进过主菜单、没有 `Stopping!`，不能记成正常退出。
+#[test]
+fn exit_code_0_without_ever_reaching_the_main_menu_is_a_crash() {
+    assert!(matches!(
+        replay("diag-4c0910", Some(0)),
+        GameState::Crashed { code: Some(0), .. }
+    ));
+}
+
+/// 两份真正正常玩完的包，规则改了以后照旧是正常退出。
+#[test]
+fn healthy_sessions_still_exit_normally() {
+    for sample in ["diag-9d25cc", "diag-895f83"] {
+        assert_eq!(
+            replay(sample, Some(0)),
+            GameState::Exited { code: Some(0) },
+            "{sample}"
+        );
+    }
+}
