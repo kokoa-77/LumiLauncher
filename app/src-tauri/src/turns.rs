@@ -23,9 +23,27 @@ pub type Turn = OwnedMutexGuard<()>;
 #[derive(Default)]
 pub struct InstanceTurns(Mutex<HashMap<PathBuf, Arc<AsyncMutex<()>>>>);
 
-/// 解析目录别名（包括 Windows 联接）。目录暂时不可访问时由调用者继续处理原始路径。
+/// 解析目录别名（包括 Windows 联接）。目录还不存在时，找最近一个存在的上级目录解析，
+/// 再接上不存在的那几级，这样同一个目录建好前后得到的是同一种写法。
 pub fn directory_key(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_owned())
+    if let Ok(real) = path.canonicalize() {
+        return real;
+    }
+    let mut missing = Vec::new();
+    let mut current = path;
+    while let Some(parent) = current.parent() {
+        if let Some(name) = current.file_name() {
+            missing.push(name);
+        } else {
+            break;
+        }
+        if let Ok(mut real) = parent.canonicalize() {
+            real.extend(missing.iter().rev());
+            return real;
+        }
+        current = parent;
+    }
+    path.to_owned()
 }
 
 impl InstanceTurns {
@@ -92,6 +110,20 @@ mod tests {
         let turns = InstanceTurns::default();
         let _first = turns.try_take(dir.path()).unwrap();
         assert!(turns.try_take(&alias).is_none(), "共享目录不能同时写");
+    }
+
+    #[test]
+    fn directory_created_later_keeps_the_same_turn() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("instances").join("copy-a");
+        let turns = InstanceTurns::default();
+        // 复制的目标目录在复制前还不存在，要能提前锁住
+        let _early = turns.try_take(&target).unwrap();
+        std::fs::create_dir_all(&target).unwrap();
+        assert!(
+            turns.try_take(&target).is_none(),
+            "目录建好后，同一个路径还是同一把锁"
+        );
     }
 
     #[tokio::test]
