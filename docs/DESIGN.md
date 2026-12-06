@@ -90,7 +90,9 @@ Lists that may exceed 30 items must be virtualized (`@tanstack/react-virtual`, s
 pnpm check
 ```
 
-This runs: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `pnpm check:dag`, `pnpm --dir app typecheck`, `pnpm --dir app lint`, `pnpm --dir app test`, and `scripts/check-ui-consistency.mjs`.
+This runs: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `pnpm check:dag`, `pnpm --dir app typecheck`, `pnpm --dir app lint`, `pnpm --dir app test`, `scripts/check-ui-consistency.mjs`, `pnpm check:scripts` (tests for the gate scripts themselves), `pnpm check:health`, and `pnpm check:corpus`.
+
+`pnpm check:health` fails when an IPC command or event has no real call site in `app/src` (read from the syntax tree; comments and strings do not count), when settings are written outside the single entry, when a file swallows more errors than `scripts/code-health-baseline.json` allows (`let _ =` in Rust, empty `catch` or no-op `.catch` in TypeScript), or when an `events.*.listen(...)` call drops its unlisten handle. After fixing swallowed errors, tighten the baseline with `node scripts/check-code-health.mjs --update-baseline`.
 
 For UI or dependency changes, also run:
 
