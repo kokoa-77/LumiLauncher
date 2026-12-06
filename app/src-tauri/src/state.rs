@@ -301,15 +301,8 @@ impl AppState {
         E: std::error::Error + 'static,
         crate::error::AppError: From<E>,
     {
-        let mut cur: Option<&(dyn std::error::Error + 'static)> = Some(&err);
-        while let Some(node) = cur {
-            if let Some(launcher_core::net::DownloadError::Failed(failures)) =
-                node.downcast_ref::<launcher_core::net::DownloadError>()
-            {
-                let _ = self.record_download_failures(job.id(), step_label, failures);
-                break;
-            }
-            cur = node.source();
+        if let Some(failures) = crate::error::download_failures_in(&err) {
+            let _ = self.record_download_failures(job.id(), step_label, failures);
         }
         crate::error::AppError::from(err)
     }

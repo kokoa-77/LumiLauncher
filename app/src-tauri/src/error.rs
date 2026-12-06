@@ -72,6 +72,22 @@ impl From<SettingsError> for AppError {
     }
 }
 
+/// 在错误链里找「哪些文件下载失败了」，任务中心靠它登记失败清单、给一键修复和「补齐失败文件」用。
+pub(crate) fn download_failures_in<'a>(
+    error: &'a (dyn StdError + 'static),
+) -> Option<&'a [launcher_core::net::FileFailure]> {
+    let mut cur: Option<&(dyn StdError + 'static)> = Some(error);
+    while let Some(node) = cur {
+        if let Some(launcher_core::net::DownloadError::Failed(failures)) =
+            node.downcast_ref::<launcher_core::net::DownloadError>()
+        {
+            return Some(failures);
+        }
+        cur = node.source();
+    }
+    None
+}
+
 /// 核心库的错误：消息本身已经是中文人话，直接给用户看；错误链放进详情。
 fn failure(code: &str, error: &dyn StdError) -> AppError {
     let chain = error_chain(error);
