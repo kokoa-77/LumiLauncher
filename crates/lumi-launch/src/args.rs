@@ -748,7 +748,7 @@ mod tests {
             account: &account,
             max_memory_mb: 2048,
             launcher_name: "Lumi",
-            launcher_version: "0.9.1",
+            launcher_version: "0.9.2",
             resolution: None,
             quick_play: None,
             extra_jvm_args: Vec::new(),
