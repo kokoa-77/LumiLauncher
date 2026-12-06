@@ -90,6 +90,8 @@ pub struct SessionTracker {
     crashed: bool,
     stopped_cleanly: bool,
     reached_main_menu: bool,
+    /// 日志里出现过未捕获的异常（`Exception in thread "…"`）
+    saw_thread_exception: bool,
     crash_report: Option<String>,
 }
 
@@ -100,6 +102,7 @@ impl Default for SessionTracker {
             crashed: false,
             stopped_cleanly: false,
             reached_main_menu: false,
+            saw_thread_exception: false,
             crash_report: None,
         }
     }
@@ -131,6 +134,9 @@ impl SessionTracker {
         }
         if CRASH_MARKERS.iter().any(|m| message.contains(m)) {
             self.crashed = true;
+        }
+        if message.contains("Exception in thread") {
+            self.saw_thread_exception = true;
         }
         if let Some(path) = CRASH_REPORT_PREFIXES.iter().find_map(|p| {
             // 游戏在路径前面加了 `#@!@#` 标记，要去掉（实测）
@@ -194,8 +200,9 @@ impl SessionTracker {
 
     /// 进程退出时调用，返回最终状态。
     pub fn on_exit(&mut self, code: Option<i32>) -> GameState {
-        // 退出码 0 只有在「进过主菜单」或「日志里有 Stopping!」时才算正常：
-        // 启动期就抛异常、游戏没起来却以 0 退出的（GTNH 样本 diag-4c0910）要记崩溃
+        // 退出码 0、没进过主菜单、没有 Stopping!：日志里有未捕获的异常才记崩溃
+        // （启动期就抛异常、游戏没起来却以 0 退出，GTNH 样本 diag-4c0910）；
+        // 没有异常就是用户在加载中自己关了窗口（真机实测，这时游戏不会打 Stopping!），记正常退出
         let normal_stop =
             code == Some(0) && !self.crashed && (self.reached_main_menu || self.stopped_cleanly);
         let crashed = if normal_stop {
@@ -206,7 +213,10 @@ impl SessionTracker {
             self.crashed
                 || (!self.reached_main_menu && code.is_some_and(|c| c != 0))
                 || (code.is_none() && !self.stopped_cleanly)
-                || (code == Some(0) && !self.reached_main_menu && !self.stopped_cleanly)
+                || (code == Some(0)
+                    && !self.reached_main_menu
+                    && !self.stopped_cleanly
+                    && self.saw_thread_exception)
         };
         self.state = if crashed {
             GameState::Crashed {

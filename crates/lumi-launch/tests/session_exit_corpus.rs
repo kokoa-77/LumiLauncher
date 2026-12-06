@@ -82,3 +82,14 @@ fn healthy_sessions_still_exit_normally() {
         );
     }
 }
+
+/// 加载进度条走到一半，用户点游戏窗口 ×：退出码 0，没进主菜单，也没有 `Stopping!`（真机实测，
+/// 加载中关窗口不会打这一句），但日志里没有任何未捕获的异常。这是用户自己关的，不能记崩溃；
+/// 区别于 `diag-4c0910`：同样的退出码和日志标记，启动期抛了 `Exception in thread`。
+#[test]
+fn closing_the_window_while_loading_without_an_exception_is_not_a_crash() {
+    assert_eq!(
+        replay("s3-loading-user-close", Some(0)),
+        GameState::Exited { code: Some(0) }
+    );
+}

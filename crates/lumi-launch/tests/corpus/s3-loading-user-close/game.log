@@ -1,0 +1,109 @@
+[00:00:08] [main/WARN]: Advanced terminal features are not available in this environment
+[00:00:08] [main/INFO]: [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--username, <player>, --version, 1.20.1-forge-47.4.28, --gameDir, <path>\instances\FBCMakeMods-Forge, --assetsDir, <path>\assets, --assetIndex, 5, --uuid, <uuid>, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi, --launchTarget, forgeclient, --fml.forgeVersion, 47.4.28, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412]
+[00:00:08] [main/INFO]: [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.21.1 by Microsoft; OS Windows 11 arch amd64 version 10.0
+[00:00:09] [main/INFO]: [ne.mi.fm.lo.ImmediateWindowHandler/]: Loading ImmediateWindowProvider fmlearlywindow
+[00:00:09] [main/INFO]: [EARLYDISPLAY/]: Trying GL version 4.6
+[00:00:09] [main/INFO]: [EARLYDISPLAY/]: Requested GL version 4.6 got version 4.6
+[00:00:09] [/INFO]: [ArcaneVortex] ModTransformationService 静态加载
+[00:00:09] [main/INFO]: [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/<path>/libraries/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar%23100!/ Service=ModLauncher Env=CLIENT
+[00:00:10] [pool-2-thread-1/INFO]: [EARLYDISPLAY/]: GL info: NVIDIA GeForce RTX 2070 SUPER/PCIe/SSE2 GL version 4.6.0 NVIDIA 621.40, NVIDIA Corporation
+[00:00:10] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\fmlcore\1.20.1-47.4.28\fmlcore-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:10] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\javafmllanguage\1.20.1-47.4.28\javafmllanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:10] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\lowcodelanguage\1.20.1-47.4.28\lowcodelanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:10] [main/WARN]: [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file <path>\libraries\net\minecraftforge\mclanguage\1.20.1-47.4.28\mclanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[00:00:11] [main/WARN]: [ne.mi.ja.se.JarSelector/]: Attempted to select two dependency jars from JarJar which have the same identification: Mod File:  and Mod File: . Using Mod File:
+[00:00:11] [main/INFO]: [ne.mi.fm.lo.mo.JarInJarDependencyLocator/]: Found 25 dependencies adding them to mods collection
+[00:00:13] [main/INFO]: [mixin/]: Compatibility level set to JAVA_17
+[00:00:13] [main/ERROR]: [mixin/]: Mixin config noseenotick.mixins.json does not specify "minVersion" property
+[00:00:13] [main/ERROR]: [mixin/]: Mixin config yacl.mixins.json does not specify "minVersion" property
+[00:00:13] [main/INFO]: [mixin/]: Successfully loaded Mixin Connector [ca.spottedleaf.starlight.mixin.MixinConnector]
+[00:00:13] [main/INFO]: [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeclient' with arguments [--version, 1.20.1-forge-47.4.28, --gameDir, <path>\instances\FBCMakeMods-Forge, --assetsDir, <path>\assets, --uuid, <uuid>, --username, <player>, --assetIndex, 5, --accessToken, <redacted>, --clientId, , --xuid, <redacted>, --userType, msa, --versionType, Lumi]
+[00:00:14] [main/INFO]: [ModernFix/]: Loaded configuration file for ModernFix 5.27.44+mc1.20.1: 109 options available, 0 override(s) found
+[00:00:14] [main/INFO]: [ModernFix/]: Applying Nashorn fix
+[00:00:14] [main/INFO]: [ModernFix/]: Applied Forge config corruption patch
+[00:00:14] [main/INFO]: [ModernFix/]: Configuring Minecraft's max.bg.threads option with 9 threads
+[00:00:14] [main/WARN]: [mixin/]: Reference map 'puzzlesaccessapi.common.refmap.json' for puzzlesaccessapi.common.mixins.json could not be read. If this is a development environment you can ignore this message
+[00:00:14] [main/INFO]: [Embeddium/]: Loaded configuration file for Embeddium: 92 options available, 3 override(s) found
+[00:00:14] [main/INFO]: [Embeddium-GraphicsAdapterProbe/]: Searching for graphics cards...
+[00:00:14] [main/INFO]: [Embeddium-GraphicsAdapterProbe/]: Found graphics card: GraphicsAdapterInfo[vendor=NVIDIA, name=NVIDIA GeForce RTX 2070 SUPER, version=DriverVersion=32.0.16.2140]
+[00:00:14] [main/WARN]: [Embeddium-Workarounds/]: Embeddium has applied one or more workarounds to prevent crashes or other issues on your system: [NVIDIA_THREADED_OPTIMIZATIONS]
+[00:00:14] [main/WARN]: [Embeddium-Workarounds/]: This is not necessarily an issue, but it may result in certain features or optimizations being disabled. You can sometimes fix these issues by upgrading your graphics driver.
+[00:00:14] [main/INFO]: [Puzzles Lib/]: Loading 47 mods:
+[00:00:14] [/INFO]: 	- aether 1.20.1-1.5.2-neoforge
+[00:00:14] [/INFO]: 		|-- cumulus_menus 1.20.1-1.0.1-neoforge
+[00:00:14] [/INFO]: 		|-- curios 5.6.1+1.20.1
+[00:00:14] [/INFO]: 		\-- nitrogen_internals 1.20.1-1.0.12-neoforge
+[00:00:14] [/INFO]: 	- appleskin 2.5.1+mc1.20.1
+[00:00:14] [/INFO]: 	- arcanevortex 0.6.8
+[00:00:14] [/INFO]: 	- architectury 9.2.14
+[00:00:14] [/INFO]: 	- avaritia 1.1.6
+[00:00:14] [/INFO]: 	- bridgingmod 2.5.1+1.20.1
+[… 省略 176 行 …]
+[00:00:25] [Render thread/WARN]: [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/<path>/libraries/net/minecraft/client/1.20.1-20230612.114412/client-1.20.1-20230612.114412-srg.jar%23231!/data/.mcassetsroot' uses unexpected schema
+[00:00:25] [Render thread/INFO]: [mojang/YggdrasilAuthenticationService]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[00:00:26] [Render thread/INFO]: [minecraft/Minecraft]: Setting user: <player>
+[00:00:26] [Render thread/INFO]: [ModernFix/]: Bypassed Mojang DFU
+[00:00:26] [Render thread/INFO]: [minecraft/Minecraft]: Backend library: LWJGL version 3.3.1 build 7
+[00:00:26] [Render thread/WARN]: [Embeddium-NvidiaWorkarounds/]: Applying workaround: Prevent the NVIDIA OpenGL driver from using broken optimizations (NVIDIA_THREADED_OPTIMIZATIONS)
+[00:00:26] [Render thread/INFO]: [Embeddium-PostlaunchChecks/]: OpenGL Vendor: NVIDIA Corporation
+[… 省略 184 行 …]
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe2' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe3' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe4' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint '25fd' declared multiple times in minecraft:textures/font/emoji_05_009.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint '69' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint '251' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe0' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe1' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe2' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe3' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint 'ffe4' declared multiple times in minecraft:textures/font/mcsans_05_001.png
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint '1f642' declared multiple times in minecraft:textures/font/emoji_05_008.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint '25fd' declared multiple times in minecraft:textures/font/emoji_05_009.png
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint '1f91a' declared multiple times in minecraft:textures/font/emoji_05_007.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint '1f642' declared multiple times in minecraft:textures/font/emoji_05_008.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint '1f91a' declared multiple times in minecraft:textures/font/emoji_05_007.png
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint '26c8' declared multiple times in minecraft:textures/font/emoji_05_002.png
+[00:00:49] [Worker-ResourceReload-0/WARN]: [minecraft/BitmapProvider]: Codepoint '25fe' declared multiple times in minecraft:textures/font/emoji_05_001.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint '26c8' declared multiple times in minecraft:textures/font/emoji_05_002.png
+[00:00:49] [Worker-ResourceReload-7/WARN]: [minecraft/BitmapProvider]: Codepoint '25fe' declared multiple times in minecraft:textures/font/emoji_05_001.png
+[00:00:49] [Worker-ResourceReload-7/INFO]: [minecraft/UnihexProvider]: Found unifont_all_no_pua-15.0.06.hex, loading
+[00:00:50] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [twilightforest] Found status: OUTDATED Current: 4.3.1809 Target: 4.3.2508
+[00:00:50] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [cumulus_menus] Starting version check at https://github.com/The-Aether-Team/Cumulus/raw/1.20.1-develop/update.json
+[00:00:50] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [cumulus_menus] Found status: UP_TO_DATE Current: 1.20.1-1.0.1-neoforge Target: null
+[00:00:50] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [puzzleslib] Starting version check at https://raw.githubusercontent.com/Fuzss/modresources/main/update/puzzleslib.json
+[00:00:51] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [puzzleslib] Found status: OUTDATED Current: 8.1.33 Target: 8.1.36
+[00:00:51] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [gjeb] Starting version check at https://api.u-team.info/update/gjeb.json
+[00:00:51] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [gjeb] Found status: UP_TO_DATE Current: 1.3.0.39 Target: null
+[00:00:51] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [enchantinginfuser] Starting version check at https://raw.githubusercontent.com/Fuzss/modresources/main/update/enchantinginfuser.json
+[00:00:51] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [enchantinginfuser] Found status: UP_TO_DATE Current: 8.0.3 Target: null
+[00:00:51] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [presencefootsteps] Starting version check at https://forge.curseupdate.com/433068/presencefootsteps
+[00:00:52] [Forge Version Check/INFO]: [ne.mi.fm.VersionChecker/]: [presencefootsteps] Found status: BETA Current: 1.20.1-1.9.1-beta.1 Target: 1.20.1-1.9.1-beta.1
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_axe.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_boots.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_chestplate.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_helmet.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_hoe.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_leggings.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_pickaxe.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_shovel.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/netherite_sword.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/pack.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/cool netherrite/readme.txt, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/netherite no gold/netherite_boots.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/netherite no gold/netherite_chestplate.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/netherite no gold/netherite_helmet.png, ignoring
+[00:00:56] [Worker-ResourceReload-8/WARN]: [minecraft/FilePackResources]: Invalid path in datapack: minecraft:textures/item/netherite no gold/netherite_leggings.png, ignoring
+[00:00:59] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'minecraft:blockstates/cut_sandstone.json' in resourcepack: 'file/Stay_True_1.20.zip' for variant: 'axis=z': Unknown blockstate property: 'axis'
+[00:00:59] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'minecraft:blockstates/cut_sandstone.json' in resourcepack: 'file/Stay_True_1.20.zip' for variant: 'axis=x': Unknown blockstate property: 'axis'
+[00:00:59] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'minecraft:blockstates/cut_sandstone.json' in resourcepack: 'file/Stay_True_1.20.zip' for variant: 'axis=y': Unknown blockstate property: 'axis'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/compressor.json' missing model for variant: 'avaritia:compressor#active=true,facing=down'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/compressor.json' missing model for variant: 'avaritia:compressor#active=false,facing=down'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/compressor.json' missing model for variant: 'avaritia:compressor#active=false,facing=up'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/compressor.json' missing model for variant: 'avaritia:compressor#active=true,facing=up'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/neutron_collector.json' missing model for variant: 'avaritia:neutron_collector#active=false,facing=up'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/neutron_collector.json' missing model for variant: 'avaritia:neutron_collector#active=true,facing=up'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/neutron_collector.json' missing model for variant: 'avaritia:neutron_collector#active=true,facing=down'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Exception loading blockstate definition: 'avaritia:blockstates/neutron_collector.json' missing model for variant: 'avaritia:neutron_collector#active=false,facing=down'
+[00:01:00] [Worker-ResourceReload-3/WARN]: [minecraft/ModelBakery]: Unable to load model: 'arcanevortex:block/white' referenced from: arcanevortex:light_bulb#inventory: java.io.FileNotFoundException: arcanevortex:models/block/white.json
+[00:01:02] [Render thread/INFO]: [STDERR/]: [sen.manaita_plus_legacy_core.transform.ManaitaPlusLegacyLaunchBeforeApplyPluginService:processClass:175]: com/erchien/arcanevortex/Help/Helper . cancelHurtBobbing(Lnet/minecraft/client/Minecraft;Lcom/mojang/blaze3d/vertex/PoseStack;F)V merged successfully
