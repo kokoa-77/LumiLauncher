@@ -247,3 +247,48 @@ fn parses_and_normalizes_legacy_forge_v1_installer() {
     assert_eq!(parsed.inherits_from.as_deref(), Some("1.7.10"));
     assert_eq!(parsed.libraries.len(), 2);
 }
+
+/// `.sha1` 是官方哈希的来源：只请求官方地址旁边的那一个 `.sha1`，不经过下载引擎（也就不会走自填端点）。
+#[tokio::test]
+async fn maven_sha1_is_fetched_from_the_official_url_only() {
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    tokio::spawn(async move {
+        while let Ok((mut sock, _)) = listener.accept().await {
+            let log = log.clone();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 2048];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+                log.lock()
+                    .unwrap()
+                    .push(req.split_whitespace().nth(1).unwrap_or("").to_owned());
+                let body = "AAF4C61DDCC5E8A2DABEDE0F3B482CD9AEA9434D  forge-installer.jar";
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+            });
+        }
+    });
+
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let hash = fetch_maven_sha1(
+        &client,
+        &format!("{base}/net/minecraftforge/forge/forge-installer.jar"),
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(hash, "aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d");
+    assert_eq!(
+        *seen.lock().unwrap(),
+        ["/net/minecraftforge/forge/forge-installer.jar.sha1"]
+    );
+}

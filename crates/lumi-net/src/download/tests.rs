@@ -1047,3 +1047,129 @@ async fn single_url_failure_does_not_claim_a_switched_source() {
         failures[0].reason
     );
 }
+
+/// 阶段 2（方案 B）：填了自定义下载端点后，Forge 安装器、安装器里列的库文件、Mojang 映射文件
+/// 这些带官方哈希的大文件先走端点、官方兜底；`.sha1`、版本清单这类「官方哈希的来源」没有哈希，
+/// 永远只走官方。端点给了错文件时删掉换下一个地址，由
+/// `tampered_source_and_ssrf_redirect_are_blocked_and_fallback` 覆盖（端点必须是公网 HTTPS，测试里起不了）。
+#[test]
+fn forge_files_use_the_custom_endpoint_but_hash_sources_stay_official() {
+    let doh = Arc::new(Doh::new(false).unwrap());
+    let watcher = Arc::new(ProxyWatcher::new());
+    let engine = Arc::new(DownloadEngine::new(doh, watcher, &ProxySettings::default()).unwrap());
+    engine.apply_settings(&DownloadSettings {
+        custom_mirror_root: Some("https://mirror.example.org/mc".to_owned()),
+        ..DownloadSettings::default()
+    });
+    let dl = Downloader::from_engine(engine, DownloadPriority::Batch, 1);
+    let hashed = |url: &str| DownloadItem {
+        urls: vec![url.to_owned()],
+        path: PathBuf::from("f"),
+        sha1: Some("0123456789abcdef0123456789abcdef01234567".to_owned()),
+        ..Default::default()
+    };
+
+    for official in [
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/fmlcore/1.20.1-47.4.28/fmlcore-1.20.1-47.4.28.jar",
+        "https://piston-data.mojang.com/v1/objects/0123456789abcdef0123456789abcdef01234567/client.txt",
+    ] {
+        let planned: Vec<String> = dl
+            .plan_download_candidates(&hashed(official))
+            .into_iter()
+            .map(|c| c.url)
+            .collect();
+        assert!(
+            planned[0].starts_with("https://mirror.example.org/mc/"),
+            "{planned:?}"
+        );
+        assert!(
+            planned.iter().any(|u| u == official),
+            "官方地址要留着兜底：{planned:?}"
+        );
+    }
+
+    for hash_source in [
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar.sha1",
+        "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+    ] {
+        let item = DownloadItem {
+            sha1: None,
+            ..hashed(hash_source)
+        };
+        let planned = dl.plan_download_candidates(&item);
+        assert!(
+            planned
+                .iter()
+                .all(|c| !c.url.contains("mirror.example.org")),
+            "{hash_source} 不能走端点"
+        );
+    }
+}
+
+/// 阶段 2 计划 2.6：失败后点重试是整个任务重来，已经下好、哈希对得上的文件
+/// （安装器留在 `.mcl-tmp`、原版 jar、模组）靠这一步跳过，不再发请求。
+#[tokio::test]
+async fn retry_does_not_download_finished_files_again() {
+    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let payload = b"PK\x03\x04installer".to_vec();
+    let expected_sha1 = {
+        let mut h = Sha1::new();
+        h.update(&payload);
+        to_hex(&h.finalize())
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let hits = Arc::new(AtomicUsize::new(0));
+    let counter = hits.clone();
+    let body = payload.clone();
+    tokio::spawn(async move {
+        while let Ok((mut sock, _)) = listener.accept().await {
+            counter.fetch_add(1, AtomicOrdering::SeqCst);
+            let data = body.clone();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 1024];
+                let _ = sock.read(&mut buf).await;
+                let hdr = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    data.len()
+                );
+                let _ = sock.write_all(hdr.as_bytes()).await;
+                let _ = sock.write_all(&data).await;
+            });
+        }
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let item = DownloadItem {
+        urls: vec![format!("http://{addr}/installer.jar")],
+        path: dir.path().join(".mcl-tmp").join("installer.jar"),
+        sha1: Some(expected_sha1),
+        size: None,
+        ..Default::default()
+    };
+    let client = Client::builder().no_proxy().build().unwrap();
+    let first = Downloader::new(client.clone(), 1)
+        .download_all(
+            std::slice::from_ref(&item),
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await
+        .unwrap();
+    assert_eq!(first.downloaded, 1);
+    assert_eq!(hits.load(AtomicOrdering::SeqCst), 1);
+
+    let retry = Downloader::new(client, 1)
+        .download_all(
+            std::slice::from_ref(&item),
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await
+        .unwrap();
+    assert_eq!(retry.skipped, 1);
+    assert_eq!(hits.load(AtomicOrdering::SeqCst), 1, "重试时不应再请求");
+}
