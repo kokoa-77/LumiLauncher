@@ -7,6 +7,7 @@
 // 4. Zero hardcoded local paths or leaked secrets in source code
 // 5. Zero `as any` / `@ts-ignore` regressions in app/src
 // 6. Settings are written through the single entry only (scripts/lib/settings-entry.mjs)
+// 7. Swallowed-error ratchet: per-file `let _ =` (Rust) and empty catch / no-op .catch (TS) may not grow
 //
 // Run with `--update-baseline` to regenerate scripts/code-health-baseline.json after intentional refactors.
 
@@ -16,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { collectIpcCallSites, loadTypeScript, parseBindings } from "./lib/ipc-usage.mjs";
 import { checkSettingsEntry } from "./lib/settings-entry.mjs";
+import { compareSwallows, countRustSwallows, findTsSwallows } from "./lib/swallowed-errors.mjs";
 
 // 前端暂时没有真实调用点、但这一阶段不删的命令 / 事件（删命令是减法，放到阶段 6）。每条写原因。
 const IPC_UNUSED_ALLOW = {};
@@ -104,7 +106,8 @@ const callSiteFiles = appSrcFiles
       !/\.test\.tsx?$/.test(rel),
   )
   .map(({ rel, full }) => ({ rel, text: readFileSync(full, "utf8") }));
-const ipcSites = collectIpcCallSites(loadTypeScript(root), callSiteFiles);
+const tsc = loadTypeScript(root);
+const ipcSites = collectIpcCallSites(tsc, callSiteFiles);
 const ipcUsage = { commands: new Set(), events: new Set() };
 for (const site of ipcSites) ipcUsage[site.kind].add(site.name);
 const bindingEvents = parseBindings(bindingsText).events;
@@ -158,16 +161,40 @@ for (const file of appSrcFiles) {
   }
 }
 
+// 7. Swallowed errors, counted per file
+const sortKeys = (obj) => Object.fromEntries(Object.entries(obj).sort((a, b) => a[0].localeCompare(b[0])));
+const currentSwallows = { rust: {}, ts: {} };
+for (const file of rustFiles) {
+  const n = countRustSwallows(normRel(file), readFileSync(file, "utf8"));
+  if (n > 0) currentSwallows.rust[normRel(file)] = n;
+}
+for (const file of appSrcFiles) {
+  const rel = normRel(file);
+  if (/\.test\.tsx?$/.test(rel)) continue;
+  const n = findTsSwallows(tsc, rel, readFileSync(file, "utf8")).length;
+  if (n > 0) currentSwallows.ts[rel] = n;
+}
+
 if (updateBaseline) {
-  const sorted = Object.fromEntries(
-    Object.entries(currentOversized).sort((a, b) => a[0].localeCompare(b[0])),
-  );
   writeFileSync(
     baselinePath,
-    `${JSON.stringify({ rustMaxLoc: RUST_MAX_LOC, tsMaxLoc: TS_MAX_LOC, grandfathered: sorted }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        rustMaxLoc: RUST_MAX_LOC,
+        tsMaxLoc: TS_MAX_LOC,
+        grandfathered: sortKeys(currentOversized),
+        swallowedErrors: { rust: sortKeys(currentSwallows.rust), ts: sortKeys(currentSwallows.ts) },
+      },
+      null,
+      2,
+    )}
+`,
     "utf8",
   );
-  console.log(`Updated ${normRel(baselinePath)} (${Object.keys(sorted).length} grandfathered files).`);
+  console.log(
+    `Updated ${normRel(baselinePath)} (${Object.keys(currentOversized).length} grandfathered files, ` +
+      `${Object.keys(currentSwallows.rust).length + Object.keys(currentSwallows.ts).length} files with swallowed errors).`,
+  );
 } else if (existsSync(baselinePath)) {
   const baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
   const allowed = baseline.grandfathered ?? {};
@@ -187,6 +214,22 @@ if (updateBaseline) {
     warnings.push(
       `${shrunk.length} grandfathered file(s) dropped below threshold — run with --update-baseline to tighten`,
     );
+  }
+  const swallowBase = baseline.swallowedErrors ?? { rust: {}, ts: {} };
+  for (const lang of ["rust", "ts"]) {
+    const { grew, shrunk: fewer } = compareSwallows(currentSwallows[lang], swallowBase[lang] ?? {});
+    for (const g of grew) {
+      violations.push(
+        lang === "rust"
+          ? `Swallowed-error ratchet (let _ =) grew in ${g}: log the error or handle it instead`
+          : `Swallowed-error ratchet (empty catch / no-op .catch) grew in ${g}: log the error or handle it instead`,
+      );
+    }
+    if (fewer.length > 0) {
+      warnings.push(
+        `${fewer.length} file(s) swallow fewer errors than the baseline (${lang}) — run with --update-baseline to tighten`,
+      );
+    }
   }
 } else {
   violations.push(
