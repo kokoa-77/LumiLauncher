@@ -167,6 +167,8 @@ pub fn scan_mods_dir_scoped(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<Sca
 #[derive(Debug, Clone)]
 pub struct ModInventory {
     pub files: Vec<ScannedModFile>,
+    /// 第一次有人要元数据时才打开 jar，每个只开一次；和 `files` 一一对应，停用的是 `None`
+    probes: std::sync::OnceLock<Vec<Option<crate::jar_probe::JarProbe>>>,
 }
 
 impl ModInventory {
@@ -176,9 +178,7 @@ impl ModInventory {
             Some(config.game_version.as_str()),
             config.loader.as_ref().map(|l| l.kind),
         );
-        Self {
-            files: scan_mod_files_scoped(instance_dir, scope),
-        }
+        Self::from_files(scan_mod_files_scoped(instance_dir, scope))
     }
 
     /// 拿不到实例配置时（调用方没有实例，只有一个目录）：只扫 `mods/` 根目录，
@@ -189,9 +189,7 @@ impl ModInventory {
             game_version: None,
             include_version_subdir: false,
         };
-        Self {
-            files: scan_mod_files_scoped(instance_dir, scope),
-        }
+        Self::from_files(scan_mod_files_scoped(instance_dir, scope))
     }
 
     /// 有配置按配置扫，没有就只扫根目录。
@@ -205,37 +203,75 @@ impl ModInventory {
         }
     }
 
+    fn from_files(files: Vec<ScannedModFile>) -> Self {
+        Self {
+            files,
+            probes: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// 每个已启用文件的 jar 元数据（探针），和 `files` 一一对应；停用的、打不开的是 `None`。
+    /// 第一次调用时才打开 jar，之后复用。
+    pub fn probes(&self) -> &[Option<crate::jar_probe::JarProbe>] {
+        self.probes.get_or_init(|| {
+            self.files
+                .iter()
+                .map(|f| {
+                    f.enabled
+                        .then(|| crate::jar_probe::probe_jar(&f.path).ok())
+                        .flatten()
+                })
+                .collect()
+        })
+    }
+
+    /// 实例里的附加加载器（OptiFine、LiteLoader）：看 jar 里的 `TweakClass` 和 `.litemod`，不看文件名。
+    pub fn auxiliary_loaders(&self) -> Vec<String> {
+        let mut has_optifine = false;
+        let mut has_liteloader = false;
+        for (file, probe) in self.files.iter().zip(self.probes()) {
+            if !file.enabled {
+                continue;
+            }
+            if probe.as_ref().is_some_and(|p| p.is_optifine) {
+                has_optifine = true;
+            }
+            if file.is_litemod
+                || probe
+                    .as_ref()
+                    .is_some_and(|p| p.loader.as_deref() == Some("liteloader"))
+            {
+                has_liteloader = true;
+            }
+        }
+        let mut out = Vec::new();
+        if has_optifine {
+            out.push("OptiFine".to_owned());
+        }
+        if has_liteloader {
+            out.push("LiteLoader".to_owned());
+        }
+        out
+    }
+
+    /// 不打开 jar、只看文件名和扩展名的快速版本，给实例列表这种每次刷新都要跑一遍的地方用
+    /// （只影响列表上的小标签，不影响启动判断）。
+    pub fn quick_auxiliary_loaders(&self) -> Vec<String> {
+        let enabled = || self.files.iter().filter(|f| f.enabled);
+        let mut out = Vec::new();
+        if enabled().any(|f| f.file_name.to_ascii_lowercase().contains("optifine")) {
+            out.push("OptiFine".to_owned());
+        }
+        if enabled().any(|f| f.is_litemod) {
+            out.push("LiteLoader".to_owned());
+        }
+        out
+    }
+
     /// 已启用的模组文件（没有 `.disabled` 后缀的）。
     pub fn enabled(&self) -> impl Iterator<Item = &ScannedModFile> {
         self.files.iter().filter(|f| f.enabled)
     }
-}
-
-/// 从已启用的模组目录中轻量探测辅助加载器（如 `mods/` 里的 OptiFine `.jar` 与 `.litemod`）。
-/// 不解压归档，适合列表与启动前快速汇总。
-pub fn detect_mod_auxiliary_loaders(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<String> {
-    let mut has_optifine = false;
-    let mut has_liteloader = false;
-    for item in scan_mods_dir_scoped(mods_dir, scope) {
-        if !item.enabled {
-            continue;
-        }
-        if item.is_litemod {
-            has_liteloader = true;
-        }
-        let lower = item.file_name.to_ascii_lowercase();
-        if lower.contains("optifine") {
-            has_optifine = true;
-        }
-    }
-    let mut out = Vec::new();
-    if has_optifine {
-        out.push("OptiFine".to_owned());
-    }
-    if has_liteloader {
-        out.push("LiteLoader".to_owned());
-    }
-    out
 }
 
 fn classify_mod_entry(
@@ -314,9 +350,11 @@ mod tests {
         let fabric_rels: Vec<&str> = fabric_only.iter().map(|m| m.rel_path.as_str()).collect();
         assert_eq!(fabric_rels, vec!["optifine.jar"], "Fabric 严格只扫根目录");
 
-        let forge_scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Forge));
-        let aux = detect_mod_auxiliary_loaders(&mods, forge_scope);
-        assert_eq!(aux, vec!["OptiFine", "LiteLoader"]);
+        let inventory = ModInventory::scan(dir.path(), &config_with_version(LoaderKind::Forge));
+        assert_eq!(
+            inventory.quick_auxiliary_loaders(),
+            vec!["OptiFine", "LiteLoader"]
+        );
     }
 
     #[test]
@@ -407,5 +445,81 @@ mod tests {
         let inv = ModInventory::scan(dir.path(), &config_with(LoaderKind::Forge));
         let enabled: Vec<&str> = inv.enabled().map(|f| f.rel_path.as_str()).collect();
         assert_eq!(enabled, vec!["1.20.1/c.jar", "a.jar"]);
+    }
+
+    fn write_jar(path: &Path, manifest: &str) {
+        use std::io::Write;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
+        zip.start_file(
+            "META-INF/MANIFEST.MF",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(manifest.as_bytes()).unwrap();
+        zip.finish().unwrap();
+    }
+
+    const OPTIFINE_MANIFEST: &str =
+        "Manifest-Version: 1.0\r\nTweakClass: optifine.OptiFineForgeTweaker\r\n\r\n";
+
+    /// issue #15、#16：OptiFine 放在 `mods/` 根目录或 `mods/1.8.9/` 里，都认得出来。
+    #[test]
+    fn optifine_is_found_by_its_tweak_class_in_root_and_version_subdir() {
+        for rel in [
+            "OptiFine_1.8.9_HD_U_M5.jar",
+            "1.8.9/OptiFine_1.8.9_HD_U_M5.jar",
+        ] {
+            let dir = tempdir().unwrap();
+            write_jar(&dir.path().join("mods").join(rel), OPTIFINE_MANIFEST);
+            let inventory = ModInventory::scan(dir.path(), &config_with_version(LoaderKind::Forge));
+            assert_eq!(inventory.auxiliary_loaders(), vec!["OptiFine"], "{rel}");
+        }
+    }
+
+    /// 按 jar 里的 `TweakClass` 认，不看文件名：改过名的 OptiFine 照样认出来，
+    /// 名字里带 optifine 的别的模组不会被误认。
+    #[test]
+    fn auxiliary_loaders_follow_the_jar_not_the_file_name() {
+        let dir = tempdir().unwrap();
+        let mods = dir.path().join("mods");
+        write_jar(&mods.join("renamed.jar"), OPTIFINE_MANIFEST);
+        let cfg = config_with_version(LoaderKind::Forge);
+        assert_eq!(
+            ModInventory::scan(dir.path(), &cfg).auxiliary_loaders(),
+            vec!["OptiFine"]
+        );
+
+        let other = tempdir().unwrap();
+        write_jar(
+            &other.path().join("mods/optifine-compat-addon.jar"),
+            "Manifest-Version: 1.0\r\n\r\n",
+        );
+        let inventory = ModInventory::scan(other.path(), &cfg);
+        assert!(inventory.auxiliary_loaders().is_empty());
+    }
+
+    #[test]
+    fn litemod_and_disabled_files_are_handled() {
+        let dir = tempdir().unwrap();
+        let mods = dir.path().join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        fs::write(mods.join("voxelmap.litemod"), b"lite").unwrap();
+        write_jar(&mods.join("OptiFine.jar.disabled"), OPTIFINE_MANIFEST);
+        let inventory = ModInventory::scan(dir.path(), &config_with_version(LoaderKind::Forge));
+        assert_eq!(inventory.auxiliary_loaders(), vec!["LiteLoader"]);
+    }
+
+    fn config_with_version(loader: LoaderKind) -> lumi_instance::InstanceConfig {
+        lumi_instance::InstanceConfig::new(
+            "t",
+            "1.8.9",
+            Some(lumi_instance::LoaderRef {
+                kind: loader,
+                version: "1".into(),
+            }),
+        )
     }
 }

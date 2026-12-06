@@ -448,11 +448,15 @@ where
         .map(|i| i.config.game_version.as_str())
         .or(Some(version_id_str.as_str()));
     let mut auxiliary_loaders = installed.version.detect_auxiliary_loaders();
-    let mod_scope =
-        lumi_content::mod_scan::ModScanScope::for_loader(instance_game_ver, instance_loader_kind);
-    for aux in
-        lumi_content::mod_scan::detect_mod_auxiliary_loaders(&game_dir.join("mods"), mod_scope)
-    {
+    let config_for_scan = instance.as_ref().map(|i| i.config.clone());
+    let scan_dir = game_dir.clone();
+    let from_mods = tokio::task::spawn_blocking(move || {
+        lumi_content::mod_scan::ModInventory::scan_or_root(&scan_dir, config_for_scan.as_ref())
+            .auxiliary_loaders()
+    })
+    .await
+    .map_err(|e| LaunchError::Process(std::io::Error::other(e)))?;
+    for aux in from_mods {
         if !auxiliary_loaders.iter().any(|existing| existing == &aux) {
             auxiliary_loaders.push(aux);
         }

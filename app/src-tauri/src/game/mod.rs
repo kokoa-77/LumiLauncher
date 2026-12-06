@@ -195,14 +195,10 @@ fn detect_instance_auxiliary_loaders(game: &GameDir, instance: &Instance) -> Vec
     }
 
     if let Some(ref game_dir) = dir {
-        let scope = launcher_core::content::mod_scan::ModScanScope::for_loader(
-            Some(&instance.config.game_version),
-            instance.config.loader.as_ref().map(|l| l.kind),
-        );
-        for aux in launcher_core::content::mod_scan::detect_mod_auxiliary_loaders(
-            &game_dir.join("mods"),
-            scope,
-        ) {
+        // 实例列表每次刷新都要跑：只看文件名，不打开 jar
+        let inventory =
+            launcher_core::content::mod_scan::ModInventory::scan(game_dir, &instance.config);
+        for aux in inventory.quick_auxiliary_loaders() {
             if !loaders.iter().any(|existing| existing == &aux) {
                 loaders.push(aux);
             }
