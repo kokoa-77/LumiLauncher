@@ -1836,6 +1836,8 @@
     },
     "restartOnboarding": "Run initial setup again",
     "restartOnboardingHint": "Rerun setup and keep your accounts, instances, and worlds.",
+    "showLab": "Show Lab",
+    "showLabHint": "Show the experimental features entry in the sidebar. These features are still in progress and may be unstable.",
     "restartOnboardingAction": "Start",
     "version": "Version {{version}}",
     "backdrop": "Window backdrop: {{backdrop}}",

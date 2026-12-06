@@ -366,6 +366,12 @@ export function SettingsDialog() {
         label: t("settings.restartOnboarding"),
         keywords: "onboarding setup 引导 初始设置",
       },
+      {
+        id: "showLab",
+        section: "about",
+        label: t("settings.showLab"),
+        keywords: "lab experimental 实验室 实验功能",
+      },
     ],
     [t],
   );

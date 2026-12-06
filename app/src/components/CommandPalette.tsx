@@ -20,7 +20,7 @@ import { instanceSubtitle } from "@/lib/format";
 import { useEscapeLayer, useOverlayBlurLock } from "@/lib/layerStack";
 import { duration, ease, spring } from "@/lib/motion";
 import { accentStyle, applyAccent } from "@/lib/themeEngine";
-import { type SettingsSection, useAppStore } from "@/stores/app";
+import { type SettingsSection, selectShowLab, useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { Segmented } from "./ui/Segmented";
 
@@ -150,14 +150,18 @@ export function CommandPalette() {
         icon: <LumiIcon name="discover" />,
         run: go("/discover"),
       },
-      {
-        id: "page:lab",
-        group: "pages",
-        title: t("nav.lab"),
-        keywords: "lab shiyanshi bisect keybind atlas shader pack diff",
-        icon: <LumiIcon name="lab" />,
-        run: go("/lab"),
-      },
+      ...(selectShowLab({ settings })
+        ? [
+            {
+              id: "page:lab",
+              group: "pages" as const,
+              title: t("nav.lab"),
+              keywords: "lab shiyanshi bisect keybind atlas shader pack diff",
+              icon: <LumiIcon name="lab" />,
+              run: go("/lab"),
+            },
+          ]
+        : []),
       {
         id: "page:favorites",
         group: "pages",

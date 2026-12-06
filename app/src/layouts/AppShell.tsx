@@ -23,7 +23,7 @@ import {
 } from "@/lib/windowMotion";
 import { useWindowMaximized } from "@/lib/windowSingleton";
 import { useAccountStore } from "@/stores/accounts";
-import { useAppStore } from "@/stores/app";
+import { selectShowLab, useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 
 // 首次运行引导：只有全新安装用得到，按需加载
@@ -110,7 +110,7 @@ export function AppShell() {
         } else if (event.key === "3") {
           event.preventDefault();
           navigate("/discover");
-        } else if (event.key === "4") {
+        } else if (event.key === "4" && selectShowLab(useAppStore.getState())) {
           event.preventDefault();
           navigate("/lab");
         }

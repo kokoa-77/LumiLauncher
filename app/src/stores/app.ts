@@ -262,6 +262,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 }));
 
+/** 侧栏、Ctrl + 4、命令面板里显示实验室入口吗（设置还没读到、老设置没有这个字段时按关） */
+export function selectShowLab(state: { settings: Settings | null }): boolean {
+  return state.settings?.appearance.showLab ?? false;
+}
+
 /** 现在实际用的画面效果（设置里选的，或者自动判断的） */
 export function useEffectsLevel(): EffectsLevel {
   const mode = useAppStore((s) => s.settings?.appearance.effects ?? "auto");

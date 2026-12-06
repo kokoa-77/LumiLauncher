@@ -739,6 +739,8 @@ let settings = {
     effects: query.get("fx") ?? "auto",
     uiScalePercent: 100,
     modChinesePrefix: false,
+    // 截图矩阵和基线比时开着（基线里侧栏有实验室）；`?lab=0` 看关着的样子
+    showLab: query.get("lab") !== "0",
   },
   download: {
     dohEnabled: true,

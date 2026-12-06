@@ -684,6 +684,8 @@ export type Appearance = {
 	uiScalePercent?: number,
 	/**  模组下载/更新时可选为文件名加上 `[中文名]` 前缀（默认关） */
 	modChinesePrefix?: boolean,
+	/**  侧栏显示实验室入口（默认关：实验功能还在完善；老设置文件没有这个字段也按关读） */
+	showLab?: boolean,
 };
 
 /**  Microsoft 桌面登录当前所处阶段，供界面四阶段进度条实时更新。 */
