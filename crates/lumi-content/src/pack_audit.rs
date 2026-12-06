@@ -10,6 +10,7 @@ use std::io::{self, Read};
 use std::path::Path;
 
 use lumi_foundation::zip_name::decode_entry_name;
+use lumi_instance::InstanceConfig;
 use lumi_meta::range::{PackFormatSpec, expected_resource_pack_format as meta_pack_format};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -199,7 +200,7 @@ fn collect_dir_assets(dir: &Path, pack_root: &Path, out: &mut Vec<String>) {
 
 fn audit_shader_chain(
     instance_dir: &Path,
-    game_version: Option<&str>,
+    config: &InstanceConfig,
     shader_count: usize,
 ) -> Vec<ShaderChainAdvice> {
     let mut advice = Vec::new();
@@ -207,7 +208,8 @@ fn audit_shader_chain(
     let mut has_sodium_or_embeddium = false;
     let mut has_optifine = false;
 
-    for mod_file in crate::mod_scan::scan_instance_mods_auto(instance_dir, game_version)
+    for mod_file in crate::mod_scan::ModInventory::scan(instance_dir, config)
+        .files
         .into_iter()
         .filter(|m| m.enabled)
     {
@@ -281,8 +283,9 @@ fn audit_shader_chain(
 /// 离线透视实例的资源包版本匹配度、纹理覆盖冲突与光影渲染链状态。
 pub fn audit_packs(
     instance_dir: &Path,
-    game_version: Option<&str>,
+    config: &InstanceConfig,
 ) -> Result<PackAuditReport, io::Error> {
+    let game_version = Some(config.game_version.as_str());
     let expected = game_version.and_then(expected_resource_pack_format);
     let enabled_order = parse_enabled_resource_packs(instance_dir);
     let enabled_set: HashSet<&str> = enabled_order.iter().map(String::as_str).collect();
@@ -368,7 +371,7 @@ pub fn audit_packs(
         }
     }
 
-    let shader_advice = audit_shader_chain(instance_dir, game_version, shader_packs.len());
+    let shader_advice = audit_shader_chain(instance_dir, config, shader_packs.len());
 
     resource_packs.sort_by(|a, b| {
         b.enabled
@@ -437,7 +440,7 @@ mod tests {
         fs::write(mods.join("sodium-0.6.jar"), b"jar").unwrap();
         fs::write(mods.join("OptiFine_1.21.jar"), b"jar").unwrap();
 
-        let report = audit_packs(dir.path(), Some("1.21.1")).unwrap();
+        let report = audit_packs(dir.path(), &InstanceConfig::new("t", "1.21.1", None)).unwrap();
         assert_eq!(report.expected_pack_format, Some(34));
         assert_eq!(report.override_conflicts.len(), 1);
         assert_eq!(report.override_conflicts[0].winner, "top.zip");
@@ -460,7 +463,7 @@ mod tests {
         .unwrap();
         z.finish().unwrap();
 
-        let report = audit_packs(dir.path(), Some("1.21.11")).unwrap();
+        let report = audit_packs(dir.path(), &InstanceConfig::new("t", "1.21.11", None)).unwrap();
         assert_eq!(report.expected_pack_format, Some(75));
         assert_eq!(report.resource_packs[0].format_status, "compatible");
     }

@@ -181,36 +181,34 @@ impl ModInventory {
         }
     }
 
+    /// 拿不到实例配置时（调用方没有实例，只有一个目录）：只扫 `mods/` 根目录，
+    /// 不再猜「什么版本号子目录都扫」。
+    pub fn scan_root_only(instance_dir: &Path) -> Self {
+        tracing::debug!("没有实例配置，只扫 mods 根目录");
+        let scope = ModScanScope {
+            game_version: None,
+            include_version_subdir: false,
+        };
+        Self {
+            files: scan_mod_files_scoped(instance_dir, scope),
+        }
+    }
+
+    /// 有配置按配置扫，没有就只扫根目录。
+    pub fn scan_or_root(
+        instance_dir: &Path,
+        config: Option<&lumi_instance::InstanceConfig>,
+    ) -> Self {
+        match config {
+            Some(config) => Self::scan(instance_dir, config),
+            None => Self::scan_root_only(instance_dir),
+        }
+    }
+
     /// 已启用的模组文件（没有 `.disabled` 后缀的）。
     pub fn enabled(&self) -> impl Iterator<Item = &ScannedModFile> {
         self.files.iter().filter(|f| f.enabled)
     }
-}
-
-/// 从实例目录的 `.lumi/instance.json` 自动识别游戏版本与加载器口径扫描模组（如缺失配置则回退通用口径）。
-pub fn scan_instance_mods_auto(
-    instance_dir: &Path,
-    fallback_game_version: Option<&str>,
-) -> Vec<ScannedModFile> {
-    let meta_path = instance_dir
-        .join(lumi_foundation::paths::META_DIR)
-        .join("instance.json");
-    if let Ok(Some(cfg)) =
-        lumi_foundation::fs::read_json::<lumi_instance::InstanceConfig>(&meta_path)
-    {
-        let scope = ModScanScope::for_loader(
-            Some(cfg.game_version.as_str()),
-            cfg.loader.as_ref().map(|l| l.kind),
-        );
-        return scan_mod_files_scoped(instance_dir, scope);
-    }
-    scan_mod_files_scoped(
-        instance_dir,
-        ModScanScope {
-            game_version: fallback_game_version,
-            include_version_subdir: true,
-        },
-    )
 }
 
 /// 从已启用的模组目录中轻量探测辅助加载器（如 `mods/` 里的 OptiFine `.jar` 与 `.litemod`）。
@@ -361,49 +359,6 @@ mod tests {
         );
         assert_eq!(normalize_mod_stem("猫薄荷.JAR.DISABLED"), "猫薄荷");
         assert_eq!(normalize_mod_stem("材质.LITEMOD"), "材质");
-    }
-
-    #[test]
-    fn auto_scan_reads_instance_loader_scope() {
-        let dir = tempdir().unwrap();
-        let mods = dir.path().join("mods");
-        fs::create_dir_all(mods.join("1.8.9")).unwrap();
-        fs::write(mods.join("root.jar"), b"root").unwrap();
-        fs::write(mods.join("1.8.9/voxel.litemod"), b"lite").unwrap();
-
-        let meta_dir = dir.path().join(lumi_foundation::paths::META_DIR);
-        fs::create_dir_all(&meta_dir).unwrap();
-        let fabric_cfg = lumi_instance::InstanceConfig::new(
-            "Fabric",
-            "1.8.9",
-            Some(lumi_instance::LoaderRef {
-                kind: LoaderKind::Fabric,
-                version: "0.16.0".into(),
-            }),
-        );
-        lumi_foundation::fs::write_json_atomic(&meta_dir.join("instance.json"), &fabric_cfg)
-            .unwrap();
-        let fabric_rels: Vec<String> = scan_instance_mods_auto(dir.path(), None)
-            .into_iter()
-            .map(|m| m.rel_path)
-            .collect();
-        assert_eq!(fabric_rels, vec!["root.jar"]);
-
-        let forge_cfg = lumi_instance::InstanceConfig::new(
-            "Forge",
-            "1.8.9",
-            Some(lumi_instance::LoaderRef {
-                kind: LoaderKind::Forge,
-                version: "11.15.1".into(),
-            }),
-        );
-        lumi_foundation::fs::write_json_atomic(&meta_dir.join("instance.json"), &forge_cfg)
-            .unwrap();
-        let forge_rels: Vec<String> = scan_instance_mods_auto(dir.path(), None)
-            .into_iter()
-            .map(|m| m.rel_path)
-            .collect();
-        assert_eq!(forge_rels, vec!["1.8.9/voxel.litemod", "root.jar"]);
     }
 
     fn config_with(loader: LoaderKind) -> lumi_instance::InstanceConfig {

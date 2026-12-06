@@ -205,11 +205,12 @@ fn sha1_hex_sync(path: &Path) -> Result<String, ContentError> {
 
 fn scan_mods_readonly(
     instance_dir: &Path,
+    config: &lumi_instance::InstanceConfig,
     store_root: &Path,
 ) -> Result<Vec<ScannedJar>, ContentError> {
     let cache = IdentityCache::load(store_root);
     let mut scanned = Vec::new();
-    for item in crate::mod_scan::scan_instance_mods_auto(instance_dir, None) {
+    for item in crate::mod_scan::ModInventory::scan(instance_dir, config).files {
         let Ok(metadata) = std::fs::metadata(&item.path) else {
             continue;
         };
@@ -252,6 +253,7 @@ fn is_env_pseudo_dep(id: &str) -> bool {
 #[allow(clippy::too_many_arguments)]
 pub async fn simulate_migration(
     instance_dir: &Path,
+    config: &lumi_instance::InstanceConfig,
     store_root: &Path,
     client: &Client,
     curseforge: &CurseForge,
@@ -262,9 +264,12 @@ pub async fn simulate_migration(
 ) -> Result<MigrationSimulationReport, ContentError> {
     let inst_buf = instance_dir.to_path_buf();
     let store_buf = store_root.to_path_buf();
-    let scanned = tokio::task::spawn_blocking(move || scan_mods_readonly(&inst_buf, &store_buf))
-        .await
-        .map_err(|e| ContentError::Message(e.to_string()))??;
+    let config_owned = config.clone();
+    let scanned = tokio::task::spawn_blocking(move || {
+        scan_mods_readonly(&inst_buf, &config_owned, &store_buf)
+    })
+    .await
+    .map_err(|e| ContentError::Message(e.to_string()))??;
 
     let records: BTreeMap<String, Record> =
         read_json(&instance_dir.join(META_DIR).join(RECORDS_FILE))
@@ -763,7 +768,12 @@ mod tests {
             .map(|e| e.expect("entry").file_name())
             .collect();
 
-        let scanned = scan_mods_readonly(&inst_dir, &store_dir).expect("scan readonly");
+        let scanned = scan_mods_readonly(
+            &inst_dir,
+            &lumi_instance::InstanceConfig::new("t", "1.20.1", None),
+            &store_dir,
+        )
+        .expect("scan readonly");
         assert_eq!(scanned.len(), 4);
         // 严格零写盘检查：未创建 Lumi/content.json 与 cache 文件
         assert!(!inst_dir.join("Lumi").exists());

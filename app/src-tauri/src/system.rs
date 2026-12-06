@@ -88,12 +88,12 @@ pub fn memory_check(
     let recommended = instance
         .as_ref()
         .and_then(|i| i.config.recommended_memory_mb);
-    let game_version = instance.as_ref().map(|i| i.config.game_version.as_str());
+    let config = instance.as_ref().map(|i| &i.config);
     let check = memory::check_for_instance(
         memory_choice(&state, instance.as_ref()),
         &game_dir,
         recommended,
-        game_version,
+        config,
     );
     if let Some(check) = check.filter(|c| !c.enough) {
         tracing::info!(

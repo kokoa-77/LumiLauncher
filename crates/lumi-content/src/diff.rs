@@ -11,6 +11,7 @@ use uuid::Uuid;
 use lumi_foundation::fs::{read_json, safe_join, write_json_atomic};
 use lumi_foundation::now_millis;
 use lumi_foundation::paths::META_DIR;
+use lumi_instance::InstanceConfig;
 
 const DISABLED_SUFFIX: &str = ".disabled";
 const PRESETS_FILE: &str = "mod-presets.json";
@@ -88,9 +89,10 @@ pub fn normalize_mod_stem(file_name: &str) -> String {
     lower
 }
 
-fn scan_mods(instance_dir: &Path) -> Vec<(String, String, bool)> {
+fn scan_mods(instance_dir: &Path, config: &InstanceConfig) -> Vec<(String, String, bool)> {
     let mut out: Vec<(String, String, bool)> =
-        crate::mod_scan::scan_instance_mods_auto(instance_dir, None)
+        crate::mod_scan::ModInventory::scan(instance_dir, config)
+            .files
             .into_iter()
             .map(|item| {
                 let (base_rel, enabled) = crate::mod_scan::strip_disabled_suffix(&item.rel_path);
@@ -106,10 +108,12 @@ fn scan_mods(instance_dir: &Path) -> Vec<(String, String, bool)> {
 /// 比对两个实例的 `mods/` 差异：标出完全一致、版本差异、仅左侧拥有与仅右侧拥有。
 pub fn compare_instance_mods(
     left_dir: &Path,
+    left_config: &InstanceConfig,
     right_dir: &Path,
+    right_config: &InstanceConfig,
 ) -> Result<ModDiffReport, io::Error> {
-    let left_list = scan_mods(left_dir);
-    let right_list = scan_mods(right_dir);
+    let left_list = scan_mods(left_dir, left_config);
+    let right_list = scan_mods(right_dir, right_config);
 
     let mut left_map: BTreeMap<String, (String, bool)> = BTreeMap::new();
     for (k, f, en) in &left_list {
@@ -215,6 +219,7 @@ pub fn list_presets(instance_dir: &Path) -> Vec<ModPreset> {
 /// 将实例当前处于启用状态的模组列表保存为一个命名场景预设（如「单人实验室」/「纯净生存服」）。
 pub fn save_preset(
     instance_dir: &Path,
+    config: &InstanceConfig,
     name: &str,
     description: &str,
 ) -> Result<ModPreset, io::Error> {
@@ -226,7 +231,7 @@ pub fn save_preset(
         ));
     }
 
-    let enabled_files: Vec<String> = scan_mods(instance_dir)
+    let enabled_files: Vec<String> = scan_mods(instance_dir, config)
         .into_iter()
         .filter(|(_, _, enabled)| *enabled)
         .map(|(_, base, _)| base)
@@ -247,7 +252,11 @@ pub fn save_preset(
 }
 
 /// 一键应用指定场景预设：只启用预设清单内的模组，其余 `.jar` 自动安全停用为 `.jar.disabled`。
-pub fn apply_preset(instance_dir: &Path, preset_id: &str) -> Result<PresetApplyReport, io::Error> {
+pub fn apply_preset(
+    instance_dir: &Path,
+    config: &InstanceConfig,
+    preset_id: &str,
+) -> Result<PresetApplyReport, io::Error> {
     let presets = list_presets(instance_dir);
     let preset = presets
         .into_iter()
@@ -261,7 +270,7 @@ pub fn apply_preset(instance_dir: &Path, preset_id: &str) -> Result<PresetApplyR
         .collect();
     let mods_dir = instance_dir.join("mods");
 
-    let current = scan_mods(instance_dir);
+    let current = scan_mods(instance_dir, config);
     let mut present_lower: HashMap<String, (String, bool)> = HashMap::new();
     for (_, base, enabled) in current {
         present_lower.insert(base.to_ascii_lowercase(), (base, enabled));
@@ -329,6 +338,10 @@ mod tests {
     use super::*;
     use tempfile::TempDir;
 
+    fn cfg() -> InstanceConfig {
+        InstanceConfig::new("t", "1.20.1", None)
+    }
+
     #[test]
     fn compares_mods_across_two_instances_and_switches_presets() {
         let dir = TempDir::new().unwrap();
@@ -342,25 +355,25 @@ mod tests {
         fs::write(right.join("mods/sodium-0.6.1.jar"), b"a2").unwrap();
         fs::write(right.join("mods/carpet-1.4.jar"), b"c").unwrap();
 
-        let diff = compare_instance_mods(&left, &right).unwrap();
+        let diff = compare_instance_mods(&left, &cfg(), &right, &cfg()).unwrap();
         assert_eq!(diff.version_diff, 1);
         assert_eq!(diff.only_left, 1);
         assert_eq!(diff.only_right, 1);
 
         // 保存单人全开预设，再关掉 printer 后保存多人合规预设，验证一键切换
-        let solo = save_preset(&left, "单人实验室", "全开").unwrap();
+        let solo = save_preset(&left, &cfg(), "单人实验室", "全开").unwrap();
         fs::rename(
             left.join("mods/litematica-printer-1.0.jar"),
             left.join("mods/litematica-printer-1.0.jar.disabled"),
         )
         .unwrap();
-        let smp = save_preset(&left, "纯净生存服", "禁用打印机").unwrap();
+        let smp = save_preset(&left, &cfg(), "纯净生存服", "禁用打印机").unwrap();
 
-        let rep1 = apply_preset(&left, &solo.id).unwrap();
+        let rep1 = apply_preset(&left, &cfg(), &solo.id).unwrap();
         assert_eq!(rep1.enabled_count, 1);
         assert!(left.join("mods/litematica-printer-1.0.jar").is_file());
 
-        let rep2 = apply_preset(&left, &smp.id).unwrap();
+        let rep2 = apply_preset(&left, &cfg(), &smp.id).unwrap();
         assert_eq!(rep2.disabled_count, 1);
         assert!(
             left.join("mods/litematica-printer-1.0.jar.disabled")

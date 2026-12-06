@@ -121,19 +121,14 @@ pub enum WorkloadTier {
     Ultra,
 }
 
+/// 按实例配置扫模组再估内存；没有配置（没有这个实例）时只扫 `mods/` 根目录。
 pub fn instance_wanted_mb(
     instance_dir: &Path,
     recommended: Option<u32>,
-    game_version: Option<&str>,
+    config: Option<&lumi_instance::InstanceConfig>,
 ) -> (usize, u64) {
-    instance_wanted_mb_scoped(
-        instance_dir,
-        recommended,
-        lumi_content::mod_scan::ModScanScope {
-            game_version,
-            include_version_subdir: true,
-        },
-    )
+    let inventory = lumi_content::mod_scan::ModInventory::scan_or_root(instance_dir, config);
+    wanted_from_files(&inventory.files, instance_dir, recommended)
 }
 
 pub fn instance_wanted_mb_scoped(
@@ -142,6 +137,14 @@ pub fn instance_wanted_mb_scoped(
     scope: lumi_content::mod_scan::ModScanScope<'_>,
 ) -> (usize, u64) {
     let scanned = lumi_content::mod_scan::scan_mod_files_scoped(instance_dir, scope);
+    wanted_from_files(&scanned, instance_dir, recommended)
+}
+
+fn wanted_from_files(
+    scanned: &[lumi_content::mod_scan::ScannedModFile],
+    instance_dir: &Path,
+    recommended: Option<u32>,
+) -> (usize, u64) {
     let mods = scanned.iter().filter(|m| m.enabled).count();
     let has_shader_stack = scanned.iter().any(|m| {
         let lower = m.file_name.to_ascii_lowercase();
@@ -190,30 +193,7 @@ pub fn auto_memory_mb(system: Option<SystemMemory>, wanted: u64) -> u32 {
     to_u32(round_down(amount))
 }
 
-/// 实例里启用了多少个模组（含 `mods/<game_version>/` 与 `.litemod`）。
-pub fn count_mods(game_dir: &Path) -> usize {
-    lumi_content::mod_scan::scan_instance_mods_auto(game_dir, None)
-        .into_iter()
-        .filter(|m| m.enabled)
-        .count()
-}
-
 impl MemoryChoice {
-    /// 这次启动实际用多少（MB）。`recommended` 是整合包作者推荐的内存（实例信息里记着）。
-    pub fn resolve(self, game_dir: &Path, recommended: Option<u32>) -> u32 {
-        self.resolve_for_instance(game_dir, recommended, None)
-    }
-
-    /// 结合游戏版本子目录与工作负载档位计算最终内存（MB）。
-    pub fn resolve_for_instance(
-        self,
-        instance_dir: &Path,
-        recommended: Option<u32>,
-        game_version: Option<&str>,
-    ) -> u32 {
-        self.resolve_for_instance_scoped(instance_dir, recommended, game_version, None)
-    }
-
     /// 结合游戏版本、加载器扫描口径与工作负载档位计算最终内存（MB）。
     pub fn resolve_for_instance_scoped(
         self,
@@ -323,10 +303,10 @@ pub fn check_for_instance(
     choice: MemoryChoice,
     instance_dir: &Path,
     recommended: Option<u32>,
-    game_version: Option<&str>,
+    config: Option<&lumi_instance::InstanceConfig>,
 ) -> Option<MemoryCheck> {
     let system = system_memory()?;
-    let (mods, wanted) = instance_wanted_mb(instance_dir, recommended, game_version);
+    let (mods, wanted) = instance_wanted_mb(instance_dir, recommended, config);
     let half = system.total_mb / 2;
     let spare = spare_mb(system);
     let (auto, effective_wanted) = match choice {
@@ -592,23 +572,13 @@ mod tests {
     }
 
     #[test]
-    fn counts_enabled_mods_only() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(count_mods(dir.path()), 0, "没有 mods 文件夹");
-        let mods = dir.path().join("mods");
-        std::fs::create_dir_all(&mods).unwrap();
-        std::fs::write(mods.join("a.jar"), b"").unwrap();
-        std::fs::write(mods.join("B.JAR"), b"").unwrap();
-        std::fs::write(mods.join("c.jar.disabled"), b"").unwrap();
-        std::fs::write(mods.join("readme.txt"), b"").unwrap();
-        assert_eq!(count_mods(dir.path()), 2);
-    }
-
-    #[test]
     fn manual_choice_is_used_as_is() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(MemoryChoice::Manual(6144).resolve(dir.path(), None), 6144);
-        assert!(MemoryChoice::Auto.resolve(dir.path(), Some(6016)) >= 256);
+        let resolve = |choice: MemoryChoice, recommended| {
+            choice.resolve_for_instance_scoped(dir.path(), recommended, None, None)
+        };
+        assert_eq!(resolve(MemoryChoice::Manual(6144), None), 6144);
+        assert!(resolve(MemoryChoice::Auto, Some(6016)) >= 256);
     }
 
     #[test]
@@ -754,5 +724,35 @@ mod tests {
             programs.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
             ["App 10", "App 9", "App 8"]
         );
+    }
+
+    /// Fabric 实例的 `mods/<版本>/` 里的 jar 游戏不会加载，内存估算也不该算进去。
+    #[test]
+    fn a_fabric_instance_does_not_count_version_subdir_mods() {
+        let dir = tempfile::tempdir().unwrap();
+        let mods = dir.path().join("mods");
+        std::fs::create_dir_all(mods.join("1.20.1")).unwrap();
+        std::fs::write(mods.join("a.jar"), b"").unwrap();
+        std::fs::write(mods.join("1.20.1/b.jar"), b"").unwrap();
+        let config = lumi_instance::InstanceConfig::new(
+            "t",
+            "1.20.1",
+            Some(lumi_instance::LoaderRef {
+                kind: lumi_instance::LoaderKind::Fabric,
+                version: "0.16.0".into(),
+            }),
+        );
+        let (mods_counted, _) = instance_wanted_mb(dir.path(), None, Some(&config));
+        assert_eq!(mods_counted, 1);
+        // Forge 才会扫当前版本的子目录
+        let forge = lumi_instance::InstanceConfig::new(
+            "t",
+            "1.20.1",
+            Some(lumi_instance::LoaderRef {
+                kind: lumi_instance::LoaderKind::Forge,
+                version: "47.4.28".into(),
+            }),
+        );
+        assert_eq!(instance_wanted_mb(dir.path(), None, Some(&forge)).0, 2);
     }
 }

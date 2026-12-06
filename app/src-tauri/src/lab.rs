@@ -41,6 +41,15 @@ fn load_lab_instance(state: &AppState, instance_id: &str) -> Result<(Instance, P
     Ok((instance, dir))
 }
 
+/// 实例目录加实例配置：扫模组的范围（游戏版本、加载器）由配置定。
+fn resolve_instance_config(
+    state: &AppState,
+    instance_id: &str,
+) -> Result<(PathBuf, launcher_core::instance::InstanceConfig), AppError> {
+    let (instance, dir) = load_lab_instance(state, instance_id)?;
+    Ok((dir, instance.config))
+}
+
 fn resolve_instance(state: &AppState, instance_id: &str) -> Result<(PathBuf, String), AppError> {
     let (instance, dir) = load_lab_instance(state, instance_id)?;
     Ok((dir, instance.config.game_version))
@@ -135,8 +144,8 @@ pub async fn lab_packs_audit(
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<PackAuditReport, AppError> {
-    let (dir, version) = resolve_instance(&state, &instance_id)?;
-    tauri::async_runtime::spawn_blocking(move || pack_audit::audit_packs(&dir, Some(&version)))
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
+    tauri::async_runtime::spawn_blocking(move || pack_audit::audit_packs(&dir, &config))
         .await
         .map_err(|e| AppError::new("lab.packs.failed", "扫描资源包与光影失败").with_detail(e))?
         .map_err(|e| AppError::new("lab.packs.failed", "分析资源包或光影失败").with_detail(e))
@@ -150,12 +159,14 @@ pub async fn lab_mod_diff(
     left_instance_id: String,
     right_instance_id: String,
 ) -> Result<ModDiffReport, AppError> {
-    let (left_dir, _) = resolve_instance(&state, &left_instance_id)?;
-    let (right_dir, _) = resolve_instance(&state, &right_instance_id)?;
-    tauri::async_runtime::spawn_blocking(move || diff::compare_instance_mods(&left_dir, &right_dir))
-        .await
-        .map_err(|e| AppError::new("lab.diff.failed", "比对模组清单失败").with_detail(e))?
-        .map_err(|e| AppError::new("lab.diff.failed", "读取模组目录失败").with_detail(e))
+    let (left_dir, left_config) = resolve_instance_config(&state, &left_instance_id)?;
+    let (right_dir, right_config) = resolve_instance_config(&state, &right_instance_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        diff::compare_instance_mods(&left_dir, &left_config, &right_dir, &right_config)
+    })
+    .await
+    .map_err(|e| AppError::new("lab.diff.failed", "比对模组清单失败").with_detail(e))?
+    .map_err(|e| AppError::new("lab.diff.failed", "读取模组目录失败").with_detail(e))
 }
 
 /// 列出实例保存的全部「场景模组预设」。
@@ -180,12 +191,14 @@ pub async fn lab_presets_save(
     name: String,
     description: String,
 ) -> Result<ModPreset, AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
     let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
-    tauri::async_runtime::spawn_blocking(move || diff::save_preset(&dir, &name, &description))
-        .await
-        .map_err(|e| AppError::new("lab.presets.save", "保存场景预设失败").with_detail(e))?
-        .map_err(|e| AppError::new("lab.presets.save", e.to_string()))
+    tauri::async_runtime::spawn_blocking(move || {
+        diff::save_preset(&dir, &config, &name, &description)
+    })
+    .await
+    .map_err(|e| AppError::new("lab.presets.save", "保存场景预设失败").with_detail(e))?
+    .map_err(|e| AppError::new("lab.presets.save", e.to_string()))
 }
 
 /// 一键应用指定场景预设（自动启用/停用对应模组）。
@@ -196,9 +209,9 @@ pub async fn lab_presets_apply(
     instance_id: String,
     preset_id: String,
 ) -> Result<PresetApplyReport, AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
     let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
-    tauri::async_runtime::spawn_blocking(move || diff::apply_preset(&dir, &preset_id))
+    tauri::async_runtime::spawn_blocking(move || diff::apply_preset(&dir, &config, &preset_id))
         .await
         .map_err(|e| AppError::new("lab.presets.apply", "切换场景预设失败").with_detail(e))?
         .map_err(|e| AppError::new("lab.presets.apply", e.to_string()))
@@ -240,9 +253,9 @@ pub async fn lab_bisect_start(
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<BisectSessionView, AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
     let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
-    tauri::async_runtime::spawn_blocking(move || bisect::start_session(&dir))
+    tauri::async_runtime::spawn_blocking(move || bisect::start_session(&dir, &config))
         .await
         .map_err(|e| AppError::new("lab.bisect.start", "启动二分排错失败").with_detail(e))?
         .map_err(|e| AppError::new("lab.bisect.start", e.to_string()))
@@ -256,9 +269,9 @@ pub async fn lab_bisect_step(
     instance_id: String,
     outcome: BisectOutcome,
 ) -> Result<BisectSessionView, AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
     let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
-    tauri::async_runtime::spawn_blocking(move || bisect::step_session(&dir, outcome))
+    tauri::async_runtime::spawn_blocking(move || bisect::step_session(&dir, &config, outcome))
         .await
         .map_err(|e| AppError::new("lab.bisect.step", "推进二分排错失败").with_detail(e))?
         .map_err(|e| AppError::new("lab.bisect.step", e.to_string()))
@@ -271,9 +284,9 @@ pub async fn lab_bisect_abort(
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<(), AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
     let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
-    tauri::async_runtime::spawn_blocking(move || bisect::abort_session(&dir))
+    tauri::async_runtime::spawn_blocking(move || bisect::abort_session(&dir, &config))
         .await
         .map_err(|e| AppError::new("lab.bisect.abort", "中止二分排错失败").with_detail(e))?
         .map_err(|e| AppError::new("lab.bisect.abort", e.to_string()))
@@ -286,9 +299,9 @@ pub async fn lab_bisect_disable_culprit(
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<Vec<String>, AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
     let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
-    tauri::async_runtime::spawn_blocking(move || bisect::finish_disable_culprit(&dir))
+    tauri::async_runtime::spawn_blocking(move || bisect::finish_disable_culprit(&dir, &config))
         .await
         .map_err(|e| AppError::new("lab.bisect.finish", "禁用元凶模组失败").with_detail(e))?
         .map_err(|e| AppError::new("lab.bisect.finish", e.to_string()))
@@ -659,6 +672,7 @@ pub async fn lab_sandbox_simulate(
 
     sandbox::simulate_migration(
         &dir,
+        &instance.config,
         &store_root,
         &client,
         &state.curseforge,

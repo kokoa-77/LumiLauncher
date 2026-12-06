@@ -14,10 +14,11 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use lumi_content::jar_probe::probe_jar;
-use lumi_content::mod_scan::{safe_mod_rel_path, scan_instance_mods_auto, strip_disabled_suffix};
+use lumi_content::mod_scan::{ModInventory, safe_mod_rel_path, strip_disabled_suffix};
 use lumi_foundation::fs::{read_json, write_json_atomic};
 use lumi_foundation::now_millis;
 use lumi_foundation::paths::META_DIR;
+use lumi_instance::InstanceConfig;
 
 const SESSION_FILE: &str = "bisect-session.json";
 const DISABLED_SUFFIX: &str = ".disabled";
@@ -189,10 +190,11 @@ fn session_path(instance_dir: &Path) -> std::path::PathBuf {
 
 fn set_enabled_set(
     instance_dir: &Path,
+    config: &InstanceConfig,
     enabled_targets: &HashSet<String>,
 ) -> Result<(), io::Error> {
     let mods_dir = instance_dir.join("mods");
-    for item in scan_instance_mods_auto(instance_dir, None) {
+    for item in ModInventory::scan(instance_dir, config).files {
         let (base_rel, is_enabled) = strip_disabled_suffix(&item.rel_path);
         let base = base_rel.to_owned();
         let want_enabled = enabled_targets.contains(&base);
@@ -216,9 +218,13 @@ fn set_enabled_set(
     Ok(())
 }
 
-fn apply_current_round(instance_dir: &Path, session: &PersistedBisect) -> Result<(), io::Error> {
+fn apply_current_round(
+    instance_dir: &Path,
+    config: &InstanceConfig,
+    session: &PersistedBisect,
+) -> Result<(), io::Error> {
     let enabled = session.active_test_file_set();
-    set_enabled_set(instance_dir, &enabled)
+    set_enabled_set(instance_dir, config, &enabled)
 }
 
 pub fn get_session(instance_dir: &Path) -> Option<BisectSessionView> {
@@ -276,12 +282,16 @@ fn compute_transitive_closure(
 }
 
 /// 启动一轮全加载器拓扑感知 Zeller `ddmin` 排错，自动应用第 1 轮测试配置。
-pub fn start_session(instance_dir: &Path) -> Result<BisectSessionView, io::Error> {
+pub fn start_session(
+    instance_dir: &Path,
+    config: &InstanceConfig,
+) -> Result<BisectSessionView, io::Error> {
     if let Some(existing) = get_session(instance_dir) {
         return Ok(existing);
     }
 
-    let enabled_items: Vec<_> = scan_instance_mods_auto(instance_dir, None)
+    let enabled_items: Vec<_> = ModInventory::scan(instance_dir, config)
+        .files
         .into_iter()
         .filter(|m| m.enabled)
         .collect();
@@ -395,7 +405,7 @@ pub fn start_session(instance_dir: &Path) -> Result<BisectSessionView, io::Error
         culprit: None,
     };
 
-    apply_current_round(instance_dir, &session)?;
+    apply_current_round(instance_dir, config, &session)?;
     write_json_atomic(&session_path(instance_dir), &session)
         .map_err(|e| io::Error::other(e.to_string()))?;
     Ok(session.to_view())
@@ -421,6 +431,7 @@ fn finalize_multi_culprit(session: &mut PersistedBisect) {
 /// 上报本轮测试结果（崩溃 / 正常 / 跳过），推进二分或 Zeller `ddmin` 状态机并应用下一轮。
 pub fn step_session(
     instance_dir: &Path,
+    config: &InstanceConfig,
     outcome: BisectOutcome,
 ) -> Result<BisectSessionView, io::Error> {
     let mut session = read_json::<PersistedBisect>(&session_path(instance_dir))
@@ -450,7 +461,7 @@ pub fn step_session(
                     } else {
                         session.round = session.round.saturating_add(1);
                         session.split_idx = (session.suspects.len() / 2).max(1);
-                        apply_current_round(instance_dir, &session)?;
+                        apply_current_round(instance_dir, config, &session)?;
                     }
                 }
                 BisectOutcome::Healthy => {
@@ -462,9 +473,9 @@ pub fn step_session(
                         session.split_idx = (session.suspects.len() / 2).max(1);
                         if session.suspects.len() == 1 {
                             // 还只剩最后一个单体，须实测它是否自己能复现；若随后仍 Healthy 则回滚走 ddmin！
-                            apply_current_round(instance_dir, &session)?;
+                            apply_current_round(instance_dir, config, &session)?;
                         } else {
-                            apply_current_round(instance_dir, &session)?;
+                            apply_current_round(instance_dir, config, &session)?;
                         }
                     } else {
                         // 单体测试依然 Healthy：证明不存在单一罪魁，回滚至完整嫌疑集并启用 Zeller ddmin 补集最小化！
@@ -488,7 +499,7 @@ pub fn step_session(
                                 some_complement_reduced: false,
                             });
                             session.round = session.round.saturating_add(1);
-                            apply_current_round(instance_dir, &session)?;
+                            apply_current_round(instance_dir, config, &session)?;
                         }
                     }
                 }
@@ -496,7 +507,7 @@ pub fn step_session(
                     session.suspects.rotate_left(split);
                     session.round = session.round.saturating_add(1);
                     session.split_idx = (session.suspects.len() / 2).max(1);
-                    apply_current_round(instance_dir, &session)?;
+                    apply_current_round(instance_dir, config, &session)?;
                 }
             }
         }
@@ -532,7 +543,7 @@ pub fn step_session(
                         dd.chunk_index = 0;
                         dd.some_complement_reduced = false;
                         session.round = session.round.saturating_add(1);
-                        apply_current_round(instance_dir, &session)?;
+                        apply_current_round(instance_dir, config, &session)?;
                     }
                 }
                 BisectOutcome::Healthy | BisectOutcome::Skip => {
@@ -547,11 +558,11 @@ pub fn step_session(
                             dd.chunk_index = 0;
                             dd.some_complement_reduced = false;
                             session.round = session.round.saturating_add(1);
-                            apply_current_round(instance_dir, &session)?;
+                            apply_current_round(instance_dir, config, &session)?;
                         }
                     } else {
                         session.round = session.round.saturating_add(1);
-                        apply_current_round(instance_dir, &session)?;
+                        apply_current_round(instance_dir, config, &session)?;
                     }
                 }
             }
@@ -564,12 +575,12 @@ pub fn step_session(
 }
 
 /// 中止排错并 100% 还原所有模组到开始二分前的原始启停状态。
-pub fn abort_session(instance_dir: &Path) -> Result<(), io::Error> {
+pub fn abort_session(instance_dir: &Path, config: &InstanceConfig) -> Result<(), io::Error> {
     if let Some(session) = read_json::<PersistedBisect>(&session_path(instance_dir))
         .map_err(|e| io::Error::other(e.to_string()))?
     {
         let original: HashSet<String> = session.original_enabled.into_iter().collect();
-        set_enabled_set(instance_dir, &original)?;
+        set_enabled_set(instance_dir, config, &original)?;
     }
     let path = session_path(instance_dir);
     if path.exists() {
@@ -579,7 +590,10 @@ pub fn abort_session(instance_dir: &Path) -> Result<(), io::Error> {
 }
 
 /// 锁定元凶后一键收尾：恢复全部无辜模组，仅禁用元凶模组并结束排错会话。
-pub fn finish_disable_culprit(instance_dir: &Path) -> Result<Vec<String>, io::Error> {
+pub fn finish_disable_culprit(
+    instance_dir: &Path,
+    config: &InstanceConfig,
+) -> Result<Vec<String>, io::Error> {
     let session = read_json::<PersistedBisect>(&session_path(instance_dir))
         .map_err(|e| io::Error::other(e.to_string()))?
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "当前没有二分排错会话"))?;
@@ -594,7 +608,7 @@ pub fn finish_disable_culprit(instance_dir: &Path) -> Result<Vec<String>, io::Er
     for bad in &culprit_files {
         restored.remove(bad);
     }
-    set_enabled_set(instance_dir, &restored)?;
+    set_enabled_set(instance_dir, config, &restored)?;
 
     let path = session_path(instance_dir);
     if path.exists() {
@@ -610,6 +624,17 @@ mod tests {
     use super::*;
     use std::io::Write;
     use tempfile::TempDir;
+
+    fn fabric_cfg() -> InstanceConfig {
+        InstanceConfig::new(
+            "t",
+            "1.20.1",
+            Some(lumi_instance::LoaderRef {
+                kind: lumi_instance::LoaderKind::Fabric,
+                version: "0.16.0".into(),
+            }),
+        )
+    }
 
     fn write_fabric_jar(path: &Path, id: &str, dep: Option<&str>) {
         if let Some(parent) = path.parent() {
@@ -638,22 +663,22 @@ mod tests {
             write_fabric_jar(&mods.join(format!("{name}.jar")), name, Some("fabric-api"));
         }
 
-        let s1 = start_session(dir.path()).unwrap();
+        let s1 = start_session(dir.path(), &fabric_cfg()).unwrap();
         assert_eq!(s1.pinned_library_count, 1);
         assert_eq!(s1.suspect_groups, 4);
         assert!(mods.join("fabric-api.jar").is_file(), "前置库必须保持启用");
 
         // 假设 mod-c 是元凶：第 1 轮测 [mod-a, mod-b] 正常 -> 缩到 [mod-c, mod-d]
-        let s2 = step_session(dir.path(), BisectOutcome::Healthy).unwrap();
+        let s2 = step_session(dir.path(), &fabric_cfg(), BisectOutcome::Healthy).unwrap();
         assert_eq!(s2.state, BisectState::Running);
         assert_eq!(s2.suspect_groups, 2);
 
         // 第 2 轮测 [mod-c] 崩溃 -> 精准锁定 mod-c
-        let s3 = step_session(dir.path(), BisectOutcome::Crashed).unwrap();
+        let s3 = step_session(dir.path(), &fabric_cfg(), BisectOutcome::Crashed).unwrap();
         assert_eq!(s3.state, BisectState::Found);
         assert_eq!(s3.culprit.as_ref().map(|c| c.id.as_str()), Some("mod-c"));
 
-        let disabled = finish_disable_culprit(dir.path()).unwrap();
+        let disabled = finish_disable_culprit(dir.path(), &fabric_cfg()).unwrap();
         assert_eq!(disabled, vec!["mod-c.jar"]);
         assert!(mods.join("mod-c.jar.disabled").is_file());
         assert!(mods.join("mod-a.jar").is_file());
@@ -674,7 +699,7 @@ mod tests {
         // 真实故障规则：只有当 mod-a 与 mod-c 同时启用时才崩溃！
         let is_crash = || mods.join("mod-a.jar").is_file() && mods.join("mod-c.jar").is_file();
 
-        let mut view = start_session(dir.path()).unwrap();
+        let mut view = start_session(dir.path(), &fabric_cfg()).unwrap();
         for _ in 0..20 {
             if view.state == BisectState::Found {
                 break;
@@ -684,12 +709,31 @@ mod tests {
             } else {
                 BisectOutcome::Healthy
             };
-            view = step_session(dir.path(), outcome).unwrap();
+            view = step_session(dir.path(), &fabric_cfg(), outcome).unwrap();
         }
         assert_eq!(view.state, BisectState::Found);
         let culprit = view.culprit.expect("应定位交互冲突对");
         let mut files = culprit.files.clone();
         files.sort();
         assert_eq!(files, vec!["mod-a.jar", "mod-c.jar"]);
+    }
+
+    /// Fabric 实例只加载 `mods/` 根目录，子目录里的 jar 游戏不会加载，二分不该碰它们
+    /// （以前读不到实例配置时会退回「什么版本号子目录都扫」）。
+    #[test]
+    fn a_fabric_instance_never_bisects_version_subdir_mods() {
+        let dir = TempDir::new().unwrap();
+        let mods = dir.path().join("mods");
+        for name in ["mod-a", "mod-b"] {
+            write_fabric_jar(&mods.join(format!("{name}.jar")), name, None);
+        }
+        write_fabric_jar(&mods.join("1.20.1").join("mod-c.jar"), "mod-c", None);
+        let view = start_session(dir.path(), &fabric_cfg()).unwrap();
+        let mut all: Vec<String> = view.suspects.iter().flat_map(|g| g.files.clone()).collect();
+        all.extend(view.active_test_files.clone());
+        assert!(
+            all.iter().all(|f| !f.contains("mod-c")),
+            "子目录里的 mod-c 不该出现：{all:?}"
+        );
     }
 }
