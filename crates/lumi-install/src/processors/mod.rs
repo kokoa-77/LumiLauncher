@@ -14,6 +14,7 @@
 //! 思路参考 portablemc（Apache-2.0）的 forge 模块，代码是重新写的。
 
 mod legacy;
+mod run;
 
 #[cfg(test)]
 use legacy::build_legacy_version_json_skeleton;
@@ -781,9 +782,19 @@ async fn run_processor(
         // 取消时丢弃这个 future，子进程会被一起结束
         .kill_on_drop(true);
 
-    let output = tokio::select! {
-        output = command.output() => output.map_err(|source| io_error(ctx.java, source))?,
-        () = ctx.cancel.cancelled() => return Err(InstallError::Download(DownloadError::Cancelled)),
+    let output = match run::output_within(&mut command, ctx.cancel, run::PROCESSOR_TIMEOUT).await {
+        Ok(output) => output,
+        Err(run::RunEnd::Spawn(source)) => return Err(io_error(ctx.java, source)),
+        Err(run::RunEnd::Cancelled) => {
+            return Err(InstallError::Download(DownloadError::Cancelled));
+        }
+        Err(run::RunEnd::TimedOut) => {
+            tracing::warn!(task, "安装处理器超时，已停止");
+            return Err(InstallError::Installer(format!(
+                "加载器安装步骤 {task} 超过 {} 分钟没有完成，已停止。请重试；反复出现时导出诊断包反馈",
+                run::PROCESSOR_TIMEOUT.as_secs() / 60
+            )));
+        }
     };
     let text = format!(
         "{}{}",
