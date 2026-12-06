@@ -219,6 +219,7 @@ pub fn export_with_context(
         "javaVersion": record.java_version.as_deref().map(sanitize),
         "memoryMb": record.memory_mb,
         "os": std::env::consts::OS,
+        "osVersion": os_version_text().map(|v| sanitize(&v)),
         "arch": std::env::consts::ARCH,
         "auxiliaryLoaders": record.auxiliary_loaders,
         "jvmArgs": record.jvm_args.iter().map(|arg| sanitize(arg)).collect::<Vec<_>>(),
@@ -254,6 +255,19 @@ pub fn export_with_context(
         zip.write_all(sanitize(&text).as_bytes())?;
     }
     Ok(zip.finish().map_err(io::Error::other)?.into_inner())
+}
+
+/// 系统版本的人话描述（例如「Windows 11 Pro」加版本号），只读系统自己报的版本，探测不到就是 `None`。
+fn os_version_text() -> Option<String> {
+    let name = sysinfo::System::long_os_version().ok();
+    let version = sysinfo::System::os_version().ok();
+    match (name, version) {
+        (Some(name), Some(version)) if !name.contains(&version) => {
+            Some(format!("{name} {version}"))
+        }
+        (Some(name), _) => Some(name),
+        (None, version) => version,
+    }
 }
 
 fn sanitize(text: &str, dir: &Path, home: Option<&Path>, server: Option<&str>) -> String {
@@ -327,6 +341,8 @@ mod tests {
         let val: serde_json::Value = serde_json::from_str(&record_json).unwrap();
         assert_eq!(val["diagnosis"], serde_json::Value::Null);
         assert_eq!(val["reachedMainMenu"], serde_json::Value::Bool(true));
+        // #20：诊断包带系统版本；探测不到时是 null，但这一项一定要在
+        assert!(val.get("osVersion").is_some(), "record.json 缺 osVersion");
         assert!(!record_json.contains("198.51.100.77"));
         assert!(!record_json.contains("7890"));
         assert!(!record_json.contains("Alice"));
