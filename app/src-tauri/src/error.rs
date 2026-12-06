@@ -4,6 +4,7 @@ use std::error::Error as StdError;
 use std::fmt::Display;
 
 use launcher_core::config::SettingsError;
+use launcher_core::net::FileFailure;
 use launcher_core::redact::redact;
 use serde::Serialize;
 
@@ -73,17 +74,104 @@ impl From<SettingsError> for AppError {
 }
 
 /// 在错误链里找「哪些文件下载失败了」，任务中心靠它登记失败清单、给一键修复和「补齐失败文件」用。
+///
+/// 核心库的错误大多用 `#[error(transparent)]` 一层包一层，`source()` 会直接跳过里面的
+/// `DownloadError`，所以光顺着错误链走找不到；遇到这几种包装要按变体拆开来看。
 pub(crate) fn download_failures_in<'a>(
     error: &'a (dyn StdError + 'static),
-) -> Option<&'a [launcher_core::net::FileFailure]> {
+) -> Option<&'a [FileFailure]> {
     let mut cur: Option<&(dyn StdError + 'static)> = Some(error);
     while let Some(node) = cur {
-        if let Some(launcher_core::net::DownloadError::Failed(failures)) =
-            node.downcast_ref::<launcher_core::net::DownloadError>()
-        {
+        if let Some(failures) = unwrap_download_failures(node) {
             return Some(failures);
         }
         cur = node.source();
+    }
+    None
+}
+
+fn unwrap_download_failures<'a>(node: &'a (dyn StdError + 'static)) -> Option<&'a [FileFailure]> {
+    use launcher_core::content::ContentError;
+    use launcher_core::content::maps::MapError;
+    use launcher_core::install::InstallError;
+    use launcher_core::install::setup::SetupError;
+    use launcher_core::java::JavaError;
+    use launcher_core::launch::LaunchError;
+    use launcher_core::modpack::ModpackError;
+    use launcher_core::net::DownloadError;
+    use launcher_core::upgrade::UpgradeError;
+
+    fn download(e: &DownloadError) -> Option<&[FileFailure]> {
+        match e {
+            DownloadError::Failed(failures) => Some(failures),
+            DownloadError::Cancelled => None,
+        }
+    }
+    fn install(e: &InstallError) -> Option<&[FileFailure]> {
+        match e {
+            InstallError::Download(d) => download(d),
+            _ => None,
+        }
+    }
+    fn java(e: &JavaError) -> Option<&[FileFailure]> {
+        match e {
+            JavaError::Download(d) => download(d),
+            _ => None,
+        }
+    }
+    fn content(e: &ContentError) -> Option<&[FileFailure]> {
+        match e {
+            ContentError::Download(d) => download(d),
+            _ => None,
+        }
+    }
+
+    if let Some(e) = node.downcast_ref::<DownloadError>() {
+        return download(e);
+    }
+    if let Some(e) = node.downcast_ref::<InstallError>() {
+        return install(e);
+    }
+    if let Some(e) = node.downcast_ref::<JavaError>() {
+        return java(e);
+    }
+    if let Some(e) = node.downcast_ref::<ContentError>() {
+        return content(e);
+    }
+    if let Some(e) = node.downcast_ref::<SetupError>() {
+        return match e {
+            SetupError::Install(i) => install(i),
+            SetupError::Instance(_) => None,
+        };
+    }
+    if let Some(e) = node.downcast_ref::<LaunchError>() {
+        return match e {
+            LaunchError::Install(i) => install(i),
+            LaunchError::Java(j) => java(j),
+            _ => None,
+        };
+    }
+    if let Some(e) = node.downcast_ref::<ModpackError>() {
+        return match e {
+            ModpackError::Download(d) => download(d),
+            ModpackError::Install(i) => install(i),
+            ModpackError::Remote(c) => content(c),
+            _ => None,
+        };
+    }
+    if let Some(e) = node.downcast_ref::<MapError>() {
+        return match e {
+            MapError::Download(d) => download(d),
+            MapError::Content(c) => content(c),
+            _ => None,
+        };
+    }
+    if let Some(e) = node.downcast_ref::<UpgradeError>() {
+        return match e {
+            UpgradeError::Install(i) => install(i),
+            UpgradeError::Content(c) => content(c),
+            _ => None,
+        };
     }
     None
 }
@@ -429,5 +517,68 @@ mod tests {
                 .detail
                 .is_some_and(|text| text.contains("fixture.jar"))
         );
+    }
+
+    fn failed() -> DownloadError {
+        DownloadError::Failed(vec![FileFailure::simple(
+            "jvm.lib".into(),
+            "目标服务器建连失败或域名解析异常".into(),
+        )])
+    }
+
+    fn found(error: &(dyn StdError + 'static)) -> bool {
+        download_failures_in(error)
+            .is_some_and(|f| f.len() == 1 && f[0].reason.contains("建连失败"))
+    }
+
+    /// 2026-12-05 阶段 1 真机：下载 Java 失败后一键改直连，没有「补齐失败文件」，整个任务重来。
+    /// 根因：`#[error(transparent)]` 让 `source()` 跳过了里面的 `DownloadError`，失败清单没登记。
+    #[test]
+    fn download_failures_are_found_inside_wrapped_errors() {
+        use launcher_core::content::ContentError;
+        use launcher_core::content::maps::MapError;
+        use launcher_core::install::InstallError;
+        use launcher_core::install::setup::SetupError;
+        use launcher_core::java::JavaError;
+        use launcher_core::launch::LaunchError;
+        use launcher_core::upgrade::UpgradeError;
+
+        assert!(found(&failed()));
+        let cases: Vec<(&str, Box<dyn StdError + 'static>)> = vec![
+            ("下载 Java", Box::new(JavaError::Download(failed()))),
+            ("装加载器", Box::new(InstallError::Download(failed()))),
+            (
+                "新建实例",
+                Box::new(SetupError::Install(InstallError::Download(failed()))),
+            ),
+            ("导入整合包", Box::new(ModpackError::Download(failed()))),
+            (
+                "导入整合包时装加载器",
+                Box::new(ModpackError::Install(InstallError::Download(failed()))),
+            ),
+            (
+                "导入整合包时下载模组",
+                Box::new(ModpackError::Remote(ContentError::Download(failed()))),
+            ),
+            (
+                "启动前补 Java",
+                Box::new(LaunchError::Java(JavaError::Download(failed()))),
+            ),
+            (
+                "启动前补文件",
+                Box::new(LaunchError::Install(InstallError::Download(failed()))),
+            ),
+            (
+                "下载地图",
+                Box::new(MapError::Content(ContentError::Download(failed()))),
+            ),
+            (
+                "升级实例",
+                Box::new(UpgradeError::Install(InstallError::Download(failed()))),
+            ),
+        ];
+        for (label, error) in &cases {
+            assert!(found(error.as_ref()), "{label}：找不到失败的文件");
+        }
     }
 }
