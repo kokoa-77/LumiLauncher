@@ -666,13 +666,57 @@ fn push_suspect(out: &mut Vec<String>, item: &str) {
     }
 }
 
+/// 把行里的 `%XX` 还原成原字符；还原后不是合法 UTF-8 时原样返回（宁可不还原，也不改坏）。
+fn percent_decode_utf8(line: &str) -> std::borrow::Cow<'_, str> {
+    if !line.contains('%') {
+        return std::borrow::Cow::Borrowed(line);
+    }
+    let bytes = line.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: u8| {
+            char::from(b)
+                .to_digit(16)
+                .and_then(|d| u8::try_from(d).ok())
+        };
+        if bytes[i] == b'%'
+            && let (Some(hi), Some(lo)) = (
+                bytes.get(i + 1).copied().and_then(hex),
+                bytes.get(i + 2).copied().and_then(hex),
+            )
+        {
+            out.push(hi * 16 + lo);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    match String::from_utf8(out) {
+        Ok(decoded) => std::borrow::Cow::Owned(decoded),
+        Err(_) => std::borrow::Cow::Borrowed(line),
+    }
+}
+
+/// 栈行写成 `~[文件名.jar#…]`，开头的 `[` 属于栈行格式；文件名自己带的方括号是成对的，只去掉多出来的开头 `[`。
+fn strip_stray_open_brackets(name: &str) -> &str {
+    let mut name = name;
+    while name.starts_with('[') && name.matches('[').count() > name.matches(']').count() {
+        name = name[1..].trim_start();
+    }
+    name
+}
+
 fn collect_context_suspects(lines: &[&str], hit_idx: usize, window_before: usize) -> Vec<String> {
     let start = hit_idx.saturating_sub(window_before);
     let end = (hit_idx + 6).min(lines.len());
     let mut out: Vec<String> = Vec::new();
 
     // 从命中的这一行往回扫描最近的线索优先收集，提高准确性
-    for line in lines[start..end].iter().rev() {
+    for raw_line in lines[start..end].iter().rev() {
+        // 带中文方括号的文件名会被写成 `%5B…%5D%20…`，先还原成原文件名再找
+        let line = &*percent_decode_utf8(raw_line);
         if let Some(re) = MIXIN_MOD_RE.as_ref() {
             for cap in re.captures_iter(line) {
                 if let Some(m) = cap.get(1) {
@@ -705,7 +749,7 @@ fn collect_context_suspects(lines: &[&str], hit_idx: usize, window_before: usize
         if let Some(re) = JAR_NAME_RE.as_ref() {
             for cap in re.captures_iter(line) {
                 if let Some(m) = cap.get(1) {
-                    let name = m.as_str().trim();
+                    let name = strip_stray_open_brackets(m.as_str().trim());
                     if !name.to_ascii_lowercase().starts_with("sponge-mixin") {
                         push_suspect(&mut out, name);
                     }
