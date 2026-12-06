@@ -45,7 +45,7 @@ pub fn launch_start(
     let game = state.game();
     let directory = instance.game_dir(&game)?;
     let directory_key = crate::turns::directory_key(&directory);
-    let _files_turn = if instance.is_linked() {
+    let files_turn = if instance.is_linked() {
         None
     } else {
         Some(
@@ -115,6 +115,8 @@ pub fn launch_start(
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         let _turn = turn;
+        // 共享文件锁拿到准备完成：这期间「修复游戏文件」进不来
+        let mut files_turn = files_turn;
         let notify_auth = |error: &AppError| {
             if error.code.starts_with("auth.") && error.code != "auth.cancelled" {
                 emit(
@@ -235,6 +237,7 @@ pub fn launch_start(
         let prepared = match prepared {
             Ok(prepared) => {
                 job.succeed();
+                drop(files_turn.take());
                 prepared
             }
             Err(error) => {

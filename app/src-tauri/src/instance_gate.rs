@@ -375,4 +375,28 @@ mod tests {
         drop(first);
         assert!(begin_copy("b", &src_b).is_ok());
     }
+
+    #[test]
+    fn launch_preparation_blocks_repair_and_delete() {
+        // 启动准备期间握着「共享文件」和「实例目录」两把锁：修复拿不到、删除被拦
+        let jobs = JobRegistry::new();
+        let turns = InstanceTurns::default();
+        let files = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let prep = (
+            turns.try_take(files.path()).unwrap(),
+            turns.try_take(dir.path()).unwrap(),
+        );
+        assert!(
+            turns.try_take(files.path()).is_none(),
+            "修复要的共享锁被占着"
+        );
+        assert!(
+            gate(&jobs, &turns)
+                .begin(&target("a", Some(dir.path())), "删除")
+                .is_err()
+        );
+        drop(prep);
+        assert!(turns.try_take(files.path()).is_some());
+    }
 }
