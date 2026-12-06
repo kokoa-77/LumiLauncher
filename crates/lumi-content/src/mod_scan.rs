@@ -106,31 +106,9 @@ pub fn normalize_mod_stem(file_name: &str) -> String {
     without_zh.trim().to_ascii_lowercase()
 }
 
-/// 扫描实例的 `mods/`（按加载器口径决定是否包含 `mods/<game_version>/`）。
-pub fn scan_mod_files(instance_dir: &Path, game_version: Option<&str>) -> Vec<ScannedModFile> {
-    scan_mod_files_scoped(
-        instance_dir,
-        ModScanScope {
-            game_version,
-            include_version_subdir: true,
-        },
-    )
-}
-
 /// 按显式加载器作用域扫描实例模组文件（Fabric/Quilt 严格不扫子目录）。
 pub fn scan_mod_files_scoped(instance_dir: &Path, scope: ModScanScope<'_>) -> Vec<ScannedModFile> {
     scan_mods_dir_scoped(&instance_dir.join("mods"), scope)
-}
-
-/// 直接扫描指定的 `mods/` 目录（包含其下匹配的 `<game_version>/` 子目录）。
-pub fn scan_mods_dir_path(mods_dir: &Path, game_version: Option<&str>) -> Vec<ScannedModFile> {
-    scan_mods_dir_scoped(
-        mods_dir,
-        ModScanScope {
-            game_version,
-            include_version_subdir: true,
-        },
-    )
 }
 
 /// 按作用域扫描指定 `mods/` 目录。
@@ -182,6 +160,31 @@ pub fn scan_mods_dir_scoped(mods_dir: &Path, scope: ModScanScope<'_>) -> Vec<Sca
 
     out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
     out
+}
+
+/// 一次启动里「这个实例有哪些模组文件」的清单：范围由实例配置（游戏版本 + 加载器）定，
+/// 只活在内存里，不写缓存文件。各处扫模组都从这里取，范围只有这一种算法。
+#[derive(Debug, Clone)]
+pub struct ModInventory {
+    pub files: Vec<ScannedModFile>,
+}
+
+impl ModInventory {
+    /// 唯一入口：Fabric 系只扫 `mods/` 根目录，其余加载器再扫 `mods/<游戏版本>/`。
+    pub fn scan(instance_dir: &Path, config: &lumi_instance::InstanceConfig) -> Self {
+        let scope = ModScanScope::for_loader(
+            Some(config.game_version.as_str()),
+            config.loader.as_ref().map(|l| l.kind),
+        );
+        Self {
+            files: scan_mod_files_scoped(instance_dir, scope),
+        }
+    }
+
+    /// 已启用的模组文件（没有 `.disabled` 后缀的）。
+    pub fn enabled(&self) -> impl Iterator<Item = &ScannedModFile> {
+        self.files.iter().filter(|f| f.enabled)
+    }
 }
 
 /// 从实例目录的 `.lumi/instance.json` 自动识别游戏版本与加载器口径扫描模组（如缺失配置则回退通用口径）。
@@ -280,7 +283,13 @@ mod tests {
         fs::write(mods.join("1.8.9/old.jar.disabled"), b"dis").unwrap();
         fs::write(mods.join("1.12.2/other.jar"), b"other").unwrap();
 
-        let scoped = scan_mod_files(dir.path(), Some("1.8.9"));
+        let scoped = scan_mod_files_scoped(
+            dir.path(),
+            ModScanScope {
+                game_version: Some("1.8.9"),
+                include_version_subdir: true,
+            },
+        );
         let rels: Vec<&str> = scoped.iter().map(|m| m.rel_path.as_str()).collect();
         assert_eq!(
             rels,
@@ -293,7 +302,13 @@ mod tests {
         assert!(scoped[1].is_litemod);
         assert!(!scoped[0].enabled);
 
-        let all = scan_mod_files(dir.path(), None);
+        let all = scan_mod_files_scoped(
+            dir.path(),
+            ModScanScope {
+                game_version: None,
+                include_version_subdir: true,
+            },
+        );
         assert_eq!(all.len(), 4);
 
         let fabric_scope = ModScanScope::for_loader(Some("1.8.9"), Some(LoaderKind::Fabric));
@@ -389,5 +404,53 @@ mod tests {
             .map(|m| m.rel_path)
             .collect();
         assert_eq!(forge_rels, vec!["1.8.9/voxel.litemod", "root.jar"]);
+    }
+
+    fn config_with(loader: LoaderKind) -> lumi_instance::InstanceConfig {
+        lumi_instance::InstanceConfig::new(
+            "t",
+            "1.20.1",
+            Some(lumi_instance::LoaderRef {
+                kind: loader,
+                version: "1".into(),
+            }),
+        )
+    }
+
+    fn mods_layout(root: &Path) {
+        let mods = root.join("mods");
+        fs::create_dir_all(mods.join("1.20.1")).unwrap();
+        fs::create_dir_all(mods.join("1.12.2")).unwrap();
+        fs::write(mods.join("a.jar"), b"a").unwrap();
+        fs::write(mods.join("b.jar.disabled"), b"b").unwrap();
+        fs::write(mods.join("1.20.1/c.jar"), b"c").unwrap();
+        fs::write(mods.join("1.12.2/other-version.jar"), b"d").unwrap();
+    }
+
+    #[test]
+    fn inventory_for_forge_scans_the_matching_version_subdir_only() {
+        let dir = tempdir().unwrap();
+        mods_layout(dir.path());
+        let inv = ModInventory::scan(dir.path(), &config_with(LoaderKind::Forge));
+        let rels: Vec<&str> = inv.files.iter().map(|f| f.rel_path.as_str()).collect();
+        assert_eq!(rels, vec!["1.20.1/c.jar", "a.jar", "b.jar.disabled"]);
+    }
+
+    #[test]
+    fn inventory_for_fabric_never_scans_subdirs() {
+        let dir = tempdir().unwrap();
+        mods_layout(dir.path());
+        let inv = ModInventory::scan(dir.path(), &config_with(LoaderKind::Fabric));
+        let rels: Vec<&str> = inv.files.iter().map(|f| f.rel_path.as_str()).collect();
+        assert_eq!(rels, vec!["a.jar", "b.jar.disabled"]);
+    }
+
+    #[test]
+    fn inventory_enabled_skips_disabled_files() {
+        let dir = tempdir().unwrap();
+        mods_layout(dir.path());
+        let inv = ModInventory::scan(dir.path(), &config_with(LoaderKind::Forge));
+        let enabled: Vec<&str> = inv.enabled().map(|f| f.rel_path.as_str()).collect();
+        assert_eq!(enabled, vec!["1.20.1/c.jar", "a.jar"]);
     }
 }
