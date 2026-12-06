@@ -111,8 +111,8 @@ pub async fn lab_keybinds_scan(
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<KeybindReport, AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
-    tauri::async_runtime::spawn_blocking(move || keybinds::scan_keybinds(&dir))
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
+    tauri::async_runtime::spawn_blocking(move || keybinds::scan_keybinds(&dir, &config))
         .await
         .map_err(|e| AppError::new("lab.keybinds.failed", "扫描键位失败").with_detail(e))?
         .map_err(|e| AppError::new("lab.keybinds.failed", "读取键位配置失败").with_detail(e))
@@ -127,10 +127,10 @@ pub async fn lab_keybinds_set(
     option_key: String,
     new_raw_code: String,
 ) -> Result<KeybindReport, AppError> {
-    let (dir, _) = resolve_instance(&state, &instance_id)?;
+    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
     let _turn = state.turns.try_take(&dir).ok_or_else(busy_error)?;
     tauri::async_runtime::spawn_blocking(move || {
-        keybinds::set_keybind(&dir, &option_key, &new_raw_code)
+        keybinds::set_keybind(&dir, &config, &option_key, &new_raw_code)
     })
     .await
     .map_err(|e| AppError::new("lab.keybinds.save", "保存键位失败").with_detail(e))?

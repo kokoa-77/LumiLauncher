@@ -12,6 +12,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use lumi_foundation::fs::write_atomic;
+use lumi_instance::InstanceConfig;
 
 const MAX_OPTIONS_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_LANG_BYTES: u64 = 2 * 1024 * 1024;
@@ -128,31 +129,24 @@ pub fn normalize_key_code(raw: &str) -> (String, String) {
     (trimmed.to_ascii_lowercase(), trimmed.to_owned())
 }
 
-fn collect_mod_lang_labels(instance_dir: &Path) -> HashMap<String, (String, String)> {
+fn collect_mod_lang_labels(
+    mods: &[crate::mod_scan::ScannedModFile],
+) -> HashMap<String, (String, String)> {
     let mut labels: HashMap<String, (String, String)> = HashMap::new();
-    let mods_dir = instance_dir.join("mods");
-    let Ok(entries) = fs::read_dir(&mods_dir) else {
-        return labels;
-    };
 
     let mut scanned = 0usize;
-    for entry in entries.flatten() {
+    for item in mods {
         if scanned >= MAX_SCANNED_JARS {
             break;
         }
-        let path = entry.path();
-        if !path.is_file() {
+        // 停用的模组游戏不加载，它的键位不会出现在 options.txt 里，也不用读
+        if !item.enabled || !item.file_name.ends_with(".jar") {
             continue;
         }
-        let Some(fname) = path.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        if !fname.ends_with(".jar") {
-            continue;
-        }
+        let path = &item.path;
         scanned += 1;
 
-        let Ok(file) = File::open(&path) else {
+        let Ok(file) = File::open(path) else {
             continue;
         };
         let Ok(mut archive) = zip::ZipArchive::new(file) else {
@@ -219,7 +213,10 @@ fn collect_mod_lang_labels(instance_dir: &Path) -> HashMap<String, (String, Stri
 }
 
 /// 离线扫描实例的键位绑定与冲突簇。
-pub fn scan_keybinds(instance_dir: &Path) -> Result<KeybindReport, io::Error> {
+pub fn scan_keybinds(
+    instance_dir: &Path,
+    config: &InstanceConfig,
+) -> Result<KeybindReport, io::Error> {
     let options_path = instance_dir.join("options.txt");
     if !options_path.is_file() {
         return Ok(KeybindReport {
@@ -237,7 +234,8 @@ pub fn scan_keybinds(instance_dir: &Path) -> Result<KeybindReport, io::Error> {
         .take(MAX_OPTIONS_BYTES)
         .read_to_string(&mut raw_text)?;
 
-    let lang_map = collect_mod_lang_labels(instance_dir);
+    let lang_map =
+        collect_mod_lang_labels(&crate::mod_scan::ModInventory::scan(instance_dir, config).files);
     let mut raw_entries: Vec<KeybindEntry> = Vec::new();
     let mut key_counts: HashMap<String, u32> = HashMap::new();
 
@@ -337,6 +335,7 @@ pub fn scan_keybinds(instance_dir: &Path) -> Result<KeybindReport, io::Error> {
 /// 在启动前安全改写 `options.txt` 中的某一条键位绑定（原子写 + 首次自动备份）。
 pub fn set_keybind(
     instance_dir: &Path,
+    config: &InstanceConfig,
     option_key: &str,
     new_raw_code: &str,
 ) -> Result<KeybindReport, io::Error> {
@@ -386,7 +385,7 @@ pub fn set_keybind(
     }
     write_atomic(&options_path, content.as_bytes()).map_err(|e| io::Error::other(e.to_string()))?;
 
-    scan_keybinds(instance_dir)
+    scan_keybinds(instance_dir, config)
 }
 
 #[cfg(test)]
@@ -394,6 +393,10 @@ mod tests {
     use super::*;
     use std::io::Write;
     use tempfile::TempDir;
+
+    fn config() -> InstanceConfig {
+        InstanceConfig::new("t", "1.8.9", None)
+    }
 
     #[test]
     fn scans_conflicts_resolves_mod_zh_labels_and_rebinds_atomically() {
@@ -418,7 +421,7 @@ mod tests {
             .unwrap();
         zip.finish().unwrap();
 
-        let report = scan_keybinds(dir.path()).unwrap();
+        let report = scan_keybinds(dir.path(), &config()).unwrap();
         assert_eq!(report.total_bindings, 4);
         assert_eq!(report.conflict_keys, 1);
         assert_eq!(report.conflict_entries, 2);
@@ -431,8 +434,40 @@ mod tests {
         );
 
         // 改键后冲突归零，且首次备份文件存在
-        let after = set_keybind(dir.path(), "key_key.jei.recipe", "key.keyboard.u").unwrap();
+        let after = set_keybind(
+            dir.path(),
+            &config(),
+            "key_key.jei.recipe",
+            "key.keyboard.u",
+        )
+        .unwrap();
         assert_eq!(after.conflict_keys, 0);
         assert!(dir.path().join("options.txt.lumi-keybind.bak").is_file());
+    }
+
+    /// issue #16 的目录布局：模组放在 `mods/<游戏版本>/` 里，键位表也要看得到它的中文名。
+    #[test]
+    fn labels_come_from_mods_in_the_version_subdir() {
+        let dir = TempDir::new().unwrap();
+        fs::write(
+            dir.path().join("options.txt"),
+            "key_key.voxel.open:key.keyboard.r
+",
+        )
+        .unwrap();
+        let sub = dir.path().join("mods").join("1.8.9");
+        fs::create_dir_all(&sub).unwrap();
+        let mut zip = zip::ZipWriter::new(File::create(sub.join("voxel.jar")).unwrap());
+        zip.start_file(
+            "assets/voxel/lang/zh_cn.json",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(r#"{"key.voxel.open":"打开地图"}"#.as_bytes())
+            .unwrap();
+        zip.finish().unwrap();
+
+        let report = scan_keybinds(dir.path(), &config()).unwrap();
+        assert!(report.entries.iter().any(|e| e.label == "打开地图"));
     }
 }

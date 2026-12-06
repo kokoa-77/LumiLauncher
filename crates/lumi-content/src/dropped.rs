@@ -325,22 +325,19 @@ pub fn mod_identity(path: &Path) -> Option<(String, Option<String>)> {
     Some((id, dropped.version))
 }
 
-/// 实例 `mods` 文件夹里每个模组的 ID → 文件名（启用时的名字）和版本。停用的（`.disabled`）也算。
-pub fn installed_mods(mods_dir: &Path) -> BTreeMap<String, (String, Option<String>)> {
-    let Ok(entries) = std::fs::read_dir(mods_dir) else {
-        return BTreeMap::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|e| {
-            let name = e.file_name().into_string().ok()?;
-            let lower = name.to_ascii_lowercase();
-            if !(lower.ends_with(".jar") || lower.ends_with(".jar.disabled")) {
-                return None;
-            }
-            let (id, version) = mod_identity(&e.path())?;
-            let enabled = name.strip_suffix(".disabled").unwrap_or(&name).to_owned();
-            Some((id, (enabled, version)))
+/// 实例里每个模组的 ID → 文件名（启用时的名字，在子目录里的带上目录）和版本。
+/// 停用的（`.disabled`）也算。范围由模组清单定（Forge 系含 `mods/<游戏版本>/`）。
+pub fn installed_mods(
+    inventory: &crate::mod_scan::ModInventory,
+) -> BTreeMap<String, (String, Option<String>)> {
+    inventory
+        .files
+        .iter()
+        .filter(|f| !f.is_litemod)
+        .filter_map(|f| {
+            let (id, version) = mod_identity(&f.path)?;
+            let (enabled_rel, _) = crate::mod_scan::strip_disabled_suffix(&f.rel_path);
+            Some((id, (enabled_rel.to_owned(), version)))
         })
         .collect()
 }
@@ -787,7 +784,8 @@ mod tests {
             )],
         );
         std::fs::write(mods.join("notes.txt"), "x").unwrap();
-        let found = installed_mods(&mods);
+        let config = lumi_instance::InstanceConfig::new("t", "1.20.1", None);
+        let found = installed_mods(&crate::mod_scan::ModInventory::scan(dir.path(), &config));
         assert_eq!(
             found.get("sodium"),
             Some(&("sodium-0.5.jar".to_owned(), Some("0.5".to_owned())))
@@ -809,5 +807,31 @@ mod tests {
             "重名不覆盖"
         );
         assert!(world.join("datapacks/rules (2).zip").is_file());
+    }
+
+    /// issue #16 的目录布局：模组放在 `mods/<游戏版本>/` 里，拖进来查重也要认得出它。
+    #[test]
+    fn finds_installed_mods_in_the_version_subdir() {
+        let dir = tempfile::tempdir().unwrap();
+        let sub = dir.path().join("mods").join("1.8.9");
+        std::fs::create_dir_all(&sub).unwrap();
+        zip_file(
+            &sub,
+            "sodium-0.5.jar",
+            &[("fabric.mod.json", r#"{"id":"sodium","version":"0.5"}"#)],
+        );
+        let config = lumi_instance::InstanceConfig::new(
+            "t",
+            "1.8.9",
+            Some(lumi_instance::LoaderRef {
+                kind: lumi_instance::LoaderKind::Forge,
+                version: "11.15.1".into(),
+            }),
+        );
+        let found = installed_mods(&crate::mod_scan::ModInventory::scan(dir.path(), &config));
+        assert_eq!(
+            found.get("sodium").map(|f| f.0.as_str()),
+            Some("1.8.9/sodium-0.5.jar")
+        );
     }
 }

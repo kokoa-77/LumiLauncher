@@ -467,11 +467,15 @@ pub async fn drops_check(
         }
     }
     // 实例里已装模组的 ID（每个 jar 都要打开看一眼，放后台）
-    let mods_dir = dir.join(ContentKind::Mod.folder());
-    let installed =
-        tauri::async_runtime::spawn_blocking(move || dropped::installed_mods(&mods_dir))
-            .await
-            .map_err(|e| AppError::new("drop.check_failed", "检查文件失败").with_detail(e))?;
+    let config = instance.config.clone();
+    let instance_dir = dir.clone();
+    let installed = tauri::async_runtime::spawn_blocking(move || {
+        let inventory =
+            launcher_core::content::mod_scan::ModInventory::scan(&instance_dir, &config);
+        dropped::installed_mods(&inventory)
+    })
+    .await
+    .map_err(|e| AppError::new("drop.check_failed", "检查文件失败").with_detail(e))?;
 
     let wanted: Vec<String> = hashes.values().cloned().collect();
     let compat = match modrinth::compat_by_sha1(&state.http_client(), &wanted).await {
