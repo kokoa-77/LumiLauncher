@@ -15,6 +15,7 @@ mod events;
 mod game;
 mod images;
 mod installer;
+mod instance_gate;
 mod instances;
 mod lab;
 mod linked;

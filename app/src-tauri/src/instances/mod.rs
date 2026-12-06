@@ -11,7 +11,7 @@ pub use upgrade::*;
 
 use launcher_core::instance::{self, CopyOptions, InstanceOverrides};
 use launcher_core::java::JavaRequest;
-use launcher_core::jobs::{JobState, ProgressUnit};
+use launcher_core::jobs::ProgressUnit;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -212,62 +212,16 @@ pub(crate) fn ensure_idle(
     name: &str,
     action: &str,
 ) -> Result<(), AppError> {
-    let running = crate::game::instance_running(state, id);
-    if running {
-        return Err(AppError::new(
-            "instance.busy",
-            format!("「{name}」正在运行，先退出游戏再{action}"),
-        ));
-    }
-    let busy_keys = [
-        format!("launch:{id}"),
-        format!("instance-copy:{id}"),
-        format!("instance-export:{id}"),
-        format!("instance-upgrade:{id}"),
-        format!("modpack-update:{id}"),
-    ];
-    let busy_prefixes = [
-        format!("content:{id}:"),
-        format!("map-install:{id}:"),
-        format!("drop:{id}:"),
-    ];
-    let busy = state.jobs.list().into_iter().find(|job| {
-        job.state == JobState::Running
-            && (busy_keys.contains(&job.key)
-                || busy_prefixes.iter().any(|p| job.key.starts_with(p)))
-    });
-    if busy.is_none()
-        && crate::game::game_dir_of(state, id).is_ok_and(|dir| state.turns.is_busy(&dir))
-    {
-        return Err(AppError::new(
-            "instance.busy",
-            format!("「{name}」正在装东西，等它做完再{action}"),
-        ));
-    }
-    if let Some(job) = busy {
-        tracing::info!(instance = %id, job = %job.key, action, "实例正忙，先不动");
-        return Err(AppError::new(
-            "instance.busy",
-            format!("「{name}」正在{}，等它做完再{action}", job_label(&job.key)),
-        ));
-    }
-    Ok(())
-}
-
-fn job_label(key: &str) -> &'static str {
-    if key.starts_with("launch:") {
-        "准备启动"
-    } else if key.starts_with("instance-copy:") {
-        "复制"
-    } else if key.starts_with("instance-export:") {
-        "导出"
-    } else if key.starts_with("instance-upgrade:") {
-        "切换版本"
-    } else if key.starts_with("modpack-update:") {
-        "更新整合包"
-    } else {
-        "安装内容"
-    }
+    let dir = crate::game::game_dir_of(state, id).ok();
+    crate::instance_gate::check_idle(
+        &state.jobs,
+        &state.turns,
+        crate::game::instance_running(state, id),
+        dir.as_deref(),
+        id,
+        name,
+        action,
+    )
 }
 
 // ---------- 复制、删除 ----------
