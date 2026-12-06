@@ -198,8 +198,10 @@ impl SessionTracker {
         let crashed = if normal_stop {
             false
         } else {
+            // 进过主菜单、日志里没有崩溃标记：退出码不参与判定（用户点窗口 × 关游戏，
+            // 不同机器上退出码可能是 0 也可能是 1）
             self.crashed
-                || code.is_some_and(|c| c != 0)
+                || (!self.reached_main_menu && code.is_some_and(|c| c != 0))
                 || (code.is_none() && !self.stopped_cleanly)
         };
         self.state = if crashed {
