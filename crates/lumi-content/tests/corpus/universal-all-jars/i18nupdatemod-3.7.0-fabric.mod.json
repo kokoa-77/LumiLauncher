@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "i18nupdatemod",
+  "version": "3.7.0",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "i18nupdatemod.fabricloader.FabricLoaderMod"
+    ]
+  },
+  "name": "I18nUpdateMod"
+}

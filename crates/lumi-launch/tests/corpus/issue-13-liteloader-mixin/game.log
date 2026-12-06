@@ -1,0 +1,12 @@
+[main/INFO] [LiteLoader]: SpongePowered MIXIN Subsystem Version=0.5.3 Source=file:/<game-dir>/libraries/com/mumfrey/liteloader/1.8.9-SNAPSHOT/liteloader-1.8.9-SNAPSHOT.jar Env=CLIENT
+[main/INFO]: Loading tweaker org.spongepowered.asm.launch.MixinTweaker from 【实体渲染机制优化】entityculling-forge-mc1.8.9-1.5.0.jar
+[main/ERROR] [mixin]: entityculling.mixins.json:BlockEntityRenderDispatcherMixin: Unsupported mixin class version 52. Mixin requires compatibility level JAVA_8 or above.
+org.spongepowered.asm.mixin.transformer.InvalidMixinException: Unsupported mixin class version 52. Mixin requires compatibility level JAVA_8 or above.
+	at org.spongepowered.asm.mixin.transformer.MixinInfo.validateClassVersion(MixinInfo.java:470) ~[liteloader-1.8.9-SNAPSHOT.jar:1.8.9-SNAPSHOT+unknown-b0.git-unknown]
+	at org.spongepowered.asm.mixin.transformer.MixinConfig.postInitialise(MixinConfig.java:338) [liteloader-1.8.9-SNAPSHOT.jar:1.8.9-SNAPSHOT+unknown-b0.git-unknown]
+[main/ERROR] [mixin]: entityculling.mixins.json:EntityRendererMixin: Unsupported mixin class version 52. Mixin requires compatibility level JAVA_8 or above.
+[main/ERROR] [mixin]: entityculling.mixins.json:CullableMixin: Unsupported mixin class version 52. Mixin requires compatibility level JAVA_8 or above.
+[main/ERROR] [mixin]: entityculling.mixins.json:DebugHudMixin: Unsupported mixin class version 52. Mixin requires compatibility level JAVA_8 or above.
+[main/ERROR] [mixin]: entityculling.mixins.json:WorldRendererMixin: Unsupported mixin class version 52. Mixin requires compatibility level JAVA_8 or above.
+[main/INFO]: Forge Mod Loader has identified 10 mods to load
+[main/INFO]: Forge Mod Loader has successfully loaded 10 mods

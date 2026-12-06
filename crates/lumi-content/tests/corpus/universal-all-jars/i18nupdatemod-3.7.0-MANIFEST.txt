@@ -1,0 +1,5 @@
+Manifest-Version: 1.0
+TweakClass: i18nupdatemod.launchwrapper.LaunchWrapperTweaker
+TweakOrder: 33
+Automatic-Module-Name: i18nupdatemod
+

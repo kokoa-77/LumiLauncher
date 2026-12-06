@@ -1,0 +1,4 @@
+[00:00:50] [/ERROR]: Error opening zip file or JAR manifest missing: <game-dir>\mods\lightload-1.0.1.jar
+[00:00:50] [/ERROR]: [Lightload] Runtime agent attach failed: Exception in thread "main" com.sun.tools.attach.AgentLoadException: Agent JAR not found or no Agent-Class attribute
+[00:00:50] [/ERROR]: 	at com.sun.tools.attach.HotSpotVirtualMachine.loadAgent(...)
+[00:00:50] [/ERROR]: 	at com.lightload.bootstrap.AgentAttacher.main(AgentAttacher.java:14)

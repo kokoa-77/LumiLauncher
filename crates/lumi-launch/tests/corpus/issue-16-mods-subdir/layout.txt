@@ -1,0 +1,2 @@
+mods/optifine_1.8.9_hd_u_m5.jar
+mods/1.8.9/optifine_1.8.9_hd_u_m5.jar
