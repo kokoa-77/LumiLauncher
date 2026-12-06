@@ -6,6 +6,7 @@
 // 3. File LOC ratchet (new files <= 1200 LOC Rust / <= 800 LOC TS/TSX; legacy grandfathered files may not grow)
 // 4. Zero hardcoded local paths or leaked secrets in source code
 // 5. Zero `as any` / `@ts-ignore` regressions in app/src
+// 6. Settings are written through the single entry only (scripts/lib/settings-entry.mjs)
 //
 // Run with `--update-baseline` to regenerate scripts/code-health-baseline.json after intentional refactors.
 
@@ -13,7 +14,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { collectIpcUsage, loadTypeScript, parseBindings } from "./lib/ipc-usage.mjs";
+import { collectIpcCallSites, loadTypeScript, parseBindings } from "./lib/ipc-usage.mjs";
+import { checkSettingsEntry } from "./lib/settings-entry.mjs";
 
 // 前端暂时没有真实调用点、但这一阶段不删的命令 / 事件（删命令是减法，放到阶段 6）。每条写原因。
 const IPC_UNUSED_ALLOW = {};
@@ -102,7 +104,9 @@ const callSiteFiles = appSrcFiles
       !/\.test\.tsx?$/.test(rel),
   )
   .map(({ rel, full }) => ({ rel, text: readFileSync(full, "utf8") }));
-const ipcUsage = collectIpcUsage(loadTypeScript(root), callSiteFiles);
+const ipcSites = collectIpcCallSites(loadTypeScript(root), callSiteFiles);
+const ipcUsage = { commands: new Set(), events: new Set() };
+for (const site of ipcSites) ipcUsage[site.kind].add(site.name);
 const bindingEvents = parseBindings(bindingsText).events;
 
 const unusedIpc = ipcEntries
@@ -214,6 +218,12 @@ for (const file of hygieneTargets) {
       violations.push(`Hygiene violation (${pat.name}) in ${rel}`);
     }
   }
+}
+
+// 6. Settings single entry
+const rustSources = rustFiles.map((f) => ({ rel: normRel(f), text: readFileSync(f, "utf8") }));
+for (const v of checkSettingsEntry(rustSources, ipcSites)) {
+  violations.push(`Settings written outside the single entry: ${v}`);
 }
 
 // 5. TypeScript escape-hatch guard (`@ts-ignore`, `@ts-nocheck`)

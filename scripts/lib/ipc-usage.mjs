@@ -36,46 +36,60 @@ function isBindingsModule(spec) {
   return /(^|\/)lib\/bindings$/.test(spec) || spec === "./bindings";
 }
 
-/**
- * 统计一组源文件里真实用到的命令和事件。
- * @param {{ rel: string, text: string }[]} files
- * @returns {{ commands: Set<string>, events: Set<string> }}
- */
-export function collectIpcUsage(ts, files) {
-  const used = { commands: new Set(), events: new Set() };
-  for (const { rel, text } of files) {
-    const kind = rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, kind);
+/** 解析一个前端文件（`.tsx` 按 TSX 解析）。 */
+export function parseSource(ts, rel, text) {
+  const kind = rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  return ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, kind);
+}
 
-    // 本文件里 `commands` / `events` 被导入成了什么名字
-    const aliases = new Map();
-    for (const stmt of sf.statements) {
-      if (!ts.isImportDeclaration(stmt)) continue;
-      if (!ts.isStringLiteral(stmt.moduleSpecifier)) continue;
-      if (!isBindingsModule(stmt.moduleSpecifier.text)) continue;
-      const named = stmt.importClause?.namedBindings;
-      if (!named || !ts.isNamedImports(named)) continue;
-      for (const el of named.elements) {
-        if (el.isTypeOnly) continue;
-        const imported = (el.propertyName ?? el.name).text;
-        if (imported === "commands" || imported === "events") {
-          aliases.set(el.name.text, imported);
-        }
+/** 本文件里从 bindings 导入的 `commands` / `events` 用的本地名字 → 原名。 */
+export function bindingAliases(ts, sf) {
+  const aliases = new Map();
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt)) continue;
+    if (!ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+    if (!isBindingsModule(stmt.moduleSpecifier.text)) continue;
+    if (stmt.importClause?.isTypeOnly) continue;
+    const named = stmt.importClause?.namedBindings;
+    if (!named || !ts.isNamedImports(named)) continue;
+    for (const el of named.elements) {
+      if (el.isTypeOnly) continue;
+      const imported = (el.propertyName ?? el.name).text;
+      if (imported === "commands" || imported === "events") {
+        aliases.set(el.name.text, imported);
       }
     }
+  }
+  return aliases;
+}
+
+/**
+ * 列出一组源文件里每一处真实调用点。
+ * @param {{ rel: string, text: string }[]} files
+ * @returns {{ rel: string, line: number, kind: "commands" | "events", name: string }[]}
+ */
+export function collectIpcCallSites(ts, files) {
+  const sites = [];
+  for (const { rel, text } of files) {
+    const sf = parseSource(ts, rel, text);
+    const aliases = bindingAliases(ts, sf);
     if (aliases.size === 0) continue;
+    const add = (node, kind, name) => {
+      const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+      sites.push({ rel, line, kind, name });
+    };
 
     const visit = (node) => {
       if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
         const target = aliases.get(node.expression.text);
-        if (target) used[target].add(node.name.text);
+        if (target) add(node, target, node.name.text);
       } else if (
         ts.isElementAccessExpression(node) &&
         ts.isIdentifier(node.expression) &&
         ts.isStringLiteralLike(node.argumentExpression)
       ) {
         const target = aliases.get(node.expression.text);
-        if (target) used[target].add(node.argumentExpression.text);
+        if (target) add(node, target, node.argumentExpression.text);
       } else if (
         ts.isVariableDeclaration(node) &&
         node.initializer &&
@@ -86,7 +100,7 @@ export function collectIpcUsage(ts, files) {
         if (target) {
           for (const el of node.name.elements) {
             const key = el.propertyName ?? el.name;
-            if (ts.isIdentifier(key)) used[target].add(key.text);
+            if (ts.isIdentifier(key)) add(el, target, key.text);
           }
         }
       }
@@ -94,5 +108,15 @@ export function collectIpcUsage(ts, files) {
     };
     visit(sf);
   }
+  return sites;
+}
+
+/**
+ * 统计一组源文件里真实用到的命令和事件。
+ * @returns {{ commands: Set<string>, events: Set<string> }}
+ */
+export function collectIpcUsage(ts, files) {
+  const used = { commands: new Set(), events: new Set() };
+  for (const site of collectIpcCallSites(ts, files)) used[site.kind].add(site.name);
   return used;
 }
