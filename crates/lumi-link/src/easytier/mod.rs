@@ -1,3 +1,4 @@
-//! EasyTier 隧道配置与纯参数构造。
+//! EasyTier 隧道配置、组件管理与纯参数构造。
 
 pub mod args;
+pub mod component;
