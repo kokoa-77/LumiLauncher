@@ -3125,7 +3125,6 @@ dependencies = [
  "lumi-instance",
  "lumi-net",
  "lumi-platform",
- "regex",
  "serde",
  "serde_json",
  "sha1",

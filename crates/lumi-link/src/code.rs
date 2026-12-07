@@ -71,10 +71,19 @@ pub struct RoomSecrets {
 }
 
 /// 80 位房间码。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RoomCode {
     random: u64,
     gate_port: u16,
+}
+
+impl fmt::Debug for RoomCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RoomCode")
+            .field("random", &format_args!("<redacted>"))
+            .field("gate_port", &self.gate_port)
+            .finish()
+    }
 }
 
 impl RoomCode {
@@ -449,5 +458,17 @@ mod tests {
         assert!(!dbg.contains(sa.network_secret.expose()));
         assert!(!dbg.contains(&to_hex(sa.gate_binding.as_bytes())));
         assert!(dbg.contains("<redacted>"));
+    }
+
+    #[test]
+    fn room_code_debug_redacts_random_and_formatted_segments() {
+        let code = RoomCode::from_parts(0x0A1B_2C3D_4E5F_1234, 41512).unwrap();
+        let dbg = format!("{code:?}");
+        assert_eq!(dbg, "RoomCode { random: <redacted>, gate_port: 41512 }");
+        assert!(!dbg.contains(&code.random().to_string()));
+        let formatted = code.format();
+        for segment in formatted.strip_prefix("LUMI-").unwrap().split('-') {
+            assert!(!dbg.contains(segment), "Debug 泄漏了房间码分段 {segment}");
+        }
     }
 }
