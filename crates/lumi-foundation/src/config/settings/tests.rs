@@ -685,3 +685,102 @@ fn failed_write_keeps_the_old_value_and_revision() {
     assert_eq!(store.get(), Settings::default());
     assert_eq!(store.snapshot().revision, 0);
 }
+
+#[test]
+fn link_settings_defaults_normalize_and_isolate_custom_nodes_across_portable_transfer() {
+    let defaults = Settings::default();
+    assert!(!defaults.link.privacy_mode);
+    assert!(!defaults.link.direct_only);
+    assert_eq!(defaults.link.max_players, 8);
+    assert!(defaults.link.custom_nodes.is_empty());
+
+    // 缺少 link 字段的老版本配置兼容补默认值
+    let dir = tempfile::tempdir().unwrap();
+    let legacy_path = dir.path().join("legacy-settings.json");
+    std::fs::write(
+        &legacy_path,
+        r#"{ "schemaVersion": 2, "autoCheckUpdates": false }"#,
+    )
+    .unwrap();
+    let legacy_loaded = SettingsStore::open(&legacy_path).get();
+    assert!(!legacy_loaded.auto_check_updates);
+    assert_eq!(legacy_loaded.link, LinkSettings::default());
+
+    // 规范化：玩家数夹紧到 1..=16，自定义节点去重、过滤非法项并截断到 8 条
+    let mut custom_inputs = vec![
+        "--malicious-flag".to_owned(),
+        "http://invalid.example.org:11010".to_owned(),
+        "TCP://One.Example.Org:11010".to_owned(),
+        "tcp://one.example.org:11010".to_owned(),
+    ];
+    for idx in 2..=11u8 {
+        custom_inputs.push(format!("udp://n{idx}.example.org:11010"));
+    }
+
+    let mut oversized = Settings::default();
+    oversized.link.max_players = 99;
+    oversized.link.custom_nodes = custom_inputs.clone();
+    let clamped_high = oversized.normalized();
+    assert_eq!(clamped_high.link.max_players, 16);
+    assert_eq!(clamped_high.link.custom_nodes.len(), 8);
+    assert_eq!(
+        clamped_high.link.custom_nodes[0],
+        "tcp://one.example.org:11010"
+    );
+
+    let mut undersized = Settings::default();
+    undersized.link.max_players = 0;
+    assert_eq!(undersized.normalized().link.max_players, 1);
+
+    // 导出不带自定义节点，导入不覆盖本机自定义节点，但同步其余联机偏好
+    let mut local = Settings::default();
+    local.link.privacy_mode = false;
+    local.link.direct_only = false;
+    local.link.max_players = 4;
+    local.link.custom_nodes = vec!["tcp://local-relay.lan:11010".to_owned()];
+
+    let mut source = Settings::default();
+    source.link.privacy_mode = true;
+    source.link.direct_only = true;
+    source.link.max_players = 12;
+    source.link.custom_nodes = vec!["tcp://remote-secret.example.org:11010".to_owned()];
+
+    let portable_json = source.export_portable().unwrap();
+    assert!(
+        !portable_json.contains("remote-secret.example.org"),
+        "导出偏好 JSON 绝不得包含本机自定义节点：{portable_json}"
+    );
+    let parsed_portable: serde_json::Value = serde_json::from_str(&portable_json).unwrap();
+    assert_eq!(
+        parsed_portable["link"]["customNodes"],
+        serde_json::json!([])
+    );
+
+    let imported = local.import_portable(&portable_json).unwrap();
+    assert!(imported.link.privacy_mode);
+    assert!(imported.link.direct_only);
+    assert_eq!(imported.link.max_players, 12);
+    assert_eq!(
+        imported.link.custom_nodes,
+        vec!["tcp://local-relay.lan:11010".to_owned()],
+        "导入他人偏好绝不能覆盖本机自定义节点"
+    );
+
+    // 通过 SettingsStore::patch 修改与规范化
+    let store = SettingsStore::open(dir.path().join("settings-link.json"));
+    let updated = store
+        .patch(&serde_json::json!({
+            "link": {
+                "privacyMode": true,
+                "maxPlayers": 32,
+                "customNodes": ["tcp://127.0.0.1:11010", "bad://drop-me"]
+            }
+        }))
+        .unwrap();
+    assert!(updated.current.settings.link.privacy_mode);
+    assert_eq!(updated.current.settings.link.max_players, 16);
+    assert_eq!(
+        updated.current.settings.link.custom_nodes,
+        vec!["tcp://127.0.0.1:11010".to_owned()]
+    );
+}

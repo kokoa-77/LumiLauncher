@@ -1821,6 +1821,18 @@ export type Launcher =
 
 export type LinkKind = "source" | "issues" | "wiki" | "discord" | "website" | "donate";
 
+/**  联机隧道偏好与本机节点列表。 */
+export type LinkSettings = {
+	/**  隐私模式：不开启入站监听并禁用主动 P2P（优先于只直连） */
+	privacyMode: boolean,
+	/**  只直连模式：不使用公共中转节点，仅尝试直连 */
+	directOnly: boolean,
+	/**  允许加入同一房间的最大人数（1–16，默认 8） */
+	maxPlayers: number,
+	/**  本机自定义中转节点列表（按先后顺序优先使用，最多 8 条；不随偏好文件导出导入） */
+	customNodes: string[],
+};
+
 export type LinkedRootView = {
 	id: string,
 	/**  只给界面显示 */
@@ -2782,6 +2794,8 @@ export type Settings = {
 	worlds: WorldSettings,
 	/**  本机跨实例同步 */
 	sync: SyncSettings,
+	/**  多人联机偏好与自定义中转节点 */
+	link: LinkSettings,
 	/**  启动时自动静默检查启动器更新（默认开） */
 	autoCheckUpdates: boolean,
 };

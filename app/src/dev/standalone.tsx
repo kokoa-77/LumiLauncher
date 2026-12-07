@@ -44,6 +44,12 @@ const settings: Settings = {
     commandHistory: false,
     hotbar: false,
   },
+  link: {
+    privacyMode: false,
+    directOnly: false,
+    maxPlayers: 8,
+    customNodes: [],
+  },
   autoCheckUpdates: true,
   download: {
     dohEnabled: true,

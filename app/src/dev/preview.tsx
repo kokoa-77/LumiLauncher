@@ -801,6 +801,12 @@ let settings = {
     commandHistory: false,
     hotbar: false,
   },
+  link: {
+    privacyMode: false,
+    directOnly: false,
+    maxPlayers: 8,
+    customNodes: [],
+  },
   autoCheckUpdates: true,
 };
 let previewCacheBytes = 148_500_000;

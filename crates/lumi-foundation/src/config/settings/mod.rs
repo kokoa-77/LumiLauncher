@@ -7,9 +7,14 @@
 
 use serde::{Deserialize, Serialize};
 
+mod link;
 mod network;
 mod patch;
 mod store;
+pub use link::{
+    DEFAULT_LINK_MAX_PLAYERS, LinkSettings, MAX_CUSTOM_NODES, MAX_LINK_PLAYERS, MAX_NODE_URL_LEN,
+    MIN_LINK_PLAYERS, NodeUrlError, sanitize_custom_nodes, validate_node_url,
+};
 use network::default_true;
 pub use network::{
     ConcurrencyMode, DiskWriteMode, DownloadSettings, DownloadSourcePolicy, MeteredPolicy,
@@ -53,6 +58,8 @@ pub struct Settings {
     pub worlds: WorldSettings,
     /// 本机跨实例同步
     pub sync: SyncSettings,
+    /// 多人联机偏好与自定义中转节点
+    pub link: LinkSettings,
     /// 启动时自动静默检查启动器更新（默认开）
     pub auto_check_updates: bool,
 }
@@ -66,6 +73,7 @@ impl Default for Settings {
             game: GameSettings::default(),
             worlds: WorldSettings::default(),
             sync: SyncSettings::default(),
+            link: LinkSettings::default(),
             auto_check_updates: true,
         }
     }
@@ -596,6 +604,7 @@ impl Settings {
             .take()
             .map(|d| d.trim().to_owned())
             .filter(|d| !d.is_empty());
+        self.link = self.link.normalized();
         self
     }
 
@@ -615,7 +624,7 @@ impl Settings {
     }
 
     /// 只属于这台电脑、不随偏好文件走的几项，从 `from` 照搬：
-    /// 本机目录路径，以及会在这台电脑上执行命令的启动前后命令、环境变量、自定义 Java 参数。
+    /// 本机目录路径、本机自定义联机节点列表，以及会在这台电脑上执行命令的启动前后命令、环境变量、自定义 Java 参数。
     /// 别人分享的偏好文件不能借这几项在导入的电脑上执行命令，导出时也不带出玩家自己填的值。
     fn keep_machine_bound(&mut self, from: &Self) {
         self.game.directory = from.game.directory.clone();
@@ -627,6 +636,7 @@ impl Settings {
         self.game.hooks = from.game.hooks.clone();
         self.game.env_vars = from.game.env_vars.clone();
         self.game.jvm_args = from.game.jvm_args.clone();
+        self.link.custom_nodes = from.link.custom_nodes.clone();
     }
 }
 

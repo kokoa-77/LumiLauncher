@@ -1,36 +1,19 @@
 //! EasyTier 启动参数构造与自定义中转节点校验（纯函数，不启动进程）。
 
 use std::collections::HashSet;
-use std::net::{Ipv4Addr, Ipv6Addr};
 
 use lumi_foundation::redact::Secret;
 
+pub use lumi_foundation::config::{
+    MAX_CUSTOM_NODES, MAX_NODE_URL_LEN, NodeUrlError, sanitize_custom_nodes, validate_node_url,
+};
+
 /// 房主固定隧道虚拟 IPv4 地址。
 pub const HOST_VIRTUAL_IP: &str = "10.126.126.1";
-/// 设置允许保存的最大自定义节点数。
-pub const MAX_CUSTOM_NODES: usize = 8;
 /// 每次传给 `easytier-core` 的最大 `-p` 节点参数数量。
 pub const MAX_PEERS_ARGS: usize = 6;
-/// 单条节点地址允许的最大字节长度。
-pub const MAX_NODE_URL_LEN: usize = 256;
 /// 传递房间密钥的环境变量名（密钥绝不进命令行）。
 pub const NETWORK_SECRET_ENV: &str = "ET_NETWORK_SECRET";
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum NodeUrlError {
-    #[error("节点地址不能为空")]
-    Empty,
-    #[error("节点地址超过 256 字符上限")]
-    TooLong,
-    #[error("节点地址不能以连字符开头")]
-    StartsWithDash,
-    #[error("节点地址不能包含空白或控制字符")]
-    ContainsWhitespaceOrControl,
-    #[error("节点地址必须以 tcp://、udp://、ws://、wss:// 或 quic:// 开头")]
-    UnsupportedScheme,
-    #[error("节点地址格式不正确：{0}")]
-    InvalidFormat(&'static str),
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EasyTierArgsError {
@@ -110,136 +93,6 @@ pub struct EasyTierLaunchConfig {
 pub struct EasyTierCommandSpec {
     pub args: Vec<String>,
     pub env: Vec<(String, Secret<String>)>,
-}
-
-/// 校验并规范化单条中转节点地址；允许内网与回环地址。
-pub fn validate_node_url(raw: &str) -> Result<String, NodeUrlError> {
-    if raw.is_empty() {
-        return Err(NodeUrlError::Empty);
-    }
-    if raw.len() > MAX_NODE_URL_LEN {
-        return Err(NodeUrlError::TooLong);
-    }
-    if raw.starts_with('-') {
-        return Err(NodeUrlError::StartsWithDash);
-    }
-    if raw.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
-        return Err(NodeUrlError::ContainsWhitespaceOrControl);
-    }
-
-    let Some((scheme_raw, rest)) = raw.split_once("://") else {
-        return Err(NodeUrlError::UnsupportedScheme);
-    };
-    let scheme = scheme_raw.to_ascii_lowercase();
-    let allows_path = match scheme.as_str() {
-        "tcp" | "udp" | "quic" => false,
-        "ws" | "wss" => true,
-        _ => return Err(NodeUrlError::UnsupportedScheme),
-    };
-
-    if rest.contains('@') || rest.contains('?') || rest.contains('#') {
-        return Err(NodeUrlError::InvalidFormat(
-            "不允许包含用户信息、查询串或锚点",
-        ));
-    }
-
-    let (authority, path) = match rest.split_once('/') {
-        Some((auth, tail)) => {
-            if !allows_path {
-                return Err(NodeUrlError::InvalidFormat("该传输协议不支持路径"));
-            }
-            if !tail
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-._~/".contains(&b))
-            {
-                return Err(NodeUrlError::InvalidFormat("WebSocket 路径包含非法字符"));
-            }
-            (auth, format!("/{tail}"))
-        }
-        None => (rest, String::new()),
-    };
-
-    let (host, port) = parse_host_and_port(authority)?;
-    Ok(format!("{scheme}://{host}:{port}{path}"))
-}
-
-fn parse_host_and_port(authority: &str) -> Result<(String, u16), NodeUrlError> {
-    if let Some(after_open) = authority.strip_prefix('[') {
-        let Some((ip_raw, after_close)) = after_open.split_once(']') else {
-            return Err(NodeUrlError::InvalidFormat("IPv6 地址缺少右括号"));
-        };
-        let ip: Ipv6Addr = ip_raw
-            .parse()
-            .map_err(|_| NodeUrlError::InvalidFormat("IPv6 地址无效"))?;
-        let Some(port_raw) = after_close.strip_prefix(':') else {
-            return Err(NodeUrlError::InvalidFormat("缺少端口号"));
-        };
-        let port = parse_nonzero_port(port_raw)?;
-        return Ok((format!("[{ip}]"), port));
-    }
-
-    let Some((host_raw, port_raw)) = authority.rsplit_once(':') else {
-        return Err(NodeUrlError::InvalidFormat("缺少端口号"));
-    };
-    if host_raw.is_empty() || host_raw.contains([':', '[', ']']) {
-        return Err(NodeUrlError::InvalidFormat("主机名格式无效"));
-    }
-    let port = parse_nonzero_port(port_raw)?;
-    let norm_host = validate_host(host_raw)?;
-    Ok((norm_host, port))
-}
-
-fn parse_nonzero_port(port_raw: &str) -> Result<u16, NodeUrlError> {
-    if port_raw.is_empty() || !port_raw.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(NodeUrlError::InvalidFormat("端口号必须为数字"));
-    }
-    let port: u16 = port_raw
-        .parse()
-        .map_err(|_| NodeUrlError::InvalidFormat("端口号超出范围"))?;
-    if port == 0 {
-        return Err(NodeUrlError::InvalidFormat("端口号不能为 0"));
-    }
-    Ok(port)
-}
-
-fn validate_host(host: &str) -> Result<String, NodeUrlError> {
-    if let Ok(ip) = host.parse::<Ipv4Addr>() {
-        return Ok(ip.to_string());
-    }
-    if host.len() > 253 {
-        return Err(NodeUrlError::InvalidFormat("域名过长"));
-    }
-    let valid_labels = host.split('.').all(|label| {
-        !label.is_empty()
-            && label.len() <= 63
-            && label
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-    });
-    if !valid_labels {
-        return Err(NodeUrlError::InvalidFormat("主机名不合法"));
-    }
-    Ok(host.to_ascii_lowercase())
-}
-
-/// 过滤并去重用户自定义节点列表，最多保留 8 条。
-pub fn sanitize_custom_nodes(nodes: &[String]) -> Vec<String> {
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for raw in nodes {
-        let Ok(clean) = validate_node_url(raw) else {
-            continue;
-        };
-        if seen.insert(clean.clone()) {
-            out.push(clean);
-            if out.len() >= MAX_CUSTOM_NODES {
-                break;
-            }
-        }
-    }
-    out
 }
 
 /// 构造 `easytier-cli` 查询状态的命令行参数。
