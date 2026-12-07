@@ -78,17 +78,18 @@ fn fake_easytier_child_entrypoint() {
 
     if mode == "spam_and_wait" {
         let secret = std::env::var(NETWORK_SECRET_ENV).unwrap_or_default();
-        for idx in 0..248u32 {
+        for idx in 0..249u32 {
             println!(
                 "FAKE_LINE_{idx:03} --network-secret {secret} peer 203.0.113.42:11010 connected"
             );
         }
-        let _ = std::io::stdout().flush();
-        eprintln!("STDERR_LINE_READY ET_NETWORK_SECRET={secret} peer=203.0.113.42:11010");
-        let _ = std::io::stderr().flush();
-        std::thread::sleep(Duration::from_millis(20));
         println!("FAKE_LINE_249 FAKE_CORE_READY ET_NETWORK_SECRET={secret}");
         let _ = std::io::stdout().flush();
+        for _ in 0..30u32 {
+            eprintln!("STDERR_LINE_READY ET_NETWORK_SECRET={secret} peer=203.0.113.42:11010");
+            let _ = std::io::stderr().flush();
+            std::thread::sleep(Duration::from_millis(100));
+        }
     } else if mode == "wait_only" {
         println!("FAKE_WAIT_READY");
         let _ = std::io::stdout().flush();
@@ -135,7 +136,7 @@ async fn spawn_passes_secret_via_env_redacts_200_line_ring_and_stops_cleanly() {
     assert!(running_record_path(&state_dir).exists());
 
     let mut logs = Vec::new();
-    for _ in 0..250 {
+    for _ in 0..300 {
         logs = proc_handle.recent_logs();
         if logs
             .iter()
