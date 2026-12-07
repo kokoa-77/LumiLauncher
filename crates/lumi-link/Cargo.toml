@@ -24,6 +24,7 @@ lumi-auth = { workspace = true }
 lumi-content = { workspace = true }
 blake3 = { workspace = true }
 getrandom = { workspace = true }
+reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha1 = { workspace = true }

@@ -1,0 +1,158 @@
+{
+    "publicGroupList":  [
+                            {
+                                "id":  6,
+                                "name":  "EasyTier相关网站",
+                                "monitorList":  [
+                                                    {
+                                                        "id":  37,
+                                                        "name":  "easytier.cn （easytier官网）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  38,
+                                                        "name":  "qtet.cn （qtet官网：一个非常好用的第三方社区启动器）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  41,
+                                                        "name":  "[我的]ruixuan.online（ET配置文件生成器新版）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  45,
+                                                        "name":  "console.easytier.net（官方商业化限制版）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  40,
+                                                        "name":  "uptime.lctn.top（凉城听暖的uptime）",
+                                                        "type":  "http"
+                                                    }
+                                                ]
+                            },
+                            {
+                                "id":  3,
+                                "name":  "社区公共节点",
+                                "monitorList":  [
+                                                    {
+                                                        "id":  1,
+                                                        "name":  "[我的]tcp://225284.xyz:11010（海波：上海电信 / 可中转）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  11,
+                                                        "name":  "tcp://easytier.weiai.org.cn:11010（为爱，唯爱：厦门电信 / 可中转）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  14,
+                                                        "name":  "tcp://et1.fuis.top:11010（饭小米：火山云 / 可中转）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  58,
+                                                        "name":  "https://et-public.lctn.top/（凉城听暖の节点：云南联通 / 限速5mbps/IP中转）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  48,
+                                                        "name":  "wss://et.chinokou.cn（ChinoKou：edgeone / 可中转）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  59,
+                                                        "name":  "tcp://et-cn-02.kivotos.online:11010（电獭：杭州阿里云 / 限速中转）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  60,
+                                                        "name":  "tcp://net.vpspersonxu.xyz:11010（Ustinian：杭州阿里云 / 禁中转）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  61,
+                                                        "name":  "wss://et.w0m.top（杭州阿里云 / 阿里云ESA全球可用区 / 禁中转）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  47,
+                                                        "name":  "tcp://183.230.36.171:11010（Just the Two of Us：重庆移动跨网专线 / 可中转）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  18,
+                                                        "name":  "wss://bja-etpbc.teleseon.cn（Atomire：北京火山 / 北京火山云 / 阿里云ESA全球可用区 / 禁中转 / 禁中转）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  17,
+                                                        "name":  "tcp://et.sumnight.top:11010（夏夜：上海bgp / 中转限速500kb）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  53,
+                                                        "name":  "udp://et.basd1.de:11010（宇智波.希：枣庄BGP / 可中转）",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  52,
+                                                        "name":  "txt://net.qicwken.top（ Qicwken：南昌电信家宽 / 可中转）",
+                                                        "type":  "port"
+                                                    }
+                                                ]
+                            },
+                            {
+                                "id":  5,
+                                "name":  "社区公共节点[海外]",
+                                "monitorList":  [
+                                                    {
+                                                        "id":  46,
+                                                        "name":  "udp://us01.225284.xyz:11010（海波：云南电信 / 可中转）[我的]",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  51,
+                                                        "name":  "[海外]wss://et.南梁.com（林然：CF / 可中转）",
+                                                        "type":  "port"
+                                                    }
+                                                ]
+                            },
+                            {
+                                "id":  4,
+                                "name":  "社区公共web控制台",
+                                "monitorList":  [
+                                                    {
+                                                        "id":  3,
+                                                        "name":  "[web]ruixuan.online（海波：2.7.0）[我的]",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  2,
+                                                        "name":  "[后端]tcp://ethd.ruixuan.online:22020（海波：2.7.0）[我的]",
+                                                        "type":  "port"
+                                                    },
+                                                    {
+                                                        "id":  31,
+                                                        "name":  "[web]et-dash.lctn.top（凉城听暖：2.7.0AI魔改）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  32,
+                                                        "name":  "[后端]wss://et-web.lctn.top（凉城听暖：2.7.0AI魔改）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  35,
+                                                        "name":  "[web]net.qicwken.top（Qicwken：2.7.0）",
+                                                        "type":  "http"
+                                                    },
+                                                    {
+                                                        "id":  36,
+                                                        "name":  "[后端]wss://net.qicwken.top/（Qicwken：2.7.0）",
+                                                        "type":  "http"
+                                                    }
+                                                ]
+                            }
+                        ]
+}
