@@ -2,6 +2,7 @@
 
 pub mod accounts;
 pub mod microsoft;
+pub mod session_server;
 pub mod skin;
 pub mod tokens;
 
