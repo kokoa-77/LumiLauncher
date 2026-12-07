@@ -281,6 +281,43 @@ struct Record {
     dep_projects: Vec<String>,
 }
 
+/// `Lumi/content.json` 中单个已安装模组的平台编号只读摘要（供联机清单复用，保持单一事实源）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledPlatformRef {
+    pub source: ContentSource,
+    pub project_id: String,
+    pub version_id: String,
+    pub version_number: String,
+}
+
+/// 只读加载实例 `Lumi/content.json` 中记录的模组平台编号（返回键已剥离 `"mods/"` 前缀）。
+pub fn read_mod_platform_refs(instance_dir: &Path) -> BTreeMap<String, InstalledPlatformRef> {
+    let path = instance_dir.join(META_DIR).join(RECORDS_FILE);
+    let records: Records = match read_json(&path) {
+        Ok(Some(records)) => records,
+        Ok(None) => return BTreeMap::new(),
+        Err(error) => {
+            tracing::warn!(%error, path = %path.display(), "读取实例内容记录失败，按无平台编号处理");
+            return BTreeMap::new();
+        }
+    };
+    records
+        .into_iter()
+        .filter_map(|(key, record)| {
+            let rel = key.strip_prefix("mods/")?;
+            Some((
+                rel.to_owned(),
+                InstalledPlatformRef {
+                    source: record.source,
+                    project_id: record.project_id,
+                    version_id: record.version_id,
+                    version_number: record.version_number,
+                },
+            ))
+        })
+        .collect()
+}
+
 /// 要装进实例的一个本地文件（[`InstanceContent::add_local`]）
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalAdd {

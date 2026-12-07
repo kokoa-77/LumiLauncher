@@ -3,4 +3,5 @@
 pub mod code;
 pub mod easytier;
 pub mod lan;
+pub mod manifest;
 pub mod mc;
