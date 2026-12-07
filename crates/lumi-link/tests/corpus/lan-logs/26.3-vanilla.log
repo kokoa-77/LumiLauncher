@@ -1,0 +1,55 @@
+[04:32:48] [Render thread/INFO]: Setting user: <player>
+[04:32:48] [Render thread/INFO]: Backend library: LWJGL version 3.4.3+4
+... <omitted> ...
+[04:32:52] [Render thread/INFO]: Sound engine started
+... <omitted> ...
+[04:32:52] [Render thread/INFO]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[04:33:36] [Worker-Main-7/INFO]: Loaded 1866 advancements
+[04:33:37] [Server thread/INFO]: Starting integrated minecraft server version 26.3
+[04:33:37] [Server thread/INFO]: Generating keypair
+[04:33:37] [Server thread/INFO]: Selecting global world spawn...
+[04:33:40] [Server thread/INFO]: Loading 0 persistent chunks...
+[04:33:40] [Server thread/INFO]: 准备生成区域中：16%
+... <omitted> ...
+[04:33:47] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[04:33:47] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:33:55] [Render thread/INFO]: Published LAN server on port 63992
+[04:33:55] [Render thread/INFO]: [System] [CHAT] 此世界现已对局域网开放。端口号为[63992]
+[04:33:55] [Render thread/INFO]: Resizing Chunk Sections Instanced, capacity limit of 256 reached during a single frame. New capacity will be 512.
+[04:33:56] [Render thread/INFO]: Resizing Chunk Sections Command Buffer, capacity limit of 1024 reached during a single frame. New capacity will be 2048.
+[04:33:58] [Render thread/INFO]: Resizing Chunk Sections Instanced, capacity limit of 512 reached during a single frame. New capacity will be 1024.
+[04:34:00] [Server thread/INFO]: Stopping server
+[04:34:00] [Server thread/INFO]: Saving players
+[04:34:00] [Server thread/INFO]: <player> lost connection: 连接中断
+[04:34:00] [Server thread/INFO]: System chat: <player>退出了游戏
+[04:34:00] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:34:00] [Server thread/INFO]: Saving worlds
+[04:34:01] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:overworld
+[04:34:02] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[04:34:02] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:34:04] [Worker-Main-10/INFO]: Loaded 1866 advancements
+[04:34:04] [Server thread/INFO]: Starting integrated minecraft server version 26.3
+[04:34:04] [Server thread/INFO]: Generating keypair
+[04:34:04] [Server thread/INFO]: Selecting global world spawn...
+[04:34:05] [Server thread/INFO]: Loading 0 persistent chunks...
+[04:34:05] [Server thread/INFO]: 准备生成区域中：16%
+... <omitted> ...
+[04:34:18] [Render thread/INFO]: Sound engine started
+... <omitted> ...
+[04:34:19] [Render thread/INFO]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[04:34:19] [Render thread/WARN]: Requested post effect does not exist: minecraft:end_of_frame
+[04:34:23] [Render thread/INFO]: Published LAN server on port 55169
+[04:34:23] [Render thread/INFO]: [System] [CHAT] 此世界现已对局域网开放。端口号为[55169]
+[04:34:24] [Server thread/INFO]: Stopping server
+[04:34:24] [Server thread/INFO]: Saving players
+[04:34:24] [Server thread/INFO]: <player> lost connection: 连接中断
+[04:34:24] [Server thread/INFO]: System chat: <player>退出了游戏
+[04:34:24] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:34:24] [Server thread/INFO]: Saving worlds
+[04:34:24] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:overworld
+[04:34:26] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[04:34:26] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:34:38] [Render thread/INFO]: Connecting to 127.0.0.1, 25600
+[04:34:47] [Render thread/ERROR]: Can't ping 127.0.0.1:25600: 连接中断
+[04:34:51] [Render thread/INFO]: Connecting to 127.0.0.1, 25600
+[04:34:53] [Render thread/INFO]: Stopping!

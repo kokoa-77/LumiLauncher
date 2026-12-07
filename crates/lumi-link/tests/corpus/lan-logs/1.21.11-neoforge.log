@@ -1,0 +1,65 @@
+[04:30:50] [Render thread/INFO]: Setting user: <player>
+[04:30:51] [Render thread/INFO]: Backend library: LWJGL version 3.3.3+5
+... <omitted> ...
+[04:30:58] [Render thread/INFO]: Sound engine started
+... <omitted> ...
+[04:31:28] [Render thread/INFO]: Loaded 1584 advancements
+[04:31:28] [Render thread/INFO]: Loaded 0 recipe priority overrides
+[04:31:28] [Server thread/INFO]: Starting integrated minecraft server version 1.21.11
+[04:31:28] [Server thread/INFO]: Generating keypair
+[04:31:28] [Server thread/INFO]: Loading 0 persistent chunks...
+[04:31:28] [Server thread/INFO]: 准备生成区域中：16%
+[04:31:28] [Server thread/INFO]: Successfully initialized permission handler neoforge:default_handler
+... <omitted> ...
+[04:31:35] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[04:31:35] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:31:36] [Render thread/INFO]: Started serving on 54354
+[04:31:36] [LanServerPinger #1/WARN]: LanServerPinger: No route to host: sendto
+[04:31:36] [Render thread/INFO]: [System] [CHAT] 本地游戏已在端口[54354]上开启
+[04:31:37] [Render thread/INFO]: Xaero hud session finalized.
+[04:31:37] [Render thread/INFO]: Finalizing world map session...
+[04:31:37] [Server thread/INFO]: <player> lost connection: 连接中断
+[04:31:37] [Server thread/INFO]: <player>退出了游戏
+[04:31:37] [Thread-5/INFO]: World map cleaned normally!
+[04:31:37] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:31:37] [Server thread/INFO]: Stopping server
+[04:31:37] [Server thread/INFO]: Saving players
+[04:31:37] [Server thread/INFO]: Saving worlds
+[04:31:37] [Render thread/INFO]: World map session finalized.
+[04:31:37] [Render thread/INFO]: Stopping JEI
+[04:31:37] [Render thread/INFO]: Sending Runtime Unavailable...
+[04:31:37] [Render thread/INFO]: Stopping JEI GUI
+... <omitted> ...
+[04:31:39] [Render thread/INFO]: Loaded 1584 advancements
+[04:31:39] [Render thread/INFO]: Loaded 0 recipe priority overrides
+[04:31:41] [Server thread/INFO]: Starting integrated minecraft server version 1.21.11
+[04:31:41] [Server thread/INFO]: Generating keypair
+[04:31:41] [Server thread/INFO]: Selecting global world spawn...
+[04:31:43] [Server thread/INFO]: Loading 0 persistent chunks...
+[04:31:43] [Server thread/INFO]: 准备生成区域中：16%
+... <omitted> ...
+[04:31:48] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[04:31:48] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:31:50] [Render thread/INFO]: Started serving on 49638
+[04:31:50] [LanServerPinger #2/WARN]: LanServerPinger: No route to host: sendto
+[04:31:50] [Render thread/INFO]: [System] [CHAT] 本地游戏已在端口[49638]上开启
+[04:31:51] [Render thread/INFO]: Xaero hud session finalized.
+[04:31:51] [Render thread/INFO]: Finalizing world map session...
+[04:31:51] [Server thread/INFO]: <player> lost connection: 连接中断
+[04:31:51] [Server thread/INFO]: <player>退出了游戏
+[04:31:51] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:31:51] [Thread-5/INFO]: World map cleaned normally!
+[04:31:51] [Server thread/INFO]: Stopping server
+[04:31:51] [Server thread/INFO]: Saving players
+[04:31:51] [Server thread/INFO]: Saving worlds
+[04:31:51] [Render thread/INFO]: World map session finalized.
+[04:31:51] [Render thread/INFO]: Stopping JEI
+[04:31:51] [Render thread/INFO]: Sending Runtime Unavailable...
+[04:31:51] [Render thread/INFO]: Stopping JEI GUI
+... <omitted> ...
+[04:31:52] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[04:31:54] [Render thread/WARN]: Unable to start LAN server detection: No route to host: setsockopt
+[04:32:00] [Render thread/INFO]: Connecting to 127.0.0.1, 25600
+[04:32:10] [Render thread/ERROR]: Can't ping 127.0.0.1:25600: 连接中断
+[04:32:15] [Render thread/INFO]: Connecting to 127.0.0.1, 25600
+[04:32:18] [Render thread/INFO]: Stopping!

@@ -1,0 +1,23 @@
+{
+  "description": "1.21.11 NeoForge (协议号 774, 直接 16B UUID)",
+  "login": {
+    "totalBytes": 42,
+    "rawHex": "10008606093132372e302e302e31640002180006506c617965720102030405060708090a0b0c0d0e0f10",
+    "protocolVersion": 774,
+    "serverAddressEscaped": "127.0.0.1",
+    "serverAddressHex": "3132372e302e302e31",
+    "serverPort": 25600,
+    "nextState": 2,
+    "loginName": "Player",
+    "uuidMode": "required-uuid16",
+    "uuidHex": "0102030405060708090a0b0c0d0e0f10"
+  },
+  "status": {
+    "totalBytes": 19,
+    "rawHex": "10008606093132372e302e302e316400010100",
+    "kind": "modern",
+    "protocolVersion": 774,
+    "serverAddressEscaped": "127.0.0.1",
+    "nextState": 1
+  }
+}

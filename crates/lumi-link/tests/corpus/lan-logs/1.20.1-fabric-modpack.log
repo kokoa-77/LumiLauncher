@@ -1,0 +1,154 @@
+[04:38:23] [Server thread/ERROR]: Cannot add to kaisyn:village/exclusives/swedish/houses as it cannot be found!
+[04:38:23] [Server thread/INFO]: Adding waystone fwaystones:mossy_stone_brick_village_waystone to village ctov:village/jungle_tree/house
+[04:38:23] [Server thread/INFO]: Starting integrated minecraft server version 1.20.1
+[04:38:23] [Server thread/INFO]: Generating keypair
+[04:38:23] [Server thread/INFO]: Loading enclosures in minecraft:overworld...
+[04:38:24] [Server thread/INFO]: Loading Teams Data
+[04:38:24] [Server thread/INFO]: Finished Loading Teams Data
+... <omitted> ...
+[04:39:53] [Worker-Main-9/INFO]: Added the marker to 'farmersdelight:block/cabbages_stage7' with MarkerOptions{yOffset=0, animated=false, hasMarker=true, color=green}
+[04:39:54] [Render thread/INFO]: Using default channel type
+[04:39:54] [Render thread/INFO]: Started serving on 52325
+[04:39:54] [Render thread/INFO]: [voicechat] Changing voice chat port to 52325
+[04:39:54] [Render thread/INFO]: [voicechat] Force disconnecting due to port change
+[04:39:54] [Render thread/INFO]: [voicechat] Stopping microphone thread
+[04:39:54] [Render thread/INFO]: [voicechat] Disconnecting voicechat
+... <omitted> ...
+[04:39:54] [Render thread/INFO]: [CHAT] Voice chat 服务器在端口 [52325]
+[04:39:54] [Server thread/INFO]: [voicechat] Sent secret to <player>
+[04:39:54] [Render thread/INFO]: [CHAT] 本地游戏已在端口[52325]上开启
+[04:39:54] [Render thread/INFO]: [voicechat] Received secret
+[04:39:54] [Render thread/INFO]: [voicechat] Connecting to voice chat server: '127.0.0.1:52325'
+[04:39:54] [VoiceChatAuthenticationThread/INFO]: [voicechat] Trying to authenticate voice chat connection
+[04:39:54] [VoiceChatPacketProcessingThread/INFO]: [voicechat] Successfully authenticated player <uuid>
+... <omitted> ...
+[04:39:55] [Server thread/INFO]: <player>退出了游戏
+[04:39:55] [Server thread/INFO]: [voicechat] Disconnecting client <player>
+[04:39:55] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:39:55] [Render thread/INFO]: [voicechat] Disconnecting voicechat
+[04:39:55] [Render thread/INFO]: Minimap session finalized.
+[04:39:55] [Render thread/INFO]: Finalizing world map session...
+[04:39:55] [Thread-26/INFO]: World map force-cleaned!
+... <omitted> ...
+[04:39:55] [Render thread/INFO]: Clearing tag cache; 79 elements were present
+[04:39:55] [Render thread/INFO]: Client disconnecting...
+[04:39:55] [Server thread/INFO]: Stopping server
+[04:39:55] [Server thread/INFO]: Saving players
+[04:39:55] [Server thread/INFO]: Saving worlds
+[04:39:55] [Render thread/INFO]: emissive suffixes loaded: {_e}.
+[04:39:57] [Render thread/INFO]: just comming:() now:()
+[04:39:57] [Render thread/ERROR]: Failed to list path /data/minecraft/datapacks/bundle/assets
+java.nio.file.NotDirectoryException: /data/minecraft/datapacks/bundle/assets
+... <omitted> ...
+[04:40:07] [Server thread/WARN]: Suppressing EXPERIMENTAL level lifecycle
+[04:40:07] [Server thread/ERROR]: This crash report has been saved to: <path>
+[04:40:07] [Server thread/INFO]: Stopping server
+[04:40:07] [Server thread/INFO]: Saving players
+[04:40:07] [Server thread/INFO]: Saving worlds
+[04:40:07] [Server thread/ERROR]: Exception stopping the server
+java.lang.NullPointerException: Cannot invoke "net.minecraft.class_3218.method_8621()" because "$$5" is null
+	at net.minecraft.server.MinecraftServer.method_3723(MinecraftServer.java:541) ~[client-intermediary.jar:?]
+	at net.minecraft.server.MinecraftServer.method_3782(MinecraftServer.java:602) ~[client-intermediary.jar:?]
+... <omitted> ...
+	at net.minecraft.server.MinecraftServer.method_29739(MinecraftServer.java:265) ~[client-intermediary.jar:?]
+	at java.lang.Thread.run(Thread.java:840) ~[?:?]
+[04:40:07] [Server thread/WARN]: [FastQuit] "新的世界" was not registered in currently saving worlds!
+[04:40:07] [Server thread/ERROR]: Error executing task on Chunk source main thread executor for minecraft:overworld
+net.minecraft.class_148: Exception generating new chunk
+	at net.minecraft.class_3898.method_39934(class_3898.java:699) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1255.method_18859(class_1255.java:156) ~[client-intermediary.jar:?]
+
+[04:48:06] [Server thread/ERROR]: Cannot add to kaisyn:village/exclusives/swedish/houses as it cannot be found!
+[04:48:06] [Server thread/INFO]: Adding waystone fwaystones:mossy_stone_brick_village_waystone to village ctov:village/jungle_tree/house
+[04:48:06] [Server thread/INFO]: Starting integrated minecraft server version 1.20.1
+[04:48:06] [Server thread/INFO]: Generating keypair
+[04:48:06] [Server thread/INFO]: Loading enclosures in minecraft:overworld...
+[04:48:06] [Server thread/INFO]: Loading Teams Data
+[04:48:06] [Server thread/INFO]: Finished Loading Teams Data
+... <omitted> ...
+[04:49:26] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/voidz:void
+[04:50:00] [Render thread/INFO]: Using default channel type
+[04:50:00] [Render thread/INFO]: Started serving on 55181
+[04:50:00] [Render thread/INFO]: [voicechat] Changing voice chat port to 55181
+[04:50:00] [Render thread/INFO]: [voicechat] Force disconnecting due to port change
+[04:50:00] [Render thread/INFO]: [voicechat] Stopping microphone thread
+[04:50:00] [Render thread/INFO]: [voicechat] Disconnecting voicechat
+... <omitted> ...
+[04:50:00] [Server thread/INFO]: [voicechat] Sent secret to <player>
+[04:50:00] [Render thread/INFO]: [CHAT] Voice chat 服务器在端口 [55181]
+[04:50:00] [Render thread/INFO]: [CHAT] 本地游戏已在端口[55181]上开启
+[04:50:00] [Render thread/INFO]: [voicechat] Received secret
+[04:50:00] [Render thread/INFO]: [voicechat] Connecting to voice chat server: '127.0.0.1:55181'
+[04:50:00] [VoiceChatAuthenticationThread/INFO]: [voicechat] Trying to authenticate voice chat connection
+[04:50:00] [VoiceChatPacketProcessingThread/INFO]: [voicechat] Successfully authenticated player <uuid>
+... <omitted> ...
+[04:50:11] [Server thread/INFO]: <player>退出了游戏
+[04:50:11] [Server thread/INFO]: [voicechat] Disconnecting client <player>
+[04:50:11] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:50:11] [Server thread/INFO]: Stopping server
+[04:50:11] [Server thread/INFO]: Saving players
+[04:50:11] [Server thread/INFO]: Saving worlds
+[04:50:12] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:overworld
+[04:50:12] [Render thread/INFO]: just comming:() now:()
+[04:50:12] [Render thread/INFO]: [FastQuit] 等待“新的世界”完成保存……
+[04:50:13] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/deeperdarker:otherside
+... <omitted> ...
+[04:50:21] [Server thread/ERROR]: Cannot add to kaisyn:village/exclusives/swedish/houses as it cannot be found!
+[04:50:21] [Server thread/INFO]: Adding waystone fwaystones:mossy_stone_brick_village_waystone to village ctov:village/jungle_tree/house
+[04:50:21] [Server thread/INFO]: Starting integrated minecraft server version 1.20.1
+[04:50:21] [Server thread/INFO]: Generating keypair
+[04:50:21] [Server thread/INFO]: Loading enclosures in minecraft:overworld...
+[04:50:21] [Server thread/INFO]: Loading Teams Data
+[04:50:21] [Server thread/INFO]: Finished Loading Teams Data
+... <omitted> ...
+[04:51:16] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/voidz:void
+[04:51:31] [Render thread/INFO]: Using default channel type
+[04:51:31] [Render thread/INFO]: Started serving on 50833
+[04:51:31] [Render thread/INFO]: [voicechat] Changing voice chat port to 50833
+[04:51:31] [Render thread/INFO]: [voicechat] Force disconnecting due to port change
+[04:51:31] [Render thread/INFO]: [voicechat] Stopping microphone thread
+[04:51:31] [Render thread/INFO]: [voicechat] Disconnecting voicechat
+[04:51:31] [Render thread/INFO]: [CHAT] Voice chat 服务器在端口 [50833]
+[04:51:31] [Render thread/INFO]: [CHAT] 本地游戏已在端口[50833]上开启
+[04:51:31] [Server thread/INFO]: [voicechat] Received secret request of <player> (17)
+[04:51:31] [Server thread/INFO]: [voicechat] Sent secret to <player>
+[04:51:31] [Render thread/INFO]: [voicechat] Received secret
+[04:51:31] [Render thread/INFO]: [voicechat] Connecting to voice chat server: '127.0.0.1:50833'
+... <omitted> ...
+[04:51:34] [Server thread/INFO]: [voicechat] Disconnecting client <player>
+[04:51:34] [Thread-24/INFO]: World map force-cleaned!
+[04:51:34] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:51:34] [Render thread/INFO]: World map session finalized.
+[04:51:34] [Render thread/INFO]: [FastQuit] Disconnected "新的世界" from the client.
+[04:51:34] [Render thread/INFO]: Stopping worker threads
+[04:51:34] [Render thread/INFO]: Clearing tag cache; 78 elements were present
+[04:51:34] [Render thread/INFO]: Client disconnecting...
+[04:51:34] [Render thread/INFO]: emissive suffixes loaded: {_e}.
+[04:51:34] [Server thread/INFO]: Stopping server
+[04:51:34] [Server thread/INFO]: Saving players
+[04:51:34] [Server thread/INFO]: Saving worlds
+[04:51:34] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:overworld
+[04:51:35] [Render thread/INFO]: Mixing client.MixinOnlineServerEntry from mixins/common/nochatreports.mixins.json into net.minecraft.class_4267$class_4270
+[04:51:35] [Render thread/INFO]: Renaming synthetic method lambda$onRender$0()Ljava/util/ArrayList; to md1ef0ed$nochatreports$lambda$onRender$0$0 in mixins/common/nochatreports.mixins.json:client.MixinOnlineServerEntry from mod nochatreports
+[04:51:36] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/deeperdarker:otherside
+... <omitted> ...
+[04:51:40] [Render thread/INFO]: Client disconnecting...
+[04:51:40] [Render thread/INFO]: emissive suffixes loaded: {_e}.
+[04:51:40] [Render thread/INFO]: Connecting to 127.0.0.1, 25600
+[04:51:46] [Render thread/INFO]: just comming:() now:(Minecraft服务器)
+[04:51:47] [Render thread/INFO]: just comming:() now:(127.0.0.1:25600)
+[04:51:47] [Server Pinger #0/INFO]: Mixing client.MixinServerStatusPinger$1 from mixins/common/nochatreports.mixins.json into net.minecraft.class_644$1
+[04:51:47] [Server Pinger #0/INFO]: Mixing client.MixinServerStatusPinger$1 from mixins/fabric/nochatreports-fabric.mixins.json into net.minecraft.class_644$1
+[04:51:47] [Server Pinger #0/INFO]: Common mixin into ServerStatusPinger$1 succeeded.
+[04:51:47] [Server Pinger #0/INFO]: Fabric mixin into ServerStatusPinger$1 succeeded.
+[04:51:47] [Render thread/ERROR]: Can't ping 127.0.0.1:25600: 连接中断
+[04:51:48] [Render thread/INFO]: Clearing tag cache; 0 elements were present
+[04:51:48] [Render thread/INFO]: Client disconnecting...
+[04:51:48] [Render thread/INFO]: emissive suffixes loaded: {_e}.
+[04:51:48] [Render thread/INFO]: Connecting to 127.0.0.1, 25600
+[04:51:50] [CullThread/INFO]: [STDOUT]: Shutting down culling task!
+[04:51:50] [Render thread/INFO]: Stopping!
+[04:51:50] [Render thread/INFO]: Client stopping
+[04:51:50] [Render thread/INFO]: Clearing tag cache; 0 elements were present
+[04:51:50] [Render thread/INFO]: Client disconnecting...
+[04:51:50] [Render thread/INFO]: emissive suffixes loaded: {_e}.

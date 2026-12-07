@@ -1,0 +1,44 @@
+[
+  {
+    "cidr": "10.126.126.1/24",
+    "ipv4": "10.126.126.1",
+    "hostname": "lumi-pc-host",
+    "cost": "Local",
+    "lat_ms": "-",
+    "loss_rate": "-",
+    "rx_bytes": "-",
+    "tx_bytes": "-",
+    "tunnel_proto": "-",
+    "nat_type": "PortRestricted",
+    "id": "560274531",
+    "version": "2.6.4-8428a89d"
+  },
+  {
+    "cidr": "",
+    "ipv4": "",
+    "hostname": "PublicServer_RelayA",
+    "cost": "p2p",
+    "lat_ms": "53.64",
+    "loss_rate": "0.0%",
+    "rx_bytes": "480.89 kB",
+    "tx_bytes": "560.81 kB",
+    "tunnel_proto": "tcp",
+    "nat_type": "Symmetric",
+    "id": "460838195",
+    "version": "2.7.1-dbd665d2-20261129"
+  },
+  {
+    "cidr": "10.126.126.2/24",
+    "ipv4": "10.126.126.2",
+    "hostname": "lumi-mobile-guest",
+    "cost": "p2p",
+    "lat_ms": "75.35",
+    "loss_rate": "0.0%",
+    "rx_bytes": "13.65 kB",
+    "tx_bytes": "14.38 kB",
+    "tunnel_proto": "udp",
+    "nat_type": "PortRestricted",
+    "id": "747144858",
+    "version": "2.6.4-8428a89d"
+  }
+]

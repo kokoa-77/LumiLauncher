@@ -1,0 +1,23 @@
+{
+  "description": "1.12.2 Forge (协议号 340, 带 \\0FML\\0 后缀)",
+  "login": {
+    "totalBytes": 31,
+    "rawHex": "1500d4020e3132372e302e302e3100464d4c00640002080006506c61796572",
+    "protocolVersion": 340,
+    "serverAddressEscaped": "127.0.0.1\\0FML\\0",
+    "serverAddressHex": "3132372e302e302e3100464d4c00",
+    "serverPort": 25600,
+    "nextState": 2,
+    "loginName": "Player",
+    "uuidMode": "none",
+    "uuidHex": null
+  },
+  "status": {
+    "totalBytes": 24,
+    "rawHex": "1500d4020e3132372e302e302e3100464d4c006400010100",
+    "kind": "modern",
+    "protocolVersion": 340,
+    "serverAddressEscaped": "127.0.0.1\\0FML\\0",
+    "nextState": 1
+  }
+}

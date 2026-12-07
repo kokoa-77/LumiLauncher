@@ -1,0 +1,31 @@
+{
+  "description": "1.8.9 Forge (协议号 47, 带 \\0FML\\0 后缀)",
+  "login": {
+    "totalBytes": 30,
+    "rawHex": "14002f0e3132372e302e302e3100464d4c00640002080006506c61796572",
+    "protocolVersion": 47,
+    "serverAddressEscaped": "127.0.0.1\\0FML\\0",
+    "serverAddressHex": "3132372e302e302e3100464d4c00",
+    "serverPort": 25600,
+    "nextState": 2,
+    "loginName": "Player",
+    "uuidMode": "none",
+    "uuidHex": null
+  },
+  "status": {
+    "totalBytes": 23,
+    "rawHex": "14002f0e3132372e302e302e3100464d4c006400010100",
+    "kind": "modern",
+    "protocolVersion": 47,
+    "serverAddressEscaped": "127.0.0.1\\0FML\\0",
+    "nextState": 1
+  },
+  "legacyPing": {
+    "totalBytes": 54,
+    "rawHex": "fe01fa000b004d0043007c00500069006e00670048006f0073007400197f0009003100320037002e0030002e0030002e003100006400",
+    "kind": "legacy-ping",
+    "protocolVersion": null,
+    "serverAddressEscaped": null,
+    "nextState": null
+  }
+}

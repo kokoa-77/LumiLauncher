@@ -1,0 +1,42 @@
+[package]
+name = "lumi-link"
+description = "Lumi L5 联机域：房间码与密钥派生、EasyTier 参数构造、Minecraft 协议解析、局域网日志识别与模组清单比对"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+specta = [
+    "dep:specta",
+    "lumi-foundation/specta",
+    "lumi-instance/specta",
+    "lumi-content/specta",
+]
+
+[dependencies]
+lumi-foundation = { workspace = true }
+lumi-platform = { workspace = true }
+lumi-net = { workspace = true }
+lumi-instance = { workspace = true }
+lumi-auth = { workspace = true }
+lumi-content = { workspace = true }
+blake3 = { workspace = true }
+getrandom = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+specta = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "net", "sync", "time"] }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

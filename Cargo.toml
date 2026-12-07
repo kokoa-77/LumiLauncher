@@ -14,6 +14,7 @@ members = [
     "crates/lumi-content",
     "crates/lumi-modpack",
     "crates/lumi-launch",
+    "crates/lumi-link",
     "crates/lumi-plugin",
     "crates/core",
     "crates/cli",
@@ -41,6 +42,7 @@ lumi-install = { path = "crates/lumi-install" }
 lumi-content = { path = "crates/lumi-content" }
 lumi-modpack = { path = "crates/lumi-modpack" }
 lumi-launch = { path = "crates/lumi-launch" }
+lumi-link = { path = "crates/lumi-link" }
 lumi-plugin = { path = "crates/lumi-plugin" }
 launcher-core = { path = "crates/core" }
 

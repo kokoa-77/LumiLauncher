@@ -1,0 +1,57 @@
+[04:54:10] [Client thread/INFO]: Setting user: <player>
+[04:54:13] [Client thread/INFO]: LWJGL Version: 2.9.4
+... <omitted> ...
+[04:54:17] [Thread-9/INFO]: Initializing LWJGL OpenAL
+[04:54:17] [Thread-9/INFO]: (The LWJGL binding of OpenAL.  For more information, see http://www.lwjgl.org)
+... <omitted> ...
+[04:54:18] [Sound Library Loader/INFO]: Sound engine started
+... <omitted> ...
+[04:54:24] [Thread-11/INFO]: Initializing LWJGL OpenAL
+[04:54:24] [Thread-11/INFO]: (The LWJGL binding of OpenAL.  For more information, see http://www.lwjgl.org)
+... <omitted> ...
+[04:54:24] [Sound Library Loader/INFO]: Sound engine started
+[04:54:28] [Client thread/INFO]: Max texture size: 16384
+[04:54:29] [Client thread/INFO]: Created: 512x512 textures-atlas
+[04:54:46] [Server thread/INFO]: Starting integrated minecraft server version 1.8.9
+[04:54:46] [Server thread/INFO]: Generating keypair
+[04:54:46] [Server thread/INFO]: Converting map!
+[04:54:46] [Server thread/INFO]: Scanning folders...
+[04:54:46] [Server thread/INFO]: Total conversion count is 0
+... <omitted> ...
+[04:54:58] [Server thread/INFO]: Saving chunks for level 'New World'/The End
+[04:54:58] [Client thread/INFO]: Using default channel type
+[04:54:58] [Client thread/INFO]: Started on 60346
+[04:54:58] [Client thread/INFO]: [CHAT] Local game hosted on port 60346
+[04:54:59] [Server thread/INFO]: <player> lost connection: TextComponent{text='Disconnected', siblings=[], style=Style{hasParent=false, color=null, bold=null, italic=null, underlined=null, obfuscated=null, clickEvent=null, hoverEvent=null, insertion=null}}
+[04:54:59] [Server thread/INFO]: <player> left the game
+[04:54:59] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:54:59] [Server thread/INFO]: Stopping server
+[04:54:59] [Server thread/INFO]: Saving players
+[04:54:59] [Server thread/INFO]: Saving worlds
+[04:54:59] [Server thread/INFO]: Saving chunks for level 'New World'/Overworld
+[04:55:00] [Server thread/INFO]: Saving chunks for level 'New World'/Nether
+[04:55:00] [Server thread/INFO]: Saving chunks for level 'New World'/The End
+[04:55:01] [Server thread/INFO]: Unloading dimension 0
+... <omitted> ...
+[04:55:01] [Server thread/INFO]: Applying holder lookups
+[04:55:01] [Server thread/INFO]: Holder lookups applied
+[04:55:04] [Server thread/INFO]: Starting integrated minecraft server version 1.8.9
+[04:55:04] [Server thread/INFO]: Generating keypair
+[04:55:04] [Server thread/INFO]: Injecting existing block and item data into this server instance
+[04:55:04] [Server thread/INFO]: Applying holder lookups
+[04:55:04] [Server thread/INFO]: Holder lookups applied
+... <omitted> ...
+[04:55:05] [Server thread/INFO]: Saving chunks for level 'New World'/The End
+[04:55:06] [Client thread/INFO]: Using default channel type
+[04:55:06] [Client thread/INFO]: Started on 60357
+[04:55:06] [Client thread/INFO]: [CHAT] Local game hosted on port 60357
+[04:55:07] [Server thread/INFO]: <player> lost connection: TextComponent{text='Disconnected', siblings=[], style=Style{hasParent=false, color=null, bold=null, italic=null, underlined=null, obfuscated=null, clickEvent=null, hoverEvent=null, insertion=null}}
+[04:55:07] [Server thread/INFO]: <player> left the game
+[04:55:07] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:55:07] [Server thread/INFO]: Stopping server
+[04:55:07] [Server thread/INFO]: Saving players
+[04:55:07] [Server thread/INFO]: Saving worlds
+[04:55:07] [Server thread/INFO]: Saving chunks for level 'New World'/Overworld
+[04:55:07] [Server thread/INFO]: Saving chunks for level 'New World'/Nether
+[04:55:07] [Server thread/INFO]: Saving chunks for level 'New World'/The End
+[04:55:07] [Server thread/INFO]: Unloading dimension 0

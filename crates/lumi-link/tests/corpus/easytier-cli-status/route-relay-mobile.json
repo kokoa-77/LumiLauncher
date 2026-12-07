@@ -1,0 +1,47 @@
+[
+  {
+    "ipv4": "10.126.126.1/24",
+    "hostname": "lumi-pc-host",
+    "proxy_cidrs": "",
+    "next_hop_ipv4": "-",
+    "next_hop_hostname": "Local",
+    "next_hop_lat": 0,
+    "path_len": 0,
+    "path_latency": 0,
+    "next_hop_ipv4_lat_first": "-",
+    "next_hop_hostname_lat_first": "Local",
+    "path_len_lat_first": 0,
+    "path_latency_lat_first": 0,
+    "version": "2.6.4-8428a89d"
+  },
+  {
+    "ipv4": "",
+    "hostname": "PublicServer_RelayA",
+    "proxy_cidrs": "",
+    "next_hop_ipv4": "DIRECT",
+    "next_hop_hostname": "DIRECT",
+    "next_hop_lat": 42.323,
+    "path_len": 1,
+    "path_latency": 40,
+    "next_hop_ipv4_lat_first": "DIRECT",
+    "next_hop_hostname_lat_first": "DIRECT",
+    "path_len_lat_first": 1,
+    "path_latency_lat_first": 40,
+    "version": "2.7.1-dbd665d2-20261129"
+  },
+  {
+    "ipv4": "10.126.126.2/24",
+    "hostname": "lumi-mobile-guest",
+    "proxy_cidrs": "",
+    "next_hop_ipv4": "",
+    "next_hop_hostname": "PublicServer_RelayA",
+    "next_hop_lat": 42.323,
+    "path_len": 2,
+    "path_latency": 87,
+    "next_hop_ipv4_lat_first": "",
+    "next_hop_hostname_lat_first": "PublicServer_RelayA",
+    "path_len_lat_first": 2,
+    "path_latency_lat_first": 87,
+    "version": "2.6.4-8428a89d"
+  }
+]

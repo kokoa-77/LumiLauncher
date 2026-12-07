@@ -1,0 +1,15 @@
+{
+  "description": "1.19.4 原版 (协议号 762, --server/--port 自动进服抓包, 带 1B has_uuid + 16B UUID)",
+  "login": {
+    "totalBytes": 43,
+    "rawHex": "1000fa05093132372e302e302e31640002190006506c61796572010102030405060708090a0b0c0d0e0f10",
+    "protocolVersion": 762,
+    "serverAddressEscaped": "127.0.0.1",
+    "serverAddressHex": "3132372e302e302e31",
+    "serverPort": 25600,
+    "nextState": 2,
+    "loginName": "Player",
+    "uuidMode": "optional-bool-plus-uuid16",
+    "uuidHex": "0102030405060708090a0b0c0d0e0f10"
+  }
+}

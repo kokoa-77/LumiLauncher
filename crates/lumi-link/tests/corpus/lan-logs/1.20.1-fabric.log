@@ -1,0 +1,57 @@
+[04:23:48] [Render thread/INFO]: Setting user: <player>
+... <omitted> ...
+[04:23:49] [Render thread/INFO]: Backend library: LWJGL version 3.3.1 SNAPSHOT
+... <omitted> ...
+[04:23:53] [Render thread/INFO]: Sound engine started
+... <omitted> ...
+[04:23:58] [Render thread/INFO]: Loaded 1271 advancements
+[04:24:00] [Render thread/INFO]: Applied 0 biome modifications to 0 of 64 new biomes in 1.941 ms
+[04:24:00] [Server thread/INFO]: Starting integrated minecraft server version 1.20.1
+[04:24:00] [Server thread/INFO]: Generating keypair
+[04:24:02] [Server thread/INFO]: Preparing start region for dimension minecraft:overworld
+[04:24:03] [Render thread/INFO]: 准备生成区域中：0%
+[04:24:03] [Render thread/INFO]: 准备生成区域中：0%
+... <omitted> ...
+[04:24:17] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:24:33] [Render thread/INFO]: Using default channel type
+[04:24:33] [Render thread/INFO]: Started serving on 55432
+[04:24:33] [Render thread/INFO]: [System] [CHAT] 本地游戏已在端口[55432]上开启
+[04:24:39] [Server thread/INFO]: <player> lost connection: 连接中断
+[04:24:39] [Server thread/INFO]: <player>退出了游戏
+[04:24:39] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:24:39] [Server thread/INFO]: Stopping server
+[04:24:39] [Server thread/INFO]: Saving players
+[04:24:39] [Server thread/INFO]: Saving worlds
+[04:24:40] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:overworld
+[04:24:40] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[04:24:40] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:24:40] [Server thread/INFO]: ThreadedAnvilChunkStorage (新的世界): All chunks are saved
+... <omitted> ...
+[04:24:42] [Render thread/INFO]: Loaded 1271 advancements
+[04:24:43] [Render thread/INFO]: Applied 0 biome modifications to 0 of 64 new biomes in 173.1 μs
+[04:24:43] [Server thread/INFO]: Starting integrated minecraft server version 1.20.1
+[04:24:43] [Server thread/INFO]: Generating keypair
+[04:24:45] [Server thread/INFO]: Preparing start region for dimension minecraft:overworld
+[04:24:45] [Render thread/INFO]: 准备生成区域中：0%
+[04:24:45] [Render thread/INFO]: 准备生成区域中：0%
+... <omitted> ...
+[04:24:56] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:24:57] [Render thread/INFO]: Using default channel type
+[04:24:57] [Render thread/INFO]: Started serving on 55603
+[04:24:57] [Render thread/INFO]: [System] [CHAT] 本地游戏已在端口[55603]上开启
+[04:25:00] [Server thread/INFO]: <player> lost connection: 连接中断
+[04:25:00] [Server thread/INFO]: <player>退出了游戏
+[04:25:00] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[04:25:00] [Server thread/INFO]: Stopping server
+[04:25:00] [Server thread/INFO]: Saving players
+[04:25:00] [Server thread/INFO]: Saving worlds
+[04:25:01] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:overworld
+[04:25:02] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_end
+[04:25:02] [Server thread/INFO]: Saving chunks for level 'ServerLevel[新的世界]'/minecraft:the_nether
+[04:25:02] [Server thread/INFO]: ThreadedAnvilChunkStorage (新的世界 (1)): All chunks are saved
+... <omitted> ...
+[04:25:02] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[04:25:02] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[04:25:09] [Render thread/INFO]: Connecting to 127.0.0.1, 25600
+[04:25:19] [Render thread/ERROR]: Can't ping 127.0.0.1:25600: 连接中断
+[04:25:38] [Render thread/INFO]: Stopping!

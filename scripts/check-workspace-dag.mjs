@@ -27,10 +27,10 @@ const LAYER = new Map([
   ["lumi-plugin", 4],
   ["lumi-modpack", 5],
   ["lumi-launch", 5],
+  ["lumi-link", 5],
   ["launcher-core", 6],
   ["launcher-app", 7],
   ["launcher-cli", 7],
-  ["lumi-p2p", 7],
 ]);
 
 // Explicit allowed edges within the same numeric layer.

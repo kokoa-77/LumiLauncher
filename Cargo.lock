@@ -3113,6 +3113,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumi-link"
+version = "0.9.3"
+dependencies = [
+ "blake3",
+ "getrandom 0.4.3",
+ "lumi-auth",
+ "lumi-content",
+ "lumi-foundation",
+ "lumi-instance",
+ "lumi-net",
+ "lumi-platform",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "lumi-meta"
 version = "0.9.3"
 dependencies = [

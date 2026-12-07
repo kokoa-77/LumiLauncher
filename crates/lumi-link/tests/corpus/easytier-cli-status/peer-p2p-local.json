@@ -1,0 +1,72 @@
+[
+  {
+    "cidr": "10.126.126.2/24",
+    "ipv4": "10.126.126.2",
+    "hostname": "lumi-g-c5ba0754",
+    "cost": "Local",
+    "lat_ms": "-",
+    "loss_rate": "-",
+    "rx_bytes": "-",
+    "tx_bytes": "-",
+    "tunnel_proto": "-",
+    "nat_type": "PortRestricted",
+    "id": "4140061164",
+    "version": "2.6.4-8428a89d"
+  },
+  {
+    "cidr": "",
+    "ipv4": "",
+    "hostname": "PublicServer_RelayA",
+    "cost": "p2p",
+    "lat_ms": "38.44",
+    "loss_rate": "0.0%",
+    "rx_bytes": "2.99 kB",
+    "tx_bytes": "3.43 kB",
+    "tunnel_proto": "tcp",
+    "nat_type": "Symmetric",
+    "id": "557994046",
+    "version": "2.7.1-dbd665d2-20261129"
+  },
+  {
+    "cidr": "",
+    "ipv4": "",
+    "hostname": "PublicServer_RelayB",
+    "cost": "p2p",
+    "lat_ms": "230.88",
+    "loss_rate": "0.0%",
+    "rx_bytes": "3.16 kB",
+    "tx_bytes": "3.49 kB",
+    "tunnel_proto": "tcp",
+    "nat_type": "PortRestricted",
+    "id": "1774675751",
+    "version": "2.7.1-c97f36b8-20261124"
+  },
+  {
+    "cidr": "",
+    "ipv4": "",
+    "hostname": "PublicServer_RelayC",
+    "cost": "p2p",
+    "lat_ms": "32.93",
+    "loss_rate": "0.0%",
+    "rx_bytes": "1.41 kB",
+    "tx_bytes": "2.02 kB",
+    "tunnel_proto": "tcp",
+    "nat_type": "Unknown",
+    "id": "753377470",
+    "version": "2.6.4-8428a89d"
+  },
+  {
+    "cidr": "10.126.126.1/24",
+    "ipv4": "10.126.126.1",
+    "hostname": "lumi-h-f71cc0f1",
+    "cost": "p2p",
+    "lat_ms": "0.10",
+    "loss_rate": "0.0%",
+    "rx_bytes": "4.08 kB",
+    "tx_bytes": "5.24 kB",
+    "tunnel_proto": "tcp",
+    "nat_type": "Unknown",
+    "id": "189659961",
+    "version": "2.6.4-8428a89d"
+  }
+]

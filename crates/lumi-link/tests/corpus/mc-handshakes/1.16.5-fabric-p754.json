@@ -1,0 +1,23 @@
+{
+  "description": "1.16.5 Fabric (协议号 754)",
+  "login": {
+    "totalBytes": 26,
+    "rawHex": "1000f205093132372e302e302e31640002080006506c61796572",
+    "protocolVersion": 754,
+    "serverAddressEscaped": "127.0.0.1",
+    "serverAddressHex": "3132372e302e302e31",
+    "serverPort": 25600,
+    "nextState": 2,
+    "loginName": "Player",
+    "uuidMode": "none",
+    "uuidHex": null
+  },
+  "status": {
+    "totalBytes": 19,
+    "rawHex": "1000f205093132372e302e302e316400010100",
+    "kind": "modern",
+    "protocolVersion": 754,
+    "serverAddressEscaped": "127.0.0.1",
+    "nextState": 1
+  }
+}

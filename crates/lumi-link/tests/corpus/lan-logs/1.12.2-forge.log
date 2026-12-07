@@ -1,0 +1,56 @@
+[04:58:42] [Client thread/INFO] [net.minecraft.client.Minecraft]: Setting user: <player>
+[04:58:45] [Client thread/INFO] [net.minecraft.client.Minecraft]: LWJGL Version: 2.9.4
+... <omitted> ...
+[04:58:49] [Thread-5/INFO] [net.minecraft.client.audio.SoundManager]: Initializing LWJGL OpenAL
+[04:58:49] [Thread-5/INFO] [net.minecraft.client.audio.SoundManager]: (The LWJGL binding of OpenAL.  For more information, see http://www.lwjgl.org)
+... <omitted> ...
+[04:58:49] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Sound engine started
+... <omitted> ...
+[04:58:58] [Client thread/INFO] [FML]: Forge Mod Loader has successfully loaded 4 mods
+[04:58:58] [Client thread/INFO] [com.mojang.text2speech.NarratorWindows]: Narrator library for x64 successfully loaded
+[04:59:12] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Starting integrated minecraft server version 1.12.2
+[04:59:12] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Generating keypair
+[04:59:12] [Server thread/INFO] [FML]: Injecting existing registry data into this server instance
+[04:59:13] [Server thread/INFO] [FML]: Applying holder lookups
+[04:59:13] [Server thread/INFO] [FML]: Holder lookups applied
+... <omitted> ...
+[04:59:23] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level '新的世界'/overworld
+[04:59:24] [Client thread/INFO] [net.minecraft.network.NetworkSystem]: Using default channel type
+[04:59:24] [Client thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Started on 56017
+[04:59:24] [Client thread/INFO] [net.minecraft.client.gui.GuiNewChat]: [CHAT] 本地游戏已在端口56017上开启
+[04:59:26] [Server thread/INFO] [net.minecraft.network.NetHandlerPlayServer]: <player> lost connection: 连接中止
+[04:59:26] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: <player>退出了游戏
+[04:59:26] [Server thread/INFO] [net.minecraft.network.NetHandlerPlayServer]: Stopping singleplayer server as player logged out
+[04:59:26] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Stopping server
+[04:59:26] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving players
+[04:59:26] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving worlds
+[04:59:26] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level '新的世界'/overworld
+[04:59:27] [Server thread/INFO] [FML]: Unloading dimension 0
+[04:59:27] [Server thread/INFO] [FML]: Applying holder lookups
+[04:59:27] [Server thread/INFO] [FML]: Holder lookups applied
+[04:59:29] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Starting integrated minecraft server version 1.12.2
+[04:59:29] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Generating keypair
+[04:59:29] [Server thread/INFO] [FML]: Injecting existing registry data into this server instance
+[04:59:29] [Server thread/INFO] [FML]: Applying holder lookups
+[04:59:29] [Server thread/INFO] [FML]: Holder lookups applied
+... <omitted> ...
+[04:59:37] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level '新的世界'/overworld
+[04:59:38] [Client thread/INFO] [net.minecraft.network.NetworkSystem]: Using default channel type
+[04:59:38] [Client thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Started on 56027
+[04:59:38] [Client thread/INFO] [net.minecraft.client.gui.GuiNewChat]: [CHAT] 本地游戏已在端口56027上开启
+[04:59:41] [Server thread/INFO] [net.minecraft.network.NetHandlerPlayServer]: <player> lost connection: 连接中止
+[04:59:41] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: <player>退出了游戏
+[04:59:41] [Server thread/INFO] [net.minecraft.network.NetHandlerPlayServer]: Stopping singleplayer server as player logged out
+[04:59:41] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Stopping server
+[04:59:41] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving players
+[04:59:41] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving worlds
+[04:59:41] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level '新的世界'/overworld
+[04:59:42] [Server thread/INFO] [FML]: Unloading dimension 0
+[04:59:42] [Server thread/INFO] [FML]: Applying holder lookups
+[04:59:42] [Server thread/INFO] [FML]: Holder lookups applied
+[04:59:48] [Client thread/INFO] [net.minecraft.client.multiplayer.GuiConnecting]: Connecting to 127.0.0.1, 25600
+[04:59:52] [Client thread/ERROR] [net.minecraft.client.network.ServerPinger]: Can't ping 127.0.0.1:25600: 连接中止
+[04:59:52] [Client thread/INFO] [net.minecraft.client.multiplayer.GuiConnecting]: Connecting to 127.0.0.1, 25600
+[04:59:54] [Client thread/INFO] [net.minecraft.client.Minecraft]: Stopping!
+[04:59:54] [Client thread/INFO] [net.minecraft.client.audio.SoundManager]: SoundSystem shutting down...
+[04:59:54] [Client thread/WARN] [net.minecraft.client.audio.SoundManager]: Author: Paul Lamb, www.paulscode.com
