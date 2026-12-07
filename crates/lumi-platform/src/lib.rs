@@ -10,5 +10,6 @@ pub mod clipboard;
 pub mod cow;
 pub mod desktop;
 pub mod hal;
+pub mod job;
 pub mod process;
 pub mod winmem;
