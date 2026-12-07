@@ -24,9 +24,9 @@ static RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         replacement,
     };
     vec![
-        // JSON 字段："accessToken": "xxx" / "identityToken": "xxx" / "RpsTicket": "xxx"
+        // JSON 字段："accessToken": "xxx" / "identityToken": "xxx" / "RpsTicket": "xxx" / "network_secret": "xxx"
         rule(
-            r#"(?i)("(?:access_?token|refresh_?token|id_?token|identity_?token|rps_?ticket|user_?tokens|code_?verifier|client_?secret|password|api[-_]?key|x-api-key|authorization|xuid)"\s*:\s*")(?:\\.|[^"\\])*(")"#,
+            r#"(?i)("(?:access_?token|refresh_?token|id_?token|identity_?token|rps_?ticket|user_?tokens|code_?verifier|client_?secret|password|api[-_]?key|x-api-key|authorization|xuid|et_network_secret|network_?secret)"\s*:\s*")(?:\\.|[^"\\])*(")"#,
             "${1}<redacted>${2}",
         ),
         // 查询参数或表单：access_token=xxx / code=xxx / state=xxx / code_verifier=xxx
@@ -43,10 +43,20 @@ static RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]+", "${1}<redacted>"),
         // Xbox XBL3.0 票据：XBL3.0 x=uhs;token
         rule(r#"(?i)\b(XBL3\.0\s+x=)[^\s"']+"#, "${1}<redacted>"),
-        // Minecraft 启动参数：--accessToken xxx / --session xxx
+        // 启动参数：--accessToken xxx / --session xxx / --network-secret xxx
         rule(
-            r#"(?i)(--(?:access_?token|session|xuid|client_?secret)["']?(?:\s*[,=]\s*|\s+))(?:"(?:\\.|[^"\\])*"|'[^']*'|[^,\s\]]+)"#,
+            r#"(?i)(--(?:access_?token|session|xuid|client_?secret|network[-_]?secret)["']?(?:\s*[,=]\s*|\s+))(?:"(?:\\.|[^"\\])*"|'[^']*'|[^,\s\]]+)"#,
             "${1}<redacted>",
+        ),
+        // 环境变量赋值：ET_NETWORK_SECRET=xxx
+        rule(
+            r#"(?i)\b(ET_NETWORK_SECRET\s*=\s*)(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;\]})"'`]+)"#,
+            "${1}<redacted>",
+        ),
+        // 联机房间码：LUMI-XXXX-XXXX-XXXX-XXXX（不误伤 8 位节点 ID 如 lumi-ab12cd34）
+        rule(
+            r"(?i)\bLUMI-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}\b",
+            "<redacted>",
         ),
         // 任意位置的 JWT（三段 base64url）
         rule(
@@ -143,9 +153,20 @@ static INET_SLASH_IPV4_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 #[allow(clippy::expect_used)]
+static URL_IPV4_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b([a-z][a-z0-9+.\-]*://)(\d{1,3}(?:\.\d{1,3}){3})\b")
+        .expect("无端口 URL IPv4 正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static CIDR_IPV4_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(\d{1,3}(?:\.\d{1,3}){3})/(\d{1,2})\b").expect("CIDR IPv4 正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
 static CONTEXT_IPV4_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)\b(ip|host|addr|address|remote|peer|proxy|server|endpoint|socket|connected to|resolved|from)(\s*[:=]\s*|\s+)(\d{1,3}(?:\.\d{1,3}){3})\b",
+        r#"(?i)\b((?:[a-z0-9_]*_)?(?:ipv4|ip|host|addr|address|remote|peer|proxy|server|endpoint|socket|cidr)|connected to|resolved|from)(["']?\s*[:=]\s*["']?|\s+)(\d{1,3}(?:\.\d{1,3}){3})\b"#,
     )
     .expect("网络上下文 IPv4 正则必须有效")
 });
@@ -158,7 +179,7 @@ static RFC1918_192_RE: LazyLock<Regex> = LazyLock::new(|| {
 #[allow(clippy::expect_used)]
 static IPV6_CANDIDATE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"\[([0-9A-Fa-f:]{2,}(?:%[A-Za-z0-9_.\-]+)?)\]|(^|[\s=(,:;])([0-9A-Fa-f]{0,4}:[0-9A-Fa-f:]*:[0-9A-Fa-f:.]{0,15}(?:%[A-Za-z0-9_.\-]+)?)",
+        r#"\[([0-9A-Fa-f:]{2,}(?:%[A-Za-z0-9_.\-]+)?)\]|(^|[\s=(,:;"'])([0-9A-Fa-f]{0,4}:[0-9A-Fa-f:]*:[0-9A-Fa-f:.]{0,15}(?:%[A-Za-z0-9_.\-]+)?)"#,
     )
     .expect("IPv6 候选正则必须有效")
 });
@@ -373,6 +394,30 @@ pub fn sanitize_diagnostic_text(text: &str, opts: &SanitizeOptions<'_>) -> Strin
             .replace_all(&out, |caps: &Captures<'_>| {
                 if is_non_loopback_ipv4(&caps[2]) {
                     format!("{}/<redacted-ip>{}", &caps[1], &caps[3])
+                } else {
+                    caps[0].to_owned()
+                }
+            })
+            .into_owned();
+    }
+    if URL_IPV4_RE.is_match(&out) {
+        out = URL_IPV4_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if is_non_loopback_ipv4(&caps[2]) {
+                    format!("{}<redacted-ip>", &caps[1])
+                } else {
+                    caps[0].to_owned()
+                }
+            })
+            .into_owned();
+    }
+    if CIDR_IPV4_RE.is_match(&out) {
+        out = CIDR_IPV4_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if caps[2].parse::<u8>().is_ok_and(|prefix| prefix <= 32)
+                    && is_non_loopback_ipv4(&caps[1])
+                {
+                    format!("<redacted-ip>/{}", &caps[2])
                 } else {
                     caps[0].to_owned()
                 }
@@ -640,5 +685,91 @@ mod tests {
         assert!(out.contains("[::1]:1080"), "{out}");
         assert!(out.contains("-Dhttps.proxyHost=127.0.0.1"), "{out}");
         assert!(out.contains("-Dhttp.proxyHost=<redacted-host>"), "{out}");
+    }
+
+    #[test]
+    fn redacts_link_room_codes_easytier_secrets_and_ip_formats() {
+        assert!(
+            matches!(
+                redact("纯中文日志正常启动 2.6.4-8428a89d lumi-h-f71cc0f1"),
+                Cow::Borrowed(_)
+            ),
+            "无敏感内容时 redact 不应分配新字符串"
+        );
+
+        let room_and_secrets = concat!(
+            "share LUMI-AB3D-EF4G-H5JK-M6NP lower=lumi-wx7y-9z2k-m3np-q4rs\n",
+            "keep host=lumi-ab12cd34 id=lumi-h-f71cc0f1 name=lumi-pc-host short=LUMI-1234\n",
+            "ET_NETWORK_SECRET=RoomSecretAlpha99 ET_NETWORK_SECRET=\"QuotedSecretBeta\"\n",
+            r#"{"ET_NETWORK_SECRET": "JsonSecret1", "network_secret": "JsonSecret2"}"#,
+            "\nargs=[\"--network-secret\", \"ArgSecret4\"] --network-secret CliSecret1 --network-secret=CliSecret2 --network-secret \"CliSecret3\"\n",
+        );
+        let redacted = redact(room_and_secrets);
+        for leaked in [
+            "AB3D-EF4G-H5JK-M6NP",
+            "wx7y-9z2k-m3np-q4rs",
+            "RoomSecretAlpha99",
+            "QuotedSecretBeta",
+            "JsonSecret1",
+            "JsonSecret2",
+            "CliSecret1",
+            "CliSecret2",
+            "CliSecret3",
+            "ArgSecret4",
+        ] {
+            assert!(
+                !redacted.contains(leaked),
+                "泄漏了联机敏感值 {leaked}：{redacted}"
+            );
+        }
+        for preserved in [
+            "lumi-ab12cd34",
+            "lumi-h-f71cc0f1",
+            "lumi-pc-host",
+            "LUMI-1234",
+        ] {
+            assert!(
+                redacted.contains(preserved),
+                "误伤了非敏感标识符 {preserved}：{redacted}"
+            );
+        }
+
+        let ip_raw = concat!(
+            "node=tcp://183.230.36.171:11010 noports=tcp://183.230.36.172\n",
+            "cidr=183.230.36.173/24 virtual=10.126.126.2/24\n",
+            r#"{"ipv4": "198.51.100.14", "next_hop_ipv4": "198.51.100.15", "ipv6": "2001:db8::1", "version": "1.2.3.4"}"#,
+            "\npublic_ip=\"203.0.113.8\" stun_ip=203.0.113.9\n",
+            "keep loopback 127.0.0.1:11010 [::1]:11010 2.6.4-8428a89d 1.21.4 [12:34:56]\n",
+        );
+        let sanitized = sanitize_diagnostic_text(ip_raw, &SanitizeOptions::default());
+        for leaked in [
+            "183.230.36.171",
+            "183.230.36.172",
+            "183.230.36.173",
+            "10.126.126.2",
+            "198.51.100.14",
+            "198.51.100.15",
+            "2001:db8::1",
+            "203.0.113.8",
+            "203.0.113.9",
+        ] {
+            assert!(
+                !sanitized.contains(leaked),
+                "泄漏了公网或隧道 IP {leaked}：{sanitized}"
+            );
+        }
+        for preserved in [
+            "127.0.0.1:11010",
+            "[::1]:11010",
+            "2.6.4-8428a89d",
+            "1.21.4",
+            r#""version": "1.2.3.4""#,
+            "[12:34:56]",
+        ] {
+            assert!(
+                sanitized.contains(preserved),
+                "误伤了回环或版本号/时间 {preserved}：{sanitized}"
+            );
+        }
     }
 }
