@@ -1786,6 +1786,8 @@
       "licenseBrandBody": "基于本项目修改并二次分发时，须明确标示为修改版，不得继续使用「Lumi」「Lumi Launcher」「微光」名称以及官方应用图标和原创插画冒充官方版本。",
       "licenseOpenFull": "查看完整 LICENSE",
       "privacyGroup": "账号数据与隐私",
+      "telemetry": "允许发送诊断与使用遥测",
+      "telemetryHint": "默认开启。仅收集启动耗时、下载成功率、脱敏报错与页面使用频次，绝不包含账号凭据、本地路径或游戏日志；关闭后立即停发并清空本地队列。",
       "privacyTitle": "凭据与隐私边界",
       "privacyHint": "认证直连官方服务，刷新令牌隔离存放在 Windows 凭据管理器。",
       "expand": "展开说明",

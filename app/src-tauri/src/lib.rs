@@ -86,6 +86,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             news::news_feed,
             drops::drops_shell_ready,
             commands::app_log,
+            telemetry::telemetry_report_error,
+            telemetry::telemetry_track_features,
             updates::updates_mode,
             updates::updates_check,
             updates::updates_install,

@@ -355,6 +355,12 @@ export function SettingsDialog() {
         keywords: "privacy token security 隐私 凭据 安全",
       },
       {
+        id: "telemetry",
+        section: "about",
+        label: t("settings.aboutPage.telemetry"),
+        keywords: "telemetry analytics privacy 遥测 统计 隐私",
+      },
+      {
         id: "license",
         section: "about",
         label: t("settings.aboutPage.licenseTitle"),

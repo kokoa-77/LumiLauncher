@@ -27,6 +27,8 @@ export const commands = {
 	dropsShellReady: () => __TAURI_INVOKE<void>("drops_shell_ready"),
 	/**  前端把需要留档的信息（尤其是未捕获的错误）写进启动器日志。 */
 	appLog: (level: FrontendLogLevel, message: string) => __TAURI_INVOKE<void>("app_log", { level, message }),
+	telemetryReportError: (source: string, boundary: string, code: string, summary: string) => __TAURI_INVOKE<void>("telemetry_report_error", { source, boundary, code, summary }),
+	telemetryTrackFeatures: (counts: { [key in string]: number }) => __TAURI_INVOKE<void>("telemetry_track_features", { counts }),
 	updatesMode: () => __TAURI_INVOKE<UpdateMode>("updates_mode"),
 	updatesCheck: () => typedError<UpdateOffer | null, AppError>(__TAURI_INVOKE("updates_check")),
 	updatesInstall: (version: string) => typedError<null, AppError>(__TAURI_INVOKE("updates_install", { version })),

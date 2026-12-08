@@ -16,7 +16,7 @@ use launcher_core::net::telemetry::{
     TransferTelemetryEvent, classify_telemetry_domain, host_os_summary,
 };
 use launcher_core::redact::sanitize_telemetry_text;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 use crate::error::AppError;
 use crate::state::AppState;
@@ -535,4 +535,24 @@ fn count_dir_entries(dir: &Path) -> u32 {
         })
         .count();
     u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn telemetry_report_error(
+    state: State<'_, AppState>,
+    source: String,
+    boundary: String,
+    code: String,
+    summary: String,
+) {
+    state
+        .telemetry
+        .record_error(&source, &boundary, &code, &summary);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn telemetry_track_features(state: State<'_, AppState>, counts: BTreeMap<String, u32>) {
+    state.telemetry.track_features(&counts);
 }
