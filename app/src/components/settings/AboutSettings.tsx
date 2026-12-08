@@ -187,19 +187,37 @@ export function AboutSettings({
       {/* 账号数据与隐私说明（与 README / SECURITY.md 保持一致） */}
       <Group title={t("settings.aboutPage.privacyGroup")}>
         {settings && (
-          <Row
-            label={t("settings.aboutPage.telemetry")}
-            hint={t("settings.aboutPage.telemetryHint")}
-            control={
-              <Switch
-                label={t("settings.aboutPage.telemetry")}
-                checked={settings.telemetryEnabled}
-                onChange={(telemetryEnabled) =>
-                  void updateSettings((current) => ({ ...current, telemetryEnabled }))
-                }
-              />
-            }
-          />
+          <>
+            <Row
+              label={t("settings.aboutPage.telemetry")}
+              hint={t("settings.aboutPage.telemetryHint")}
+              control={
+                <Switch
+                  label={t("settings.aboutPage.telemetry")}
+                  checked={settings.telemetryEnabled}
+                  onChange={(telemetryEnabled) =>
+                    void updateSettings((current) => ({ ...current, telemetryEnabled }))
+                  }
+                />
+              }
+            />
+            <Row
+              label={t("settings.advanced.discordRpc")}
+              hint={t("settings.advanced.discordRpcHint")}
+              control={
+                <Switch
+                  label={t("settings.advanced.discordRpc")}
+                  checked={settings.game.discordRpc}
+                  onChange={(discordRpc) =>
+                    void updateSettings((current) => ({
+                      ...current,
+                      game: { ...current.game, discordRpc },
+                    }))
+                  }
+                />
+              }
+            />
+          </>
         )}
         <Row
           label={t("settings.aboutPage.privacyTitle")}

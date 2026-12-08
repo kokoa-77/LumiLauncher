@@ -188,12 +188,6 @@ export function SettingsDialog() {
         keywords: "hook pre post script command 启动前 退出后 钩子 命令 脚本 高级",
       },
       {
-        id: "discordRpc",
-        section: "game",
-        label: t("settings.advanced.discordRpc"),
-        keywords: "discord rpc presence 活动状态 游玩状态 高级",
-      },
-      {
         id: "sync",
         section: "sync",
         label: t("settings.syncPage.enabled"),
@@ -385,6 +379,12 @@ export function SettingsDialog() {
         section: "about",
         label: t("settings.aboutPage.telemetry"),
         keywords: "telemetry analytics privacy 遥测 统计 隐私",
+      },
+      {
+        id: "discordRpc",
+        section: "about",
+        label: t("settings.advanced.discordRpc"),
+        keywords: "discord rpc presence privacy 活动状态 游玩状态 隐私 关于",
       },
       {
         id: "license",
@@ -629,7 +629,7 @@ export function SettingsDialog() {
             <Group title={t("settings.advanced.group")}>
               <Row
                 label={t("settings.advanced.group")}
-                hint={`${t("settings.advanced.windowTitle")} · ${t("settings.advanced.preLaunchHook")} · ${t("settings.advanced.discordRpc")}`}
+                hint={`${t("settings.advanced.windowTitle")} · ${t("settings.advanced.preLaunchHook")} · ${t("settings.advanced.postExitHook")}`}
                 control={
                   <Button
                     variant="secondary"
@@ -694,19 +694,6 @@ export function SettingsDialog() {
                       }
                     />
                   </StackedRow>
-                  <Row
-                    label={t("settings.advanced.discordRpc")}
-                    hint={t("settings.advanced.discordRpcHint")}
-                    control={
-                      <Switch
-                        label={t("settings.advanced.discordRpc")}
-                        checked={settings.game.discordRpc}
-                        onChange={(discordRpc) =>
-                          update((s) => ({ ...s, game: { ...s.game, discordRpc } }))
-                        }
-                      />
-                    }
-                  />
                 </>
               )}
             </Group>
