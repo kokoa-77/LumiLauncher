@@ -440,18 +440,23 @@ impl InstanceContent {
                 Ok(found) => {
                     for sha1 in &hashes {
                         match found.get(sha1) {
-                            Some(remote) => cache.remember(
-                                sha1.clone(),
-                                Identity {
-                                    title: remote.title.clone(),
-                                    version: Some(remote.version_number.clone()),
-                                    icon_url: remote.icon_url.clone(),
-                                    icon_file: None,
-                                    project_id: Some(remote.project_id.clone()),
-                                    version_id: Some(remote.version_id.clone()),
-                                    source: IdentitySource::Modrinth,
-                                },
-                            ),
+                            Some(remote) => {
+                                if let Some(name) = remote.file_name.as_deref() {
+                                    cache.remember_upstream_file_name(sha1, name);
+                                }
+                                cache.remember(
+                                    sha1.clone(),
+                                    Identity {
+                                        title: remote.title.clone(),
+                                        version: Some(remote.version_number.clone()),
+                                        icon_url: remote.icon_url.clone(),
+                                        icon_file: None,
+                                        project_id: Some(remote.project_id.clone()),
+                                        version_id: Some(remote.version_id.clone()),
+                                        source: IdentitySource::Modrinth,
+                                    },
+                                );
+                            }
                             None => cache.mark_not_on_modrinth(sha1),
                         }
                     }
@@ -677,6 +682,7 @@ impl InstanceContent {
                 Some(file) => {
                     let project = mods.get(&file.mod_id);
                     cache.remember_curseforge_project(&sha1, file.mod_id);
+                    cache.remember_upstream_file_name(&sha1, &file.file_name);
                     cache.remember(
                         sha1,
                         Identity {

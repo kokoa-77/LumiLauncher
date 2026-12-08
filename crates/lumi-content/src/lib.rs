@@ -17,6 +17,7 @@ pub mod detail;
 pub mod diff;
 pub mod dropped;
 pub mod favorites;
+pub mod filename;
 pub mod fingerprint;
 pub mod identify;
 pub mod jar_probe;
@@ -43,6 +44,7 @@ pub use claim::{ClaimSession, ManualFile};
 pub use deps::{
     DepRef, DependentWarning, ImpactAction, ModDepInfo, ModDepsGraph, ModImpactReport, OrphanDep,
 };
+pub use filename::FileNamingOptions;
 pub use identify::IdentitySource;
 use identify::{Identity, IdentityCache, file_key, icon_data_url, read_local_meta, save_icon};
 pub use journal::Recovered;
@@ -279,6 +281,9 @@ struct Record {
     /// 安装本模组时一并解析出的前置项目 ID 列表（辅助离线依赖图匹配）
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     dep_projects: Vec<String>,
+    /// 安装或更新时平台返回的原工件文件名（不含中文前缀或玩家本地前后缀）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    upstream_file_name: Option<String>,
 }
 
 /// `Lumi/content.json` 中单个已安装模组的平台编号只读摘要（供联机清单复用，保持单一事实源）。
@@ -382,60 +387,66 @@ pub struct PreparedInstall {
     pub manual: Vec<ManualFile>,
 }
 
-fn apply_mod_prefix_to_entry<F>(
-    kind: ContentKind,
-    source: ContentSource,
-    project_id: &str,
-    file_name: &mut String,
-    is_manual: bool,
+pub(crate) fn sync_manual_entry_filename(
     manual: &mut [ManualFile],
-    zh_lookup: &mut F,
-) where
-    F: FnMut(ContentSource, &str) -> Option<String>,
-{
-    if kind != ContentKind::Mod {
-        return;
-    }
-    let Some(zh) = zh_lookup(source, project_id) else {
-        return;
-    };
-    let prefixed = crate::names::format_prefixed_mod_filename(file_name, Some(&zh), true);
-    let Ok(valid) = safe_file_name(&prefixed) else {
-        return;
-    };
-    if valid == *file_name {
-        return;
-    }
-    if is_manual
-        && let Some(item) = manual.iter_mut().find(|m| {
-            m.kind == ContentKind::Mod
-                && m.file_name == *file_name
-                && m.project_id.to_string() == project_id
-        })
+    kind: ContentKind,
+    sha1: &str,
+    old_name: &str,
+    new_name: &str,
+) {
+    if let Some(item) = manual
+        .iter_mut()
+        .find(|m| m.kind == kind && m.sha1.eq_ignore_ascii_case(sha1) && m.file_name == old_name)
     {
-        item.file_name = valid.to_owned();
-        item.path = format!("{}/{}", item.kind.folder(), valid);
+        item.file_name = new_name.to_owned();
+        item.path = format!("{}/{}", item.kind.folder(), new_name);
     }
-    *file_name = valid.to_owned();
 }
 
 impl PreparedInstall {
-    /// 按用户偏好给即将安装的模组文件名加上 `[中文名] ` 前缀（同时同步更新 CurseForge 补件清单里的期望文件名）。
-    pub fn apply_chinese_prefixes<F>(&mut self, mut zh_lookup: F)
+    /// 按命名设置解析全部待安装资源（模组 / 光影 / 资源包）的目标文件名，并同步更新补件列表。
+    pub fn apply_naming<F>(&mut self, options: FileNamingOptions, mut zh_lookup: F)
     where
         F: FnMut(ContentSource, &str) -> Option<String>,
     {
         for entry in &mut self.entries {
-            apply_mod_prefix_to_entry(
-                entry.kind,
-                entry.record.source,
-                &entry.record.project_id,
-                &mut entry.file_name,
-                entry.urls.is_none(),
-                &mut self.manual,
-                &mut zh_lookup,
+            let upstream = entry
+                .record
+                .upstream_file_name
+                .clone()
+                .unwrap_or_else(|| entry.file_name.clone());
+            entry.record.upstream_file_name = Some(upstream.clone());
+            let zh = if options.append_chinese_name_on_download {
+                zh_lookup(entry.record.source, &entry.record.project_id)
+            } else {
+                None
+            };
+            let target = crate::filename::resolve_download_filename(
+                &upstream,
+                zh.as_deref(),
+                options.append_chinese_name_on_download,
             );
+            if target != entry.file_name {
+                if entry.urls.is_none() {
+                    sync_manual_entry_filename(
+                        &mut self.manual,
+                        entry.kind,
+                        &entry.sha1,
+                        &entry.file_name,
+                        &target,
+                    );
+                }
+                entry.file_name = target;
+            }
         }
+    }
+
+    /// 兼容旧调用方：按用户偏好给即将安装的资源加上 `[中文名] ` 前缀。
+    pub fn apply_chinese_prefixes<F>(&mut self, zh_lookup: F)
+    where
+        F: FnMut(ContentSource, &str) -> Option<String>,
+    {
+        self.apply_naming(FileNamingOptions::default(), zh_lookup);
     }
 }
 
@@ -602,21 +613,27 @@ pub struct PreparedUpdate {
 }
 
 impl PreparedUpdate {
-    /// 按用户偏好给即将更新的模组文件名加上 `[中文名] ` 前缀（剥掉旧前缀，不重复叠加）。
+    /// 兼容旧调用方：按用户偏好给即将更新的资源文件名加上 `[中文名] ` 前缀。
     pub fn apply_chinese_prefixes<F>(&mut self, mut zh_lookup: F)
     where
         F: FnMut(ContentSource, &str) -> Option<String>,
     {
         for entry in &mut self.entries {
-            apply_mod_prefix_to_entry(
-                entry.update.kind,
-                entry.source,
-                &entry.project_id,
-                &mut entry.new_name,
-                entry.urls.is_none(),
-                &mut self.manual,
-                &mut zh_lookup,
-            );
+            let zh = zh_lookup(entry.source, &entry.project_id);
+            let target =
+                crate::filename::resolve_download_filename(&entry.new_name, zh.as_deref(), true);
+            if target != entry.new_name {
+                if entry.urls.is_none() {
+                    sync_manual_entry_filename(
+                        &mut self.manual,
+                        entry.update.kind,
+                        &entry.sha1,
+                        &entry.new_name,
+                        &target,
+                    );
+                }
+                entry.new_name = target;
+            }
         }
     }
 }
@@ -625,6 +642,7 @@ struct PreparedUpdateEntry {
     update: UpdateInfo,
     project_id: String,
     new_name: String,
+    upstream_file_name: String,
     sha1: String,
     size: u64,
     urls: Option<Vec<String>>,
@@ -737,3 +755,5 @@ pub use ops_active::{HistoryAction, HistoryView};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_naming;

@@ -168,6 +168,7 @@ fn reverse_deps_orphan_detection_and_shared_dependency_protection() {
             source: ContentSource::Modrinth,
             auto_dependency: false,
             dep_projects: vec!["balm-id".to_owned()],
+            upstream_file_name: None,
         },
     );
     records.insert(
@@ -181,6 +182,7 @@ fn reverse_deps_orphan_detection_and_shared_dependency_protection() {
             source: ContentSource::Modrinth,
             auto_dependency: true,
             dep_projects: vec!["corelib-id".to_owned()],
+            upstream_file_name: None,
         },
     );
     records.insert(
@@ -194,6 +196,7 @@ fn reverse_deps_orphan_detection_and_shared_dependency_protection() {
             source: ContentSource::Modrinth,
             auto_dependency: true,
             dep_projects: Vec::new(),
+            upstream_file_name: None,
         },
     );
     std::fs::create_dir_all(dir.path().join("Lumi")).unwrap();

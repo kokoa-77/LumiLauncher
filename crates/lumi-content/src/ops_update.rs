@@ -77,6 +77,7 @@ impl InstanceContent {
                 .collect();
             match modrinth::latest_versions(client, &hashes, &loaders, game_version).await {
                 Ok(latest) => {
+                    let mut cache_dirty = false;
                     for &idx in &modrinth_targets {
                         let (scanned, sha1) = &hashed[idx];
                         let Some(version) = latest.get(sha1) else {
@@ -89,6 +90,14 @@ impl InstanceContent {
                             }
                             continue;
                         };
+                        if let Some(matched) = version.files.iter().find(|file| {
+                            file.hashes
+                                .get("sha1")
+                                .is_some_and(|hash| hash.eq_ignore_ascii_case(sha1))
+                        }) {
+                            cache.remember_upstream_file_name(sha1, &matched.filename);
+                            cache_dirty = true;
+                        }
                         let current = version
                             .files
                             .iter()
@@ -127,6 +136,9 @@ impl InstanceContent {
                             page_url: None,
                         });
                     }
+                    if cache_dirty && let Err(error) = cache.save(self.store.root()) {
+                        tracing::warn!(%error, "保存 Modrinth 原工件名缓存失败");
+                    }
                 }
                 Err(error) => {
                     tracing::warn!(%error, "查询 Modrinth 更新失败");
@@ -155,6 +167,10 @@ impl InstanceContent {
                                 if let Some(file) = found.get(&fp) {
                                     cf_pairs.push((idx, file.mod_id));
                                     cache.remember_curseforge_project(&hashed[idx].1, file.mod_id);
+                                    cache.remember_upstream_file_name(
+                                        &hashed[idx].1,
+                                        &file.file_name,
+                                    );
                                     cache_dirty = true;
                                 }
                             }
@@ -375,7 +391,8 @@ impl InstanceContent {
                             ..update.clone()
                         },
                         project_id: version.project_id.clone(),
-                        new_name,
+                        new_name: new_name.clone(),
+                        upstream_file_name: new_name,
                         sha1,
                         size: file.size,
                         urls: Some(vec![file.url.clone()]),
@@ -403,7 +420,8 @@ impl InstanceContent {
                             ..update.clone()
                         },
                         project_id: file.mod_id.to_string(),
-                        new_name,
+                        new_name: new_name.clone(),
+                        upstream_file_name: new_name,
                         sha1,
                         size: file.file_length,
                         urls: file.usable_download_url().map(|u| vec![u.to_owned()]),
@@ -468,6 +486,134 @@ impl InstanceContent {
         Ok(PreparedUpdate { entries, manual })
     }
 
+    /// 按命名策略为待更新或切换版本的资源计算目标文件名（保留本地前后缀并同步更新补件清单）。
+    pub async fn apply_update_naming<F>(
+        &self,
+        prepared: &mut PreparedUpdate,
+        options: FileNamingOptions,
+        mut zh_lookup: F,
+    ) where
+        F: FnMut(ContentSource, &str) -> Option<String>,
+    {
+        let records = self.load_records();
+        let mut cache = IdentityCache::load(self.store.root());
+        for entry in &mut prepared.entries {
+            let kind = entry.update.kind;
+            let cur_file = &entry.update.file_name;
+            let known_upstream = self
+                .resolve_known_upstream(
+                    kind,
+                    cur_file,
+                    entry.source,
+                    &entry.project_id,
+                    &records,
+                    &mut cache,
+                )
+                .await;
+            let zh = if options.append_chinese_name_on_download {
+                zh_lookup(entry.source, &entry.project_id)
+            } else {
+                None
+            };
+            let target = crate::filename::resolve_updated_filename(
+                cur_file,
+                known_upstream.as_deref(),
+                &entry.upstream_file_name,
+                options.preserve_local_affixes_on_update,
+                options.append_chinese_name_on_download,
+                zh.as_deref(),
+            );
+            if target != entry.new_name {
+                if entry.urls.is_none() {
+                    sync_manual_entry_filename(
+                        &mut prepared.manual,
+                        kind,
+                        &entry.sha1,
+                        &entry.new_name,
+                        &target,
+                    );
+                }
+                entry.new_name = target;
+            }
+        }
+    }
+
+    /// 三级回溯已知旧原工件名：直接安装记录 → 当前文件 SHA-1 识别缓存 → 同目录同项目唯一孤儿记录
+    async fn resolve_known_upstream(
+        &self,
+        kind: ContentKind,
+        cur_file: &str,
+        source: ContentSource,
+        project_id: &str,
+        records: &Records,
+        cache: &mut IdentityCache,
+    ) -> Option<String> {
+        if let Some(upstream) = records
+            .get(&record_key(kind, cur_file))
+            .and_then(|r| r.upstream_file_name.as_ref())
+            .filter(|s| !s.trim().is_empty())
+        {
+            return Some(upstream.clone());
+        }
+
+        if let Ok((old_path, disabled)) = self.existing(kind, cur_file)
+            && let Ok(meta) = std::fs::metadata(&old_path)
+            && meta.is_file()
+        {
+            let disk_name = if disabled {
+                format!("{cur_file}{DISABLED_SUFFIX}")
+            } else {
+                cur_file.to_owned()
+            };
+            let key = file_key(kind.folder(), &disk_name, &meta);
+            let sha1 = if let Some(cached) = cache.hash_of(&key) {
+                Some(cached.clone())
+            } else {
+                sha1_file(&old_path).await.ok().inspect(|h| {
+                    cache.remember_hash(key, h.clone());
+                })
+            };
+            if let Some(sha1) = sha1
+                && let Some(upstream) = cache.upstream_file_name(&sha1)
+            {
+                return Some(upstream.to_owned());
+            }
+        }
+
+        let prefix = format!("{}/", kind.folder());
+        let mut orphans: Vec<String> = records
+            .iter()
+            .filter_map(|(k, rec)| {
+                let rel = k.strip_prefix(&prefix)?;
+                let upstream = rec.upstream_file_name.as_deref()?.trim();
+                if upstream.is_empty() || rec.source != source || rec.project_id != project_id {
+                    return None;
+                }
+                self.existing(kind, rel)
+                    .is_err()
+                    .then(|| upstream.to_owned())
+            })
+            .collect();
+        orphans.sort();
+        orphans.dedup();
+        if orphans.len() == 1 {
+            return orphans.into_iter().next();
+        }
+        let cur_leaf = cur_file.rsplit('/').next().unwrap_or(cur_file);
+        let mut matched: Vec<String> = orphans
+            .into_iter()
+            .filter(|up| {
+                let stem = up
+                    .strip_suffix(".jar")
+                    .or_else(|| up.strip_suffix(".litemod"))
+                    .or_else(|| up.strip_suffix(".zip"))
+                    .unwrap_or(up);
+                !stem.is_empty() && cur_leaf.matches(stem).count() == 1
+            })
+            .collect();
+        (matched.len() == 1).then(|| matched.remove(0))
+    }
+
     /// 更新第一步：把新文件全部下载到临时目录并校验；若有受限补件文件则等待补件完成。
     pub async fn download_update<F>(
         &self,
@@ -520,6 +666,7 @@ impl InstanceContent {
         let mut locks = self.load_locks();
         let mut locks_changed = false;
         let mut changes = Vec::new();
+        let mut updated_upstreams: Vec<(String, String)> = Vec::new();
         let entries = std::mem::take(&mut staged.prepared.entries);
         for (index, entry) in entries.into_iter().enumerate() {
             let update = &entry.update;
@@ -544,6 +691,23 @@ impl InstanceContent {
                 locks_changed = true;
             }
             let old_record = draft.records.remove(&old_key);
+            if old_record.is_none() {
+                let prefix = format!("{}/", kind.folder());
+                let stale_keys: Vec<String> = draft
+                    .records
+                    .iter()
+                    .filter_map(|(k, rec)| {
+                        let rel = k.strip_prefix(&prefix)?;
+                        (rec.source == entry.source
+                            && rec.project_id == entry.project_id
+                            && self.existing(kind, rel).is_err())
+                        .then(|| k.clone())
+                    })
+                    .collect();
+                for stale in stale_keys {
+                    draft.records.remove(&stale);
+                }
+            }
             let removed = FileRef {
                 file_name: update.file_name.clone(),
                 sha1: old_sha1.clone(),
@@ -592,7 +756,9 @@ impl InstanceContent {
                 dep_projects: old_record
                     .as_ref()
                     .map_or_else(Vec::new, |r| r.dep_projects.clone()),
+                upstream_file_name: Some(entry.upstream_file_name.clone()),
             };
+            updated_upstreams.push((entry.sha1.clone(), entry.upstream_file_name));
             draft.records.insert(new_key, record.clone());
             changes.push(Change {
                 kind,
@@ -609,6 +775,15 @@ impl InstanceContent {
         let summary = summarize(verb, &changes);
         let history = self.pushed_history(HistoryAction::Update, summary.clone(), changes);
         self.commit(draft, &summary, Some(history)).await?;
+        if !updated_upstreams.is_empty() {
+            let mut cache = IdentityCache::load(self.store.root());
+            for (sha1, upstream) in updated_upstreams {
+                cache.remember_upstream_file_name(&sha1, &upstream);
+            }
+            if let Err(error) = cache.save(self.store.root()) {
+                tracing::warn!(%error, "保存更新后的原工件名缓存失败");
+            }
+        }
         if locks_changed && let Err(error) = self.save_locks(&locks) {
             tracing::warn!(%error, "迁移版本锁定记录失败");
         }

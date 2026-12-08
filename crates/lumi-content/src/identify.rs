@@ -71,6 +71,9 @@ pub struct IdentityCache {
     /// 哈希 → 模组自带语言文件里认出的中文名；认过但没认出是空字符串
     #[serde(default)]
     zh_names: BTreeMap<String, String>,
+    /// 哈希 → 平台返回的原工件文件名（即使手工重命名也可按 SHA-1 找回原工件名）
+    #[serde(default)]
+    upstream_file_names: BTreeMap<String, String>,
 }
 
 impl IdentityCache {
@@ -196,6 +199,24 @@ impl IdentityCache {
     pub fn mark_not_on_curseforge(&mut self, sha1: &str) {
         if !self.not_on_curseforge.iter().any(|h| h == sha1) {
             self.not_on_curseforge.push(sha1.to_owned());
+        }
+    }
+
+    /// 读取哈希对应的平台原工件名（兼容历史大小写哈希键）
+    pub fn upstream_file_name(&self, sha1: &str) -> Option<&str> {
+        let lower = sha1.to_ascii_lowercase();
+        self.upstream_file_names
+            .get(&lower)
+            .or_else(|| self.upstream_file_names.get(sha1))
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+    }
+
+    /// 记录哈希对应的平台原工件名（仅接收安全单文件名）
+    pub fn remember_upstream_file_name(&mut self, sha1: &str, file_name: &str) {
+        if let Ok(valid) = lumi_foundation::fs::safe_file_name(file_name) {
+            self.upstream_file_names
+                .insert(sha1.to_ascii_lowercase(), valid.to_owned());
         }
     }
 }

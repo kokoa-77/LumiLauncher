@@ -466,6 +466,7 @@ pub struct RemoteIdentity {
     pub version_number: String,
     pub title: String,
     pub icon_url: Option<String>,
+    pub file_name: Option<String>,
 }
 
 /// 按 SHA-1 批量识别，带上项目名字和图标（两次请求，和文件数量无关）。
@@ -480,12 +481,23 @@ pub async fn identify_detailed(
         .into_iter()
         .map(|(hash, v)| {
             let project = projects.get(&v.project_id);
+            let file_name = v
+                .files
+                .iter()
+                .find(|f| {
+                    f.hashes
+                        .get("sha1")
+                        .is_some_and(|h| h.eq_ignore_ascii_case(&hash))
+                })
+                .or_else(|| v.primary_file())
+                .map(|f| f.filename.clone());
             let identity = RemoteIdentity {
                 title: project.map_or_else(|| v.project_id.clone(), |p| p.title.clone()),
                 icon_url: project.and_then(|p| p.icon_url.clone()),
                 project_id: v.project_id,
                 version_id: v.id,
                 version_number: v.version_number,
+                file_name,
             };
             (hash, identity)
         })

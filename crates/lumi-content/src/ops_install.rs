@@ -58,6 +58,7 @@ impl InstanceContent {
                     source: ContentSource::Modrinth,
                     auto_dependency,
                     dep_projects,
+                    upstream_file_name: Some(file_name.clone()),
                 },
                 file_name,
                 sha1,
@@ -108,7 +109,7 @@ impl InstanceContent {
                 };
                 let entry = Prepared {
                     kind: item.kind,
-                    file_name,
+                    file_name: file_name.clone(),
                     sha1,
                     size: file.file_length,
                     urls: file.usable_download_url().map(|url| vec![url.to_owned()]),
@@ -121,6 +122,7 @@ impl InstanceContent {
                         source: ContentSource::CurseForge,
                         auto_dependency,
                         dep_projects,
+                        upstream_file_name: Some(file_name.clone()),
                     },
                 };
                 if entry.urls.is_some() {
@@ -233,10 +235,18 @@ impl InstanceContent {
         self.settle().await?;
         self.snapshot_before_change().await;
         let mut draft = self.draft();
+        let mut cache = IdentityCache::load(self.store.root());
+        let mut scanned_by_kind: HashMap<ContentKind, Vec<(Scanned, String)>> = HashMap::new();
+        let mut batch_hashes: HashSet<(ContentKind, String)> = HashSet::new();
+        let mut installed_upstreams: Vec<(String, String)> = Vec::new();
         let mut changes = Vec::new();
         for entry in std::mem::take(&mut staged.prepared.entries) {
             let rel = rel_path(entry.kind, &entry.file_name, false)?;
             if draft.plan.is_placed(&rel) {
+                continue;
+            }
+            let sha1_lower = entry.sha1.to_ascii_lowercase();
+            if batch_hashes.contains(&(entry.kind, sha1_lower.clone())) {
                 continue;
             }
             let mut removed = None;
@@ -251,20 +261,72 @@ impl InstanceContent {
                     .await
                     .map_err(|source| io_error(&path, source))?;
                 if old.eq_ignore_ascii_case(&entry.sha1) {
-                    // 若该文件此前只是自动前置，而这次用户显式请求安装它，则解除自动前置标记
-                    if !entry.record.auto_dependency
-                        && let Some(existing_rec) = draft
-                            .records
-                            .get_mut(&record_key(entry.kind, &entry.file_name))
-                        && existing_rec.auto_dependency
-                    {
-                        existing_rec.auto_dependency = false;
-                    }
+                    clear_auto_dependency_if_explicit(
+                        &mut draft.records,
+                        entry.kind,
+                        &entry.file_name,
+                        entry.record.auto_dependency,
+                    );
                     tracing::info!(file = %entry.file_name, "实例里已经有一模一样的文件，不重复装");
+                    batch_hashes.insert((entry.kind, sha1_lower));
                     continue;
                 }
                 // 同名但内容不一样：旧的先收进仓库（以前直接盖掉，撤销不回来）
                 removed = Some(draft.take(entry.kind, &entry.file_name, disabled, old)?);
+            }
+            if let std::collections::hash_map::Entry::Vacant(slot) =
+                scanned_by_kind.entry(entry.kind)
+            {
+                slot.insert(self.hash_files(entry.kind, &mut cache).await?);
+            }
+            if removed.is_none()
+                && let Some((same_file, _)) = scanned_by_kind.get(&entry.kind).and_then(|list| {
+                    list.iter().find(|(s, old_sha1)| {
+                        old_sha1.eq_ignore_ascii_case(&entry.sha1)
+                            && rel_path(entry.kind, &s.file_name, s.disabled)
+                                .is_ok_and(|r| !draft.plan.is_taken(&r))
+                    })
+                })
+            {
+                clear_auto_dependency_if_explicit(
+                    &mut draft.records,
+                    entry.kind,
+                    &same_file.file_name,
+                    entry.record.auto_dependency,
+                );
+                tracing::info!(
+                    existing = %same_file.file_name,
+                    new = %entry.file_name,
+                    "实例里已存在同哈希资源文件，跳过重复安装"
+                );
+                batch_hashes.insert((entry.kind, sha1_lower));
+                continue;
+            }
+            if removed.is_none() && !entry.file_name.contains('/') {
+                let target_base = crate::filename::strip_chinese_prefix(&entry.file_name);
+                if let Some((old_file, old_sha1)) =
+                    scanned_by_kind.get(&entry.kind).and_then(|list| {
+                        list.iter().find(|(s, _)| {
+                            s.mod_dir.is_none()
+                                && crate::filename::strip_chinese_prefix(&s.file_name)
+                                    .eq_ignore_ascii_case(target_base)
+                                && rel_path(entry.kind, &s.file_name, s.disabled)
+                                    .is_ok_and(|r| !draft.plan.is_taken(&r))
+                        })
+                    })
+                {
+                    tracing::info!(
+                        existing = %old_file.file_name,
+                        new = %entry.file_name,
+                        "发现剥前缀后同名的旧版本资源，先收进仓库再安装新版本"
+                    );
+                    removed = Some(draft.take(
+                        entry.kind,
+                        &old_file.file_name,
+                        old_file.disabled,
+                        old_sha1.clone(),
+                    )?);
+                }
             }
             match &entry.urls {
                 Some(_) => {
@@ -274,11 +336,15 @@ impl InstanceContent {
                 }
                 None => draft.plan.place_stored(rel, entry.sha1.clone()),
             }
+            if let Some(upstream) = &entry.record.upstream_file_name {
+                installed_upstreams.push((entry.sha1.clone(), upstream.clone()));
+            }
             draft.records.insert(
                 record_key(entry.kind, &entry.file_name),
                 entry.record.clone(),
             );
             draft.active.set(entry.kind, &entry.file_name, true);
+            batch_hashes.insert((entry.kind, sha1_lower));
             changes.push(Change {
                 kind: entry.kind,
                 removed,
@@ -292,11 +358,24 @@ impl InstanceContent {
             });
         }
         if changes.is_empty() {
+            if draft.records != draft.records_were {
+                self.commit_inner(draft, "更新内容标记", None, false)
+                    .await?;
+            }
             return Ok(());
         }
         let summary = summarize("安装", &changes);
         let history = self.pushed_history(HistoryAction::Install, summary.clone(), changes);
-        self.commit(draft, &summary, Some(history)).await
+        self.commit(draft, &summary, Some(history)).await?;
+        if !installed_upstreams.is_empty() {
+            for (sha1, upstream) in installed_upstreams {
+                cache.remember_upstream_file_name(&sha1, &upstream);
+            }
+            if let Err(error) = cache.save(self.store.root()) {
+                tracing::warn!(%error, "保存安装原工件名缓存失败");
+            }
+        }
+        Ok(())
     }
 
     /// 把本地文件（拖进窗口的）装进实例：复制进内容仓库（原文件不动），再放进实例的文件夹，
@@ -461,5 +540,20 @@ impl InstanceContent {
             tracing::warn!(%error, "保存识别缓存失败");
         }
         Ok(installed)
+    }
+}
+
+/// 若该文件此前只是自动前置，而本次用户显式安装它，则解除自动前置标记
+fn clear_auto_dependency_if_explicit(
+    records: &mut Records,
+    kind: ContentKind,
+    file_name: &str,
+    auto_dep: bool,
+) {
+    if !auto_dep
+        && let Some(existing_rec) = records.get_mut(&record_key(kind, file_name))
+        && existing_rec.auto_dependency
+    {
+        existing_rec.auto_dependency = false;
     }
 }

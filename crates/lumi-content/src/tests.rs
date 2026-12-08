@@ -23,6 +23,7 @@ fn staged_mod(staged: &StagedInstall, file_name: &str, bytes: &[u8]) -> Prepared
             source: ContentSource::Modrinth,
             auto_dependency: false,
             dep_projects: Vec::new(),
+            upstream_file_name: Some(file_name.to_owned()),
         },
     };
     let path = staged.path_of(&entry).unwrap();
@@ -253,6 +254,7 @@ fn update_keeps_icon_of_hand_added_mods() {
         source: ContentSource::Modrinth,
         auto_dependency: false,
         dep_projects: Vec::new(),
+        upstream_file_name: None,
     };
     assert_eq!(
         carried_icon(Some(&record), &cache, &old_sha1).as_deref(),
@@ -1144,6 +1146,7 @@ async fn finish_update_transfers_lock_and_supports_rollback() {
                 },
                 project_id: "1001".to_owned(),
                 new_name: "mod-2.0.jar".to_owned(),
+                upstream_file_name: "mod-2.0.jar".to_owned(),
                 sha1: new_sha1,
                 size: new_bytes.len() as u64,
                 urls: Some(vec!["https://edge.forgecdn.net/mod-2.0.jar".to_owned()]),
