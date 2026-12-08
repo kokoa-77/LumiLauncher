@@ -3203,6 +3203,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "uuid",
  "windows",
  "winreg",
  "zip",
