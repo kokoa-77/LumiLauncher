@@ -747,7 +747,6 @@ let settings = {
     accentChroma: queryNumber("chroma", 0.15),
     effects: query.get("fx") ?? "auto",
     uiScalePercent: 100,
-    modChinesePrefix: false,
   },
   download: {
     dohEnabled: true,
@@ -768,6 +767,8 @@ let settings = {
     moveClaimedFiles: false,
     preferredPlatform: "modrinth",
     autoDependencies: true,
+    appendChineseNameOnDownload: true,
+    preserveLocalAffixesOnUpdate: true,
     claimFolder: null,
     proxy: { mode: "system", scheme: "http", host: "", port: 7890 },
   },

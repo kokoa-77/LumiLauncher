@@ -129,8 +129,8 @@ pub fn build_heartbeat(app: &AppHandle, state: &AppState) -> HeartbeatEvent {
         mc_file_source: "officialOnly".to_owned(),
         modrinth_source: "officialOnly".to_owned(),
         curseforge_source: "officialOnly".to_owned(),
-        mod_chinese_prefix: settings.appearance.mod_chinese_prefix,
-        preserve_name_affixes: false,
+        mod_chinese_prefix: settings.download.append_chinese_name_on_download,
+        preserve_name_affixes: settings.download.preserve_local_affixes_on_update,
         instance_count,
         loader_counts,
     }

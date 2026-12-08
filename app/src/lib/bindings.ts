@@ -711,8 +711,6 @@ export type Appearance = {
 	accentChroma: number | null,
 	/**  界面全局缩放百分比（85 / 95 / 100 / 110 / 125，默认 100） */
 	uiScalePercent?: number,
-	/**  模组下载/更新时可选为文件名加上 `[中文名]` 前缀（默认关） */
-	modChinesePrefix?: boolean,
 };
 
 /**  Microsoft 桌面登录当前所处阶段，供界面四阶段进度条实时更新。 */
@@ -1104,6 +1102,10 @@ export type DownloadSettings = {
 	preferredPlatform: Platform,
 	/**  自动装前置：关掉后只装点的那个，前置自己装 */
 	autoDependencies: boolean,
+	/**  下载时附加已知中文名：有已知中文项目名时，为新下载资源的文件名添加中文前缀（默认开） */
+	appendChineseNameOnDownload: boolean,
+	/**  更新时保留本地前后缀：更新和切换版本时只替换已知的原工件文件名（默认开） */
+	preserveLocalAffixesOnUpdate: boolean,
 	/**  补件时盯着的文件夹；空 = 系统的「下载」文件夹。只由后端的「选择文件夹」窗口写入 */
 	claimFolder: string | null,
 	/**  网络代理设置：跟随系统 / 直连 / 自定义 HTTP 或 SOCKS5 */

@@ -11,7 +11,6 @@ import {
   type DnsProbe,
   type EndpointProbe,
   type MeteredPolicy,
-  type Platform,
   type ProxyMode,
   type ProxyScheme,
   type ProxyTestResult,
@@ -26,6 +25,7 @@ import { TextInput } from "../ui/Field";
 import { Segmented } from "../ui/Segmented";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { DownloadContentGroup } from "./DownloadContentGroup";
 import {
   ADVANCED_IDS,
   ClaimFolderGroup,
@@ -43,7 +43,7 @@ import { Group, Row, type UpdateSettings } from "./parts";
 /**
  * 设置 →「内容与下载」面板：
  * - 实时网络与存储状态条
- * - 内容偏好：首选平台、自动装前置
+ * - 内容偏好：首选平台、自动装前置、下载中文名前缀、更新保留本地前后缀
  * - 下载与网络：代理（含「测试连接」）、计费网络保护策略
  * - 折叠高级传输调优：并发、分段、并发写入、热限速、本地零字节复用、DoH 与自定义 DoH
  * - 6 端点深度网络诊断（含 NeoForge 主站与官方 CDN 对比）
@@ -311,38 +311,7 @@ export function DownloadSettings({
         </div>
       )}
 
-      <Group title={t("settings.contentGroup")}>
-        <div id="setting-row-platform">
-          <Row
-            label={t("settings.preferredPlatform")}
-            hint={t("settings.preferredPlatformHint")}
-            control={
-              <Segmented<Platform>
-                label={t("settings.preferredPlatform")}
-                value={download.preferredPlatform}
-                options={[
-                  { value: "modrinth", label: "Modrinth" },
-                  { value: "curseForge", label: "CurseForge" },
-                ]}
-                onChange={(preferredPlatform) => set({ preferredPlatform })}
-              />
-            }
-          />
-        </div>
-        <div id="setting-row-autoDeps">
-          <Row
-            label={t("settings.autoDependencies")}
-            hint={t("settings.autoDependenciesHint")}
-            control={
-              <Switch
-                label={t("settings.autoDependencies")}
-                checked={download.autoDependencies}
-                onChange={(autoDependencies) => set({ autoDependencies })}
-              />
-            }
-          />
-        </div>
-      </Group>
+      <DownloadContentGroup download={download} onChange={set} />
 
       <Group title={t("settings.downloadGroup")}>
         <div id="setting-row-proxy">

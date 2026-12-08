@@ -938,20 +938,9 @@ async fn locking_content_persists_and_skips_update_checks() {
 
     assert!(content.set_locked(kind, "locked.jar", true).unwrap());
     let listed = content.list(kind).unwrap();
-    assert!(
-        listed
-            .iter()
-            .find(|i| i.file_name == "locked.jar")
-            .unwrap()
-            .locked
-    );
-    assert!(
-        !listed
-            .iter()
-            .find(|i| i.file_name == "free.jar")
-            .unwrap()
-            .locked
-    );
+    let is_locked = |name: &str| listed.iter().find(|i| i.file_name == name).unwrap().locked;
+    assert!(is_locked("locked.jar"));
+    assert!(!is_locked("free.jar"));
 
     let hash = |bytes: &[u8]| lumi_net::to_hex(&<sha1::Sha1 as sha1::Digest>::digest(bytes));
     let new_ver = |id: &str| {

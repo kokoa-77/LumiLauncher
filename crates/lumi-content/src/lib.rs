@@ -440,14 +440,6 @@ impl PreparedInstall {
             }
         }
     }
-
-    /// 兼容旧调用方：按用户偏好给即将安装的资源加上 `[中文名] ` 前缀。
-    pub fn apply_chinese_prefixes<F>(&mut self, zh_lookup: F)
-    where
-        F: FnMut(ContentSource, &str) -> Option<String>,
-    {
-        self.apply_naming(FileNamingOptions::default(), zh_lookup);
-    }
 }
 
 struct Prepared {
@@ -610,32 +602,6 @@ pub struct PreparedUpdate {
     entries: Vec<PreparedUpdateEntry>,
     /// 要用户在浏览器里下载的 CurseForge 受限更新文件
     pub manual: Vec<ManualFile>,
-}
-
-impl PreparedUpdate {
-    /// 兼容旧调用方：按用户偏好给即将更新的资源文件名加上 `[中文名] ` 前缀。
-    pub fn apply_chinese_prefixes<F>(&mut self, mut zh_lookup: F)
-    where
-        F: FnMut(ContentSource, &str) -> Option<String>,
-    {
-        for entry in &mut self.entries {
-            let zh = zh_lookup(entry.source, &entry.project_id);
-            let target =
-                crate::filename::resolve_download_filename(&entry.new_name, zh.as_deref(), true);
-            if target != entry.new_name {
-                if entry.urls.is_none() {
-                    sync_manual_entry_filename(
-                        &mut self.manual,
-                        entry.update.kind,
-                        &entry.sha1,
-                        &entry.new_name,
-                        &target,
-                    );
-                }
-                entry.new_name = target;
-            }
-        }
-    }
 }
 
 struct PreparedUpdateEntry {

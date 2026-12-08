@@ -200,9 +200,6 @@ pub struct Appearance {
     /// 界面全局缩放百分比（85 / 95 / 100 / 110 / 125，默认 100）
     #[serde(default = "default_ui_scale_percent")]
     pub ui_scale_percent: u8,
-    /// 模组下载/更新时可选为文件名加上 `[中文名]` 前缀（默认关）
-    #[serde(default)]
-    pub mod_chinese_prefix: bool,
 }
 
 /// 默认主色：天空蓝（和 `lib/themeEngine.ts` 的 `DEFAULT_ACCENT` 一样）
@@ -226,7 +223,6 @@ impl Default for Appearance {
             accent_hue: DEFAULT_ACCENT_HUE,
             accent_chroma: DEFAULT_ACCENT_CHROMA,
             ui_scale_percent: 100,
-            mod_chinese_prefix: false,
         }
     }
 }

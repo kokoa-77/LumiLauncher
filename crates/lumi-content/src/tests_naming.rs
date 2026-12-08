@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use super::*;
 use crate::claim::ManualFile;
 use crate::ops_active::{current_shader, enabled_resource_packs};
@@ -642,5 +640,5 @@ async fn shaders_and_resource_packs_preserve_activation_order_locks_and_rollback
         .find(|i| i.file_name == "[灵动动画] fresh-1.8.zip")
         .unwrap();
     assert!(rolled_rp.enabled);
-    let _: BTreeMap<String, Record> = content.load_records();
+    assert!(!content.load_records().is_empty());
 }

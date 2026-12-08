@@ -197,11 +197,17 @@ pub(crate) fn start_upgrade_plan(
                 work_dir: &work_dir,
                 cancel: &cancel,
             };
-            let outcome = upgrade::execute(
+            let dl_cfg = state.settings.get().download;
+            let naming = launcher_core::content::FileNamingOptions {
+                append_chinese_name_on_download: dl_cfg.append_chinese_name_on_download,
+                preserve_local_affixes_on_update: dl_cfg.preserve_local_affixes_on_update,
+            };
+            let outcome = upgrade::execute_with_naming(
                 &ctx,
                 &state.curseforge,
                 &plan_owned,
                 &options_owned,
+                naming,
                 |p| match &p {
                     UpgradeProgress::Cloning(d) => {
                         job.set_step("克隆实例");

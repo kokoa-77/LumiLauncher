@@ -122,12 +122,6 @@ export function SettingsDialog() {
         keywords: "scale zoom dpi 缩放 比例 字体大小",
       },
       {
-        id: "modChinesePrefix",
-        section: "appearance",
-        label: t("settings.modChinesePrefix"),
-        keywords: "mod chinese prefix name 模组 中文名 前缀",
-      },
-      {
         id: "gamelang",
         section: "game",
         label: t("settings.defaultGameLanguage"),
@@ -259,6 +253,18 @@ export function SettingsDialog() {
         section: "download",
         label: t("settings.autoDependencies"),
         keywords: "dependencies mod 前置 依赖 自动安装",
+      },
+      {
+        id: "appendChineseName",
+        section: "download",
+        label: t("settings.appendChineseNameOnDownload"),
+        keywords: "chinese prefix name mod shader resourcepack 中文名 前缀 汉化",
+      },
+      {
+        id: "preserveLocalAffixes",
+        section: "download",
+        label: t("settings.preserveLocalAffixesOnUpdate"),
+        keywords: "affix prefix suffix rename update custom 保留 前后缀 改名 更新 切换版本",
       },
       {
         id: "proxy",
@@ -501,22 +507,6 @@ export function SettingsDialog() {
                     checked={settings.appearance.autoCover}
                     onChange={(autoCover) =>
                       update((s) => ({ ...s, appearance: { ...s.appearance, autoCover } }))
-                    }
-                  />
-                }
-              />
-              <Row
-                label={t("settings.modChinesePrefix")}
-                hint={t("settings.modChinesePrefixHint")}
-                control={
-                  <Switch
-                    label={t("settings.modChinesePrefix")}
-                    checked={settings.appearance.modChinesePrefix ?? false}
-                    onChange={(modChinesePrefix) =>
-                      update((s) => ({
-                        ...s,
-                        appearance: { ...s.appearance, modChinesePrefix },
-                      }))
                     }
                   />
                 }

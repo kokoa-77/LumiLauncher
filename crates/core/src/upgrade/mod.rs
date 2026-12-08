@@ -21,7 +21,8 @@ use crate::content::claim::ManualFile;
 use crate::content::curseforge::{self, CurseForge};
 use crate::content::modrinth::{self, PlanItem, PlanReason};
 use crate::content::{
-    ContentError, ContentItem, ContentKind, ContentSource, Delivery, InstanceContent, UpdateInfo,
+    ContentError, ContentItem, ContentKind, ContentSource, Delivery, FileNamingOptions,
+    InstanceContent, UpdateInfo, identify::IdentityCache, names::Learned, store::STORE_DIR,
 };
 use crate::fs::UnsafePath;
 use crate::install::processors::LoaderContext;
@@ -662,12 +663,38 @@ async fn resolve_missing_dependencies(
     Ok(deps)
 }
 
-/// 执行实例版本切换或升级。
+/// 执行实例版本切换或升级（使用默认文件名增强设置）。
 pub async fn execute<F, C>(
     ctx: &LoaderContext<'_>,
     curseforge: &CurseForge,
     plan: &UpgradePlan,
     options: &UpgradeOptions,
+    on_progress: F,
+    on_claim: C,
+) -> Result<UpgradeOutcome, UpgradeError>
+where
+    F: Fn(UpgradeProgress) + Send + Sync,
+    C: Fn(String, Vec<ManualFile>) -> Option<ActiveClaim> + Send + Sync,
+{
+    execute_with_naming(
+        ctx,
+        curseforge,
+        plan,
+        options,
+        FileNamingOptions::default(),
+        on_progress,
+        on_claim,
+    )
+    .await
+}
+
+/// 执行实例版本切换或升级，并按显式传入的 [`FileNamingOptions`] 处理模组与前置命名。
+pub async fn execute_with_naming<F, C>(
+    ctx: &LoaderContext<'_>,
+    curseforge: &CurseForge,
+    plan: &UpgradePlan,
+    options: &UpgradeOptions,
+    naming: FileNamingOptions,
     on_progress: F,
     on_claim: C,
 ) -> Result<UpgradeOutcome, UpgradeError>
@@ -745,6 +772,7 @@ where
 
     let target_dir = target_instance.game_dir(game)?;
     let content = InstanceContent::for_game(game, target_dir.clone());
+    let learned = Learned::from_cache(&IdentityCache::load(&game.root().join(STORE_DIR)));
 
     // 3. 原地模式下在修改模组前先落永不玩坏快照与时间线内存基线
     let tl_guard = if options.mode == UpgradeMode::InPlace {
@@ -764,9 +792,12 @@ where
         let mut skipped_manual = 0u32;
         let mut applied_updates = Vec::new();
         if !updates_to_apply.is_empty() {
-            let prepared = content
+            let mut prepared = content
                 .prepare_update(ctx.client, curseforge, &updates_to_apply)
                 .await?;
+            content
+                .apply_update_naming(&mut prepared, naming, |source, id| learned.zh(source, id))
+                .await;
             let claim_guard = if !prepared.manual.is_empty() {
                 on_claim(
                     format!("版本切换补件 · {}", target_instance.config.name),
@@ -787,16 +818,20 @@ where
                     u32::try_from(updates_to_apply.len().saturating_sub(direct_only.len()))
                         .unwrap_or(u32::MAX);
                 if !direct_only.is_empty() {
-                    content
-                        .update(
-                            curseforge,
-                            ctx.downloader,
-                            &direct_only,
-                            None,
-                            ctx.cancel,
-                            |p| on_progress(UpgradeProgress::UpdatingMods(p)),
-                        )
+                    let mut direct_prepared = content
+                        .prepare_update(ctx.client, curseforge, &direct_only)
                         .await?;
+                    content
+                        .apply_update_naming(&mut direct_prepared, naming, |source, id| {
+                            learned.zh(source, id)
+                        })
+                        .await;
+                    let staged = content
+                        .download_update(ctx.downloader, direct_prepared, None, ctx.cancel, |p| {
+                            on_progress(UpgradeProgress::UpdatingMods(p))
+                        })
+                        .await?;
+                    content.finish_update(staged, "切换版本升级").await?;
                     upgraded_mods = u32::try_from(direct_only.len()).unwrap_or(u32::MAX);
                     applied_updates = direct_only;
                 }
@@ -835,9 +870,10 @@ where
             )
             .await?;
             if !deps.is_empty() {
-                let prepared_deps = content
+                let mut prepared_deps = content
                     .prepare_install(ctx.client, curseforge, &deps)
                     .await?;
+                prepared_deps.apply_naming(naming, |source, id| learned.zh(source, id));
                 let dep_claim = if !prepared_deps.manual.is_empty() {
                     on_claim(
                         format!("前置依赖补件 · {}", target_instance.config.name),

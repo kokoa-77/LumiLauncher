@@ -49,7 +49,7 @@ pub struct SettingsUpdate<T> {
 /// - 如果旧文件只写了 `game.releaseWebviewWhilePlaying: true` 而没有 `game.afterLaunch`，
 ///   平滑迁移为 `game.afterLaunch = "release"`；
 /// - 如果旧文件未写 `download.concurrencyMode`：曾改过 `maxConcurrency != 32` 则保留为 `manual`，
-///   否则迁为 `auto`；移除已废弃的 `download.source`。
+///   否则迁为 `auto`；移除已废弃的 `download.source` 与 `appearance.modChinesePrefix`。
 pub(super) fn migrate(mut value: serde_json::Value) -> serde_json::Value {
     if let Some(game) = value.get_mut("game").and_then(|v| v.as_object_mut())
         && !game.contains_key("afterLaunch")
@@ -62,6 +62,9 @@ pub(super) fn migrate(mut value: serde_json::Value) -> serde_json::Value {
             "afterLaunch".to_owned(),
             serde_json::Value::String("release".to_owned()),
         );
+    }
+    if let Some(appearance) = value.get_mut("appearance").and_then(|v| v.as_object_mut()) {
+        appearance.remove("modChinesePrefix");
     }
     if let Some(download) = value.get_mut("download").and_then(|v| v.as_object_mut()) {
         download.remove("source");

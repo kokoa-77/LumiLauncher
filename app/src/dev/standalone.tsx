@@ -71,6 +71,8 @@ const settings: Settings = {
     moveClaimedFiles: false,
     preferredPlatform: "modrinth",
     autoDependencies: true,
+    appendChineseNameOnDownload: true,
+    preserveLocalAffixesOnUpdate: true,
     claimFolder: null,
     proxy: { mode: "system", scheme: "http", host: "", port: 7890 },
   },

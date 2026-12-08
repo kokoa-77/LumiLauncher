@@ -203,6 +203,10 @@ pub struct DownloadSettings {
     pub preferred_platform: Platform,
     /// 自动装前置：关掉后只装点的那个，前置自己装
     pub auto_dependencies: bool,
+    /// 下载时附加已知中文名：有已知中文项目名时，为新下载资源的文件名添加中文前缀（默认开）
+    pub append_chinese_name_on_download: bool,
+    /// 更新时保留本地前后缀：更新和切换版本时只替换已知的原工件文件名（默认开）
+    pub preserve_local_affixes_on_update: bool,
     /// 补件时盯着的文件夹；空 = 系统的「下载」文件夹。只由后端的「选择文件夹」窗口写入
     pub claim_folder: Option<String>,
     /// 网络代理设置：跟随系统 / 直连 / 自定义 HTTP 或 SOCKS5
@@ -250,6 +254,8 @@ impl Default for DownloadSettings {
             move_claimed_files: false,
             preferred_platform: Platform::Modrinth,
             auto_dependencies: true,
+            append_chinese_name_on_download: true,
+            preserve_local_affixes_on_update: true,
             claim_folder: None,
             proxy: ProxySettings::default(),
             source_policy: DownloadSourcePolicy::OfficialOnly,

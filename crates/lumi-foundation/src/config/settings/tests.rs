@@ -789,3 +789,54 @@ fn link_settings_defaults_normalize_and_isolate_custom_nodes_across_portable_tra
         vec!["tcp://127.0.0.1:11010".to_owned()]
     );
 }
+
+#[test]
+fn resource_naming_options_default_true_and_migrate_legacy_mod_prefix() {
+    let defaults = Settings::default();
+    assert!(defaults.download.append_chinese_name_on_download);
+    assert!(defaults.download.preserve_local_affixes_on_update);
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.json");
+    std::fs::write(
+        &path,
+        r#"{ "appearance": { "theme": "dark", "modChinesePrefix": false }, "download": { "autoDependencies": true } }"#,
+    )
+    .unwrap();
+
+    let store = SettingsStore::open(&path);
+    let loaded = store.get();
+    assert!(loaded.download.append_chinese_name_on_download);
+    assert!(loaded.download.preserve_local_affixes_on_update);
+
+    // 触发一次落盘后确认已清理旧键 modChinesePrefix，且合法补丁生效、旧字段补丁被拒绝
+    let updated = store
+        .patch(&serde_json::json!({
+            "download": {
+                "appendChineseNameOnDownload": false,
+                "preserveLocalAffixesOnUpdate": false
+            }
+        }))
+        .unwrap();
+    assert!(
+        !updated
+            .current
+            .settings
+            .download
+            .append_chinese_name_on_download
+    );
+    assert!(
+        !updated
+            .current
+            .settings
+            .download
+            .preserve_local_affixes_on_update
+    );
+    let saved_raw = std::fs::read_to_string(&path).unwrap();
+    assert!(!saved_raw.contains("modChinesePrefix"));
+
+    let rejected = store
+        .patch(&serde_json::json!({ "appearance": { "modChinesePrefix": true } }))
+        .unwrap_err();
+    assert!(matches!(rejected, SettingsError::InvalidPatch(_)));
+}

@@ -5,9 +5,9 @@ use std::path::PathBuf;
 use launcher_core::content::curseforge as cf;
 use launcher_core::content::modrinth::{self, PlanItem, SearchPage, SearchQuery, Target};
 use launcher_core::content::{
-    ContentItem, ContentKind, ContentSource, HistoryView, ImpactAction, InstanceContent,
-    ModDepsGraph, ModImpactReport, RollbackOffer, SearchSort, TimelineView, UpdateCheckResult,
-    UpdateInfo,
+    ContentItem, ContentKind, ContentSource, FileNamingOptions, HistoryView, ImpactAction,
+    InstanceContent, ModDepsGraph, ModImpactReport, RollbackOffer, SearchSort, TimelineView,
+    UpdateCheckResult, UpdateInfo,
 };
 use launcher_core::instance::{Instance, LoaderKind};
 use launcher_core::jobs::{JobSource, JobState, ProgressUnit};
@@ -469,9 +469,14 @@ pub fn content_install(
                 .prepare_install(&state.http_client(), &state.curseforge, &plan)
                 .await
                 .map_err(|e| state.capture_app_error(&job, "下载", e))?;
-            if state.settings.get().appearance.mod_chinese_prefix {
+            let dl_cfg = state.settings.get().download;
+            let naming = FileNamingOptions {
+                append_chinese_name_on_download: dl_cfg.append_chinese_name_on_download,
+                preserve_local_affixes_on_update: dl_cfg.preserve_local_affixes_on_update,
+            };
+            if naming.append_chinese_name_on_download {
                 let learned = state.learned_names();
-                prepared.apply_chinese_prefixes(|source, id| learned.zh(source, id));
+                prepared.apply_naming(naming, |source, id| learned.zh(source, id));
             }
             // 作者禁止第三方下载、Modrinth 上也没有同样文件的：开始补件，一边下载其他文件一边等
             let claim =
@@ -719,10 +724,15 @@ fn start_update_job(
                 .prepare_update(&state.http_client(), &state.curseforge, &updates)
                 .await
                 .map_err(|e| state.capture_app_error(&job, "下载新版本", e))?;
-            if state.settings.get().appearance.mod_chinese_prefix {
-                let learned = state.learned_names();
-                prepared.apply_chinese_prefixes(|source, id| learned.zh(source, id));
-            }
+            let dl_cfg = state.settings.get().download;
+            let naming = FileNamingOptions {
+                append_chinese_name_on_download: dl_cfg.append_chinese_name_on_download,
+                preserve_local_affixes_on_update: dl_cfg.preserve_local_affixes_on_update,
+            };
+            let learned = state.learned_names();
+            content
+                .apply_update_naming(&mut prepared, naming, |source, id| learned.zh(source, id))
+                .await;
             let claim =
                 crate::claims::start(&app, &state, &job, title.clone(), prepared.manual.clone());
             let staged = content
