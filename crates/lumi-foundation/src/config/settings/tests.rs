@@ -212,6 +212,7 @@ fn legacy_release_webview_migrates_to_after_launch_release() {
     assert!(settings.game.release_webview_while_playing);
     assert_eq!(settings.game.default_language, GameLanguage::FollowLauncher);
     assert!(settings.auto_check_updates);
+    assert!(settings.telemetry_enabled);
 }
 
 #[test]
@@ -251,7 +252,10 @@ fn portable_export_strips_machine_paths_and_import_preserves_local_paths() {
     assert!(!exported.contains(r"D:\\Games\\MC"));
     assert!(!exported.contains(r"D:\\Downloads"));
 
-    let mut target = Settings::default();
+    let mut target = Settings {
+        telemetry_enabled: false,
+        ..Settings::default()
+    };
     target.game.directory = Some(r"E:\OtherPC\MC".to_owned());
     target.download.claim_folder = Some(r"E:\OtherDownloads".to_owned());
     target.download.proxy = ProxySettings {
@@ -278,6 +282,7 @@ fn portable_export_strips_machine_paths_and_import_preserves_local_paths() {
     assert_eq!(imported.appearance.theme, ThemeMode::Dark);
     assert_eq!(imported.game.default_language, GameLanguage::ZhCn);
     assert_eq!(imported.game.after_launch, AfterLaunchBehavior::Minimize);
+    assert!(!imported.telemetry_enabled);
     assert_eq!(imported.game.directory.as_deref(), Some(r"E:\OtherPC\MC"));
     assert_eq!(
         imported.download.claim_folder.as_deref(),

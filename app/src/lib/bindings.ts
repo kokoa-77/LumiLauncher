@@ -2784,6 +2784,8 @@ export type Settings = {
 	sync: SyncSettings,
 	/**  启动时自动静默检查启动器更新（默认开） */
 	autoCheckUpdates: boolean,
+	/**  允许采集并上报脱敏诊断与运行遥测（默认开，关闭后实时停发并清空本地队列） */
+	telemetryEnabled: boolean,
 };
 
 /**  全局设置变了（界面自己改的、一键修复、换目录、换备份目录……都发）。带版本号，界面丢掉比手里旧的。 */

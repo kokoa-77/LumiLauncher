@@ -802,6 +802,7 @@ let settings = {
     hotbar: false,
   },
   autoCheckUpdates: true,
+  telemetryEnabled: true,
 };
 let previewCacheBytes = 148_500_000;
 let previewCacheFiles = 342;

@@ -45,6 +45,7 @@ const settings: Settings = {
     hotbar: false,
   },
   autoCheckUpdates: true,
+  telemetryEnabled: true,
   download: {
     dohEnabled: true,
     sourcePolicy: "officialOnly",
