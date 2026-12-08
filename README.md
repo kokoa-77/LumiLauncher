@@ -74,7 +74,7 @@
 - **Full Modpack & Version Lifecycle** — Search, install and update mods, modpacks (`.mrpack`, CurseForge `.zip`, and MultiMC/Prism `.zip` with `patches/*.json` support), shaders, resource packs, worlds and servers in one place. Upgrade instance Minecraft/loader versions in place or on a clone, apply 3-way lossless modpack updates (preserving your added mods and worlds), and export in 4 formats with semantic privacy filters. Supports Release, Snapshot, April Fools, and Beta/Alpha versions plus Fabric, NeoForge, Forge (including Legacy Forge 1.5.2–1.12.2), Quilt, Legacy Fabric, and Babric.
 - **Local Instance Sync** — Sync 6 kinds of content between instances on your PC (`options.txt` with a 9-category visual editor and direct keybind capture, `servers.dat` merged and de-duplicated as NBT, shared resource packs, shared shaders, command history and saved hotbars), with no cloud service or account. The first sync makes a backup automatically, and any instance can opt out per category.
 - **Instance Layout & Migration** — Each instance lives in `instances/<name>/` and shares the vanilla game files. Link existing official / PCL / HMCL `.minecraft` folders in place (nothing is copied), or import from Prism / MultiMC, Modrinth App, CurseForge and ATLauncher.
-- **High-Speed Official Downloads** — Segmented HTTP Range downloads and adaptive concurrency directly from official Mojang, mod loader, Modrinth, and CurseForge endpoints, with SHA-1/SHA-256 verification, resumable `.part` files, RFC 8484 DNS-over-HTTPS (DoH), live proxy watching (System / Direct / HTTP·SOCKS5), and a real-time Task Center cockpit.
+- **High-Speed Download Engine** — Segmented HTTP Range downloads and adaptive concurrency with SHA-1/SHA-256 verification, resumable `.part` files, RFC 8484 DNS-over-HTTPS (DoH), live proxy watching (System / Direct / HTTP·SOCKS5), and a real-time Task Center cockpit.
 - **Account Studio & Utilities** — Built-in official 3D Skin & Cape Studio and Account Security Center, automatic Java detection and official runtime download, memory suggestions, storage analysis and unused version cleanup, launch hooks, custom game window titles, optional Discord Rich Presence, and redacted log upload to `mclo.gs` on confirmation.
 
 ## Download & Install
@@ -110,14 +110,12 @@ The output must match the line for that file in `SHA256SUMS.txt`.
 - **No Bypass / No Unofficial Auth**: Lumi does not provide offline username gameplay, external skin-site authentication, authentication injectors, or unofficial capes.
 - **Custom Source Builds**: Official release builds inject Lumi's approved Microsoft Entra Client ID at build time and sign in out of the box. Custom source builds compiled without `LUMI_MICROSOFT_CLIENT_ID` keep Microsoft sign-in disabled until you supply your own approved AppID.
 
-## Privacy & Security
-
-Lumi has **no telemetry, no analytics and no ads**.
+## Security
 
 - Refresh tokens are stored per account in the OS native credential store (**Windows Credential Manager**, **macOS Keychain**, or pure-Rust **Linux Secret Service** via `zbus`; falling back to session memory only when unavailable).
 - Verified Minecraft game session credentials are passed to the Java game process over its **standard input (`stdin`) pipe** (`SessionPipe.java`) rather than process command-line arguments, environment variables, or temporary argument files.
 - All logs, crash reports, and exported diagnostics automatically pass through secret redaction (`<redacted>`).
-- Full details: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md)
+- Full details: [SECURITY.md](SECURITY.md)
 
 ## FAQ
 
@@ -219,7 +217,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the codebase layout, [docs/DESIGN.md]
 
 ## Release Integrity
 
-- Official builds are produced from this repository by the [Windows release workflow](.github/workflows/windows-release.yml) on GitHub Actions, and every release includes `SHA256SUMS.txt`.
+- Official builds are produced from this repository by the [release workflow](.github/workflows/release.yml) on GitHub Actions, and every release includes `SHA256SUMS.txt`.
 - **The Windows installer and executable are not code-signed yet.** Windows may show a SmartScreen warning; verify the checksum as described in [Download & Install](#download--install).
 - **Automatic updates are signed.** The installed version only accepts update packages signed with Lumi's updater key, and verifies the signature before installing.
 
@@ -236,7 +234,7 @@ Mirroring unmodified official builds is allowed if the files are identical to th
 
 ## Acknowledgments & License
 
-- Lumi integrates directly with official **Mojang / Microsoft**, **[Modrinth](https://modrinth.com/)** and **[CurseForge](https://www.curseforge.com/minecraft)** services. Thanks to everyone who keeps these services running.
+- Lumi integrates with **Mojang / Microsoft**, **[Modrinth](https://modrinth.com/)** and **[CurseForge](https://www.curseforge.com/minecraft)** services. Thanks to everyone who keeps these services running.
 - Open-source libraries used by Lumi and their licenses are listed in the app under **Settings → About → Third-party libraries & licenses**.
 - **Source Code**: Licensed under **GNU General Public License v3.0 only (`GPL-3.0-only`)** with Section 7 brand and name protection terms. See [LICENSE](LICENSE).
 - **Brand & Original Artwork**: Copyright © 2026 `kokoa-77`. Distributed with the code under `GPL-3.0-only`; the Section 7 terms restrict how modified versions may use the Lumi names, icon and illustrations.

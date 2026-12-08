@@ -74,7 +74,7 @@
 - **全版本与整合包全生命周期**：内置 Modrinth 与 CurseForge 资源发现，支持 `.mrpack`、CurseForge `.zip` 以及含 `patches/*.json` 补丁的 MultiMC / Prism `.zip` 导入（兼容高魔改整合包）；支持实例版本/加载器升级向导、三方比对无损整合包更新（保留自加模组与存档）、4 格式导出与隐私过滤；覆盖正式版、快照、愚人节及远古 Beta/Alpha，以及 Fabric、NeoForge、Forge（含 1.5.2–1.12.2 怀旧版）、Quilt、Legacy Fabric 与 Babric。
 - **本机跨实例同步**：在本机的实例之间同步 6 类内容（`options.txt` 分 9 类可视化编辑、按键可直接录入；`servers.dat` 按 NBT 合并去重；共享材质包；共享光影；命令记录；创造模式物品栏），不经过云端，也不需要账号；第一次开启会先自动备份，单个实例可以按项排除。
 - **主流目录布局与迁移**：采用 `instances/<实例名>/` 隔离布局并共享游戏本体；支持在「设置 → 游戏」直接关联官方 / PCL / HMCL 目录（不复制文件），或在「新建实例 → 从其他启动器导入」从 Prism / MultiMC、Modrinth App、CurseForge、ATLauncher 导入实例。
-- **高速官方源下载引擎**：直连 Mojang、各加载器、Modrinth 与 CurseForge 官方源，支持大文件 HTTP Range 分段并发、自适应带宽调度、断点续传、SHA-1/SHA-256 校验、RFC 8484 DoH、网络代理实时监听（跟随系统 / 直连 / 自定义 HTTP·SOCKS5）以及任务驾驶舱。
+- **高速下载引擎**：支持大文件 HTTP Range 分段并发、自适应带宽调度、断点续传、SHA-1/SHA-256 校验、RFC 8484 DoH、网络代理实时监听（跟随系统 / 直连 / 自定义 HTTP·SOCKS5）以及任务驾驶舱。
 - **账号工坊与实用工具**：内置官方 3D 皮肤与披风工坊和账户安全中心，自动识别电脑上的 Java 或自动安装官方 Java、内存分配建议、存储空间分析和闲置版本清理、启动前后命令钩子、自定义游戏窗口标题、可选 Discord 活动状态，以及确认后脱敏上传日志到 `mclo.gs`。
 
 ## 下载与安装
@@ -110,14 +110,12 @@ Get-FileHash .\LumiLauncher_0.9.3_x64-setup.exe -Algorithm SHA256
 - **不绕过正版验证**：不提供离线用户名游玩、第三方皮肤站登录、认证注入器或非官方披风。
 - **源码自行编译说明**：官方发布包在构建阶段注入官方 Microsoft Entra 客户端 ID，开箱即可登录正版游玩；从源码自行编译且未设置 `LUMI_MICROSOFT_CLIENT_ID` 的构建会保持登录入口关闭（可按下方说明配置你自己获批的 AppID）。
 
-## 隐私与安全
-
-Lumi **不收集遥测和行为统计，也没有广告**。
+## 安全设计
 
 - 刷新令牌按账号隔离保存在系统原生凭据库（**Windows 凭据管理器** / **macOS 钥匙串** / **Linux 纯 Rust `zbus` Secret Service**；系统凭据库不可用时仅存于当前会话内存）。
 - 核验通过的 Minecraft 游戏会话凭据经由 Java 子进程**标准输入（`stdin`）管道**交付（`SessionPipe.java`），不会出现在系统进程命令行、环境变量或临时参数文件里。
 - 普通日志、崩溃日志与导出的诊断包均统一经过自动脱敏处理（`<redacted>`）。
-- 详细说明见 [PRIVACY.md](PRIVACY.md) 与 [SECURITY.md](SECURITY.md)。
+- 详细说明见 [SECURITY.md](SECURITY.md)。
 
 ## 常见问题
 
@@ -219,7 +217,7 @@ pnpm --dir app tauri build --bundles nsis
 
 ## 发布文件的可信性
 
-- 官方版本由本仓库的 [Windows 发布工作流](.github/workflows/windows-release.yml) 在 GitHub Actions 上构建，每个版本都附带 `SHA256SUMS.txt`。
+- 官方版本由本仓库的 [发布工作流](.github/workflows/release.yml) 在 GitHub Actions 上构建，每个版本都附带 `SHA256SUMS.txt`。
 - **Windows 安装包和程序暂未进行代码签名**，可能出现 SmartScreen 提醒，请按[下载与安装](#下载与安装)中的方法核对校验和。
 - **自动更新带有签名**：已安装的 Lumi 只接受用 Lumi 更新密钥签名的更新包，并在安装前校验签名。
 
@@ -236,7 +234,7 @@ pnpm --dir app tauri build --bundles nsis
 
 ## 致谢与开源许可
 
-- Lumi 直连 **Mojang / Microsoft**、**[Modrinth](https://modrinth.com/)** 与 **[CurseForge](https://www.curseforge.com/minecraft)** 官方服务。感谢维护这些服务的每一个人。
+- Lumi 接入 **Mojang / Microsoft**、**[Modrinth](https://modrinth.com/)** 与 **[CurseForge](https://www.curseforge.com/minecraft)** 服务。感谢维护这些服务的每一个人。
 - Lumi 使用的开源库及其许可，可在应用的 **设置 → 关于 → 第三方开源组件与许可** 中查看。
 - **源代码**：采用 **GNU General Public License v3.0 only（`GPL-3.0-only`）** 开源（附第 7 条品牌与名称保护附加条款），详见 [LICENSE](LICENSE)。
 - **品牌与原创美术资产**：Copyright © 2026 `kokoa-77`，随代码以 `GPL-3.0-only` 发布；修改版如何使用 Lumi 名称、图标与插画受第 7 条附加条款限制。

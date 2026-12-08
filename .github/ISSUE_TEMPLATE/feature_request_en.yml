@@ -9,7 +9,7 @@ body:
         Lumi's decision rule is: **does it get players into the game faster, or slower?** Features that make it slower wait.
         If the details are still open or you want feedback from other players first, post in [Discussions → Ideas](https://github.com/kokoa-77/LumiLauncher/discussions/categories/ideas).
 
-        These are out of scope and will be closed: offline sign-in or bypassing ownership verification, third-party authentication servers or injectors, unofficial capes, bypassing CurseForge creators' download restrictions, telemetry or ads.
+        These are out of scope and will be closed: offline sign-in or bypassing ownership verification, third-party authentication servers or injectors, unofficial capes, bypassing CurseForge creators' download restrictions, or ads.
 
   - type: checkboxes
     id: checks

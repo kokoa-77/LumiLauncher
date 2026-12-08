@@ -28,4 +28,4 @@ Closes #
 - [ ] UI text is added to both `zh-CN.json` and `en.json` · 界面文字已同时加入 `zh-CN.json` 和 `en.json`
 - [ ] Styling uses semantic tokens from `tokens.css` (no color literals) · 样式只用 `tokens.css` 的语义令牌
 - [ ] No new `unsafe` and no `unwrap()` / `expect()` in non-test Rust code · 没有新增 `unsafe`，非测试代码没有 `unwrap()` / `expect()`
-- [ ] Compliant with the Minecraft EULA and Usage Guidelines (no auth bypass, no CDN bypass, no telemetry) · 符合 Minecraft EULA 与使用准则
+- [ ] Compliant with the Minecraft EULA and Usage Guidelines (no auth bypass, no CDN bypass) · 符合 Minecraft EULA 与使用准则
