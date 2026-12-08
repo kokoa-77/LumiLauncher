@@ -130,7 +130,7 @@ pub fn launch_start(
             }
         };
         // 这一次的完整记录：读模组列表要一点时间，放在后台，不拖慢点击
-        let recorder = records::begin(&state, &instance, quick_play_record);
+        let recorder = records::begin(&state, &instance, quick_play_record.clone());
         if let Some(record_id) = records::id(&recorder)
             && let Some(snapshot) = state.sessions.set_record(&instance_id, &record_id)
         {
@@ -250,7 +250,7 @@ pub fn launch_start(
             Err(error) => {
                 notify_auth(&error);
                 records::with(&recorder, |writer| writer.set_failure_code(&error.code));
-                records::finish(
+                let failed_record = records::finish(
                     &app,
                     &recorder,
                     &instance_id,
@@ -270,6 +270,27 @@ pub fn launch_start(
                     },
                     None,
                 );
+                crate::telemetry::record_launch_outcome(
+                    &state,
+                    &instance,
+                    &hook_ctx.game_dir,
+                    &resolved,
+                    0,
+                    prepare_ms,
+                    quick_play_record.as_ref(),
+                    failed_record.as_ref(),
+                    None,
+                    Some(&error),
+                    0,
+                );
+                if error.code != "auth.cancelled" && error.code != "jobs.cancelled" {
+                    state.telemetry.record_error(
+                        "backend_cmd",
+                        "launch_start",
+                        &error.code,
+                        &error.message,
+                    );
+                }
                 if let Some(snapshot) = state.sessions.fail(&instance_id, error.message.clone()) {
                     emit(&app, SessionUpdated(snapshot));
                 }
@@ -480,7 +501,7 @@ pub fn launch_start(
             spawn_to_menu_ms,
             spawn_to_world_ms,
         };
-        if let Some(done) = records::finish(
+        let finished_record = records::finish(
             &app,
             &recorder,
             &instance_id,
@@ -492,11 +513,16 @@ pub fn launch_start(
                 Some(timings),
             ),
             Some(&prepared),
-        ) && done.outcome != LaunchOutcome::Failed
+        );
+        let mut play_duration_secs = 0_u32;
+        if let Some(done) = finished_record.as_ref()
+            && done.outcome != LaunchOutcome::Failed
             && actual_play_start > 0.0
             && let Some(ended_at) = done.ended_at
             && ended_at > actual_play_start
         {
+            play_duration_secs =
+                ((ended_at - actual_play_start) / 1000.0).min(f64::from(u32::MAX)) as u32;
             let world_folder = match &done.quick_play {
                 Some(launcher_core::launch::QuickPlayRecord::World { folder }) => {
                     Some(folder.clone())
@@ -515,6 +541,27 @@ pub fn launch_start(
                 },
             );
         }
+        let telemetry_err = result.as_ref().err().map(|err| {
+            let code = match err {
+                launcher_core::launch::LaunchError::Authorization(_) => "auth.account_changed",
+                launcher_core::launch::LaunchError::Parameters(_) => "launch.auth_parameters",
+                _ => "launch.failed",
+            };
+            AppError::new(code, err.to_string())
+        });
+        crate::telemetry::record_launch_outcome(
+            &state,
+            &instance,
+            &hook_ctx.game_dir,
+            &resolved,
+            0,
+            prepare_ms,
+            quick_play_record.as_ref(),
+            finished_record.as_ref(),
+            Some(&prepared),
+            telemetry_err.as_ref(),
+            play_duration_secs,
+        );
         if let Some(id) = release_id {
             crate::window::game_finished(&app, id);
         } else if minimized_by_launch || state.settings.get().game.refocus_on_exit {

@@ -21,8 +21,8 @@ use uuid::Uuid;
 pub use types::{
     BatchPayload, ErrorTelemetryEvent, FeatureUsageEvent, HeartbeatEvent, LaunchTelemetryEvent,
     QueuedEvent, StartupEvent, TELEMETRY_SCHEMA_VERSION, TelemetryEvent, TransferTelemetryEvent,
-    classify_telemetry_domain, compute_error_fingerprint, sanitize_gpu_name, sanitize_key_token,
-    utc_day_from_millis,
+    classify_telemetry_domain, compute_error_fingerprint, host_os_summary, sanitize_gpu_name,
+    sanitize_key_token, utc_day_from_millis,
 };
 
 use queue::{

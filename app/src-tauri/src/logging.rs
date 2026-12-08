@@ -1,7 +1,9 @@
 //! 日志：按天滚动、保留 7 天；写入前统一经过脱敏（token 不会落进日志文件）。
 
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, OnceLock};
 
 use launcher_core::redact::redact;
 use tracing_appender::non_blocking::WorkerGuard;
@@ -14,6 +16,28 @@ use tracing_subscriber::util::SubscriberInitExt;
 /// 而失败本身我们已经处理了（返回值里有），所以关掉它自己的日志
 const DEFAULT_FILTER: &str = "info,launcher_core=debug,launcher_app_lib=debug,xcap=off";
 const KEEP_DAYS: usize = 7;
+
+struct PanicTelemetryTarget {
+    data_dir: PathBuf,
+    enabled: Arc<AtomicBool>,
+    app_version: String,
+}
+
+static PANIC_TELEMETRY: OnceLock<PanicTelemetryTarget> = OnceLock::new();
+
+/// 注册启动器发生 Rust `panic` 时使用的同步遥测写入目标。
+pub fn attach_panic_telemetry(data_dir: PathBuf, enabled: Arc<AtomicBool>, app_version: String) {
+    if PANIC_TELEMETRY
+        .set(PanicTelemetryTarget {
+            data_dir,
+            enabled,
+            app_version,
+        })
+        .is_err()
+    {
+        tracing::debug!("重复注册崩溃遥测钩子，保持首次配置");
+    }
+}
 
 /// 持有它才能保证退出前日志写完；放进 Tauri 的托管状态里。
 pub struct LogGuard(#[allow(dead_code)] WorkerGuard);
@@ -62,6 +86,14 @@ pub fn init(log_dir: &Path) -> Result<LogGuard, String> {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         tracing::error!(panic = %info, "启动器发生崩溃");
+        if let Some(target) = PANIC_TELEMETRY.get() {
+            launcher_core::net::telemetry::TelemetryClient::record_panic_sync(
+                &target.data_dir,
+                &target.enabled,
+                &target.app_version,
+                &info.to_string(),
+            );
+        }
         default_hook(info);
     }));
 

@@ -199,6 +199,13 @@ pub fn utc_day_from_millis(millis: u64) -> String {
     format!("{year:04}-{m:02}-{d:02}")
 }
 
+/// 读取宿主机系统名与系统版本号（脱敏安全，不含主机名或用户名）。
+pub fn host_os_summary() -> (String, String) {
+    let name = sysinfo::System::name().unwrap_or_else(|_| std::env::consts::OS.to_owned());
+    let version = sysinfo::System::os_version().unwrap_or_default();
+    (name, version)
+}
+
 /// 只允许白名单官方/内置镜像域名上报，避免任何自定义镜像、私服或内网地址外传。
 pub fn classify_telemetry_domain(host_or_url: &str) -> String {
     let trimmed = host_or_url.trim();

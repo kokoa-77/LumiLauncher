@@ -52,6 +52,7 @@ pub fn app_ready(app: AppHandle, state: State<'_, AppState>) {
     }
     tracing::info!("界面已就绪，显示窗口");
     crate::shortcuts::show_on_ready(&app);
+    crate::telemetry::record_startup(&app, &state, false);
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
