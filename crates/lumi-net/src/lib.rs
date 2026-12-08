@@ -16,6 +16,7 @@ pub mod proxy_watch;
 pub mod segmented;
 pub mod srv;
 pub mod status;
+pub mod telemetry;
 pub mod throttle;
 
 pub use diagnosis::{FailureDiagnosis, QuickFixAction, RootCauseKind};
