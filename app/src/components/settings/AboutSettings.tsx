@@ -183,7 +183,7 @@ export function AboutSettings({
 
       <UpdateSettings />
 
-      {/* 账号数据与隐私说明（与 README / SECURITY.md / 完全一致） */}
+      {/* 账号数据与隐私说明（与 README / SECURITY.md 保持一致） */}
       <Group title={t("settings.aboutPage.privacyGroup")}>
         {settings && (
           <Row

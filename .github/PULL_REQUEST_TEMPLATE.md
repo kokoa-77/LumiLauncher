@@ -15,11 +15,6 @@ Closes #
 
 <!-- Commands you ran, what you checked in `pnpm dev`, screenshots for UI changes / 跑了哪些命令、在 pnpm dev 里看了什么，界面改动请附截图 -->
 
-## AI usage · AI 使用情况
-
-- [ ] No AI tools were used to write this code · 没有使用 AI 工具编写代码
-- [ ] AI tools were used for parts of it, and I have reviewed and understand every line · 部分使用了 AI 工具，我已逐行检查并理解每一行
-
 ## Checklist · 提交自查
 
 - [ ] The change was discussed in an issue first (typo and translation fixes excepted) · 已先在 Issue 中讨论（修错别字、翻译除外）
