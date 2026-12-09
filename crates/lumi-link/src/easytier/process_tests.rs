@@ -302,3 +302,138 @@ async fn cleanup_never_kills_process_outside_component_dir() {
     assert!(alive_after, "组件目录外的进程绝不能被杀死");
     assert!(!running_record_path(&state_dir).exists());
 }
+
+#[tokio::test]
+async fn cleanup_reports_kill_failed_and_keeps_running_json_when_signal_fails() {
+    let tmp = tempfile::tempdir().expect("创建临时目录必须成功");
+    let component_dir = tmp.path().join("component");
+    let state_dir = tmp.path().join("state");
+    let exe_name = if cfg!(windows) {
+        "easytier-core.exe"
+    } else {
+        "easytier-core"
+    };
+    let core_path = prepare_fake_core_binary(&component_dir, exe_name);
+
+    let mut cmd = hidden_std_command(&core_path);
+    cmd.args(fake_core_args())
+        .env(FAKE_MODE_ENV, "wait_only")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut child = cmd.spawn().expect("拉起假进程必须成功");
+    let pid = child.id();
+    tokio::time::sleep(Duration::from_millis(120)).await;
+
+    let started_at_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0);
+    let record = RunningRecord {
+        pid,
+        started_at_ms,
+        process_start_time_secs: read_process_start_time(pid),
+        program_path: core_path,
+    };
+    let record_file = running_record_path(&state_dir);
+    write_json_atomic(&record_file, &record).expect("写入 running.json 测试记录必须成功");
+
+    let fail_outcome = super::cleanup_stale_process_inner(
+        &state_dir,
+        &component_dir,
+        2,
+        Duration::from_millis(10),
+        |_| false,
+    )
+    .await;
+
+    let alive_after_fail = is_pid_alive(pid);
+    let record_still_exists = record_file.exists();
+
+    let retry_outcome = if record_still_exists {
+        Some(cleanup_stale_process(&state_dir, &component_dir).await)
+    } else {
+        None
+    };
+
+    let _ = child.kill();
+    let _ = child.wait();
+
+    assert_eq!(
+        fail_outcome.expect("发信号失败分支不应直接 Err"),
+        CleanupOutcome::KillFailed { pid }
+    );
+    assert!(alive_after_fail, "信号未成功发送时目标进程仍在运行");
+    assert!(
+        record_still_exists,
+        "清理失败时必须保留 running.json 以便下次重启重试"
+    );
+
+    let retry_res = retry_outcome
+        .expect("保留记录后二次调用真实清理应可执行")
+        .expect("二次清理不应失败");
+    assert_eq!(retry_res, CleanupOutcome::Killed { pid });
+    assert!(!record_file.exists(), "真正杀掉后应移除 running.json");
+}
+
+#[tokio::test]
+async fn cleanup_reports_kill_failed_and_keeps_running_json_when_process_survives_timeout() {
+    let tmp = tempfile::tempdir().expect("创建临时目录必须成功");
+    let component_dir = tmp.path().join("component");
+    let state_dir = tmp.path().join("state");
+    let exe_name = if cfg!(windows) {
+        "easytier-core.exe"
+    } else {
+        "easytier-core"
+    };
+    let core_path = prepare_fake_core_binary(&component_dir, exe_name);
+
+    let mut cmd = hidden_std_command(&core_path);
+    cmd.args(fake_core_args())
+        .env(FAKE_MODE_ENV, "wait_only")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut child = cmd.spawn().expect("拉起假进程必须成功");
+    let pid = child.id();
+    tokio::time::sleep(Duration::from_millis(120)).await;
+
+    let started_at_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0);
+    let record = RunningRecord {
+        pid,
+        started_at_ms,
+        process_start_time_secs: read_process_start_time(pid),
+        program_path: core_path,
+    };
+    let record_file = running_record_path(&state_dir);
+    write_json_atomic(&record_file, &record).expect("写入 running.json 测试记录必须成功");
+
+    // 模拟信号发送返回 true 但进程在等待窗口结束时依然存活
+    let outcome = super::cleanup_stale_process_inner(
+        &state_dir,
+        &component_dir,
+        2,
+        Duration::from_millis(10),
+        |_| true,
+    )
+    .await;
+
+    let alive_after_timeout = is_pid_alive(pid);
+    let record_still_exists = record_file.exists();
+
+    let _ = child.kill();
+    let _ = child.wait();
+
+    assert_eq!(
+        outcome.expect("超时未退出分支不应返回 Err"),
+        CleanupOutcome::KillFailed { pid }
+    );
+    assert!(alive_after_timeout, "测试进程应仍处于存活状态");
+    assert!(
+        record_still_exists,
+        "进程未退出时必须保留 running.json，不可假报已清理"
+    );
+}

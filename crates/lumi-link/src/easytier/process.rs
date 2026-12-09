@@ -73,6 +73,8 @@ pub enum CleanupOutcome {
     },
     /// 经路径与时间双重核实属于组件目录内的残留进程，已终止并清理记录
     Killed { pid: u32 },
+    /// 经核实属于组件目录内的残留进程，但结束信号失败或等待退出超时仍在运行（保留 `running.json`）
+    KillFailed { pid: u32 },
 }
 
 /// 线程安全的脱敏环形日志缓冲（最多保留最近 [`LOG_RING_CAPACITY`] 行）
@@ -299,6 +301,26 @@ pub async fn cleanup_stale_process(
     state_dir: &Path,
     component_dir: &Path,
 ) -> Result<CleanupOutcome, ProcessError> {
+    cleanup_stale_process_inner(
+        state_dir,
+        component_dir,
+        40,
+        Duration::from_millis(25),
+        sysinfo::Process::kill,
+    )
+    .await
+}
+
+async fn cleanup_stale_process_inner<F>(
+    state_dir: &Path,
+    component_dir: &Path,
+    poll_attempts: usize,
+    poll_interval: Duration,
+    mut kill_fn: F,
+) -> Result<CleanupOutcome, ProcessError>
+where
+    F: FnMut(&sysinfo::Process) -> bool,
+{
     let record_path = running_record_path(state_dir);
     let record = match read_json::<RunningRecord>(&record_path) {
         Ok(Some(record)) => record,
@@ -375,29 +397,78 @@ pub async fn cleanup_stale_process(
         });
     }
 
-    let signal_sent = proc_info.kill();
-    if !signal_sent {
-        tracing::warn!(
-            pid = record.pid,
-            "向组件目录内残留 EasyTier 进程发送结束信号失败"
-        );
-    }
+    terminate_verified_stale_process(
+        &mut system,
+        target_pid,
+        record.pid,
+        state_dir,
+        poll_attempts,
+        poll_interval,
+        &mut kill_fn,
+    )
+    .await
+}
 
-    for _ in 0..40 {
-        tokio::time::sleep(Duration::from_millis(25)).await;
+async fn terminate_verified_stale_process<F>(
+    system: &mut System,
+    target_pid: Pid,
+    pid: u32,
+    state_dir: &Path,
+    poll_attempts: usize,
+    poll_interval: Duration,
+    kill_fn: &mut F,
+) -> Result<CleanupOutcome, ProcessError>
+where
+    F: FnMut(&sysinfo::Process) -> bool,
+{
+    let Some(proc_info) = system.process(target_pid) else {
+        remove_running_record(state_dir);
+        return Ok(CleanupOutcome::RemovedStaleRecord);
+    };
+
+    let signal_sent = kill_fn(proc_info);
+    if !signal_sent {
         system.refresh_processes_specifics(
             ProcessesToUpdate::Some(&[target_pid]),
             true,
             ProcessRefreshKind::nothing(),
         );
         if system.process(target_pid).is_none() {
+            remove_running_record(state_dir);
+            return Ok(CleanupOutcome::Killed { pid });
+        }
+        tracing::warn!(
+            pid,
+            "向组件目录内残留 EasyTier 进程发送结束信号失败，保留 running.json 待下次重试"
+        );
+        return Ok(CleanupOutcome::KillFailed { pid });
+    }
+
+    let mut exited = false;
+    for _ in 0..poll_attempts {
+        tokio::time::sleep(poll_interval).await;
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[target_pid]),
+            true,
+            ProcessRefreshKind::nothing(),
+        );
+        if system.process(target_pid).is_none() {
+            exited = true;
             break;
         }
     }
 
+    if !exited {
+        tracing::warn!(
+            pid,
+            "组件目录内残留 EasyTier 进程在等待窗口内未退出，保留 running.json 待下次重试"
+        );
+        return Ok(CleanupOutcome::KillFailed { pid });
+    }
+
     remove_running_record(state_dir);
-    tracing::info!(pid = record.pid, "已定点清理组件目录内的残留 EasyTier 进程");
-    Ok(CleanupOutcome::Killed { pid: record.pid })
+    tracing::info!(pid, "已定点清理组件目录内的残留 EasyTier 进程");
+    Ok(CleanupOutcome::Killed { pid })
 }
 
 fn spawn_log_reader<R: AsyncRead + Unpin + Send + 'static>(
