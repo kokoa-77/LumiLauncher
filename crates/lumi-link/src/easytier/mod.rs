@@ -2,6 +2,7 @@
 
 pub mod args;
 pub mod component;
+pub mod component_import;
 pub mod nodes;
 pub mod process;
 pub mod status;

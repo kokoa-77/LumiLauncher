@@ -17,6 +17,9 @@ use tokio_util::sync::CancellationToken;
 /// 联机隧道唯一支持的 EasyTier 官方版本。
 pub const EASYTIER_VERSION: &str = "2.6.4";
 
+/// EasyTier 官方发布页地址（供手动下载认领跳转使用）。
+pub const EASYTIER_RELEASE_URL: &str = "https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4";
+
 /// 单个归档最大允许条目数。
 pub const MAX_ARCHIVE_ENTRIES: usize = 64;
 
@@ -230,6 +233,11 @@ pub const fn package_spec_for(platform: TargetPlatform) -> &'static ComponentPac
 /// 返回组件存放目录：`<data_dir>/components/easytier`。
 pub fn component_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("components").join("easytier")
+}
+
+/// 从官方下载 URL 提取压缩包文件名。
+pub fn archive_file_name(spec: &ComponentPackageSpec) -> &str {
+    spec.url.rsplit('/').next().unwrap_or(spec.url)
 }
 
 /// 已通过完整大小与 SHA-256 校验的本地组件路径。
@@ -485,7 +493,7 @@ fn verify_existing_file_sync(
     Ok(())
 }
 
-fn verify_archive_integrity_sync(
+pub(crate) fn verify_archive_integrity_sync(
     archive_path: &Path,
     spec: &ComponentPackageSpec,
 ) -> Result<(), ComponentError> {
