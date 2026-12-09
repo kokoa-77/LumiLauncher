@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use launcher_core::instance::LoaderKind;
 use launcher_core::launch::GameState;
 use launcher_core::link::easytier::component::{ComponentError, component_dir, verify_component};
 use launcher_core::link::easytier::process::cleanup_stale_process;
@@ -18,6 +19,7 @@ use launcher_core::net::HttpClient;
 use launcher_core::paths::GameDir;
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 /// 托管联机房间状态机与 EasyTier 后台周期任务的应用壳服务。
 pub struct LinkService {
@@ -468,6 +470,26 @@ impl LinkService {
         };
         drop(op_guard);
         result.map(|base| self.compose_snapshot(&base))
+    }
+
+    /// 校验访客是否具备通过指定实例启动并直连本地代理端口的全部前置条件。
+    pub(crate) async fn validate_guest_play(
+        &self,
+        current_account_uuid: Uuid,
+        target_game_version: &str,
+        target_loader_kind: Option<LoaderKind>,
+    ) -> Result<u16, LinkError> {
+        let op_guard = OpPriorityGuard::begin(self);
+        let result = {
+            let guard = self.machine.lock().await;
+            guard.validate_guest_play(
+                current_account_uuid,
+                target_game_version,
+                target_loader_kind,
+            )
+        };
+        drop(op_guard);
+        result
     }
 
     /// 关闭房主联机房间或打断在途开房流程（访客态拒绝调用）。

@@ -95,6 +95,7 @@ export function MemoryShortDialog() {
     void launch(view.instanceId, view.world, view.server, {
       skipCheck: true,
       memoryMb,
+      linkPlay: view.linkPlay,
     });
 
   const cleanThenRecheck = async () => {

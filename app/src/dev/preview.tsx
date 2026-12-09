@@ -3142,6 +3142,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
           world: args.world ?? null,
           serverAddress: args.server ?? null,
           memoryMb: args.memoryMb ?? null,
+          linkPlay: false,
         });
       }, 250);
       return null;
@@ -3959,6 +3960,32 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       : settings.link.directOnly
         ? "directOnly"
         : "standard";
+    const matchedMods = [
+      {
+        fileName: "cloth-config-15.0.140-neoforge.jar",
+        sha1: "0000000000000000000000000000000000000001",
+        size: 1_120_000,
+        modrinthProjectId: "9s6osm5g",
+        curseforgeProjectId: null,
+        versionNumber: "15.0.140",
+      },
+      {
+        fileName: "ferritecore-7.0.2-neoforge.jar",
+        sha1: "0000000000000000000000000000000000000002",
+        size: 145_000,
+        modrinthProjectId: "uXXizFIs",
+        curseforgeProjectId: null,
+        versionNumber: "7.0.2",
+      },
+      {
+        fileName: "jade-1.21.1-neoforge-15.9.2.jar",
+        sha1: "0000000000000000000000000000000000000003",
+        size: 612_000,
+        modrinthProjectId: "nvQzSEkH",
+        curseforgeProjectId: null,
+        versionNumber: "15.9.2",
+      },
+    ];
     const missingMods = [
       {
         fileName: "jei-1.21.1-neoforge-19.21.0.247.jar",
@@ -3996,6 +4023,14 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
         guestVersion: "0.6.3",
       },
     ];
+    const hostVersionDiffEntries = versionDiffMods.map((item, idx) => ({
+      fileName: item.hostFile,
+      sha1: `000000000000000000000000000000000000010${idx}`,
+      size: 980_000,
+      modrinthProjectId: "AANobbMI",
+      curseforgeProjectId: null,
+      versionNumber: item.hostVersion,
+    }));
     previewLinkSnapshot = {
       ...prev,
       role: "guest",
@@ -4017,7 +4052,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
         gameVersion: "1.21.1",
         protocolVersion: 767,
         loader: { kind: "neoforge", version: "21.1.248" },
-        mods: [...missingMods],
+        mods: [...matchedMods, ...missingMods, ...hostVersionDiffEntries],
       },
       matchedInstance: {
         instanceId: DEMO_INSTANCE_ID,
@@ -4026,7 +4061,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
           loaderKindMatch: true,
           loaderVersionMatch: false,
           compatible: true,
-          matchedCount: 12,
+          matchedCount: matchedMods.length,
           missingCount: missingMods.length,
           extraCount: extraMods.length,
           versionDiffCount: versionDiffMods.length,
@@ -4070,6 +4105,26 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     };
     emitPreview("link-updated", previewLinkSnapshot);
     return previewLinkSnapshot;
+  },
+  link_play: (args) => {
+    const account = previewAccounts.find((item) => item.id === previewSelected);
+    if (!account) {
+      throw { code: "auth.no_account", message: "请先使用 Microsoft 账号登录" };
+    }
+    const bound = previewLinkSnapshot.boundAccountUuid?.replaceAll("-", "").toLowerCase();
+    const currentUuid = account.uuid.replaceAll("-", "").toLowerCase();
+    if (bound && currentUuid !== bound) {
+      throw {
+        code: "link.accountChanged",
+        message: `当前选中的账号和加入房间时绑定的不是同一个，请切回「${previewLinkSnapshot.boundAccountName ?? ""}」或使用当前账号重新加入。`,
+      };
+    }
+    return handlers.launch_start?.({
+      instanceId: String(args.instanceId ?? ""),
+      world: null,
+      server: null,
+      memoryMb: args.memoryMb ?? null,
+    });
   },
 };
 

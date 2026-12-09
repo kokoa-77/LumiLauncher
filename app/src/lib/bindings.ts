@@ -577,6 +577,8 @@ export const commands = {
 	linkJoin: (roomCode: string) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_join", { roomCode })),
 	/**  访客主动离开当前联机房间或取消进行中的加入流程。 */
 	linkLeave: () => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_leave")),
+	/**  访客经正版绑定、房主就绪态与环境一致性核验后，通过本机代理直连房主世界启动游戏（不记入最近服务器）。 */
+	linkPlay: (instanceId: string, memoryMb: number | null) => typedError<null, AppError>(__TAURI_INVOKE("link_play", { instanceId, memoryMb })),
 };
 
 /** Events */
@@ -1763,6 +1765,7 @@ export type LaunchAuthBlocked = {
 	world: string | null,
 	serverAddress: string | null,
 	memoryMb: number | null,
+	linkPlay?: boolean,
 	code: string,
 	message: string,
 };

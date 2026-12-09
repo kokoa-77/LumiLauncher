@@ -322,11 +322,15 @@ export async function initGameEvents(): Promise<() => void> {
       }),
     launchAuthBlocked: () =>
       events.launchAuthBlocked.listen(({ payload }) => {
-        const { instanceId, world, serverAddress, memoryMb } = payload;
+        const { instanceId, world, serverAddress, memoryMb, linkPlay } = payload;
         const retry = () =>
-          void store.getState().launch(instanceId, world ?? undefined, serverAddress ?? undefined, {
-            memoryMb: memoryMb ?? undefined,
-          });
+          linkPlay
+            ? void store.getState().launchLink(instanceId, { memoryMb: memoryMb ?? undefined })
+            : void store
+                .getState()
+                .launch(instanceId, world ?? undefined, serverAddress ?? undefined, {
+                  memoryMb: memoryMb ?? undefined,
+                });
         if (!showLaunchAuthIssue(payload, retry)) toast.error(getBackendErrorMessage(payload));
       }),
     launchRecordSaved: () =>

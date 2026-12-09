@@ -33,6 +33,23 @@ pub(crate) struct LaunchRequest {
     pub server: Option<String>,
     pub memory_mb: Option<u32>,
     pub record_quick_play: bool,
+    pub link_play: bool,
+}
+
+fn build_launch_auth_blocked(request: &LaunchRequest) -> crate::events::LaunchAuthBlocked {
+    crate::events::LaunchAuthBlocked {
+        instance_id: request.instance_id.clone(),
+        world: request.world.clone(),
+        server_address: if request.link_play {
+            None
+        } else {
+            request.server.clone()
+        },
+        memory_mb: request.memory_mb,
+        link_play: request.link_play,
+        code: String::new(),
+        message: String::new(),
+    }
 }
 
 /// 启动实例。`world` 是要直接进入的存档文件夹名，`server` 是要直接进入的服务器地址（两个都给时进存档）。
@@ -57,6 +74,7 @@ pub fn launch_start(
             server,
             memory_mb,
             record_quick_play: true,
+            link_play: false,
         },
     )
 }
@@ -66,12 +84,14 @@ pub(crate) fn start_launch(
     state: &AppState,
     request: LaunchRequest,
 ) -> Result<(), AppError> {
+    let auth_blocked = build_launch_auth_blocked(&request);
     let LaunchRequest {
         instance_id,
         world,
         server,
         memory_mb,
         record_quick_play,
+        link_play: _,
     } = request;
     let selection = crate::accounts::preflight(state)?;
     let instance = load_instance(state, &instance_id)?;
@@ -87,14 +107,6 @@ pub(crate) fn start_launch(
                 .try_take(&repair_key(&game))
                 .ok_or_else(repair_busy)?,
         )
-    };
-    let auth_blocked = crate::events::LaunchAuthBlocked {
-        instance_id: instance_id.clone(),
-        world: world.clone(),
-        server_address: server.clone(),
-        memory_mb,
-        code: String::new(),
-        message: String::new(),
     };
     let resolved_qp = resolve_quick_play(
         &instance.config.game_version,
@@ -986,5 +998,31 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&raw).expect("解析启动记录 JSON");
         assert!(parsed["quickPlay"].is_null());
         assert!(!raw.contains("127.0.0.1:45678"));
+    }
+
+    #[test]
+    fn link_play_auth_blocked_payload_redacts_ephemeral_loopback_address() {
+        let normal = super::build_launch_auth_blocked(&super::LaunchRequest {
+            instance_id: "inst-1".to_owned(),
+            world: None,
+            server: Some("play.lumi.example".to_owned()),
+            memory_mb: Some(4096),
+            record_quick_play: true,
+            link_play: false,
+        });
+        assert!(!normal.link_play);
+        assert_eq!(normal.server_address.as_deref(), Some("play.lumi.example"));
+
+        let link = super::build_launch_auth_blocked(&super::LaunchRequest {
+            instance_id: "inst-1".to_owned(),
+            world: None,
+            server: Some("127.0.0.1:45678".to_owned()),
+            memory_mb: Some(4096),
+            record_quick_play: false,
+            link_play: true,
+        });
+        assert!(link.link_play);
+        assert_eq!(link.server_address, None);
+        assert_eq!(link.memory_mb, Some(4096));
     }
 }

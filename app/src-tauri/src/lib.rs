@@ -355,6 +355,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             link_guest::link_code_parse,
             link_guest::link_join,
             link_guest::link_leave,
+            link_guest::link_play,
         ])
         .events(collect_events![
             events::JobUpdated,

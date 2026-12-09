@@ -105,10 +105,10 @@ export function PreflightDialog() {
             <Button
               variant="secondary"
               onClick={() => {
-                const { instanceId, world, server } = ask;
+                const { instanceId, world, server, linkPlay } = ask;
                 mutePreflight(instanceId);
                 dismiss();
-                void launch(instanceId, world, server, { skipPreflight: true });
+                void launch(instanceId, world, server, { skipPreflight: true, linkPlay });
               }}
             >
               <BellOff className="size-4" aria-hidden />
@@ -119,9 +119,9 @@ export function PreflightDialog() {
             <Button
               variant="primary"
               onClick={() => {
-                const { instanceId, world, server } = ask;
+                const { instanceId, world, server, linkPlay } = ask;
                 dismiss();
-                void launch(instanceId, world, server, { skipPreflight: true });
+                void launch(instanceId, world, server, { skipPreflight: true, linkPlay });
               }}
             >
               <Play className="size-4" aria-hidden />

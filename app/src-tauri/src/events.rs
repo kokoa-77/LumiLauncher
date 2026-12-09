@@ -66,6 +66,8 @@ pub struct LaunchAuthBlocked {
     pub world: Option<String>,
     pub server_address: Option<String>,
     pub memory_mb: Option<u32>,
+    #[serde(default)]
+    pub link_play: bool,
     pub code: String,
     pub message: String,
 }

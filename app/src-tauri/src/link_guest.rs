@@ -9,8 +9,10 @@ use launcher_core::link::gate::guest::MojangSessionJoiner;
 use launcher_core::link::room::{GuestJoinParams, LinkError, LinkErrorCode, LinkSnapshot};
 use serde::Serialize;
 use tauri::{AppHandle, State};
+use uuid::Uuid;
 
 use crate::error::AppError;
+use crate::game::{LaunchRequest, start_launch};
 use crate::link_host::link_error_to_app_error;
 use crate::state::AppState;
 
@@ -136,6 +138,43 @@ pub async fn link_leave(state: State<'_, AppState>) -> Result<LinkSnapshot, AppE
         .leave_guest()
         .await
         .map_err(link_error_to_app_error)
+}
+
+/// 访客经正版绑定、房主就绪态与环境一致性核验后，通过本机代理直连房主世界启动游戏（不记入最近服务器）。
+#[tauri::command]
+#[specta::specta]
+pub async fn link_play(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    instance_id: String,
+    memory_mb: Option<u32>,
+) -> Result<(), AppError> {
+    let account = state
+        .accounts
+        .store
+        .current()
+        .ok_or(VerifyError::NoAccount)?;
+    let account_uuid = Uuid::parse_str(&account.uuid).map_err(|_| VerifyError::Relogin)?;
+    let instance = crate::game::load_instance(&state, &instance_id)?;
+    let loader_kind = instance.config.loader.as_ref().map(|loader| loader.kind);
+    let proxy_port = state
+        .link
+        .validate_guest_play(account_uuid, &instance.config.game_version, loader_kind)
+        .await
+        .map_err(link_error_to_app_error)?;
+
+    start_launch(
+        app,
+        &state,
+        LaunchRequest {
+            instance_id,
+            world: None,
+            server: Some(format!("127.0.0.1:{proxy_port}")),
+            memory_mb,
+            record_quick_play: false,
+            link_play: true,
+        },
+    )
 }
 
 #[cfg(test)]
@@ -332,6 +371,7 @@ mod tests {
 
     struct FakeGuestGateHandle {
         proxy_port: u16,
+        host_away: Arc<AtomicBool>,
     }
     impl GuestGateHandle for FakeGuestGateHandle {
         fn local_proxy_port(&self) -> u16 {
@@ -359,7 +399,7 @@ mod tests {
                     }],
                 },
                 players: Vec::new(),
-                host_away: false,
+                host_away: self.host_away.load(Ordering::Acquire),
             }
         }
         fn termination_reason(&self) -> Option<GuestTerminationReason> {
@@ -381,6 +421,7 @@ mod tests {
 
     struct FakeGateBackend {
         proxy_port: u16,
+        host_away: Arc<AtomicBool>,
     }
     impl GateBackend for FakeGateBackend {
         fn start_host<'a>(
@@ -396,8 +437,12 @@ mod tests {
             _req: GuestGateConnectRequest,
         ) -> BoxFuture<'a, Result<Box<dyn GuestGateHandle>, GuestGateError>> {
             let proxy_port = self.proxy_port;
+            let host_away = Arc::clone(&self.host_away);
             Box::pin(async move {
-                Ok(Box::new(FakeGuestGateHandle { proxy_port }) as Box<dyn GuestGateHandle>)
+                Ok(Box::new(FakeGuestGateHandle {
+                    proxy_port,
+                    host_away,
+                }) as Box<dyn GuestGateHandle>)
             })
         }
     }
@@ -471,10 +516,11 @@ mod tests {
         }
     }
 
-    fn build_guest_service(
+    fn build_guest_service_with_away(
         data_dir: PathBuf,
         components: Arc<dyn ComponentChecker>,
         proxy_port: u16,
+        host_away: Arc<AtomicBool>,
     ) -> (Arc<LinkService>, Arc<AtomicBool>) {
         let http = build_client().expect("测试 HTTP 客户端初始化");
         let clients = SharedHttpClients::new(http.clone(), http);
@@ -486,7 +532,10 @@ mod tests {
             tunnel: Arc::new(FakeTunnelBackend {
                 stopped: Arc::clone(&stopped),
             }),
-            gate: Arc::new(FakeGateBackend { proxy_port }),
+            gate: Arc::new(FakeGateBackend {
+                proxy_port,
+                host_away,
+            }),
             scanner: Arc::new(FakeGuestScanner),
             timing: RoomTimingConfig {
                 route_wait_timeout: Duration::from_millis(50),
@@ -500,6 +549,19 @@ mod tests {
             RoomMachine::new(deps),
         ));
         (service, stopped)
+    }
+
+    fn build_guest_service(
+        data_dir: PathBuf,
+        components: Arc<dyn ComponentChecker>,
+        proxy_port: u16,
+    ) -> (Arc<LinkService>, Arc<AtomicBool>) {
+        build_guest_service_with_away(
+            data_dir,
+            components,
+            proxy_port,
+            Arc::new(AtomicBool::new(false)),
+        )
     }
 
     fn sample_guest_params(room_code: String, uuid: Uuid) -> GuestJoinParams {
@@ -744,5 +806,69 @@ mod tests {
             service.snapshot().component.state,
             LinkComponentState::Missing
         );
+    }
+
+    #[tokio::test]
+    async fn validate_guest_play_enforces_account_version_loader_and_host_state() {
+        let host_away = Arc::new(AtomicBool::new(false));
+        let (service, _) = build_guest_service_with_away(
+            PathBuf::from("data"),
+            Arc::new(ConfigurableComponents::ok()),
+            45678,
+            Arc::clone(&host_away),
+        );
+
+        let idle_err = service
+            .validate_guest_play(Uuid::new_v4(), "1.20.4", Some(LoaderKind::Fabric))
+            .await
+            .expect_err("空闲态不应允许启动联机游玩");
+        assert_eq!(idle_err.code, LinkErrorCode::HostUnreachable);
+
+        let code = RoomCode::generate(41000).expect("生成测试房间码").format();
+        let bound_uuid = Uuid::new_v4();
+        let (_guard, token) = service.begin_guest_join_auth().expect("启动认证");
+        service
+            .join_guest_with_token(sample_guest_params(code, bound_uuid), token)
+            .await
+            .expect("访客入房成功");
+
+        // 1. 绑定账号 + 匹配版本与加载器种类（加载器小版本不限）-> 返回本机代理端口
+        let port = service
+            .validate_guest_play(bound_uuid, "1.20.4", Some(LoaderKind::Fabric))
+            .await
+            .expect("匹配环境应通过校验并返回本地代理端口");
+        assert_eq!(port, 45678);
+
+        // 2. 切换其他账号 -> AccountChanged 且房间仍保持 Guest/Ready
+        let acct_err = service
+            .validate_guest_play(Uuid::new_v4(), "1.20.4", Some(LoaderKind::Fabric))
+            .await
+            .expect_err("切换账号后应拒绝启动");
+        assert_eq!(acct_err.code, LinkErrorCode::AccountChanged);
+        assert_eq!(service.snapshot().role, LinkRole::Guest);
+        assert_eq!(service.snapshot().phase, LinkPhase::Ready);
+
+        // 3. 游戏版本或加载器种类不同 -> VersionMismatch
+        let ver_err = service
+            .validate_guest_play(bound_uuid, "1.21.1", Some(LoaderKind::Fabric))
+            .await
+            .expect_err("版本不一致应拒绝启动");
+        assert_eq!(ver_err.code, LinkErrorCode::VersionMismatch);
+
+        let loader_err = service
+            .validate_guest_play(bound_uuid, "1.20.4", Some(LoaderKind::Forge))
+            .await
+            .expect_err("加载器种类不一致应拒绝启动");
+        assert_eq!(loader_err.code, LinkErrorCode::VersionMismatch);
+
+        // 4. 房主暂时离开 -> HostAway
+        host_away.store(true, Ordering::Release);
+        let away_err = service
+            .validate_guest_play(bound_uuid, "1.20.4", Some(LoaderKind::Fabric))
+            .await
+            .expect_err("房主暂时不在世界时应拒绝启动");
+        assert_eq!(away_err.code, LinkErrorCode::HostAway);
+
+        service.leave_guest().await.expect("清理测试访客房间");
     }
 }

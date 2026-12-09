@@ -20,6 +20,7 @@ import {
 import i18n from "@/lib/i18n";
 import { logError, reportError } from "@/lib/report";
 import { microsoftLoginReasons, useAccountStore } from "./accounts";
+import { useLinkStore } from "./link";
 
 /** 前端日志保留上限：打开日志查看时保留 5000 行，后台静默实例只保留最近 500 行省内存 */
 export const MAX_LOG_LINES = 5000;
@@ -83,6 +84,7 @@ export interface MemoryShort {
   instanceId: string;
   world?: string;
   server?: string;
+  linkPlay?: boolean;
   check: MemoryCheck;
 }
 
@@ -121,6 +123,7 @@ export interface PreflightAsk {
   instanceId: string;
   world?: string;
   server?: string;
+  linkPlay?: boolean;
   report: PreflightReport;
 }
 
@@ -131,6 +134,8 @@ export interface LaunchOptions {
   skipCheck?: boolean;
   /** 不做启动前模组/Java 预检（用户在预检提示里已经选了「仍然启动」） */
   skipPreflight?: boolean;
+  /** 是否走联机访客安全启动出口（`link_play`） */
+  linkPlay?: boolean;
 }
 
 interface GameStore {
@@ -171,6 +176,8 @@ interface GameStore {
     server?: string,
     options?: LaunchOptions,
   ) => Promise<boolean>;
+  /** 联机访客一键进房启动：复用预检与内存弹窗并在后端绑定本地代理与关闭启动记录。 */
+  launchLink: (instanceId: string, options?: LaunchOptions) => Promise<boolean>;
   /** 置顶 / 取消置顶 */
   setPinned: (instanceId: string, pinned: boolean) => Promise<void>;
   /** 挪到分组；`null` 是不分组 */
@@ -438,6 +445,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
   },
 
+  launchLink(instanceId, options = {}) {
+    return get().launch(instanceId, undefined, undefined, { ...options, linkPlay: true });
+  },
+
   async launch(instanceId, world, server, options = {}) {
     if (get().pendingLaunches[instanceId] === true) return false;
     set((s) => ({ pendingLaunches: { ...s.pendingLaunches, [instanceId]: true } }));
@@ -447,7 +458,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
         try {
           const report = unwrap(await commands.launchPreflight(instanceId));
           if (report.issues.length > 0) {
-            set({ preflightAsk: { instanceId, world, server, report } });
+            set({
+              preflightAsk: { instanceId, world, server, linkPlay: options.linkPlay, report },
+            });
             return false;
           }
         } catch (error) {
@@ -459,7 +472,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
         try {
           const check = unwrap(await commands.memoryCheck(instanceId));
           if (check && !check.enough) {
-            set({ memoryShort: { instanceId, world, server, check } });
+            set({
+              memoryShort: { instanceId, world, server, linkPlay: options.linkPlay, check },
+            });
             return false;
           }
         } catch (error) {
@@ -474,20 +489,33 @@ export const useGameStore = create<GameStore>((set, get) => ({
         preflightAsk: null,
       }));
       try {
-        unwrap(
-          await commands.launchStart(
-            instanceId,
-            world ?? null,
-            world ? null : (server ?? null),
-            options.memoryMb ?? null,
-          ),
-        );
+        if (options.linkPlay) {
+          unwrap(await commands.linkPlay(instanceId, options.memoryMb ?? null));
+        } else {
+          unwrap(
+            await commands.launchStart(
+              instanceId,
+              world ?? null,
+              world ? null : (server ?? null),
+              options.memoryMb ?? null,
+            ),
+          );
+        }
         return true;
       } catch (error) {
         if (
           error instanceof CommandError &&
           showLaunchAuthIssue(error, () => void get().launch(instanceId, world, server, options))
         ) {
+          return false;
+        }
+        if (options.linkPlay && error instanceof CommandError && error.code.startsWith("link.")) {
+          logError(error, "联机启动游戏");
+          void useLinkStore
+            .getState()
+            .refresh()
+            .catch((refreshErr: unknown) => logError(refreshErr, "刷新联机状态"));
+          toast.error(getBackendErrorMessage(error));
           return false;
         }
         reportError(error, "启动游戏");
