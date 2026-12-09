@@ -53,6 +53,9 @@ pub enum SessionServerError {
 }
 
 /// 访客向写死的 Mojang 会话服务器登记加入本次联机挑战（`serverId` 仅在内部算出，永不对外暴露输入）。
+///
+/// 安全约束：调用方必须传入禁用自动重定向的认证专用 HTTP 客户端（如 `AppState::auth_http_client()`，
+/// 启用 `Policy::none()` + `https_only`），严禁传入会自动跟随 307/308 跳转的普通下载客户端。
 pub async fn join_link(
     client: &Client,
     session: &VerifiedSession,
@@ -77,6 +80,9 @@ pub async fn join_link(
 }
 
 /// 房主向写死的 Mojang 会话服务器核验访客是否真正完成了本次联机挑战（不传 `ip`）。
+///
+/// 安全约束：调用方必须传入禁用自动重定向的认证专用 HTTP 客户端（如 `AppState::auth_http_client()`，
+/// 启用 `Policy::none()` + `https_only`），严禁传入会自动跟随 307/308 跳转的普通下载客户端。
 pub async fn has_joined_link(
     client: &Client,
     name: &str,

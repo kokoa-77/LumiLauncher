@@ -2,13 +2,14 @@
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::OwnedSemaphorePermit;
+use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc, watch};
 use tokio::task::JoinHandle;
-use tokio::time::Instant as TokioInstant;
 use tokio_util::sync::CancellationToken;
 
 use crate::mc::disconnect::encode_login_disconnect;
@@ -100,10 +101,23 @@ impl Drop for HostGateServer {
 
 async fn run_accept_loop(listener: TcpListener, registry: Arc<GateRegistry>) {
     let cancel = registry.room_cancel().clone();
+    let prune_interval = (registry.config().offline_grace / 2)
+        .clamp(Duration::from_millis(50), Duration::from_secs(10));
+    let mut prune_ticker = tokio::time::interval(prune_interval);
+    prune_ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    prune_ticker.tick().await;
+
     loop {
         let accepted = tokio::select! {
             biased;
             () = cancel.cancelled() => break,
+            _ = prune_ticker.tick() => {
+                let pruned = registry.prune_expired_offline();
+                if !pruned.is_empty() {
+                    tracing::debug!(count = pruned.len(), "定期清理离线超时玩家并释放名额");
+                }
+                continue;
+            }
             res = listener.accept() => res,
         };
         let Ok((stream, _)) = accepted else {
@@ -130,21 +144,22 @@ async fn handle_connection(
     unauth_permit: OwnedSemaphorePermit,
 ) {
     let magic_timeout = registry.config().magic_timeout;
-    if let Err(err) = read_magic(&mut stream, magic_timeout).await {
-        tracing::debug!(%err, "读取门禁协议魔数失败，断开连接");
-        return;
-    }
-
-    let first_frame =
-        match read_frame::<_, ClientFrame>(&mut stream, MAX_CONTROL_FRAME_BYTES, magic_timeout)
-            .await
-        {
-            Ok(frame) => frame,
-            Err(err) => {
-                tracing::debug!(%err, "读取门禁首帧失败，断开连接");
-                return;
-            }
-        };
+    let first_frame = match tokio::time::timeout(magic_timeout, async {
+        read_magic(&mut stream, magic_timeout).await?;
+        read_frame::<_, ClientFrame>(&mut stream, MAX_CONTROL_FRAME_BYTES, magic_timeout).await
+    })
+    .await
+    {
+        Ok(Ok(frame)) => frame,
+        Ok(Err(err)) => {
+            tracing::debug!(%err, "读取门禁魔数或首帧失败，断开连接");
+            return;
+        }
+        Err(_) => {
+            tracing::debug!("未认证门禁连接等待魔数和首帧超时，断开连接");
+            return;
+        }
+    };
 
     match first_frame {
         ClientFrame::Hello { proto, lumi } => {
@@ -313,6 +328,7 @@ async fn send_welcome_and_loop(
     registry: Arc<GateRegistry>,
     session: AuthenticatedControlSession,
 ) {
+    let mut state_rx = registry.subscribe_state();
     let welcome = ServerFrame::Welcome {
         pass: session.pass.clone(),
         host_name: session.host_name.clone(),
@@ -324,65 +340,109 @@ async fn send_welcome_and_loop(
         registry.mark_offline(session.uuid, session.session_epoch);
         return;
     }
-    run_control_loop(stream, registry, session).await;
+    state_rx.borrow_and_update();
+    if registry.lan_port().is_none() {
+        let initial_away = ServerFrame::PlayersUpdate {
+            players: registry.players_snapshot(),
+            host_away: true,
+        };
+        if let Err(err) = write_frame(&mut stream, &initial_away, MAX_CONTROL_FRAME_BYTES).await {
+            tracing::debug!(%err, "发送门禁初始 host_away 状态失败");
+            registry.mark_offline(session.uuid, session.session_epoch);
+            return;
+        }
+    }
+    run_control_loop(stream, registry, session, state_rx).await;
 }
 
 async fn run_control_loop(
-    mut stream: TcpStream,
+    stream: TcpStream,
     registry: Arc<GateRegistry>,
     session: AuthenticatedControlSession,
+    mut state_rx: watch::Receiver<u64>,
 ) {
     let hb_timeout = registry.config().heartbeat_timeout;
-    let deadline = tokio::time::sleep(hb_timeout);
-    tokio::pin!(deadline);
+    let (mut reader, mut writer) = stream.into_split();
+    let (pong_tx, mut pong_rx) = mpsc::channel::<u32>(16);
+    let loop_stop = CancellationToken::new();
+    let left_voluntarily = AtomicBool::new(false);
+    let shutdown_done = Notify::new();
 
+    tokio::join!(
+        run_host_control_reader(
+            &mut reader,
+            hb_timeout,
+            &registry,
+            &session,
+            &pong_tx,
+            &loop_stop,
+            &left_voluntarily,
+            &shutdown_done,
+        ),
+        run_host_control_writer(
+            &mut writer,
+            &registry,
+            &session,
+            &mut pong_rx,
+            &mut state_rx,
+            &loop_stop,
+            &left_voluntarily,
+            &shutdown_done,
+        ),
+    );
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "控制读协程需要共享会话、心跳通道与优雅排空同步信号"
+)]
+async fn run_host_control_reader(
+    reader: &mut OwnedReadHalf,
+    hb_timeout: Duration,
+    registry: &GateRegistry,
+    session: &AuthenticatedControlSession,
+    pong_tx: &mpsc::Sender<u32>,
+    loop_stop: &CancellationToken,
+    left_voluntarily: &AtomicBool,
+    shutdown_done: &Notify,
+) {
     loop {
         tokio::select! {
             biased;
             () = session.control_cancel.cancelled() => {
-                let notice = if registry.room_cancel().is_cancelled() {
-                    Some(ServerFrame::RoomClosed)
-                } else if session.player_cancel.is_cancelled() {
-                    Some(ServerFrame::Kicked {
-                        reason: GateRejectCode::Kicked.default_message().to_owned(),
-                    })
-                } else {
-                    None
-                };
-                if let Some(frame) = notice {
-                    match tokio::time::timeout(
-                        CONTROL_NOTIFY_WRITE_TIMEOUT,
-                        write_frame(&mut stream, &frame, MAX_CONTROL_FRAME_BYTES),
+                if !left_voluntarily.load(Ordering::SeqCst) {
+                    if tokio::time::timeout(
+                        CONTROL_NOTIFY_WRITE_TIMEOUT + Duration::from_millis(100),
+                        shutdown_done.notified(),
                     )
                     .await
+                    .is_err()
                     {
-                        Ok(Ok(())) => shutdown_and_drain_control(&mut stream).await,
-                        Ok(Err(err)) => tracing::debug!(%err, "发送控制关闭/踢出通知失败"),
-                        Err(err) => tracing::debug!(%err, "发送控制关闭/踢出通知超时"),
+                        tracing::debug!("等待房主控制写端发送关闭通知超时");
                     }
+                    drain_control_read(reader).await;
                 }
                 break;
             }
-            () = &mut deadline => {
-                registry.mark_offline(session.uuid, session.session_epoch);
-                break;
-            }
-            frame_res = read_frame::<_, ClientFrame>(&mut stream, MAX_CONTROL_FRAME_BYTES, hb_timeout) => {
+            () = loop_stop.cancelled() => break,
+            frame_res = read_frame::<_, ClientFrame>(reader, MAX_CONTROL_FRAME_BYTES, hb_timeout) => {
                 match frame_res {
                     Ok(ClientFrame::Ping { seq }) => {
-                        deadline.as_mut().reset(TokioInstant::now() + hb_timeout);
-                        if let Err(err) = write_frame(&mut stream, &ServerFrame::Pong { seq }, MAX_CONTROL_FRAME_BYTES).await {
-                            tracing::debug!(%err, "回复心跳 Pong 失败");
+                        if pong_tx.send(seq).await.is_err() {
                             registry.mark_offline(session.uuid, session.session_epoch);
+                            loop_stop.cancel();
                             break;
                         }
                     }
                     Ok(ClientFrame::Leave) => {
+                        left_voluntarily.store(true, Ordering::SeqCst);
                         registry.leave_player(session.uuid, session.session_epoch);
+                        loop_stop.cancel();
                         break;
                     }
                     Ok(_) | Err(_) => {
                         registry.mark_offline(session.uuid, session.session_epoch);
+                        loop_stop.cancel();
                         break;
                     }
                 }
@@ -391,16 +451,89 @@ async fn run_control_loop(
     }
 }
 
-/// 发出 `Kicked` / `RoomClosed` 通知后优雅半关闭写端并短暂排空在途心跳字节，防止 Windows 下直接 close 发出 TCP RST 冲毁客户端未读通知。
-async fn shutdown_and_drain_control(stream: &mut TcpStream) {
-    if let Err(err) = stream.shutdown().await {
-        tracing::debug!(%err, "控制连接发送半关闭 FIN 失败");
-        return;
+#[expect(
+    clippy::too_many_arguments,
+    reason = "控制写协程需要同步写帧、状态订阅推送与退出半关闭信号"
+)]
+async fn run_host_control_writer(
+    writer: &mut OwnedWriteHalf,
+    registry: &GateRegistry,
+    session: &AuthenticatedControlSession,
+    pong_rx: &mut mpsc::Receiver<u32>,
+    state_rx: &mut watch::Receiver<u64>,
+    loop_stop: &CancellationToken,
+    left_voluntarily: &AtomicBool,
+    shutdown_done: &Notify,
+) {
+    loop {
+        tokio::select! {
+            biased;
+            () = session.control_cancel.cancelled() => {
+                if !left_voluntarily.load(Ordering::SeqCst) {
+                    let notice = if registry.room_cancel().is_cancelled() {
+                        Some(ServerFrame::RoomClosed)
+                    } else if session.player_cancel.is_cancelled() {
+                        Some(ServerFrame::Kicked {
+                            reason: GateRejectCode::Kicked.default_message().to_owned(),
+                        })
+                    } else {
+                        None
+                    };
+                    if let Some(frame) = notice {
+                        match tokio::time::timeout(
+                            CONTROL_NOTIFY_WRITE_TIMEOUT,
+                            write_frame(writer, &frame, MAX_CONTROL_FRAME_BYTES),
+                        )
+                        .await
+                        {
+                            Ok(Ok(())) => {
+                                if let Err(err) = writer.shutdown().await {
+                                    tracing::debug!(%err, "控制写端发送半关闭 FIN 失败");
+                                }
+                            }
+                            Ok(Err(err)) => tracing::debug!(%err, "发送控制关闭/踢出通知失败"),
+                            Err(err) => tracing::debug!(%err, "发送控制关闭/踢出通知超时"),
+                        }
+                    }
+                    shutdown_done.notify_one();
+                }
+                break;
+            }
+            () = loop_stop.cancelled() => break,
+            maybe_seq = pong_rx.recv() => {
+                let Some(seq) = maybe_seq else { break };
+                if let Err(err) = write_frame(writer, &ServerFrame::Pong { seq }, MAX_CONTROL_FRAME_BYTES).await {
+                    tracing::debug!(%err, "回复心跳 Pong 失败");
+                    registry.mark_offline(session.uuid, session.session_epoch);
+                    loop_stop.cancel();
+                    break;
+                }
+            }
+            changed = state_rx.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                let update = ServerFrame::PlayersUpdate {
+                    players: registry.players_snapshot(),
+                    host_away: registry.lan_port().is_none(),
+                };
+                if let Err(err) = write_frame(writer, &update, MAX_CONTROL_FRAME_BYTES).await {
+                    tracing::debug!(%err, "推送门禁 PlayersUpdate 帧失败");
+                    registry.mark_offline(session.uuid, session.session_epoch);
+                    loop_stop.cancel();
+                    break;
+                }
+            }
+        }
     }
+}
+
+/// 发出 `Kicked` / `RoomClosed` 通知后短暂排空在途心跳字节，防止 Windows 下直接 close 发出 TCP RST 冲毁客户端未读通知。
+async fn drain_control_read(reader: &mut OwnedReadHalf) {
     let drain_res = tokio::time::timeout(Duration::from_millis(100), async {
         let mut buf = [0u8; 256];
         loop {
-            match stream.read(&mut buf).await {
+            match reader.read(&mut buf).await {
                 Ok(0) | Err(_) => break,
                 Ok(_) => {}
             }

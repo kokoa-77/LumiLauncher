@@ -5,6 +5,7 @@
 //! - 魔数与控制帧均带显式总超时，防慢速发包（Slowloris）耗尽连接槽位；
 //! - `GatePass` 与 `Nonce32` 手写脱敏 `Debug`，防止通行证与随机数进入日志。
 
+use std::collections::HashSet;
 use std::fmt;
 use std::io::ErrorKind;
 use std::time::Duration;
@@ -32,6 +33,8 @@ pub const MAGIC_READ_TIMEOUT: Duration = Duration::from_secs(3);
 pub const MAX_LUMI_VERSION_BYTES: usize = 64;
 /// EasyTier 节点主机名长度上限。
 pub const MAX_ET_HOSTNAME_BYTES: usize = 64;
+/// 单房间允许同步的玩家信息条数上限。
+pub const MAX_GATE_PLAYERS: usize = 16;
 
 /// 门禁帧读写错误。
 #[derive(Debug, thiserror::Error)]
@@ -335,6 +338,20 @@ pub fn is_valid_et_hostname(hostname: &str) -> bool {
 /// 校验客户端版本字符串。
 pub fn is_valid_lumi_version(ver: &str) -> bool {
     !ver.is_empty() && ver.len() <= MAX_LUMI_VERSION_BYTES && !ver.chars().any(char::is_control)
+}
+
+/// 校验房主发来的玩家列表（条数不超过 16、字段合法且无重复 UUID）。
+pub fn validate_gate_players(players: &[GatePlayerInfo]) -> bool {
+    if players.len() > MAX_GATE_PLAYERS {
+        return false;
+    }
+    let mut seen = HashSet::with_capacity(players.len());
+    players.iter().all(|player| {
+        !player.uuid.is_nil()
+            && is_valid_mc_name(&player.name)
+            && is_valid_et_hostname(&player.et_hostname)
+            && seen.insert(player.uuid)
+    })
 }
 
 /// 写入 8 字节门禁连接魔数 `LUMILNK1` 并刷新缓冲区。
@@ -681,5 +698,40 @@ mod tests {
         assert!(!is_valid_et_hostname("lumi-"));
         assert!(is_valid_lumi_version("0.9.4"));
         assert!(!is_valid_lumi_version(""));
+
+        let u1 = Uuid::from_u128(1);
+        let u2 = Uuid::from_u128(2);
+        let valid_player = |uuid: Uuid, name: &str, host: &str| GatePlayerInfo {
+            uuid,
+            name: name.to_owned(),
+            et_hostname: host.to_owned(),
+            online: true,
+        };
+        assert!(validate_gate_players(&[]));
+        assert!(validate_gate_players(&[
+            valid_player(u1, "Alice", "lumi-alice"),
+            valid_player(u2, "Bob", "lumi-bob"),
+        ]));
+        assert!(!validate_gate_players(&[
+            valid_player(u1, "Alice", "lumi-alice"),
+            valid_player(u1, "Alice2", "lumi-alice2"),
+        ]));
+        assert!(!validate_gate_players(&[valid_player(
+            Uuid::nil(),
+            "Alice",
+            "lumi-alice"
+        )]));
+        assert!(!validate_gate_players(&[valid_player(
+            u1,
+            "非法名字",
+            "lumi-alice"
+        )]));
+        assert!(!validate_gate_players(&[valid_player(
+            u1, "Alice", "not-lumi"
+        )]));
+        let too_many: Vec<GatePlayerInfo> = (1..=17u128)
+            .map(|i| valid_player(Uuid::from_u128(i), &format!("P{i}"), &format!("lumi-p{i}")))
+            .collect();
+        assert!(!validate_gate_players(&too_many));
     }
 }

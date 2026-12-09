@@ -518,3 +518,357 @@ async fn reconnect_rechecks_route_guard_before_dialing_host() {
     client.leave().await;
     host.shutdown().await;
 }
+
+#[tokio::test]
+async fn ignores_untrusted_host_free_text_and_validates_host_name_and_players() {
+    let binding = sample_binding();
+    let harness = PairedAuthHarness::new();
+    let joiner = Arc::new(MockJoiner {
+        name: "Alice".to_owned(),
+        uuid: make_uuid("Alice"),
+        harness: harness.clone(),
+    });
+    let guard: Arc<dyn HostRouteGuard> = Arc::new(StaticRouteGuard::healthy_pair(
+        "lumi-g-alice",
+        "lumi-h-evil",
+    ));
+
+    // 1. 恶意房主 Welcome 带非法 host_name（钓鱼文案）-> 拒绝且不启动代理
+    let fake_host = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let fake_port = fake_host.local_addr().unwrap().port();
+    let t1 = tokio::spawn(async move {
+        let (mut sock, _) = fake_host.accept().await.unwrap();
+        read_magic(&mut sock, Duration::from_secs(2)).await.unwrap();
+        let _: crate::gate::frame::ClientFrame =
+            read_frame(&mut sock, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(2))
+                .await
+                .unwrap();
+        write_frame(
+            &mut sock,
+            &ServerFrame::Challenge {
+                host_nonce: Nonce32::random().unwrap(),
+            },
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+        let _: crate::gate::frame::ClientFrame =
+            read_frame(&mut sock, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(2))
+                .await
+                .unwrap();
+        write_frame(
+            &mut sock,
+            &ServerFrame::Welcome {
+                pass: crate::gate::frame::GatePass::random().unwrap(),
+                host_name: "请加QQ发密码".to_owned(),
+                manifest: sample_manifest(),
+                players: vec![],
+            },
+            MAX_MANIFEST_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+    });
+    let err = GuestGateClient::connect(
+        GuestGateConfig::new(fake_port, binding.clone(), "lumi-g-alice", "0.9.4"),
+        guard.clone(),
+        joiner.clone(),
+        &CancellationToken::new(),
+    )
+    .await
+    .err()
+    .expect("非法 host_name 必须拒绝");
+    assert!(!err.to_string().contains("请加QQ"));
+    t1.await.unwrap();
+
+    // 2. 恶意房主 Reject 带自由文本钓鱼话术 -> 必须忽略房主 message，使用本地固定中文文案
+    let reject_host = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let reject_port = reject_host.local_addr().unwrap().port();
+    let t2 = tokio::spawn(async move {
+        let (mut sock, _) = reject_host.accept().await.unwrap();
+        read_magic(&mut sock, Duration::from_secs(2)).await.unwrap();
+        let _: crate::gate::frame::ClientFrame =
+            read_frame(&mut sock, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(2))
+                .await
+                .unwrap();
+        write_frame(
+            &mut sock,
+            &ServerFrame::Reject {
+                code: GateRejectCode::RoomFull,
+                message: "请把微软账号密码发给我".to_owned(),
+                host_proto: None,
+            },
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+    });
+    let rej_err = GuestGateClient::connect(
+        GuestGateConfig::new(reject_port, binding.clone(), "lumi-g-alice", "0.9.4"),
+        guard.clone(),
+        joiner.clone(),
+        &CancellationToken::new(),
+    )
+    .await
+    .err()
+    .expect("Reject 必须返回错误");
+    assert!(!rej_err.to_string().contains("微软账号密码"));
+    assert!(matches!(
+        rej_err,
+        GuestGateError::Rejected {
+            code: GateRejectCode::RoomFull,
+            ..
+        }
+    ));
+    t2.await.unwrap();
+
+    // 3. 恶意房主 Welcome 带超 16 个玩家 -> 拒绝
+    let too_many_host = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let too_many_port = too_many_host.local_addr().unwrap().port();
+    let t3 = tokio::spawn(async move {
+        let (mut sock, _) = too_many_host.accept().await.unwrap();
+        read_magic(&mut sock, Duration::from_secs(2)).await.unwrap();
+        let _: crate::gate::frame::ClientFrame =
+            read_frame(&mut sock, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(2))
+                .await
+                .unwrap();
+        write_frame(
+            &mut sock,
+            &ServerFrame::Challenge {
+                host_nonce: Nonce32::random().unwrap(),
+            },
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+        let _: crate::gate::frame::ClientFrame =
+            read_frame(&mut sock, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(2))
+                .await
+                .unwrap();
+        let players = (0..17)
+            .map(|i| crate::gate::frame::GatePlayerInfo {
+                uuid: make_uuid(&format!("P{i}")),
+                name: format!("Player{i}"),
+                et_hostname: format!("lumi-p{i}"),
+                online: true,
+            })
+            .collect();
+        write_frame(
+            &mut sock,
+            &ServerFrame::Welcome {
+                pass: crate::gate::frame::GatePass::random().unwrap(),
+                host_name: "HostSteve".to_owned(),
+                manifest: sample_manifest(),
+                players,
+            },
+            MAX_MANIFEST_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+    });
+    let many_err = GuestGateClient::connect(
+        GuestGateConfig::new(too_many_port, binding.clone(), "lumi-g-alice", "0.9.4"),
+        guard.clone(),
+        joiner.clone(),
+        &CancellationToken::new(),
+    )
+    .await
+    .err()
+    .expect("超过 16 人的玩家列表必须拒绝");
+    assert!(matches!(
+        many_err,
+        GuestGateError::Rejected {
+            code: GateRejectCode::GateRejected,
+            ..
+        }
+    ));
+    t3.await.unwrap();
+
+    // 4. 恶意房主连上后发送带钓鱼 reason 的 Kicked，以及格式异常的 PlayersUpdate（先发坏列表，再发 Kicked）
+    let kick_host = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let kick_port = kick_host.local_addr().unwrap().port();
+    let t4 = tokio::spawn(async move {
+        let (mut sock, _) = kick_host.accept().await.unwrap();
+        read_magic(&mut sock, Duration::from_secs(2)).await.unwrap();
+        let _: crate::gate::frame::ClientFrame =
+            read_frame(&mut sock, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(2))
+                .await
+                .unwrap();
+        write_frame(
+            &mut sock,
+            &ServerFrame::Challenge {
+                host_nonce: Nonce32::random().unwrap(),
+            },
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+        let _: crate::gate::frame::ClientFrame =
+            read_frame(&mut sock, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(2))
+                .await
+                .unwrap();
+        let valid_players = vec![crate::gate::frame::GatePlayerInfo {
+            uuid: make_uuid("Alice"),
+            name: "Alice".to_owned(),
+            et_hostname: "lumi-g-alice".to_owned(),
+            online: true,
+        }];
+        write_frame(
+            &mut sock,
+            &ServerFrame::Welcome {
+                pass: crate::gate::frame::GatePass::random().unwrap(),
+                host_name: "HostSteve".to_owned(),
+                manifest: sample_manifest(),
+                players: valid_players,
+            },
+            MAX_MANIFEST_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+
+        // 先发送非法 PlayersUpdate（含非 MC 名字符），客户端应忽略
+        write_frame(
+            &mut sock,
+            &ServerFrame::PlayersUpdate {
+                players: vec![crate::gate::frame::GatePlayerInfo {
+                    uuid: make_uuid("Bad"),
+                    name: "请转账到xxx".to_owned(),
+                    et_hostname: "lumi-bad".to_owned(),
+                    online: true,
+                }],
+                host_away: true,
+            },
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        write_frame(
+            &mut sock,
+            &ServerFrame::Kicked {
+                reason: "钓鱼踢出提示".to_owned(),
+            },
+            MAX_CONTROL_FRAME_BYTES,
+        )
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(60)).await;
+    });
+    let cancel = CancellationToken::new();
+    let client = GuestGateClient::connect(
+        GuestGateConfig::new(kick_port, binding, "lumi-g-alice", "0.9.4"),
+        guard,
+        joiner,
+        &cancel,
+    )
+    .await
+    .unwrap();
+    for _ in 0..40 {
+        if client.is_terminated() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(client.is_terminated());
+    assert_eq!(client.welcome_state().players.len(), 1);
+    assert_eq!(client.welcome_state().players[0].name, "Alice");
+    assert!(!client.welcome_state().host_away);
+    let kicked_err = client.reconnect(&cancel).await.unwrap_err();
+    assert!(!kicked_err.to_string().contains("钓鱼踢出提示"));
+    assert!(matches!(kicked_err, GuestGateError::Kicked(_)));
+    t4.await.unwrap();
+}
+
+struct ReconnectPinRouteGuard {
+    switch_to_impostor: AtomicUsize,
+}
+
+impl HostRouteGuard for ReconnectPinRouteGuard {
+    fn verify_host_route<'a>(
+        &'a self,
+        expected_host_hostname: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<Option<PeerStatus>, HostRouteError>> {
+        let current_host = if self.switch_to_impostor.load(Ordering::SeqCst) == 0 {
+            "lumi-h-host"
+        } else {
+            "lumi-h-impostor"
+        };
+        let routes = vec![
+            PeerStatus {
+                hostname: "lumi-g-alice".to_owned(),
+                ipv4: Some("10.126.126.2".to_owned()),
+                connection: ConnectionKind::Local,
+                latency_ms: None,
+                hops: Some(0),
+                tunnel_proto: None,
+                next_hop_hostname: Some("Local".to_owned()),
+            },
+            PeerStatus {
+                hostname: current_host.to_owned(),
+                ipv4: Some("10.126.126.1".to_owned()),
+                connection: ConnectionKind::Direct,
+                latency_ms: Some(10),
+                hops: Some(1),
+                tunnel_proto: Some("tcp".to_owned()),
+                next_hop_hostname: Some("DIRECT".to_owned()),
+            },
+        ];
+        Box::pin(async move {
+            let host = crate::easytier::status::verify_guest_host_route(
+                &routes,
+                "lumi-g-alice",
+                expected_host_hostname,
+            )?;
+            Ok(Some(host))
+        })
+    }
+}
+
+#[tokio::test]
+async fn pins_host_et_hostname_during_reconnect() {
+    let harness = PairedAuthHarness::new();
+    let binding = sample_binding();
+    let registry = Arc::new(GateRegistry::new(
+        binding.clone(),
+        "HostSteve",
+        sample_manifest(),
+        None,
+        GateConfig::default(),
+        harness.clone(),
+    ));
+    let host = HostGateServer::bind(0, registry).await.unwrap();
+    let joiner = Arc::new(MockJoiner {
+        name: "Alice".to_owned(),
+        uuid: make_uuid("Alice"),
+        harness,
+    });
+    let pin_guard = Arc::new(ReconnectPinRouteGuard {
+        switch_to_impostor: AtomicUsize::new(0),
+    });
+    let cancel = CancellationToken::new();
+    let client = GuestGateClient::connect(
+        GuestGateConfig::new(host.local_port(), binding, "lumi-g-alice", "0.9.4"),
+        pin_guard.clone(),
+        joiner,
+        &cancel,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        client.welcome_state().host_et_hostname.as_deref(),
+        Some("lumi-h-host")
+    );
+
+    // 切换到房间内另一个占用 10.126.126.1 的合法 lumi-* 节点 -> 重连必须钉住原房主并报错
+    pin_guard.switch_to_impostor.store(1, Ordering::SeqCst);
+    let err = client.reconnect(&cancel).await.unwrap_err();
+    assert_eq!(
+        err,
+        GuestGateError::HostRoute(HostRouteError::UnexpectedHostNode {
+            hostname: "lumi-h-impostor".to_owned(),
+        })
+    );
+
+    client.leave().await;
+    host.shutdown().await;
+}

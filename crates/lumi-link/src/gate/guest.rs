@@ -31,8 +31,8 @@ use crate::manifest::{PackManifest, validate_untrusted_manifest};
 use super::auth::BoxFuture;
 use super::frame::{
     ClientFrame, FrameError, GATE_PROTO_VERSION, GatePass, GatePlayerInfo, GateRejectCode,
-    MAX_CONTROL_FRAME_BYTES, MAX_MANIFEST_FRAME_BYTES, Nonce32, ServerFrame, read_frame,
-    write_frame, write_magic,
+    MAX_CONTROL_FRAME_BYTES, MAX_MANIFEST_FRAME_BYTES, Nonce32, ServerFrame, is_valid_mc_name,
+    read_frame, validate_gate_players, write_frame, write_magic,
 };
 
 /// 访客发起端口转发或门禁连接前，校验 `10.126.126.1` 路由归属的守卫抽象。
@@ -288,9 +288,10 @@ pub struct WelcomeState {
     pub host_et_hostname: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum GuestTermination {
-    Kicked(String),
+/// 访客门禁连接被动结束原因（区分被房主请出与正常关房）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuestTerminationReason {
+    Kicked,
     RoomClosed,
 }
 
@@ -303,7 +304,7 @@ struct ControlHandle {
 struct GuestSharedState {
     pass: RwLock<GatePass>,
     welcome: RwLock<WelcomeState>,
-    terminated: RwLock<Option<GuestTermination>>,
+    terminated: RwLock<Option<GuestTerminationReason>>,
     proxy_cancel: CancellationToken,
 }
 
@@ -326,7 +327,7 @@ impl GuestGateClient {
         joiner: Arc<dyn SessionJoiner>,
         cancel: &CancellationToken,
     ) -> Result<Self, GuestGateError> {
-        let host_et_hostname = verify_route_guard(&*route_guard, cancel).await?;
+        let host_et_hostname = verify_route_guard(&*route_guard, None, cancel).await?;
         let (stream, pass, mut welcome) = perform_full_auth(&config, &*joiner, cancel).await?;
         welcome.host_et_hostname = host_et_hostname;
 
@@ -378,28 +379,36 @@ impl GuestGateClient {
     }
 
     pub fn is_terminated(&self) -> bool {
-        self.shared
-            .terminated
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some()
+        self.termination_reason().is_some()
     }
 
-    /// 断线重连：先校验路由无冲突 → 优先发 `Resume` 复用通行证（不走 Mojang）→ 通行证失效时自动回退重认证。
-    pub async fn reconnect(
-        &self,
-        cancel: &CancellationToken,
-    ) -> Result<WelcomeState, GuestGateError> {
-        if let Some(reason) = self
+    pub fn termination_reason(&self) -> Option<GuestTerminationReason> {
+        *self
             .shared
             .terminated
             .read()
             .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-        {
+    }
+
+    pub fn is_control_alive(&self) -> bool {
+        self.control
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|handle| !handle.task.is_finished())
+    }
+
+    /// 断线重连：先校验路由无冲突并钉住初次加入时的房主节点 → 优先发 `Resume` 复用通行证（不走 Mojang）→ 通行证失效时自动回退重认证。
+    pub async fn reconnect(
+        &self,
+        cancel: &CancellationToken,
+    ) -> Result<WelcomeState, GuestGateError> {
+        if let Some(reason) = self.termination_reason() {
             return Err(match reason {
-                GuestTermination::Kicked(msg) => GuestGateError::Kicked(msg),
-                GuestTermination::RoomClosed => GuestGateError::RoomClosed,
+                GuestTerminationReason::Kicked => {
+                    GuestGateError::Kicked(GateRejectCode::Kicked.default_message().to_owned())
+                }
+                GuestTerminationReason::RoomClosed => GuestGateError::RoomClosed,
             });
         }
         if self.shared.proxy_cancel.is_cancelled() {
@@ -409,7 +418,15 @@ impl GuestGateClient {
         // 先停止旧控制循环（不设 leave_flag，避免让房主作废通行证）
         self.stop_control_without_leave().await;
 
-        let host_et_hostname = verify_route_guard(&*self.route_guard, cancel).await?;
+        let pinned_host = self
+            .shared
+            .welcome
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .host_et_hostname
+            .clone();
+        let host_et_hostname =
+            verify_route_guard(&*self.route_guard, pinned_host.as_deref(), cancel).await?;
         let current_pass = self
             .shared
             .pass
@@ -428,7 +445,7 @@ impl GuestGateClient {
                     perform_full_auth(&self.config, &*self.joiner, cancel).await?
                 }
             };
-        welcome.host_et_hostname = host_et_hostname;
+        welcome.host_et_hostname = host_et_hostname.or(pinned_host);
 
         *self
             .shared
@@ -528,9 +545,11 @@ async fn run_cancellable<T>(
 
 async fn verify_route_guard(
     guard: &dyn HostRouteGuard,
+    expected_host_hostname: Option<&str>,
     cancel: &CancellationToken,
 ) -> Result<Option<String>, GuestGateError> {
-    let host_peer = run_cancellable(cancel, guard.verify_host_route(None)).await??;
+    let host_peer =
+        run_cancellable(cancel, guard.verify_host_route(expected_host_hostname)).await??;
     Ok(host_peer.map(|peer| peer.hostname))
 }
 
@@ -584,11 +603,13 @@ async fn perform_full_auth(
     let host_nonce = match challenge {
         ServerFrame::Challenge { host_nonce } => host_nonce,
         ServerFrame::Reject {
-            code,
-            message,
-            host_proto,
-        } => return Err(map_server_reject(code, message, host_proto)),
-        ServerFrame::Kicked { reason } => return Err(GuestGateError::Kicked(reason)),
+            code, host_proto, ..
+        } => return Err(map_server_reject(code, host_proto)),
+        ServerFrame::Kicked { .. } => {
+            return Err(GuestGateError::Kicked(
+                GateRejectCode::Kicked.default_message().to_owned(),
+            ));
+        }
         ServerFrame::RoomClosed => return Err(GuestGateError::RoomClosed),
         _ => {
             return Err(GuestGateError::Protocol(
@@ -669,11 +690,11 @@ async fn try_resume_control(
             ..
         } => Ok(ResumeAttempt::NeedFullAuth),
         ServerFrame::Reject {
-            code,
-            message,
-            host_proto,
-        } => Err(map_server_reject(code, message, host_proto)),
-        ServerFrame::Kicked { reason } => Err(GuestGateError::Kicked(reason)),
+            code, host_proto, ..
+        } => Err(map_server_reject(code, host_proto)),
+        ServerFrame::Kicked { .. } => Err(GuestGateError::Kicked(
+            GateRejectCode::Kicked.default_message().to_owned(),
+        )),
         ServerFrame::RoomClosed => Err(GuestGateError::RoomClosed),
         _ => Err(GuestGateError::Protocol(
             "期望房主发送 Welcome 或 Reject 响应帧".to_owned(),
@@ -704,11 +725,11 @@ async fn read_and_validate_welcome(
             Ok((pass, welcome))
         }
         ServerFrame::Reject {
-            code,
-            message,
-            host_proto,
-        } => Err(map_server_reject(code, message, host_proto)),
-        ServerFrame::Kicked { reason } => Err(GuestGateError::Kicked(reason)),
+            code, host_proto, ..
+        } => Err(map_server_reject(code, host_proto)),
+        ServerFrame::Kicked { .. } => Err(GuestGateError::Kicked(
+            GateRejectCode::Kicked.default_message().to_owned(),
+        )),
         ServerFrame::RoomClosed => Err(GuestGateError::RoomClosed),
         _ => Err(GuestGateError::Protocol(
             "期望房主发送 Welcome 欢迎帧".to_owned(),
@@ -721,10 +742,27 @@ fn validate_welcome_manifest(
     manifest: PackManifest,
     players: Vec<GatePlayerInfo>,
 ) -> Result<WelcomeState, GuestGateError> {
-    validate_untrusted_manifest(&manifest).map_err(|err| GuestGateError::Rejected {
-        code: GateRejectCode::GateRejected,
-        message: format!("房主返回的房间清单异常，已拒绝加入：{err}"),
-    })?;
+    if !is_valid_mc_name(&host_name) {
+        tracing::warn!("房主名不符合 Minecraft 用户名格式，已拒绝加入");
+        return Err(GuestGateError::Rejected {
+            code: GateRejectCode::GateRejected,
+            message: GateRejectCode::GateRejected.default_message().to_owned(),
+        });
+    }
+    if !validate_gate_players(&players) {
+        tracing::warn!("房主返回的玩家列表格式或数量异常，已拒绝加入");
+        return Err(GuestGateError::Rejected {
+            code: GateRejectCode::GateRejected,
+            message: GateRejectCode::GateRejected.default_message().to_owned(),
+        });
+    }
+    if let Err(err) = validate_untrusted_manifest(&manifest) {
+        tracing::warn!(%err, "房主返回的房间清单异常，已拒绝加入");
+        return Err(GuestGateError::Rejected {
+            code: GateRejectCode::GateRejected,
+            message: "房主返回的房间清单异常，已拒绝加入".to_owned(),
+        });
+    }
     Ok(WelcomeState {
         host_name,
         manifest,
@@ -790,6 +828,10 @@ async fn run_guest_control_reader(
         match res {
             Ok(ServerFrame::Pong { .. }) => {}
             Ok(ServerFrame::PlayersUpdate { players, host_away }) => {
+                if !validate_gate_players(&players) {
+                    tracing::warn!("收到格式异常的玩家列表更新，已丢弃");
+                    continue;
+                }
                 let mut guard = shared
                     .welcome
                     .write()
@@ -797,12 +839,11 @@ async fn run_guest_control_reader(
                 guard.players = players;
                 guard.host_away = host_away;
             }
-            Ok(ServerFrame::Kicked { reason }) => {
+            Ok(ServerFrame::Kicked { .. }) => {
                 *shared
                     .terminated
                     .write()
-                    .unwrap_or_else(PoisonError::into_inner) =
-                    Some(GuestTermination::Kicked(reason));
+                    .unwrap_or_else(PoisonError::into_inner) = Some(GuestTerminationReason::Kicked);
                 shared.proxy_cancel.cancel();
                 break;
             }
@@ -810,7 +851,8 @@ async fn run_guest_control_reader(
                 *shared
                     .terminated
                     .write()
-                    .unwrap_or_else(PoisonError::into_inner) = Some(GuestTermination::RoomClosed);
+                    .unwrap_or_else(PoisonError::into_inner) =
+                    Some(GuestTerminationReason::RoomClosed);
                 shared.proxy_cancel.cancel();
                 break;
             }
@@ -974,34 +1016,28 @@ fn map_session_join_err(err: SessionServerError) -> GuestGateError {
     }
 }
 
-fn map_server_reject(
-    code: GateRejectCode,
-    message: String,
-    host_proto: Option<u32>,
-) -> GuestGateError {
+fn map_server_reject(code: GateRejectCode, host_proto: Option<u32>) -> GuestGateError {
     match code {
         GateRejectCode::ProtocolMismatch => {
-            let final_msg = if message.is_empty() {
-                match host_proto {
-                    Some(hp) if hp > GATE_PROTO_VERSION => {
-                        "你的 Lumi 版本过旧，请更新后再加入".to_owned()
-                    }
-                    Some(hp) if hp < GATE_PROTO_VERSION => {
-                        "房主的 Lumi 版本过旧，请房主更新后再试".to_owned()
-                    }
-                    _ => GateRejectCode::ProtocolMismatch
-                        .default_message()
-                        .to_owned(),
+            let final_msg = match host_proto {
+                Some(hp) if hp > GATE_PROTO_VERSION => {
+                    "你的 Lumi 版本较旧，请更新到最新版本后再加入".to_owned()
                 }
-            } else {
-                message
+                Some(hp) if hp < GATE_PROTO_VERSION => {
+                    "房主的 Lumi 版本较旧，请让房主更新后再试".to_owned()
+                }
+                _ => GateRejectCode::ProtocolMismatch
+                    .default_message()
+                    .to_owned(),
             };
             GuestGateError::ProtocolMismatch(final_msg)
         }
-        GateRejectCode::Kicked => GuestGateError::Kicked(message),
+        GateRejectCode::Kicked => {
+            GuestGateError::Kicked(GateRejectCode::Kicked.default_message().to_owned())
+        }
         other => GuestGateError::Rejected {
             code: other,
-            message,
+            message: other.default_message().to_owned(),
         },
     }
 }

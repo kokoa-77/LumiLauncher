@@ -426,3 +426,153 @@ async fn enforces_has_joined_rate_limit_and_concurrency_caps() {
     }
     assert!(registry.try_acquire_auth().is_none());
 }
+
+#[tokio::test]
+async fn prunes_expired_offline_players_after_grace_and_frees_room_slots() {
+    let verifier = MockVerifier::ok();
+    let cfg = GateConfig {
+        max_players: 2,
+        offline_grace: Duration::from_secs(600),
+        ..GateConfig::default()
+    };
+    let registry = GateRegistry::new(
+        sample_binding(),
+        "HostSteve",
+        sample_manifest(),
+        Some(25565),
+        cfg,
+        verifier,
+    );
+    let cancel = CancellationToken::new();
+    let host_nonce = Nonce32::random().unwrap();
+    let guest_nonce = Nonce32::random().unwrap();
+    let base = Instant::now();
+
+    let alice_uuid = make_uuid("Alice");
+    let bob_uuid = make_uuid("Bob");
+    let carol_uuid = make_uuid("Carol");
+
+    let s_alice = registry
+        .authenticate_guest_at(
+            GuestAuthInput {
+                claimed_name: "Alice",
+                claimed_uuid: alice_uuid,
+                host_nonce,
+                guest_nonce,
+                et_hostname: "lumi-alice",
+                cancel: &cancel,
+            },
+            base,
+        )
+        .await
+        .unwrap();
+    let s_bob = registry
+        .authenticate_guest_at(
+            GuestAuthInput {
+                claimed_name: "Bob",
+                claimed_uuid: bob_uuid,
+                host_nonce,
+                guest_nonce,
+                et_hostname: "lumi-bob",
+                cancel: &cancel,
+            },
+            base,
+        )
+        .await
+        .unwrap();
+
+    // 1. Alice 掉线但未超 10 分钟（599 秒）：名额仍保留，Carol 进不来，Alice 可重连与进游戏
+    assert!(registry.mark_offline_at(alice_uuid, s_alice.session_epoch, base));
+    let before_grace = base + Duration::from_secs(599);
+    assert!(registry.prune_expired_offline_at(before_grace).is_empty());
+    assert!(
+        registry
+            .verify_pass_for_game_at(&s_alice.pass, before_grace)
+            .is_some()
+    );
+    let carol_early = registry
+        .authenticate_guest_at(
+            GuestAuthInput {
+                claimed_name: "Carol",
+                claimed_uuid: carol_uuid,
+                host_nonce,
+                guest_nonce,
+                et_hostname: "lumi-carol",
+                cancel: &cancel,
+            },
+            before_grace,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(carol_early.code, GateRejectCode::RoomFull);
+
+    // 宽限期内恢复后，重新离线再计满 600 秒
+    let resumed_alice = registry
+        .resume_with_pass_at(&s_alice.pass, "lumi-alice2", before_grace)
+        .unwrap();
+    assert!(registry.mark_offline_at(alice_uuid, resumed_alice.session_epoch, before_grace));
+
+    // 2. 离线满 600 秒：自动移出房间、作废通行证并取消控制与游戏令牌，Carol 顺利空位入房
+    let expired_at = before_grace + Duration::from_secs(600);
+    let pruned = registry.prune_expired_offline_at(expired_at);
+    assert_eq!(pruned, vec![alice_uuid]);
+    assert!(resumed_alice.player_cancel.is_cancelled());
+    assert!(
+        registry
+            .verify_pass_for_game_at(&s_alice.pass, expired_at)
+            .is_none()
+    );
+    assert_eq!(
+        registry
+            .resume_with_pass_at(&s_alice.pass, "lumi-alice3", expired_at)
+            .unwrap_err()
+            .code,
+        GateRejectCode::PassInvalid
+    );
+
+    registry
+        .authenticate_guest_at(
+            GuestAuthInput {
+                claimed_name: "Carol",
+                claimed_uuid: carol_uuid,
+                host_nonce,
+                guest_nonce,
+                et_hostname: "lumi-carol",
+                cancel: &cancel,
+            },
+            expired_at,
+        )
+        .await
+        .unwrap();
+
+    // 3. Bob 离线超期后即使没主动调 prune，authenticate_guest_at / verify_pass_for_game_at 也会自动清出并允许 Alice 重新认证
+    assert!(registry.mark_offline_at(bob_uuid, s_bob.session_epoch, expired_at));
+    let later = expired_at + Duration::from_secs(600);
+    let alice_rejoin = registry
+        .authenticate_guest_at(
+            GuestAuthInput {
+                claimed_name: "Alice",
+                claimed_uuid: alice_uuid,
+                host_nonce,
+                guest_nonce,
+                et_hostname: "lumi-alice4",
+                cancel: &cancel,
+            },
+            later,
+        )
+        .await
+        .unwrap();
+    assert_eq!(alice_rejoin.uuid, alice_uuid);
+    assert!(
+        registry
+            .verify_pass_for_game_at(&s_bob.pass, later)
+            .is_none()
+    );
+    assert_eq!(
+        registry
+            .resume_with_pass_at(&s_bob.pass, "lumi-bob2", later)
+            .unwrap_err()
+            .code,
+        GateRejectCode::PassInvalid
+    );
+}

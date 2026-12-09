@@ -554,3 +554,186 @@ async fn assert_disconnect_contains(
         "断开提示 `{reason}` 应包含 `{expected_substr}`"
     );
 }
+
+#[tokio::test]
+async fn enforces_combined_magic_and_first_frame_timeout() {
+    let registry = Arc::new(GateRegistry::new(
+        sample_binding(),
+        "HostSteve",
+        sample_manifest(),
+        None,
+        GateConfig {
+            magic_timeout: Duration::from_millis(180),
+            ..GateConfig::default()
+        },
+        TestVerifier::new(),
+    ));
+    let server = HostGateServer::bind(0, registry).await.unwrap();
+
+    // 先在 110ms 后发魔数，再等 110ms 才发首帧 Hello（合计 220ms > 180ms），应已被总超时断开
+    let mut slow = TcpStream::connect((Ipv4Addr::LOCALHOST, server.local_port()))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(110)).await;
+    write_magic(&mut slow).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(110)).await;
+    let _ = write_frame(
+        &mut slow,
+        &ClientFrame::Hello {
+            proto: GATE_PROTO_VERSION,
+            lumi: "0.9.4".to_owned(),
+        },
+        MAX_CONTROL_FRAME_BYTES,
+    )
+    .await;
+    let mut sink = Vec::new();
+    let res = tokio::time::timeout(Duration::from_secs(1), slow.read_to_end(&mut sink)).await;
+    assert!(matches!(res, Ok(Ok(0)) | Ok(Err(_))));
+
+    // 快速在总窗口内发完魔数和首帧 Hello 仍能拿到 Challenge
+    let mut fast = TcpStream::connect((Ipv4Addr::LOCALHOST, server.local_port()))
+        .await
+        .unwrap();
+    write_magic(&mut fast).await.unwrap();
+    write_frame(
+        &mut fast,
+        &ClientFrame::Hello {
+            proto: GATE_PROTO_VERSION,
+            lumi: "0.9.4".to_owned(),
+        },
+        MAX_CONTROL_FRAME_BYTES,
+    )
+    .await
+    .unwrap();
+    let resp: ServerFrame = read_frame(&mut fast, MAX_CONTROL_FRAME_BYTES, Duration::from_secs(1))
+        .await
+        .unwrap();
+    assert!(matches!(resp, ServerFrame::Challenge { .. }));
+
+    server.shutdown().await;
+}
+
+struct MockGuestJoiner {
+    name: String,
+    uuid: Uuid,
+}
+
+impl crate::gate::guest::SessionJoiner for MockGuestJoiner {
+    fn identity(&self) -> crate::gate::guest::GuestJoinIdentity {
+        crate::gate::guest::GuestJoinIdentity {
+            uuid: self.uuid,
+            name: self.name.clone(),
+        }
+    }
+
+    fn join<'a>(
+        &'a self,
+        _room_binding: &'a GateBinding,
+        _host_nonce: &'a Nonce32,
+        _guest_nonce: &'a Nonce32,
+        _cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, Result<(), SessionServerError>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+#[tokio::test]
+async fn broadcasts_players_update_on_join_lan_port_change_and_offline_prune() {
+    use crate::gate::guest::{GuestGateClient, GuestGateConfig, HostRouteGuard, StaticRouteGuard};
+
+    let registry = Arc::new(GateRegistry::new(
+        sample_binding(),
+        "HostSteve",
+        sample_manifest(),
+        None,
+        GateConfig {
+            offline_grace: Duration::from_millis(180),
+            heartbeat_interval: Duration::from_millis(40),
+            heartbeat_timeout: Duration::from_millis(300),
+            ..GateConfig::default()
+        },
+        TestVerifier::new(),
+    ));
+    let server = HostGateServer::bind(0, Arc::clone(&registry))
+        .await
+        .unwrap();
+    let gate_port = server.local_port();
+
+    let alice_guard: Arc<dyn HostRouteGuard> = Arc::new(StaticRouteGuard::healthy_pair(
+        "lumi-g-alice",
+        "lumi-h-host",
+    ));
+    let alice_joiner = Arc::new(MockGuestJoiner {
+        name: "Alice".to_owned(),
+        uuid: make_uuid("Alice"),
+    });
+    let cancel = CancellationToken::new();
+    let mut alice_cfg = GuestGateConfig::new(gate_port, sample_binding(), "lumi-g-alice", "0.9.4");
+    alice_cfg.heartbeat_interval = Duration::from_millis(40);
+    let alice = GuestGateClient::connect(alice_cfg, alice_guard, alice_joiner, &cancel)
+        .await
+        .unwrap();
+
+    // 初始 lan_port = None，Alice 应立即收到 host_away = true
+    let mut saw_initial_away = false;
+    for _ in 0..40 {
+        if alice.welcome_state().host_away {
+            saw_initial_away = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(saw_initial_away);
+
+    // 房主开放局域网后应实时同步 host_away = false
+    registry.set_lan_port(Some(25565));
+    let mut saw_ready = false;
+    for _ in 0..40 {
+        if !alice.welcome_state().host_away {
+            saw_ready = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(saw_ready);
+
+    // Bob 加入后 Alice 应实时看到两名成员，Bob 掉线并过宽限期后后台定时器应自动清理并广播更新
+    let bob_uuid = make_uuid("Bob");
+    let (bob_ctrl, _bob_pass) = authenticate_control_conn(gate_port, "Bob", bob_uuid).await;
+    let mut saw_bob = false;
+    for _ in 0..40 {
+        if alice.welcome_state().players.len() == 2 {
+            saw_bob = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(saw_bob);
+
+    // 断开 Bob 控制连接（不发 Leave），等待心跳超时 + 宽限期清理，确认 Bob 最终被移出房间列表
+    drop(bob_ctrl);
+    let mut bob_pruned = false;
+    for _ in 0..60 {
+        if alice.welcome_state().players.len() == 1 {
+            bob_pruned = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(bob_pruned);
+
+    // 房主回到主菜单再次将 host_away 同步给访客
+    registry.set_lan_port(None);
+    let mut saw_away_again = false;
+    for _ in 0..40 {
+        if alice.welcome_state().host_away {
+            saw_away_again = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(saw_away_again);
+
+    alice.leave().await;
+    server.shutdown().await;
+}

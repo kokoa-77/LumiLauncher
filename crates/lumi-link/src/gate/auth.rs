@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use lumi_auth::session_server::{SessionServerError, VerifiedLinkPlayer, has_joined_link};
 use lumi_net::HttpClient;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -70,6 +70,9 @@ impl SessionVerifier for MojangSessionVerifier {
     }
 }
 
+/// 玩家离线后保留名额与通行证的宽限期（10 分钟，超时自动移出房间并作废通行证）。
+pub const DEFAULT_OFFLINE_GRACE: Duration = Duration::from_secs(600);
+
 /// 门禁并发、限速、超时与人数上限参数。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GateConfig {
@@ -86,6 +89,7 @@ pub struct GateConfig {
     pub status_conn_timeout: Duration,
     pub heartbeat_interval: Duration,
     pub heartbeat_timeout: Duration,
+    pub offline_grace: Duration,
 }
 
 impl Default for GateConfig {
@@ -104,6 +108,7 @@ impl Default for GateConfig {
             status_conn_timeout: Duration::from_secs(5),
             heartbeat_interval: Duration::from_secs(15),
             heartbeat_timeout: Duration::from_secs(45),
+            offline_grace: DEFAULT_OFFLINE_GRACE,
         }
     }
 }
@@ -129,6 +134,7 @@ impl GateConfig {
             status_conn_timeout: self.status_conn_timeout,
             heartbeat_interval: self.heartbeat_interval,
             heartbeat_timeout: self.heartbeat_timeout,
+            offline_grace: self.offline_grace,
         }
     }
 }
@@ -197,6 +203,7 @@ struct PlayerRecord {
     pass: GatePass,
     et_hostname: String,
     online: bool,
+    offline_since: Option<Instant>,
     session_epoch: u64,
     control_cancel: CancellationToken,
     player_cancel: CancellationToken,
@@ -223,6 +230,7 @@ pub struct GateRegistry {
     room_cancel: CancellationToken,
     unauth_sem: Arc<Semaphore>,
     auth_sem: Arc<Semaphore>,
+    state_tx: watch::Sender<u64>,
     inner: Mutex<RegistryInner>,
 }
 
@@ -238,6 +246,7 @@ impl GateRegistry {
         let normalized = config.normalized();
         let unauth_permits = normalized.max_unauthenticated_conns;
         let auth_permits = normalized.max_concurrent_auths;
+        let (state_tx, _) = watch::channel(0u64);
         Self {
             room_binding,
             host_name: host_name.into(),
@@ -248,6 +257,7 @@ impl GateRegistry {
             room_cancel: CancellationToken::new(),
             unauth_sem: Arc::new(Semaphore::new(unauth_permits)),
             auth_sem: Arc::new(Semaphore::new(auth_permits)),
+            state_tx,
             inner: Mutex::new(RegistryInner {
                 players: Vec::new(),
                 banned_uuids: HashSet::new(),
@@ -270,6 +280,15 @@ impl GateRegistry {
         &self.room_cancel
     }
 
+    /// 订阅成员列表与 `host_away` 状态变化通知。
+    pub fn subscribe_state(&self) -> watch::Receiver<u64> {
+        self.state_tx.subscribe()
+    }
+
+    fn notify_state_changed(&self) {
+        self.state_tx.send_modify(|seq| *seq = seq.wrapping_add(1));
+    }
+
     pub fn try_acquire_unauth(&self) -> Option<OwnedSemaphorePermit> {
         Arc::clone(&self.unauth_sem).try_acquire_owned().ok()
     }
@@ -279,11 +298,18 @@ impl GateRegistry {
     }
 
     pub fn set_lan_port(&self, port: Option<u16>) {
-        let mut guard = self
-            .lan_port
-            .write()
-            .unwrap_or_else(PoisonError::into_inner);
-        *guard = port;
+        let changed = {
+            let mut guard = self
+                .lan_port
+                .write()
+                .unwrap_or_else(PoisonError::into_inner);
+            let prev = *guard;
+            *guard = port;
+            prev.is_none() != port.is_none()
+        };
+        if changed {
+            self.notify_state_changed();
+        }
     }
 
     pub fn lan_port(&self) -> Option<u16> {
@@ -377,32 +403,47 @@ impl GateRegistry {
     }
 
     fn reserve_mojang_quota(&self, claimed_uuid: Uuid, now: Instant) -> Result<(), AuthRejection> {
-        let mut inner = self.lock_inner();
-        if inner.closed || self.room_cancel.is_cancelled() {
-            return Err(AuthRejection::new(GateRejectCode::GateRejected));
-        }
-        if inner.banned_uuids.contains(&claimed_uuid) {
-            return Err(AuthRejection::new(GateRejectCode::Kicked));
-        }
-        let existing_member = inner.players.iter().any(|p| p.uuid == claimed_uuid);
-        if !existing_member && inner.players.len() >= self.config.max_players as usize {
-            return Err(AuthRejection::new(GateRejectCode::RoomFull));
-        }
-        while let Some(oldest) = inner.has_joined_timestamps.front() {
-            if now.saturating_duration_since(*oldest) >= self.config.has_joined_rate_window {
-                inner.has_joined_timestamps.pop_front();
-            } else {
-                break;
+        let (pruned, result) = {
+            let mut inner = self.lock_inner();
+            if inner.closed || self.room_cancel.is_cancelled() {
+                return Err(AuthRejection::new(GateRejectCode::GateRejected));
             }
+            let pruned = prune_expired_offline_inner(&mut inner, self.config.offline_grace, now);
+            if inner.banned_uuids.contains(&claimed_uuid) {
+                (pruned, Err(AuthRejection::new(GateRejectCode::Kicked)))
+            } else {
+                let existing_member = inner.players.iter().any(|p| p.uuid == claimed_uuid);
+                if !existing_member && inner.players.len() >= self.config.max_players as usize {
+                    (pruned, Err(AuthRejection::new(GateRejectCode::RoomFull)))
+                } else {
+                    while let Some(oldest) = inner.has_joined_timestamps.front() {
+                        if now.saturating_duration_since(*oldest)
+                            >= self.config.has_joined_rate_window
+                        {
+                            inner.has_joined_timestamps.pop_front();
+                        } else {
+                            break;
+                        }
+                    }
+                    if inner.has_joined_timestamps.len() >= self.config.has_joined_rate_limit {
+                        (
+                            pruned,
+                            Err(AuthRejection::with_message(
+                                GateRejectCode::GateRejected,
+                                "验证请求过于频繁，请稍后再试",
+                            )),
+                        )
+                    } else {
+                        inner.has_joined_timestamps.push_back(now);
+                        (pruned, Ok(()))
+                    }
+                }
+            }
+        };
+        if !pruned.is_empty() {
+            self.notify_state_changed();
         }
-        if inner.has_joined_timestamps.len() >= self.config.has_joined_rate_limit {
-            return Err(AuthRejection::with_message(
-                GateRejectCode::GateRejected,
-                "验证请求过于频繁，请稍后再试",
-            ));
-        }
-        inner.has_joined_timestamps.push_back(now);
-        Ok(())
+        result
     }
 
     fn commit_authenticated_player(
@@ -411,64 +452,78 @@ impl GateRegistry {
         new_pass: GatePass,
         et_hostname: &str,
     ) -> Result<AuthenticatedControlSession, AuthRejection> {
-        let session = {
+        let (pruned, result) = {
             let mut inner = self.lock_inner();
             if inner.closed || self.room_cancel.is_cancelled() {
                 return Err(AuthRejection::new(GateRejectCode::GateRejected));
             }
+            let pruned =
+                prune_expired_offline_inner(&mut inner, self.config.offline_grace, Instant::now());
             if inner.banned_uuids.contains(&verified.uuid) {
-                return Err(AuthRejection::new(GateRejectCode::Kicked));
-            }
-
-            let epoch = inner.next_epoch;
-            inner.next_epoch = inner.next_epoch.wrapping_add(1);
-            let control_cancel = self.room_cancel.child_token();
-
-            let (player_cancel, pass) = if let Some(existing) =
-                inner.players.iter_mut().find(|p| p.uuid == verified.uuid)
-            {
-                existing.control_cancel.cancel();
-                existing.name = verified.name.clone();
-                existing.et_hostname = et_hostname.to_owned();
-                existing.pass = new_pass;
-                existing.online = true;
-                existing.session_epoch = epoch;
-                existing.control_cancel = control_cancel.clone();
-                (existing.player_cancel.clone(), existing.pass.clone())
+                (pruned, Err(AuthRejection::new(GateRejectCode::Kicked)))
             } else {
-                if inner.players.len() >= self.config.max_players as usize {
-                    return Err(AuthRejection::new(GateRejectCode::RoomFull));
-                }
-                let player_cancel = self.room_cancel.child_token();
-                inner.players.push(PlayerRecord {
-                    uuid: verified.uuid,
-                    name: verified.name.clone(),
-                    pass: new_pass.clone(),
-                    et_hostname: et_hostname.to_owned(),
-                    online: true,
-                    session_epoch: epoch,
-                    control_cancel: control_cancel.clone(),
-                    player_cancel: player_cancel.clone(),
-                    game_sem: Arc::new(Semaphore::new(self.config.max_game_conns_per_pass)),
-                    status_sem: Arc::new(Semaphore::new(self.config.max_status_conns_per_pass)),
-                });
-                (player_cancel, new_pass)
-            };
+                let epoch = inner.next_epoch;
+                inner.next_epoch = inner.next_epoch.wrapping_add(1);
+                let control_cancel = self.room_cancel.child_token();
 
-            let players = snapshot_from_inner(&inner);
-            AuthenticatedControlSession {
-                uuid: verified.uuid,
-                name: verified.name,
-                pass,
-                host_name: self.host_name.clone(),
-                manifest: self.manifest_snapshot(),
-                players,
-                control_cancel,
-                player_cancel,
-                session_epoch: epoch,
+                let existing_session = if let Some(existing) =
+                    inner.players.iter_mut().find(|p| p.uuid == verified.uuid)
+                {
+                    existing.control_cancel.cancel();
+                    existing.name = verified.name.clone();
+                    existing.et_hostname = et_hostname.to_owned();
+                    existing.pass = new_pass;
+                    existing.online = true;
+                    existing.offline_since = None;
+                    existing.session_epoch = epoch;
+                    existing.control_cancel = control_cancel.clone();
+                    Ok((existing.player_cancel.clone(), existing.pass.clone()))
+                } else if inner.players.len() >= self.config.max_players as usize {
+                    Err(AuthRejection::new(GateRejectCode::RoomFull))
+                } else {
+                    let player_cancel = self.room_cancel.child_token();
+                    inner.players.push(PlayerRecord {
+                        uuid: verified.uuid,
+                        name: verified.name.clone(),
+                        pass: new_pass.clone(),
+                        et_hostname: et_hostname.to_owned(),
+                        online: true,
+                        offline_since: None,
+                        session_epoch: epoch,
+                        control_cancel: control_cancel.clone(),
+                        player_cancel: player_cancel.clone(),
+                        game_sem: Arc::new(Semaphore::new(self.config.max_game_conns_per_pass)),
+                        status_sem: Arc::new(Semaphore::new(self.config.max_status_conns_per_pass)),
+                    });
+                    Ok((player_cancel, new_pass))
+                };
+
+                match existing_session {
+                    Ok((player_cancel, pass)) => {
+                        let players = snapshot_from_inner(&inner);
+                        (
+                            pruned,
+                            Ok(AuthenticatedControlSession {
+                                uuid: verified.uuid,
+                                name: verified.name,
+                                pass,
+                                host_name: self.host_name.clone(),
+                                manifest: self.manifest_snapshot(),
+                                players,
+                                control_cancel,
+                                player_cancel,
+                                session_epoch: epoch,
+                            }),
+                        )
+                    }
+                    Err(err) => (pruned, Err(err)),
+                }
             }
         };
-        Ok(session)
+        if result.is_ok() || !pruned.is_empty() {
+            self.notify_state_changed();
+        }
+        result
     }
 
     /// 断线重连：优先凭已有通行证恢复控制连接，不重走 Mojang。
@@ -477,135 +532,220 @@ impl GateRegistry {
         pass: &GatePass,
         et_hostname: &str,
     ) -> Result<AuthenticatedControlSession, AuthRejection> {
+        self.resume_with_pass_at(pass, et_hostname, Instant::now())
+    }
+
+    pub fn resume_with_pass_at(
+        &self,
+        pass: &GatePass,
+        et_hostname: &str,
+        now: Instant,
+    ) -> Result<AuthenticatedControlSession, AuthRejection> {
         if !is_valid_et_hostname(et_hostname) {
             return Err(AuthRejection::new(GateRejectCode::GateRejected));
         }
 
-        let mut inner = self.lock_inner();
-        if inner.closed || self.room_cancel.is_cancelled() {
-            return Err(AuthRejection::new(GateRejectCode::PassInvalid));
-        }
-
-        let mut matched_idx = None;
-        for (idx, record) in inner.players.iter().enumerate() {
-            if record.pass.constant_time_eq(pass) {
-                matched_idx = Some(idx);
+        let (pruned, result) = {
+            let mut inner = self.lock_inner();
+            if inner.closed || self.room_cancel.is_cancelled() {
+                return Err(AuthRejection::new(GateRejectCode::PassInvalid));
             }
-        }
-        let Some(idx) = matched_idx else {
-            return Err(AuthRejection::new(GateRejectCode::PassInvalid));
+            let pruned = prune_expired_offline_inner(&mut inner, self.config.offline_grace, now);
+
+            let mut matched_idx = None;
+            for (idx, record) in inner.players.iter().enumerate() {
+                if record.pass.constant_time_eq(pass) {
+                    matched_idx = Some(idx);
+                }
+            }
+            let Some(idx) = matched_idx else {
+                drop(inner);
+                if !pruned.is_empty() {
+                    self.notify_state_changed();
+                }
+                return Err(AuthRejection::new(GateRejectCode::PassInvalid));
+            };
+
+            let target_uuid = inner.players[idx].uuid;
+            if inner.banned_uuids.contains(&target_uuid) {
+                (pruned, Err(AuthRejection::new(GateRejectCode::Kicked)))
+            } else {
+                let epoch = inner.next_epoch;
+                inner.next_epoch = inner.next_epoch.wrapping_add(1);
+                let control_cancel = self.room_cancel.child_token();
+
+                let (name, stored_pass, player_cancel) = {
+                    let record = &mut inner.players[idx];
+                    record.control_cancel.cancel();
+                    record.et_hostname = et_hostname.to_owned();
+                    record.online = true;
+                    record.offline_since = None;
+                    record.session_epoch = epoch;
+                    record.control_cancel = control_cancel.clone();
+                    (
+                        record.name.clone(),
+                        record.pass.clone(),
+                        record.player_cancel.clone(),
+                    )
+                };
+
+                let players = snapshot_from_inner(&inner);
+                (
+                    pruned,
+                    Ok(AuthenticatedControlSession {
+                        uuid: target_uuid,
+                        name,
+                        pass: stored_pass,
+                        host_name: self.host_name.clone(),
+                        manifest: self.manifest_snapshot(),
+                        players,
+                        control_cancel,
+                        player_cancel,
+                        session_epoch: epoch,
+                    }),
+                )
+            }
         };
-
-        let target_uuid = inner.players[idx].uuid;
-        if inner.banned_uuids.contains(&target_uuid) {
-            return Err(AuthRejection::new(GateRejectCode::Kicked));
+        if result.is_ok() || !pruned.is_empty() {
+            self.notify_state_changed();
         }
-
-        let epoch = inner.next_epoch;
-        inner.next_epoch = inner.next_epoch.wrapping_add(1);
-        let control_cancel = self.room_cancel.child_token();
-
-        let (name, stored_pass, player_cancel) = {
-            let record = &mut inner.players[idx];
-            record.control_cancel.cancel();
-            record.et_hostname = et_hostname.to_owned();
-            record.online = true;
-            record.session_epoch = epoch;
-            record.control_cancel = control_cancel.clone();
-            (
-                record.name.clone(),
-                record.pass.clone(),
-                record.player_cancel.clone(),
-            )
-        };
-
-        let players = snapshot_from_inner(&inner);
-        Ok(AuthenticatedControlSession {
-            uuid: target_uuid,
-            name,
-            pass: stored_pass,
-            host_name: self.host_name.clone(),
-            manifest: self.manifest_snapshot(),
-            players,
-            control_cancel,
-            player_cancel,
-            session_epoch: epoch,
-        })
+        result
     }
 
     /// 游戏连接核对通行证（采用常数时间全表比对）。
     pub fn verify_pass_for_game(&self, pass: &GatePass) -> Option<AuthorizedGameHandle> {
-        let inner = self.lock_inner();
-        if inner.closed || self.room_cancel.is_cancelled() {
-            return None;
-        }
-        let mut matched_idx = None;
-        for (idx, record) in inner.players.iter().enumerate() {
-            if record.pass.constant_time_eq(pass) {
-                matched_idx = Some(idx);
-            }
-        }
-        let record = &inner.players[matched_idx?];
-        if inner.banned_uuids.contains(&record.uuid) {
-            return None;
-        }
-        Some(AuthorizedGameHandle {
-            uuid: record.uuid,
-            name: record.name.clone(),
-            player_cancel: record.player_cancel.clone(),
-            game_sem: Arc::clone(&record.game_sem),
-            status_sem: Arc::clone(&record.status_sem),
-        })
+        self.verify_pass_for_game_at(pass, Instant::now())
     }
 
-    /// 控制连接超时或断开时仅标为离线，保留通行证以便断线重连。
-    pub fn mark_offline(&self, uuid: Uuid, session_epoch: u64) -> bool {
-        let mut inner = self.lock_inner();
-        let Some(record) = inner
-            .players
-            .iter_mut()
-            .find(|p| p.uuid == uuid && p.session_epoch == session_epoch)
-        else {
-            return false;
+    pub fn verify_pass_for_game_at(
+        &self,
+        pass: &GatePass,
+        now: Instant,
+    ) -> Option<AuthorizedGameHandle> {
+        let (pruned, result) = {
+            let mut inner = self.lock_inner();
+            if inner.closed || self.room_cancel.is_cancelled() {
+                return None;
+            }
+            let pruned = prune_expired_offline_inner(&mut inner, self.config.offline_grace, now);
+            let mut matched_idx = None;
+            for (idx, record) in inner.players.iter().enumerate() {
+                if record.pass.constant_time_eq(pass) {
+                    matched_idx = Some(idx);
+                }
+            }
+            let handle = matched_idx.and_then(|idx| {
+                let record = &inner.players[idx];
+                if inner.banned_uuids.contains(&record.uuid) {
+                    None
+                } else {
+                    Some(AuthorizedGameHandle {
+                        uuid: record.uuid,
+                        name: record.name.clone(),
+                        player_cancel: record.player_cancel.clone(),
+                        game_sem: Arc::clone(&record.game_sem),
+                        status_sem: Arc::clone(&record.status_sem),
+                    })
+                }
+            });
+            (pruned, handle)
         };
-        if !record.online {
-            return false;
+        if !pruned.is_empty() {
+            self.notify_state_changed();
         }
-        record.online = false;
-        true
+        result
+    }
+
+    /// 控制连接超时或断开时标为离线并记录离线起点，宽限期内保留通行证以便断线重连。
+    pub fn mark_offline(&self, uuid: Uuid, session_epoch: u64) -> bool {
+        self.mark_offline_at(uuid, session_epoch, Instant::now())
+    }
+
+    pub fn mark_offline_at(&self, uuid: Uuid, session_epoch: u64, now: Instant) -> bool {
+        let changed = {
+            let mut inner = self.lock_inner();
+            let Some(record) = inner
+                .players
+                .iter_mut()
+                .find(|p| p.uuid == uuid && p.session_epoch == session_epoch)
+            else {
+                return false;
+            };
+            if !record.online {
+                return false;
+            }
+            record.online = false;
+            record.offline_since = Some(now);
+            true
+        };
+        if changed {
+            self.notify_state_changed();
+        }
+        changed
+    }
+
+    /// 清理离线超过宽限期的玩家，释放房间名额并作废其通行证（不拉黑，后续可重新认证）。
+    pub fn prune_expired_offline(&self) -> Vec<Uuid> {
+        self.prune_expired_offline_at(Instant::now())
+    }
+
+    pub fn prune_expired_offline_at(&self, now: Instant) -> Vec<Uuid> {
+        let removed = {
+            let mut inner = self.lock_inner();
+            if inner.closed {
+                return Vec::new();
+            }
+            prune_expired_offline_inner(&mut inner, self.config.offline_grace, now)
+        };
+        if !removed.is_empty() {
+            self.notify_state_changed();
+        }
+        removed
     }
 
     /// 访客主动离开房间：作废通行证并断开游戏流，但不封禁（允许再次重新认证加入）。
     pub fn leave_player(&self, uuid: Uuid, session_epoch: u64) -> bool {
-        let mut inner = self.lock_inner();
-        let Some(pos) = inner
-            .players
-            .iter()
-            .position(|p| p.uuid == uuid && p.session_epoch == session_epoch)
-        else {
-            return false;
+        let removed = {
+            let mut inner = self.lock_inner();
+            let Some(pos) = inner
+                .players
+                .iter()
+                .position(|p| p.uuid == uuid && p.session_epoch == session_epoch)
+            else {
+                return false;
+            };
+            let removed = inner.players.remove(pos);
+            removed.control_cancel.cancel();
+            removed.player_cancel.cancel();
+            true
         };
-        let removed = inner.players.remove(pos);
-        removed.control_cancel.cancel();
-        removed.player_cancel.cancel();
-        true
+        if removed {
+            self.notify_state_changed();
+        }
+        removed
     }
 
     /// 踢出访客并拉黑 UUID，直到房间关闭前不允许再进；立即中断其所有控制和游戏连接。
     pub fn kick_player(&self, uuid: Uuid) -> bool {
-        let mut inner = self.lock_inner();
-        inner.banned_uuids.insert(uuid);
-        let mut kicked_any = false;
-        let mut idx = 0usize;
-        while idx < inner.players.len() {
-            if inner.players[idx].uuid == uuid {
-                let removed = inner.players.remove(idx);
-                removed.control_cancel.cancel();
-                removed.player_cancel.cancel();
-                kicked_any = true;
-            } else {
-                idx += 1;
+        let kicked_any = {
+            let mut inner = self.lock_inner();
+            inner.banned_uuids.insert(uuid);
+            let mut kicked_any = false;
+            let mut idx = 0usize;
+            while idx < inner.players.len() {
+                if inner.players[idx].uuid == uuid {
+                    let removed = inner.players.remove(idx);
+                    removed.control_cancel.cancel();
+                    removed.player_cancel.cancel();
+                    kicked_any = true;
+                } else {
+                    idx += 1;
+                }
             }
+            kicked_any
+        };
+        if kicked_any {
+            self.notify_state_changed();
         }
         kicked_any
     }
@@ -651,6 +791,30 @@ fn snapshot_from_inner(inner: &RegistryInner) -> Vec<GatePlayerInfo> {
             online: p.online,
         })
         .collect()
+}
+
+fn prune_expired_offline_inner(
+    inner: &mut RegistryInner,
+    grace: Duration,
+    now: Instant,
+) -> Vec<Uuid> {
+    let mut removed_uuids = Vec::new();
+    let mut idx = 0usize;
+    while idx < inner.players.len() {
+        let expired = !inner.players[idx].online
+            && inner.players[idx]
+                .offline_since
+                .is_some_and(|since| now.saturating_duration_since(since) >= grace);
+        if expired {
+            let removed = inner.players.remove(idx);
+            removed.control_cancel.cancel();
+            removed.player_cancel.cancel();
+            removed_uuids.push(removed.uuid);
+        } else {
+            idx += 1;
+        }
+    }
+    removed_uuids
 }
 
 #[cfg(test)]
