@@ -23,6 +23,8 @@ if ($publicKey -cnotmatch '^[A-Za-z0-9+/]+={0,2}$') {
             pubkey = $publicKey
             requireSignedVersion = $true
             endpoints = @(
+                'https://lumilauncher.org/download/latest.json'
+                'https://lumilauncher.pages.dev/download/latest-pages.json'
                 'https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json'
             )
         }

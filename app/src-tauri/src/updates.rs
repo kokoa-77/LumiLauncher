@@ -11,8 +11,14 @@ use crate::error::AppError;
 use crate::events::emit;
 use crate::state::AppState;
 
-const RELEASE_FEED: &str =
-    "https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json";
+/// 检查更新依次读这三份清单：官网、同一份网站在 pages.dev 上的地址、GitHub。
+/// 清单从哪里读到，更新包就从哪里下载；签名只认安装包本身，跟下载地址无关。
+/// 发布构建写进配置的 endpoints 必须和这里一字不差、顺序相同，否则正式版不开自动更新。
+const RELEASE_FEEDS: [&str; 3] = [
+    "https://lumilauncher.org/download/latest.json",
+    "https://lumilauncher.pages.dev/download/latest-pages.json",
+    "https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json",
+];
 
 /// 下载更新包的总时长上限：从发出请求算到下完，不是「多久没收到数据」。
 /// 2 分钟时 13 MB 的安装包要 110 KB/s 以上才下得完，国内直连 GitHub 经常不够。
@@ -87,13 +93,19 @@ fn permitted(config: &Config, identifier: &str) -> bool {
     {
         return false;
     }
-    let [endpoint] = config.endpoints.as_slice() else {
-        return false;
-    };
-    if !config.dangerous_insecure_transport_protocol && endpoint.as_str() == RELEASE_FEED {
+    if !config.dangerous_insecure_transport_protocol
+        && config
+            .endpoints
+            .iter()
+            .map(|endpoint| endpoint.as_str())
+            .eq(RELEASE_FEEDS)
+    {
         return true;
     }
     // 真机验收用单独的调试安装标识，不改变系统证书和正式发布版的传输配置。
+    let [endpoint] = config.endpoints.as_slice() else {
+        return false;
+    };
     cfg!(debug_assertions)
         && identifier == "com.lumilauncher.devqa"
         && config.dangerous_insecure_transport_protocol
@@ -248,14 +260,18 @@ fn download_error(error: Error) -> AppError {
 mod tests {
     use super::*;
 
-    #[test]
-    fn only_the_production_feed_or_the_isolated_debug_install_is_enabled() {
-        let mut config = Config {
+    fn signed_config(endpoints: &[&str]) -> Config {
+        Config {
             pubkey: "test key".to_owned(),
             require_signed_version: true,
-            endpoints: vec![RELEASE_FEED.parse().unwrap()],
+            endpoints: endpoints.iter().map(|url| url.parse().unwrap()).collect(),
             ..Config::default()
-        };
+        }
+    }
+
+    #[test]
+    fn only_the_production_feeds_or_the_isolated_debug_install_are_enabled() {
+        let mut config = signed_config(&RELEASE_FEEDS);
         assert!(permitted(&config, "com.lumilauncher.lumi"));
         config.allow_downgrades = true;
         assert!(!permitted(&config, "com.lumilauncher.lumi"));
@@ -263,13 +279,67 @@ mod tests {
         config.require_signed_version = false;
         assert!(!permitted(&config, "com.lumilauncher.lumi"));
         config.require_signed_version = true;
-        config.endpoints = vec!["http://127.0.0.1:1625/latest.json".parse().unwrap()];
         config.dangerous_insecure_transport_protocol = true;
+        assert!(!permitted(&config, "com.lumilauncher.lumi"));
+        config.endpoints = vec!["http://127.0.0.1:1625/latest.json".parse().unwrap()];
         assert!(!permitted(&config, "com.lumilauncher.lumi"));
         assert_eq!(
             permitted(&config, "com.lumilauncher.devqa"),
             cfg!(debug_assertions)
         );
+    }
+
+    #[test]
+    fn the_feed_list_must_match_exactly_and_in_order() {
+        let [site, pages, github] = RELEASE_FEEDS;
+        for endpoints in [
+            vec![github],
+            vec![pages, site, github],
+            vec![site, pages],
+            vec![site, pages, github, "https://example.com/latest.json"],
+            vec![
+                "http://lumilauncher.org/download/latest.json",
+                pages,
+                github,
+            ],
+        ] {
+            assert!(
+                !permitted(&signed_config(&endpoints), "com.lumilauncher.lumi"),
+                "{endpoints:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn release_builds_list_the_same_feeds_in_the_same_order() {
+        for (file, text, count) in [
+            (
+                "release.yml",
+                include_str!("../../../.github/workflows/release.yml"),
+                4,
+            ),
+            (
+                "New-TauriReleaseConfig.ps1",
+                include_str!("../../../scripts/release/New-TauriReleaseConfig.ps1"),
+                1,
+            ),
+        ] {
+            let lists: Vec<Vec<&str>> = text
+                .match_indices("endpoints")
+                .map(|(start, _)| {
+                    let rest = &text[start..];
+                    let end = rest.find([']', ')']).unwrap_or(rest.len());
+                    rest[..end]
+                        .split(['"', '\''])
+                        .filter(|part| part.starts_with("https://"))
+                        .collect()
+                })
+                .collect();
+            assert_eq!(lists.len(), count, "{file}");
+            for list in lists {
+                assert_eq!(list, RELEASE_FEEDS, "{file}");
+            }
+        }
     }
 
     #[test]

@@ -194,7 +194,11 @@ jobs:
                 updater = @{
                   pubkey = $pubkey
                   requireSignedVersion = $true
-                  endpoints = @('https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json')
+                  endpoints = @(
+                    'https://lumilauncher.org/download/latest.json'
+                    'https://lumilauncher.pages.dev/download/latest-pages.json'
+                    'https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json'
+                  )
                 }
               }
             } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config -Encoding utf8NoBOM
@@ -286,7 +290,11 @@ jobs:
                 updater: {
                   pubkey,
                   requireSignedVersion: true,
-                  endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
+                  endpoints: [
+                    "https://lumilauncher.org/download/latest.json",
+                    "https://lumilauncher.pages.dev/download/latest-pages.json",
+                    "https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"
+                  ]
                 }
               };
             }
@@ -365,7 +373,11 @@ jobs:
                 updater: {
                   pubkey,
                   requireSignedVersion: true,
-                  endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
+                  endpoints: [
+                    "https://lumilauncher.org/download/latest.json",
+                    "https://lumilauncher.pages.dev/download/latest-pages.json",
+                    "https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"
+                  ]
                 }
               };
             }
@@ -483,7 +495,11 @@ jobs:
                 updater: {
                   pubkey,
                   requireSignedVersion: true,
-                  endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
+                  endpoints: [
+                    "https://lumilauncher.org/download/latest.json",
+                    "https://lumilauncher.pages.dev/download/latest-pages.json",
+                    "https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"
+                  ]
                 }
               };
             }
