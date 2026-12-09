@@ -228,6 +228,15 @@ export function CommandPalette() {
         run: goSettings("download"),
       },
       {
+        id: "settings:link",
+        group: "pages",
+        title: t("palette.settings", { section: t("settings.link") }),
+        keywords:
+          "settings link lianji multiplayer privacy direct nodes relay shezhi 联机 隐私 只直连 节点 人数",
+        icon: iconOf("link"),
+        run: goSettings("link"),
+      },
+      {
         id: "page:downloads",
         group: "pages",
         title: t("downloads.title"),

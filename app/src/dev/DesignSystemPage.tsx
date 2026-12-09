@@ -758,6 +758,7 @@ const CONTEXT_SETTINGS: LumiIconName[] = [
   "coffee",
   "storage",
   "download",
+  "link",
   "about",
   "general",
 ];

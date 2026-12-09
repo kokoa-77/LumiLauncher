@@ -11,6 +11,7 @@ import { AccentPicker } from "./settings/AccentPicker";
 import { DownloadSettings } from "./settings/DownloadSettings";
 import { JavaSettings } from "./settings/JavaSettings";
 import { LanguagePicker } from "./settings/LanguagePicker";
+import { LinkSettings } from "./settings/LinkSettings";
 import { MemorySettings } from "./settings/MemorySettings";
 import { ArgsInput, Group, Row, StackedRow } from "./settings/parts";
 import { SettingsShell, type ShellSearchItem } from "./settings/SettingsShell";
@@ -30,6 +31,7 @@ const SECTIONS: { id: SettingsSection; icon: LumiIconName }[] = [
   { id: "java", icon: "coffee" },
   { id: "worlds", icon: "storage" },
   { id: "download", icon: "download" },
+  { id: "link", icon: "link" },
   { id: "about", icon: "about" },
 ];
 
@@ -335,6 +337,30 @@ export function SettingsDialog() {
         section: "download",
         label: t("settings.claimFolder"),
         keywords: "browser claim 补件 下载文件夹",
+      },
+      {
+        id: "linkPrivacy",
+        section: "link",
+        label: t("settings.linkPage.privacyMode"),
+        keywords: "link privacy relay ip 联机 隐私 中转",
+      },
+      {
+        id: "linkDirectOnly",
+        section: "link",
+        label: t("settings.linkPage.directOnly"),
+        keywords: "link direct p2p 联机 只直连",
+      },
+      {
+        id: "linkMaxPlayers",
+        section: "link",
+        label: t("settings.linkPage.maxPlayers"),
+        keywords: "link players limit 联机 人数 上限",
+      },
+      {
+        id: "linkCustomNodes",
+        section: "link",
+        label: t("settings.linkPage.nodesLabel"),
+        keywords: "link node relay easytier 联机 自定义节点 中转",
       },
       {
         id: "developer",
@@ -704,6 +730,7 @@ export function SettingsDialog() {
             onFocusConsumed={clearSettingsFocus}
           />
         ),
+        link: <LinkSettings settings={settings} update={update} />,
         about: info ? <AboutSettings info={info} onCloseSettings={closeSettings} /> : null,
       }
     : {
@@ -713,6 +740,7 @@ export function SettingsDialog() {
         java: null,
         worlds: null,
         download: null,
+        link: null,
         about: null,
       };
 

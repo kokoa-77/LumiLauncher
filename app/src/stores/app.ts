@@ -33,6 +33,7 @@ export type SettingsSection =
   | "java"
   | "worlds"
   | "download"
+  | "link"
   | "about";
 
 interface AppStore {
