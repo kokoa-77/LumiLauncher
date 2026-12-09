@@ -3797,6 +3797,14 @@
       "memberOnline": "Online",
       "memberOffline": "Reconnecting"
     },
+    "lanBanner": {
+      "titlePrefix": "Open LAN world detected (port",
+      "titleSuffix": ")",
+      "subtitle": "Instance \"{{instance}}\" · Ready to host a multiplayer room",
+      "openRoomBtn": "Host Room",
+      "goLinkBtn": "Go to Multiplayer",
+      "dismiss": "Dismiss"
+    },
     "securityNoticeTitle": "Security & Network Notice",
     "securityNoticeBody": "Only the verified gate port is exposed over the tunnel. Connections prefer direct P2P and fall back to community relays when needed; mod manifests are compared without transferring files.",
     "roles": {

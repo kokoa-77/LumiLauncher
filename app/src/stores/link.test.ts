@@ -127,4 +127,31 @@ describe("联机前端状态同步", () => {
     expect(commands.linkStatus).toHaveBeenCalledTimes(2);
     expect(logError).toHaveBeenCalledTimes(1);
   });
+
+  it("忽略当前局域网提示条后，同端口不再提示，直到端口变化或清空后再次出现", () => {
+    const offerA = { instanceId: "inst-1", port: 51234, protocolVersion: 765, manual: false };
+    const offerB = { instanceId: "inst-1", port: 51235, protocolVersion: 765, manual: false };
+    const store = useLinkStore.getState();
+
+    store.applySnapshot(makeSnapshot({ lanOffer: offerA, revision: 2 }));
+    expect(useLinkStore.getState().dismissedOfferKey).toBeNull();
+
+    store.dismissLanOffer("inst-1:51234");
+    expect(useLinkStore.getState().dismissedOfferKey).toBe("inst-1:51234");
+
+    // 同一端口继续推送心跳快照时保持忽略
+    store.applySnapshot(makeSnapshot({ lanOffer: offerA, revision: 3 }));
+    expect(useLinkStore.getState().dismissedOfferKey).toBe("inst-1:51234");
+
+    // 换用新端口时清除忽略，提示重新出现
+    store.applySnapshot(makeSnapshot({ lanOffer: offerB, revision: 4 }));
+    expect(useLinkStore.getState().dismissedOfferKey).toBeNull();
+
+    store.dismissLanOffer("inst-1:51235");
+    expect(useLinkStore.getState().dismissedOfferKey).toBe("inst-1:51235");
+
+    // 退回主菜单导致 lanOffer 清空后，忽略记忆同步清理
+    store.applySnapshot(makeSnapshot({ lanOffer: null, revision: 5 }));
+    expect(useLinkStore.getState().dismissedOfferKey).toBeNull();
+  });
 });

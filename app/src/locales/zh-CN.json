@@ -3532,6 +3532,14 @@
       "memberOnline": "在线",
       "memberOffline": "重连中"
     },
+    "lanBanner": {
+      "titlePrefix": "检测到已开放局域网（端口",
+      "titleSuffix": "）",
+      "subtitle": "实例「{{instance}}」· 可直接开启加密联机房间",
+      "openRoomBtn": "开启房间",
+      "goLinkBtn": "前往联机",
+      "dismiss": "暂不提示"
+    },
     "securityNoticeTitle": "安全边界与网络说明",
     "securityNoticeBody": "仅向房主和正版门禁放行所需端口，默认优先尝试直连并在需要时通过社区节点中转；游戏内模组仅比对清单，不传输文件。",
     "roles": {

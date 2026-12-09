@@ -1,22 +1,33 @@
 import { create } from "zustand";
 import { commands, events, type LinkSnapshot } from "@/lib/bindings";
+import { lanOfferKey } from "@/lib/linkHost";
 import { logError } from "@/lib/report";
 
 interface LinkStore {
   snapshot: LinkSnapshot | null;
   loaded: boolean;
+  dismissedOfferKey: string | null;
   applySnapshot(next: LinkSnapshot): void;
+  dismissLanOffer(key: string): void;
   refresh(): Promise<LinkSnapshot>;
 }
 
 export const useLinkStore = create<LinkStore>((set, get) => ({
   snapshot: null,
   loaded: false,
+  dismissedOfferKey: null,
 
   applySnapshot(next) {
-    const current = get().snapshot;
+    const { snapshot: current, dismissedOfferKey } = get();
     if (current && next.revision < current.revision) return;
-    set({ snapshot: next, loaded: true });
+    const nextOfferKey = next.lanOffer ? lanOfferKey(next.lanOffer) : null;
+    const nextDismissed =
+      dismissedOfferKey !== null && nextOfferKey === dismissedOfferKey ? dismissedOfferKey : null;
+    set({ snapshot: next, loaded: true, dismissedOfferKey: nextDismissed });
+  },
+
+  dismissLanOffer(key) {
+    set({ dismissedOfferKey: key });
   },
 
   async refresh() {

@@ -25,11 +25,27 @@ import { useWindowMaximized } from "@/lib/windowSingleton";
 import { useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
+import { useLinkStore } from "@/stores/link";
 
 // 首次运行引导：只有全新安装用得到，按需加载
 const Onboarding = lazy(async () => ({
   default: (await import("@/components/onboarding/Onboarding")).Onboarding,
 }));
+
+// 全局局域网开放提示条：仅当检测到局域网且空闲时懒加载
+const LinkLanOfferBar = lazy(async () => ({
+  default: (await import("@/components/link/LinkLanOfferBar")).LinkLanOfferBar,
+}));
+
+function LinkLanOfferSlot() {
+  const active = useLinkStore((s) => s.snapshot?.role === "idle" && s.snapshot?.lanOffer !== null);
+  if (!active) return null;
+  return (
+    <Suspense fallback={null}>
+      <LinkLanOfferBar />
+    </Suspense>
+  );
+}
 
 /**
  * 整体布局：标题栏 + 窄图标栏 + 内容区（页面切换带过渡）。
@@ -277,6 +293,7 @@ export function AppShell() {
         </div>
       )}
       <LaunchCapsule />
+      {!onboarding && <LinkLanOfferSlot />}
       <GlobalModalHost />
     </div>
   );
