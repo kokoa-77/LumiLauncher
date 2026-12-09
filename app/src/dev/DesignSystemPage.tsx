@@ -740,7 +740,7 @@ const LUCIDE_SAMPLES = [
 ];
 
 /** 放在真实位置上看：侧栏、标题栏、菜单各放哪些 */
-const CONTEXT_RAIL: LumiIconName[] = ["home", "library", "discover", "lab", "add"];
+const CONTEXT_RAIL: LumiIconName[] = ["home", "library", "discover", "lab", "link", "add"];
 const CONTEXT_TITLEBAR: LumiIconName[] = [
   "search",
   "download",
@@ -771,6 +771,7 @@ const ICON_LABEL: Record<LumiIconName, string> = {
   home: "首页",
   library: "实例库",
   lab: "实验室",
+  link: "联机",
   discover: "发现",
   add: "新建",
   settings: "设置",
@@ -858,7 +859,7 @@ function IconSection() {
     <Section
       id="icons"
       title="图标"
-      note="自绘图标 23 个：Minecraft 拟物，能自然放的地方放一颗微光点，20 / 16 两种网格各画一版，线宽由 --lumi-stroke-20 / --lumi-stroke-16 换算成整数个物理像素。鼠标移上去播入场和停留，点一下播点击；下面放在真实位置上看，再把入场动作按时间摆成 8 帧。"
+      note="自绘图标 24 个：Minecraft 拟物，能自然放的地方放一颗微光点，20 / 16 两种网格各画一版，线宽由 --lumi-stroke-20 / --lumi-stroke-16 换算成整数个物理像素。鼠标移上去播入场和停留，点一下播点击；下面放在真实位置上看，再把入场动作按时间摆成 8 帧。"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {THEMES.map((theme) => (

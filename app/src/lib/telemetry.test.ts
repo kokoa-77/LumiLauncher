@@ -30,6 +30,7 @@ describe("frontend telemetry helper", () => {
     expect(normalizeRouteFeature("/discover/modrinth/AANobbMI")).toBe("page_project");
     expect(normalizeRouteFeature("/lab")).toBe("page_lab");
     expect(normalizeRouteFeature("/lab/coord-atlas")).toBe("lab_coord-atlas");
+    expect(normalizeRouteFeature("/link")).toBe("page_link");
     expect(normalizeRouteFeature("/dev/components")).toBeNull();
   });
 

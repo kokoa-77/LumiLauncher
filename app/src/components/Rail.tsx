@@ -33,7 +33,7 @@ function RailTab({
   onPress,
 }: {
   to: string;
-  icon: Extract<LumiIconName, "home" | "library" | "discover" | "lab">;
+  icon: Extract<LumiIconName, "home" | "library" | "discover" | "lab" | "link">;
   label: string;
   shortcut: string;
   end?: boolean;
@@ -101,6 +101,7 @@ function railTargetOf(pathname: string): string | null {
   if (pathname.startsWith("/instances")) return "/instances";
   if (pathname.startsWith("/discover")) return "/discover";
   if (pathname.startsWith("/lab")) return "/lab";
+  if (pathname.startsWith("/link")) return "/link";
   return null;
 }
 
@@ -220,9 +221,13 @@ function preloadLab() {
   void import("@/pages/LabPage").catch((error: unknown) => logError(error, "预加载实验室"));
 }
 
+function preloadLink() {
+  void import("@/pages/LinkPage").catch((error: unknown) => logError(error, "预加载联机页面"));
+}
+
 /**
  * 1C 无轨隐形纯图标左栏（SideRail）：
- * - 零轨道底色、零侧边分割线、零方框外衣，4 枚纯裸图标直接融于左侧背景光影；
+ * - 零轨道底色、零侧边分割线、零方框外衣，5 枚纯裸图标直接融于左侧背景光影；
  * - 当前项仅以同源主色微光晕与左缘 3px 细光柱点亮，悬停浮出微光晕与右侧提示文字。
  */
 export function SideRail({
@@ -319,6 +324,15 @@ export function SideRail({
             shortcut="Ctrl 4"
             immersive={immersive}
             preload={preloadLab}
+            onPress={setPressed}
+          />
+          <RailTab
+            to="/link"
+            icon="link"
+            label={t("nav.link")}
+            shortcut="Ctrl 5"
+            immersive={immersive}
+            preload={preloadLink}
             onPress={setPressed}
           />
           <span

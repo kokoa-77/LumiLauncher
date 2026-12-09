@@ -30,6 +30,7 @@
     "instances": "实例库",
     "discover": "发现内容",
     "lab": "实验室",
+    "link": "联机",
     "newInstance": "新建实例"
   },
   "account": {
@@ -3395,6 +3396,43 @@
       },
       "copyBtn": "复制材料清单",
       "copiedToast": "材料清单已复制到剪贴板"
+    }
+  },
+  "link": {
+    "title": "联机",
+    "experimentalBadge": "实验性",
+    "subtitle": "与好友直接连接局域网世界，通过正版会话门禁保护房间安全",
+    "errorTitle": "联机异常",
+    "emptyTitle": "暂未加入或开启联机房间",
+    "emptyHint": "创建或加入房间的操作将在后续更新开放；当前可在此实时同步本机联机服务状态。",
+    "hostGuideTitle": "作为房主开启房间",
+    "hostGuideBody": "在 Minecraft 中开启单人世界并点击「对局域网开放」，Lumi 会识别端口并生成加密房间码与加密隧道。",
+    "guestGuideTitle": "作为访客加入好友",
+    "guestGuideBody": "输入好友分享的房间码并完成正版门禁核验后，自动匹配对应版本与模组清单的实例进入游戏。",
+    "securityNoticeTitle": "安全边界与网络说明",
+    "securityNoticeBody": "仅向房主和正版门禁放行所需端口，默认优先尝试直连并在需要时通过社区节点中转；游戏内模组仅比对清单，不传输文件。",
+    "roles": {
+      "idle": "未开启",
+      "host": "房主",
+      "guest": "访客"
+    },
+    "phases": {
+      "idle": "空闲",
+      "checkingComponent": "正在校验联机组件",
+      "startingTunnel": "正在启动联机隧道",
+      "waitingLan": "等待局域网开放",
+      "connectingGate": "正在连接正版门禁",
+      "ready": "已就绪",
+      "hostAway": "房主暂时不在",
+      "closing": "正在关闭",
+      "error": "发生异常"
+    },
+    "endReason": {
+      "roomClosed": "房主已关闭联机房间。",
+      "kicked": "你已被房主请出该房间。",
+      "hostAwayTimeout": "房主离开世界已超过 10 分钟，房间已自动关闭。",
+      "hostGameExited": "房主游戏已退出，联机房间随之中止。",
+      "tunnelFailed": "联机网络隧道意外中断，房间已结束。"
     }
   }
 }

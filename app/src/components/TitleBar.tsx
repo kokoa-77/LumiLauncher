@@ -206,6 +206,9 @@ function useCrumbs(): Crumb[] {
     }
     return crumbs;
   }
+  if (parts[0] === "link") {
+    return [{ label: t("nav.link"), to: "/link", icon: "link" }];
+  }
   if (parts[0] === "dev") return [{ label: "组件展示页（开发版）" }];
   return [];
 }

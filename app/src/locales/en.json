@@ -30,6 +30,7 @@
     "instances": "Instances",
     "discover": "Discover",
     "lab": "Lab",
+    "link": "Multiplayer",
     "newInstance": "New instance"
   },
   "account": {
@@ -2240,6 +2241,25 @@
         "record_read_failed": "Could not read the launch record.",
         "record_reveal_failed": "Could not open the folder containing the launch record."
       },
+      "link": {
+        "componentMissing": "The multiplayer component is not installed yet. Download and install it before hosting or joining a room.",
+        "componentCorrupt": "The multiplayer component failed verification. Reinstall the component and try again.",
+        "tunnelFailed": "Could not establish the multiplayer tunnel. Check your network settings and try again.",
+        "lanNotOpen": "No open LAN world was detected. Open the world to LAN in Minecraft or enter the port manually.",
+        "codeInvalid": "Invalid or malformed room code. Check the code and try again.",
+        "hostUnreachable": "Could not reach the host. Verify that the room is still open and check both network connections.",
+        "directFailed": "Direct peer connection failed while direct-only mode is enabled. Disable direct-only mode to allow relay.",
+        "protocolMismatch": "The Lumi multiplayer protocol version does not match the peer. Update both launchers and try again.",
+        "mojangUnavailable": "Mojang session verification services are temporarily unreachable. Try again later.",
+        "notGenuine": "This room only allows verified Minecraft accounts, or your session has expired. Refresh your login and try again.",
+        "gateRejected": "The room security gate rejected the connection. Try again later.",
+        "nameMismatch": "The in-game username does not match the verified account bound to this room. Launch with the same account.",
+        "roomFull": "The room has reached its player limit.",
+        "kicked": "You have been removed from the room by the host.",
+        "hostAway": "The host remained away from the world beyond the time limit, and the room was closed.",
+        "accountChanged": "The selected account changed since joining this room. Switch back to the bound account or rejoin.",
+        "versionMismatch": "The selected instance version or mod loader does not match the host."
+      },
       "linked": {
         "discover_failed": "Could not find game folders.",
         "lumi_dir": "This folder belongs to Lumi. Select it under Game directory in Settings to use it.",
@@ -3637,6 +3657,43 @@
       },
       "copyBtn": "Copy Checklist",
       "copiedToast": "Material checklist copied to clipboard"
+    }
+  },
+  "link": {
+    "title": "Multiplayer",
+    "experimentalBadge": "Experimental",
+    "subtitle": "Connect directly to friends' LAN worlds with Microsoft session gate protection.",
+    "errorTitle": "Multiplayer Error",
+    "emptyTitle": "No active multiplayer session",
+    "emptyHint": "Hosting and joining controls will unlock in the next updates; local multiplayer state now syncs here in real time.",
+    "hostGuideTitle": "Host a Room",
+    "hostGuideBody": "Open a singleplayer world to LAN inside Minecraft and Lumi will detect the port, create an encrypted tunnel, and share a room code.",
+    "guestGuideTitle": "Join as a Guest",
+    "guestGuideBody": "Enter a room code from a friend, pass genuine account gate checks, and automatically match an instance with compatible mods.",
+    "securityNoticeTitle": "Security & Network Notice",
+    "securityNoticeBody": "Only the verified gate port is exposed over the tunnel. Connections prefer direct P2P and fall back to community relays when needed; mod manifests are compared without transferring files.",
+    "roles": {
+      "idle": "Idle",
+      "host": "Host",
+      "guest": "Guest"
+    },
+    "phases": {
+      "idle": "Idle",
+      "checkingComponent": "Checking component",
+      "startingTunnel": "Starting tunnel",
+      "waitingLan": "Waiting for LAN",
+      "connectingGate": "Connecting to gate",
+      "ready": "Ready",
+      "hostAway": "Host temporarily away",
+      "closing": "Closing",
+      "error": "Error"
+    },
+    "endReason": {
+      "roomClosed": "The host closed the multiplayer room.",
+      "kicked": "You were removed from the room by the host.",
+      "hostAwayTimeout": "The host was away for over 10 minutes and the room was closed.",
+      "hostGameExited": "The host exited the game, ending the multiplayer room.",
+      "tunnelFailed": "The multiplayer tunnel disconnected unexpectedly and the room ended."
     }
   }
 }

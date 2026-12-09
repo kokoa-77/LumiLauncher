@@ -37,6 +37,10 @@ export const router = createHashRouter([
         path: "lab/:toolId",
         lazy: async () => ({ Component: (await import("./pages/LabPage")).LabPage }),
       },
+      {
+        path: "link",
+        lazy: async () => ({ Component: (await import("./pages/LinkPage")).LinkPage }),
+      },
       // 组件展示页：只在开发版里有，正式包里这一项和整个页面都会被删掉
       ...(import.meta.env.DEV
         ? [

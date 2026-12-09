@@ -343,6 +343,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             lab::lab_schematic_import,
             lab::lab_sandbox_simulate,
             lab::lab_sandbox_clone_upgraded,
+            link::link_status,
         ])
         .events(collect_events![
             events::JobUpdated,
@@ -363,6 +364,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::WindowRestored,
             events::WindowMinimized,
             events::WindowMinimizeRequested,
+            events::LinkUpdated,
             updates::UpdateProgress,
             backups::BackupAsk,
             shortcuts::ShortcutPlay
@@ -699,6 +701,7 @@ pub fn run() {
             });
             link.spawn_startup_cleanup();
             link.spawn_ticker();
+            link.spawn_snapshot_emitter(app.handle().clone());
             // 挂上的别家目录：别家新装、删掉的版本跟着变，放后台不耽误首屏
             linked::spawn_rescan(app.handle());
             // 上次改到一半被关掉的实例：后台退回改之前

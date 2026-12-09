@@ -11,6 +11,7 @@ export const LUMI_ICON_NAMES = [
   "library",
   "lab",
   "discover",
+  "link",
   "add",
   "settings",
   "download",
@@ -115,6 +116,19 @@ const SHAPES: Record<LumiIconSize, Record<LumiIconName, Shape>> = {
         </>
       ),
       dot: [9, 13.75],
+    },
+    // 联机：Minecraft 信标（底座 + 方块玻璃塔 + 双道扩散信号波），塔心的下界之星是微光点
+    link: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-wave-2" d="M4.6 3.9a8.2 8.2 0 0 1 10.8 0" />
+          <path className="lumi-part-wave-1" d="M7.2 6.4a4.6 4.6 0 0 1 5.6 0" />
+          <path d="M6 17v-7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7" />
+          <path d="M3 17h14" />
+          {dot}
+        </>
+      ),
+      dot: [10, 13],
     },
     // 发现：四角星 + 旁边一颗小星（用户说原来的好看，沿用旧造型），星心是微光
     discover: {
@@ -414,6 +428,18 @@ const SHAPES: Record<LumiIconSize, Record<LumiIconName, Shape>> = {
         </>
       ),
       dot: [7.25, 10.75],
+    },
+    link: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-wave-2" d="M3.6 3.3a6.5 6.5 0 0 1 8.8 0" />
+          <path className="lumi-part-wave-1" d="M5.7 5.3a3.6 3.6 0 0 1 4.6 0" />
+          <path d="M4.5 13.5v-5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5" />
+          <path d="M2.5 13.5h11" />
+          {dot}
+        </>
+      ),
+      dot: [8, 10.5],
     },
     discover: {
       layers: (dot) => (

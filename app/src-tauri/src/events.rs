@@ -119,6 +119,10 @@ pub struct WindowMinimized;
 #[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
 pub struct WindowMinimizeRequested;
 
+/// 联机房间状态快照发生变化（后端空闲 0 Hz 零唤醒，稳态心跳最高每秒推一次）。
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+pub struct LinkUpdated(pub launcher_core::link::room::LinkSnapshot);
+
 /// 发事件；失败只记日志（窗口关了等情况）。
 pub fn emit<E: Event + Serialize + Clone>(handle: &AppHandle, event: E) {
     if let Err(error) = event.emit(handle) {

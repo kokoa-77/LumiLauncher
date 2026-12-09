@@ -3806,6 +3806,25 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     jobId: "preview-sandbox-clone",
     instanceId: "preview-migrated",
   }),
+  link_status: () => ({
+    role: "idle",
+    phase: "idle",
+    roomCode: null,
+    lanOffer: null,
+    hostName: null,
+    hostInstanceId: null,
+    players: [],
+    manifest: null,
+    matchedInstance: null,
+    localProxyPort: null,
+    boundAccountUuid: null,
+    boundAccountName: null,
+    tunnelMode: "standard",
+    error: null,
+    lastEnd: null,
+    hostAwayRemainingSecs: null,
+    revision: 0,
+  }),
 };
 
 /** 设置的版本号：和后端一样每改一次加 1 */

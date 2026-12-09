@@ -159,6 +159,14 @@ export function CommandPalette() {
         run: go("/lab"),
       },
       {
+        id: "page:link",
+        group: "pages",
+        title: t("nav.link"),
+        keywords: "link lianji multiplayer host join room lan",
+        icon: <LumiIcon name="link" />,
+        run: go("/link"),
+      },
+      {
         id: "page:favorites",
         group: "pages",
         title: t("kind.favorites"),

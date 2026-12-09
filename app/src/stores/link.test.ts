@@ -1,0 +1,119 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { LinkSnapshot } from "@/lib/bindings";
+
+const handlers = vi.hoisted(
+  () => ({}) as Record<string, (event: { payload: LinkSnapshot }) => void>,
+);
+const stopped = vi.hoisted(() => [] as string[]);
+const logError = vi.hoisted(() => vi.fn());
+
+function makeSnapshot(overrides: Partial<LinkSnapshot> = {}): LinkSnapshot {
+  return {
+    role: "idle",
+    phase: "idle",
+    roomCode: null,
+    lanOffer: null,
+    hostName: null,
+    hostInstanceId: null,
+    players: [],
+    manifest: null,
+    matchedInstance: null,
+    localProxyPort: null,
+    boundAccountUuid: null,
+    boundAccountName: null,
+    tunnelMode: "standard",
+    error: null,
+    lastEnd: null,
+    hostAwayRemainingSecs: null,
+    revision: 1,
+    ...overrides,
+  };
+}
+
+vi.mock("@/lib/bindings", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/bindings")>();
+  return {
+    ...actual,
+    events: {
+      ...actual.events,
+      linkUpdated: {
+        listen: async (callback: (event: { payload: LinkSnapshot }) => void) => {
+          handlers.linkUpdated = callback;
+          return () => {
+            stopped.push("linkUpdated");
+          };
+        },
+      },
+    },
+    commands: {
+      ...actual.commands,
+      linkStatus: vi.fn(async () => makeSnapshot({ revision: 1 })),
+    },
+  };
+});
+
+vi.mock("@/lib/report", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/report")>()),
+  logError,
+}));
+
+import { commands } from "@/lib/bindings";
+import {
+  initLinkEvents,
+  reconcileLinkOnFocus,
+  resetLinkReconcileForTest,
+  useLinkStore,
+} from "./link";
+
+afterEach(() => {
+  useLinkStore.setState(useLinkStore.getInitialState());
+  for (const key of Object.keys(handlers)) delete handlers[key];
+  stopped.length = 0;
+  logError.mockClear();
+  vi.mocked(commands.linkStatus).mockClear();
+  resetLinkReconcileForTest();
+});
+
+describe("联机前端状态同步", () => {
+  it("初始化时拉取快照、接收新 revision 事件并在卸载时取消订阅", async () => {
+    const stop = await initLinkEvents();
+    await Promise.resolve();
+
+    expect(commands.linkStatus).toHaveBeenCalledTimes(1);
+    expect(useLinkStore.getState().loaded).toBe(true);
+    expect(useLinkStore.getState().snapshot?.revision).toBe(1);
+
+    // 新版本推送正常覆盖
+    handlers.linkUpdated?.({
+      payload: makeSnapshot({ role: "host", phase: "ready", roomCode: "LUMI-TEST", revision: 4 }),
+    });
+    expect(useLinkStore.getState().snapshot?.phase).toBe("ready");
+    expect(useLinkStore.getState().snapshot?.revision).toBe(4);
+
+    // 较旧的乱序快照会被丢弃
+    handlers.linkUpdated?.({
+      payload: makeSnapshot({ role: "idle", phase: "idle", revision: 3 }),
+    });
+    expect(useLinkStore.getState().snapshot?.phase).toBe("ready");
+    expect(useLinkStore.getState().snapshot?.revision).toBe(4);
+
+    stop();
+    expect(stopped).toEqual(["linkUpdated"]);
+  });
+
+  it("窗口回到前台对账按 5 秒节流并静默记录读取异常", async () => {
+    const t0 = 100_000;
+    vi.mocked(commands.linkStatus).mockResolvedValueOnce(makeSnapshot({ revision: 5 }));
+
+    await reconcileLinkOnFocus(t0);
+    await reconcileLinkOnFocus(t0 + 1_000);
+    await reconcileLinkOnFocus(t0 + 4_999);
+    expect(commands.linkStatus).toHaveBeenCalledTimes(1);
+    expect(useLinkStore.getState().snapshot?.revision).toBe(5);
+
+    vi.mocked(commands.linkStatus).mockRejectedValueOnce(new Error("ipc offline"));
+    await reconcileLinkOnFocus(t0 + 5_000);
+    expect(commands.linkStatus).toHaveBeenCalledTimes(2);
+    expect(logError).toHaveBeenCalledTimes(1);
+  });
+});

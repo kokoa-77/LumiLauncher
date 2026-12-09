@@ -31,6 +31,7 @@ import { useAccountStore } from "./stores/accounts";
 import { useAppStore, useEffectsLevel } from "./stores/app";
 import { initDownloadMetricsEvents } from "./stores/downloadMetrics";
 import { initGameEvents, reconcileOnFocus, useGameStore } from "./stores/game";
+import { initLinkEvents, reconcileLinkOnFocus } from "./stores/link";
 import { useUpdateStore } from "./stores/updates";
 
 let windowThemeQueue: Promise<void> = Promise.resolve();
@@ -102,10 +103,11 @@ export function App() {
 
   useEffect(() => installFeatureTracker(router), []);
 
-  // 订阅后端事件（任务进度、游戏状态、日志、10 Hz 传输指标），读取实例列表
+  // 订阅后端事件（任务进度、游戏状态、日志、10 Hz 传输指标、联机状态），读取实例列表
   useEffect(() => {
     let stop: (() => void) | undefined;
     let stopMetrics: (() => void) | undefined;
+    let stopLink: (() => void) | undefined;
     let cancelled = false;
     initGameEvents()
       .then((unlisten) => {
@@ -119,10 +121,17 @@ export function App() {
         else stopMetrics = unlisten;
       })
       .catch((error: unknown) => logError(error, "订阅传输指标事件"));
+    initLinkEvents()
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else stopLink = unlisten;
+      })
+      .catch((error: unknown) => logError(error, "订阅联机状态事件"));
     return () => {
       cancelled = true;
       stop?.();
       stopMetrics?.();
+      stopLink?.();
     };
   }, []);
 
@@ -270,6 +279,7 @@ export function App() {
       scheduleIdle(AFK_IDLE_MS);
       // 回到前台和后端对一次账（5 秒内最多一次），补上离开时漏掉的事件
       void reconcileOnFocus();
+      void reconcileLinkOnFocus();
     };
 
     const syncPause = () => {

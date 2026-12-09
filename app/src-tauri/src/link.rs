@@ -1,19 +1,17 @@
-//! 应用壳联机服务生命周期管理（状态机托管、零开销日志识别、启动残留清理与退出关闭）。
-//!
-//! 阶段 4 仅完成内部集成，不对外登记任何 Tauri 命令或前端事件。
+//! 应用壳联机服务生命周期管理（状态机托管、零开销日志识别、命令暴露、事件推送与退出关闭）。
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use launcher_core::launch::GameState;
 use launcher_core::link::easytier::component::component_dir;
 use launcher_core::link::easytier::process::cleanup_stale_process;
 use launcher_core::link::lan::detect_lan_port;
 use launcher_core::link::room::{
-    GameLifecycleEvent, LinkRole, LinkSnapshot, RealLocalPackScanner, RoomMachine,
-    SharedHttpClients,
+    GameLifecycleEvent, LanOffer, LinkEndReason, LinkError, LinkPhase, LinkRole, LinkSnapshot,
+    RealLocalPackScanner, RoomMachine, SharedHttpClients,
 };
 use launcher_core::net::HttpClient;
 use launcher_core::paths::GameDir;
@@ -32,7 +30,33 @@ pub struct LinkService {
     pending_ops: Arc<AtomicUsize>,
     shutdown_flag: Arc<AtomicBool>,
     ticker_started: AtomicBool,
+    emitter_started: AtomicBool,
     ticker_done: Arc<watch::Sender<bool>>,
+}
+
+#[derive(PartialEq, Eq)]
+struct LinkKeyState {
+    role: LinkRole,
+    phase: LinkPhase,
+    room_code: Option<String>,
+    lan_offer: Option<LanOffer>,
+    local_proxy_port: Option<u16>,
+    error: Option<LinkError>,
+    last_end: Option<LinkEndReason>,
+}
+
+impl LinkKeyState {
+    fn from_snapshot(snap: &LinkSnapshot) -> Self {
+        Self {
+            role: snap.role,
+            phase: snap.phase,
+            room_code: snap.room_code.clone(),
+            lan_offer: snap.lan_offer.clone(),
+            local_proxy_port: snap.local_proxy_port,
+            error: snap.error.clone(),
+            last_end: snap.last_end,
+        }
+    }
 }
 
 struct OpPriorityGuard {
@@ -88,8 +112,14 @@ impl LinkService {
             pending_ops: Arc::new(AtomicUsize::new(0)),
             shutdown_flag: Arc::new(AtomicBool::new(false)),
             ticker_started: AtomicBool::new(false),
+            emitter_started: AtomicBool::new(false),
             ticker_done: Arc::new(ticker_done),
         }
+    }
+
+    /// 无锁读取当前联机状态快照（不等待状态机异步锁）。
+    pub fn snapshot(&self) -> LinkSnapshot {
+        self.snapshot_rx.borrow().clone()
     }
 
     fn interrupt_tick(&self) {
@@ -276,6 +306,64 @@ impl LinkService {
             tracing::warn!("退出清理联机服务超时，已放行主程序退出");
         }
     }
+
+    /// 启动快照变化监听：空闲时阻塞在 watch 通道（0 Hz 零唤醒）；关键状态变化立即推送，其余变更最多每秒推一次。
+    pub fn spawn_snapshot_emitter(&self, handle: tauri::AppHandle) {
+        if self.emitter_started.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let mut rx = self.snapshot_rx.clone();
+        let shutdown_flag = Arc::clone(&self.shutdown_flag);
+        spawn_task(async move {
+            let mut last_emit: Option<Instant> = None;
+            let mut last_key: Option<LinkKeyState> = None;
+            loop {
+                if rx.changed().await.is_err() || shutdown_flag.load(Ordering::Acquire) {
+                    break;
+                }
+                let mut snap = rx.borrow_and_update().clone();
+                loop {
+                    if shutdown_flag.load(Ordering::Acquire) {
+                        return;
+                    }
+                    let key = LinkKeyState::from_snapshot(&snap);
+                    let throttled = last_key.as_ref() == Some(&key)
+                        && last_emit.is_some_and(|at| at.elapsed() < Duration::from_secs(1));
+                    if !throttled {
+                        break;
+                    }
+                    let remaining = last_emit
+                        .map(|at| Duration::from_secs(1).saturating_sub(at.elapsed()))
+                        .unwrap_or(Duration::ZERO);
+                    tokio::select! {
+                        _ = tokio::time::sleep(remaining) => {
+                            snap = rx.borrow_and_update().clone();
+                            break;
+                        }
+                        changed = rx.changed() => {
+                            if changed.is_err() {
+                                return;
+                            }
+                            snap = rx.borrow_and_update().clone();
+                        }
+                    }
+                }
+                if shutdown_flag.load(Ordering::Acquire) {
+                    break;
+                }
+                last_key = Some(LinkKeyState::from_snapshot(&snap));
+                last_emit = Some(Instant::now());
+                crate::events::emit(&handle, crate::events::LinkUpdated(snap));
+            }
+        });
+    }
+}
+
+/// 无锁获取当前联机状态快照（供前端挂载及窗口回到前台时对账）。
+#[tauri::command]
+#[specta::specta]
+pub fn link_status(state: tauri::State<'_, crate::state::AppState>) -> LinkSnapshot {
+    state.link.snapshot()
 }
 
 fn spawn_task(fut: impl std::future::Future<Output = ()> + Send + 'static) {
@@ -741,5 +829,32 @@ mod tests {
                 "空闲态 shutdown 不应丢唤醒并白等 2 秒超时"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn snapshot_command_helper_reads_latest_state_even_while_machine_locked() {
+        let (service, _) = build_test_service();
+        assert!(
+            service
+                .machine
+                .lock()
+                .await
+                .on_game_log("inst-1", "Started serving on 51234")
+                .await
+        );
+        open_test_host(&service).await;
+
+        let locked = service.machine.lock().await;
+        assert!(service.machine.try_lock().is_err());
+
+        let start = std::time::Instant::now();
+        let snap = service.snapshot();
+        assert!(start.elapsed() < Duration::from_millis(20));
+        assert_eq!(snap.role, LinkRole::Host);
+        assert_eq!(snap.phase, LinkPhase::Ready);
+        assert!(snap.room_code.is_some());
+
+        drop(locked);
+        service.shutdown(Duration::from_secs(1)).await;
     }
 }

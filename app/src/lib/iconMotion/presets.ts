@@ -949,6 +949,42 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
+  // 联机（信标）：光核先弹亮，两道信号波由内向外依次上涌；停留时错开呼吸；点击光核迸开、双波轻抛回位。
+  link: {
+    origins: {
+      ".lumi-part-wave-1": "50% 100%",
+      ".lumi-part-wave-2": "50% 100%",
+    },
+    parts: {
+      ".lumi-part-wave-1": {
+        enter: clip(dart(0, -1.2), 620, 60),
+        idle: clip(
+          bob((y) => ty(y), -0.9),
+          1200,
+          680,
+        ),
+        activate: clip(toss(2.2), 540),
+      },
+      ".lumi-part-wave-2": {
+        enter: clip(dart(0, -1.6), 660, 140),
+        idle: clip(
+          bob((y) => ty(y), -1.1),
+          1200,
+          820,
+        ),
+        activate: clip(toss(3), 580, 60),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.65), 520, 100),
+        idle: clip(
+          bob((s) => sc(s), 1.28, 1),
+          1200,
+          760,
+        ),
+        activate: clip(burst(1.9), 520),
+      },
+    },
+  },
 };
 
 /** 登记了动作的自绘图标（单测核对它和 components/art/LumiIcon.tsx 的 LUMI_ICON_NAMES 一一对应） */

@@ -559,6 +559,8 @@ export const commands = {
 	labSandboxSimulate: (instanceId: string, targetGameVersion: string, targetLoader: string) => typedError<MigrationSimulationReport, AppError>(__TAURI_INVOKE("lab_sandbox_simulate", { instanceId, targetGameVersion, targetLoader })),
 	/**  基于推演目标一键克隆副本实例并后台完成加载器与兼容模组升级（绝不动原实例）。 */
 	labSandboxCloneUpgraded: (instanceId: string, targetGameVersion: string, targetLoader: LoaderRef, cloneName: string | null, includeWorlds: boolean) => typedError<UpgradeStarted, AppError>(__TAURI_INVOKE("lab_sandbox_clone_upgraded", { instanceId, targetGameVersion, targetLoader, cloneName, includeWorlds })),
+	/**  无锁获取当前联机状态快照（供前端挂载及窗口回到前台时对账）。 */
+	linkStatus: () => __TAURI_INVOKE<LinkSnapshot>("link_status"),
 };
 
 /** Events */
@@ -576,6 +578,7 @@ export const events = {
 	jobUpdated: makeEvent<JobUpdated, JobUpdated>("job-updated"),
 	launchAuthBlocked: makeEvent<LaunchAuthBlocked, LaunchAuthBlocked>("launch-auth-blocked"),
 	launchRecordSaved: makeEvent<LaunchRecordSaved, LaunchRecordSaved>("launch-record-saved"),
+	linkUpdated: makeEvent<LinkUpdated, LinkUpdated>("link-updated"),
 	sessionUpdated: makeEvent<SessionUpdated, SessionUpdated>("session-updated"),
 	settingsChanged: makeEvent<SettingsChanged, SettingsChanged>("settings-changed"),
 	shortcutPlay: makeEvent<ShortcutPlay, ShortcutPlay>("shortcut-play"),
@@ -897,6 +900,17 @@ export type ConflictExplanation = {
 	summary: string,
 	steps: string[],
 };
+
+/**  与联机节点的传输连接方式 */
+export type ConnectionKind = 
+/**  本机自身节点 */
+"local" | 
+/**  P2P 打洞或直连 */
+"direct" | 
+/**  经公共/自定义节点中转 */
+"relay" | 
+/**  暂未识别状态 */
+"unknown";
 
 /**  实例里的一项内容。 */
 export type ContentItem = {
@@ -1478,6 +1492,12 @@ export type ImageKind =
 /**  即将对模组执行的变更类型。 */
 export type ImpactAction = "disable" | "remove";
 
+/**  为访客自动选出的最佳本地实例与比对摘要。 */
+export type InstanceMatch = {
+	instanceId: string,
+	diff: ManifestDiff,
+};
+
 /**  实例单独的设置。字段为空 = 这一组跟全局。 */
 export type InstanceOverrides = {
 	memory: MemoryOverride | null,
@@ -1713,6 +1733,14 @@ export type KeybindReport = {
 	clusters: KeybindConflictCluster[],
 };
 
+/**  房主本机已识别并挂出的局域网端口信息。 */
+export type LanOffer = {
+	instanceId: string,
+	port: number,
+	protocolVersion: number | null,
+	manual: boolean,
+};
+
 /**  启动时官验失败。保留原请求供界面在用户决定后重试。 */
 export type LaunchAuthBlocked = {
 	instanceId: string,
@@ -1821,7 +1849,34 @@ export type Launcher =
 /**  认不出是谁的 `.minecraft` */
 "other";
 
+/**  联机房间被动结束原因（便于界面提示一次性结束原因）。 */
+export type LinkEndReason = "roomClosed" | "kicked" | "hostAwayTimeout" | "hostGameExited" | "tunnelFailed";
+
+/**  带标准化错误码和可读中文提示的联机错误。 */
+export type LinkError = {
+	code: LinkErrorCode,
+	message: string,
+};
+
+/**  联机全链路统一错误码（与阶段 5 前后端契约 `error.backend.link.*` 一一对应）。 */
+export type LinkErrorCode = "link.componentMissing" | "link.componentCorrupt" | "link.tunnelFailed" | "link.lanNotOpen" | "link.codeInvalid" | "link.hostUnreachable" | "link.directFailed" | "link.protocolMismatch" | "link.mojangUnavailable" | "link.notGenuine" | "link.gateRejected" | "link.nameMismatch" | "link.roomFull" | "link.kicked" | "link.hostAway" | "link.accountChanged" | "link.versionMismatch";
+
 export type LinkKind = "source" | "issues" | "wiki" | "discord" | "website" | "donate";
+
+/**  联机房间当前生命周期阶段。 */
+export type LinkPhase = "idle" | "checkingComponent" | "startingTunnel" | "waitingLan" | "connectingGate" | "ready" | "hostAway" | "closing" | "error";
+
+/**  联机面板展示的单个玩家状态（跨进程序列化仅用 `u32`）。 */
+export type LinkPlayer = {
+	name: string,
+	uuid: string,
+	connection: ConnectionKind,
+	latencyMs: number | null,
+	online: boolean,
+};
+
+/**  本机当前在联机状态机中的角色。 */
+export type LinkRole = "idle" | "host" | "guest";
 
 /**  联机隧道偏好与本机节点列表。 */
 export type LinkSettings = {
@@ -1834,6 +1889,30 @@ export type LinkSettings = {
 	/**  本机自定义中转节点列表（按先后顺序优先使用，最多 8 条；不随偏好文件导出导入） */
 	customNodes: string[],
 };
+
+/**  后端同步给界面层的联机唯一状态快照（跨进程数字均不使用 `u64`/`i64`）。 */
+export type LinkSnapshot = {
+	role: LinkRole,
+	phase: LinkPhase,
+	roomCode: string | null,
+	lanOffer: LanOffer | null,
+	hostName: string | null,
+	hostInstanceId: string | null,
+	players: LinkPlayer[],
+	manifest: PackManifest | null,
+	matchedInstance: InstanceMatch | null,
+	localProxyPort: number | null,
+	boundAccountUuid: string | null,
+	boundAccountName: string | null,
+	tunnelMode: TunnelMode,
+	error: LinkError | null,
+	lastEnd: LinkEndReason | null,
+	hostAwayRemainingSecs: number | null,
+	revision: number,
+};
+
+/**  联机房间状态快照发生变化（后端空闲 0 Hz 零唤醒，稳态心跳最高每秒推一次）。 */
+export type LinkUpdated = LinkSnapshot;
 
 export type LinkedRootView = {
 	id: string,
@@ -1882,6 +1961,21 @@ export type LooseFolderView = {
 	hasConfig: boolean,
 	hasResourcepacks: boolean,
 	hasShaderpacks: boolean,
+};
+
+/**  访客端将本地实例清单与房主清单比对后的完整结果。 */
+export type ManifestDiff = {
+	gameVersionMatch: boolean,
+	loaderKindMatch: boolean,
+	loaderVersionMatch: boolean,
+	compatible: boolean,
+	matchedCount: number,
+	missingCount: number,
+	extraCount: number,
+	versionDiffCount: number,
+	missing: ModEntry[],
+	extra: ModEntry[],
+	versionDiff: ModVersionDiff[],
 };
 
 /**  一个需要用户自己下载的文件。 */
@@ -2003,6 +2097,16 @@ export type ModDiffReport = {
 	entries: ModDiffEntry[],
 };
 
+/**  联机清单里的单个已启用模组元数据（不含文件内容）。 */
+export type ModEntry = {
+	fileName: string,
+	sha1: string,
+	size: number | null,
+	modrinthProjectId: string | null,
+	curseforgeProjectId: string | null,
+	versionNumber: string | null,
+};
+
 /**  模组和实例对不对得上。 */
 export type ModFit = { kind: "fits" } | 
 /**  实例是原版，装不了模组 */
@@ -2062,6 +2166,15 @@ export type ModUpgradeStatus =
 "unknown" | 
 /**  原本即已停用 */
 "disabled";
+
+/**  双方都存在但文件哈希不同的模组版本差异项。 */
+export type ModVersionDiff = {
+	key: string,
+	hostFile: string,
+	guestFile: string,
+	hostVersion: string | null,
+	guestVersion: string | null,
+};
 
 /**  中文搜索的一个结果 */
 export type NameMatch = {
@@ -2196,6 +2309,14 @@ export type PackFormat =
 "curseForge" | 
 /**  `.zip`，里面有 `mmc-pack.json`（MultiMC / Prism Launcher 实例包） */
 "multiMc";
+
+/**  房主通过 `Welcome` 帧发送给访客的实例只读清单。 */
+export type PackManifest = {
+	gameVersion: string,
+	protocolVersion: number | null,
+	loader: LoaderRef | null,
+	mods: ModEntry[],
+};
 
 export type PackOverrideConflict = {
 	assetPath: string,
@@ -3108,6 +3229,15 @@ export type TransferMetrics = {
 export type TransferMetricsUpdated = TransferMetrics;
 
 export type TransportProtocol = "idle" | "h2" | "h1Segmented" | "mixed";
+
+/**  隧道连接模式。 */
+export type TunnelMode = 
+/**  默认：优先打洞直连，失败自动走中转。 */
+"standard" | 
+/**  只直连，不走中转。 */
+"directOnly" | 
+/**  隐私模式：不开启入站监听并禁用主动 P2P。 */
+"privacy";
 
 /**  未被任何实例引用的闲置游戏版本目录 */
 export type UnusedVersion = {

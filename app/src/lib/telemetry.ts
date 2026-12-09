@@ -51,6 +51,7 @@ export function normalizeRouteFeature(pathname: string): string | null {
     const tool = rawTool.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 32);
     return tool ? `lab_${tool}` : "page_lab";
   }
+  if (path === "/link" || path.startsWith("/link/")) return "page_link";
   return null;
 }
 

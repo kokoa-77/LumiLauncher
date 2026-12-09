@@ -89,7 +89,7 @@ export function AppShell() {
   }, [location.pathname]);
   const variants = useMemo(() => pageVariants(reduceMotion), [reduceMotion]);
 
-  // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3/4 侧栏快速切换
+  // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3/4/5 侧栏快速切换
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.key === ",") {
@@ -113,6 +113,9 @@ export function AppShell() {
         } else if (event.key === "4") {
           event.preventDefault();
           navigate("/lab");
+        } else if (event.key === "5") {
+          event.preventDefault();
+          navigate("/link");
         }
       }
     };
