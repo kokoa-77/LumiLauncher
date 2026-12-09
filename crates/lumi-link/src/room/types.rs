@@ -514,6 +514,7 @@ impl fmt::Debug for GuestGateConnectRequest {
 /// 访客门禁客户端控制句柄。
 pub trait GuestGateHandle: Send + Sync {
     fn local_proxy_port(&self) -> u16;
+    fn set_rpc_port(&self, port: u16);
     fn welcome_state(&self) -> WelcomeState;
     fn termination_reason(&self) -> Option<GuestTerminationReason>;
     fn is_control_alive(&self) -> bool;

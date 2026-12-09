@@ -859,7 +859,12 @@ impl RoomMachine {
             )
             .await
             {
-                Ok(restarted) => changed |= restarted,
+                Ok(restarted) => {
+                    if restarted && let (Some(tunnel), Some(gate)) = (&guest.tunnel, &guest.gate) {
+                        gate.set_rpc_port(tunnel.rpc_port());
+                    }
+                    changed |= restarted;
+                }
                 Err(err) => return RuntimeTickAction::EnterError(err),
             }
         }

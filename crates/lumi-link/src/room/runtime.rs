@@ -322,6 +322,10 @@ impl GuestGateHandle for RealGuestGateHandle {
         self.client.local_proxy_port()
     }
 
+    fn set_rpc_port(&self, port: u16) {
+        self.client.set_rpc_port(port);
+    }
+
     fn welcome_state(&self) -> WelcomeState {
         self.client.welcome_state()
     }

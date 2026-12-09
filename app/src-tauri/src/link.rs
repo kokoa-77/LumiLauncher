@@ -345,6 +345,7 @@ mod tests {
         fn local_proxy_port(&self) -> u16 {
             0
         }
+        fn set_rpc_port(&self, _port: u16) {}
         fn welcome_state(&self) -> WelcomeState {
             unreachable!("not used in LinkService host tests")
         }

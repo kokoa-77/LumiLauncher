@@ -11,8 +11,8 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::{
-    GuestGateClient, GuestGateConfig, GuestGateError, GuestJoinIdentity, HostRouteGuard,
-    SessionJoiner, StaticRouteGuard,
+    EasyTierRouteGuard, GuestGateClient, GuestGateConfig, GuestGateError, GuestJoinIdentity,
+    HostRouteGuard, SessionJoiner, StaticRouteGuard,
 };
 use crate::code::{GateBinding, RoomCode};
 use crate::easytier::status::{ConnectionKind, HostRouteError, PeerStatus};
@@ -871,4 +871,18 @@ async fn pins_host_et_hostname_during_reconnect() {
 
     client.leave().await;
     host.shutdown().await;
+}
+
+#[test]
+fn route_guard_updates_rpc_port_atomically() {
+    let guard = Arc::new(EasyTierRouteGuard::new(
+        std::path::PathBuf::from("easytier-cli"),
+        31888,
+        "lumi-g-alice",
+        Duration::from_secs(3),
+    ));
+    let shared_ref: Arc<dyn HostRouteGuard> = Arc::clone(&guard) as Arc<dyn HostRouteGuard>;
+    assert_eq!(guard.rpc_port(), 31888);
+    shared_ref.set_rpc_port(31889);
+    assert_eq!(guard.rpc_port(), 31889);
 }

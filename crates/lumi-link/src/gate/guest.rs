@@ -8,7 +8,7 @@
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
@@ -41,13 +41,15 @@ pub trait HostRouteGuard: Send + Sync {
         &'a self,
         expected_host_hostname: Option<&'a str>,
     ) -> BoxFuture<'a, Result<Option<PeerStatus>, HostRouteError>>;
+
+    fn set_rpc_port(&self, _port: u16) {}
 }
 
 /// 生产环境守卫：调用 `easytier-cli route` 后使用 [`verify_guest_host_route`] 校验。
 #[derive(Debug, Clone)]
 pub struct EasyTierRouteGuard {
     cli_path: PathBuf,
-    rpc_port: u16,
+    rpc_port: Arc<AtomicU16>,
     local_hostname: String,
     timeout: Duration,
 }
@@ -61,10 +63,18 @@ impl EasyTierRouteGuard {
     ) -> Self {
         Self {
             cli_path,
-            rpc_port,
+            rpc_port: Arc::new(AtomicU16::new(rpc_port)),
             local_hostname: local_hostname.into(),
             timeout,
         }
+    }
+
+    pub fn rpc_port(&self) -> u16 {
+        self.rpc_port.load(Ordering::Acquire)
+    }
+
+    pub fn set_rpc_port(&self, port: u16) {
+        self.rpc_port.store(port, Ordering::Release);
     }
 }
 
@@ -74,7 +84,8 @@ impl HostRouteGuard for EasyTierRouteGuard {
         expected_host_hostname: Option<&'a str>,
     ) -> BoxFuture<'a, Result<Option<PeerStatus>, HostRouteError>> {
         Box::pin(async move {
-            let routes = match query_cli_routes(&self.cli_path, self.rpc_port, self.timeout).await {
+            let rpc_port = self.rpc_port();
+            let routes = match query_cli_routes(&self.cli_path, rpc_port, self.timeout).await {
                 Ok(routes) => routes,
                 Err(err) => {
                     tracing::warn!(%err, "查询 EasyTier 路由表校验房主地址失败");
@@ -85,6 +96,10 @@ impl HostRouteGuard for EasyTierRouteGuard {
                 verify_guest_host_route(&routes, &self.local_hostname, expected_host_hostname)?;
             Ok(Some(host))
         })
+    }
+
+    fn set_rpc_port(&self, port: u16) {
+        EasyTierRouteGuard::set_rpc_port(self, port);
     }
 }
 
@@ -368,6 +383,10 @@ impl GuestGateClient {
 
     pub fn local_proxy_port(&self) -> u16 {
         self.local_proxy_port
+    }
+
+    pub fn set_rpc_port(&self, port: u16) {
+        self.route_guard.set_rpc_port(port);
     }
 
     pub fn welcome_state(&self) -> WelcomeState {

@@ -6,6 +6,8 @@ pub mod types;
 
 #[cfg(test)]
 mod machine_tests;
+#[cfg(test)]
+mod test_harness;
 
 pub use machine::{RoomMachine, RoomMachineDeps};
 pub use runtime::{RealLocalPackScanner, SharedHttpClients};
