@@ -14,8 +14,9 @@ use super::helpers::{
 use super::types::{
     ComponentChecker, GameLifecycleEvent, GateBackend, GuestGateConnectRequest, GuestGateHandle,
     GuestJoinParams, HostGateHandle, HostGateStartError, HostGateStartRequest, HostOpenParams,
-    LanOffer, LanProber, LinkClock, LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot,
-    LocalPackScanner, RoomTimingConfig, TunnelBackend, TunnelHandle, TunnelStartRequest,
+    LanOffer, LanProber, LinkClock, LinkEndReason, LinkError, LinkErrorCode, LinkPhase, LinkRole,
+    LinkSnapshot, LocalPackScanner, RoomTimingConfig, TunnelBackend, TunnelHandle,
+    TunnelStartRequest,
 };
 use crate::code::{GATE_PORT_BASE, GATE_PORT_COUNT, RoomCode, RoomSecrets};
 use crate::easytier::args::{EasyTierRole, TunnelMode};
@@ -44,8 +45,8 @@ enum ActiveRuntime {
 
 enum RuntimeTickAction {
     Continue { changed: bool },
-    EnterError(LinkError),
-    CloseToIdle,
+    EnterError(LinkError, Option<LinkEndReason>),
+    CloseToIdle(Option<LinkEndReason>),
 }
 
 pub(super) struct HostRuntime {
@@ -303,6 +304,7 @@ impl RoomMachine {
             bound_account_name: None,
             tunnel_mode,
             error: None,
+            last_end: None,
             host_away_remaining_secs: None,
             revision: self.snapshot.revision.saturating_add(1),
         };
@@ -566,6 +568,7 @@ impl RoomMachine {
             bound_account_name: Some(params.account_name),
             tunnel_mode,
             error: None,
+            last_end: None,
             host_away_remaining_secs: None,
             revision: self.snapshot.revision.saturating_add(1),
         };
@@ -619,6 +622,9 @@ impl RoomMachine {
         };
         if self.snapshot.phase == LinkPhase::HostAway {
             return Err(LinkError::new(LinkErrorCode::HostAway));
+        }
+        if self.snapshot.phase == LinkPhase::ConnectingGate {
+            return Err(LinkError::new(LinkErrorCode::HostUnreachable));
         }
         if guest.bound_account_uuid != current_account_uuid {
             return Err(LinkError::with_message(
@@ -680,7 +686,8 @@ impl RoomMachine {
         match self.runtime {
             ActiveRuntime::Host(ref host) if host.instance_id == instance_id => match event {
                 GameLifecycleEvent::Exited => {
-                    self.close().await;
+                    self.close_with_reason(Some(LinkEndReason::HostGameExited))
+                        .await;
                     true
                 }
                 GameLifecycleEvent::MainMenu => {
@@ -741,13 +748,13 @@ impl RoomMachine {
                 }
                 changed
             }
-            RuntimeTickAction::EnterError(err) => {
+            RuntimeTickAction::EnterError(err, end_reason) => {
                 self.teardown_runtime().await;
-                let _recorded = self.fail_to_error(err);
+                let _recorded = self.fail_to_error_with_end(err, end_reason);
                 true
             }
-            RuntimeTickAction::CloseToIdle => {
-                self.close().await;
+            RuntimeTickAction::CloseToIdle(end_reason) => {
+                self.close_with_reason(end_reason).await;
                 true
             }
         }
@@ -772,7 +779,9 @@ impl RoomMachine {
             .await
             {
                 Ok(restarted) => changed |= restarted,
-                Err(err) => return RuntimeTickAction::EnterError(err),
+                Err(err) => {
+                    return RuntimeTickAction::EnterError(err, Some(LinkEndReason::TunnelFailed));
+                }
             }
         }
 
@@ -781,7 +790,10 @@ impl RoomMachine {
         {
             let elapsed = now.saturating_duration_since(away_since);
             if elapsed >= self.deps.timing.host_away_timeout {
-                return RuntimeTickAction::EnterError(LinkError::new(LinkErrorCode::HostAway));
+                return RuntimeTickAction::EnterError(
+                    LinkError::new(LinkErrorCode::HostAway),
+                    Some(LinkEndReason::HostAwayTimeout),
+                );
             }
             let remaining = self
                 .deps
@@ -879,46 +891,67 @@ impl RoomMachine {
                     }
                     changed |= restarted;
                 }
-                Err(err) => return RuntimeTickAction::EnterError(err),
+                Err(err) => {
+                    return RuntimeTickAction::EnterError(err, Some(LinkEndReason::TunnelFailed));
+                }
             }
         }
 
         let Some(ref gate) = guest.gate else {
-            return RuntimeTickAction::EnterError(LinkError::new(LinkErrorCode::TunnelFailed));
+            return RuntimeTickAction::EnterError(
+                LinkError::new(LinkErrorCode::TunnelFailed),
+                Some(LinkEndReason::TunnelFailed),
+            );
         };
         match gate.termination_reason() {
             Some(GuestTerminationReason::Kicked) => {
-                return RuntimeTickAction::EnterError(LinkError::new(LinkErrorCode::Kicked));
+                return RuntimeTickAction::EnterError(
+                    LinkError::new(LinkErrorCode::Kicked),
+                    Some(LinkEndReason::Kicked),
+                );
             }
             Some(GuestTerminationReason::RoomClosed) => {
-                return RuntimeTickAction::CloseToIdle;
+                return RuntimeTickAction::CloseToIdle(Some(LinkEndReason::RoomClosed));
             }
             None => {}
         }
 
-        if !gate.is_control_alive()
-            && guest.last_reconnect_at.is_none_or(|t| {
+        if !gate.is_control_alive() {
+            if self.snapshot.phase != LinkPhase::ConnectingGate {
+                self.snapshot.phase = LinkPhase::ConnectingGate;
+                changed = true;
+            }
+            if guest.last_reconnect_at.is_none_or(|t| {
                 now.saturating_duration_since(t) >= self.deps.timing.reconnect_cooldown
-            })
-        {
-            guest.last_reconnect_at = Some(now);
-            match gate.reconnect().await {
-                Ok(welcome) => {
-                    changed |= self.apply_guest_welcome(&welcome, &[], guest.bound_account_uuid);
-                }
-                Err(GuestGateError::Kicked(_)) => {
-                    return RuntimeTickAction::EnterError(LinkError::new(LinkErrorCode::Kicked));
-                }
-                Err(GuestGateError::RoomClosed) => {
-                    return RuntimeTickAction::CloseToIdle;
-                }
-                Err(GuestGateError::AuthSessionInvalid) => {
-                    return RuntimeTickAction::EnterError(LinkError::new(
-                        LinkErrorCode::NotGenuine,
-                    ));
-                }
-                Err(err) => {
-                    tracing::debug!(%err, "访客控制连接重连暂未成功，等待下一次重试");
+            }) {
+                guest.last_reconnect_at = Some(now);
+                match gate.reconnect().await {
+                    Ok(welcome) => {
+                        changed |= self.apply_guest_welcome(
+                            &welcome,
+                            &[],
+                            guest.bound_account_uuid,
+                            gate.is_control_alive(),
+                        );
+                    }
+                    Err(GuestGateError::Kicked(_)) => {
+                        return RuntimeTickAction::EnterError(
+                            LinkError::new(LinkErrorCode::Kicked),
+                            Some(LinkEndReason::Kicked),
+                        );
+                    }
+                    Err(GuestGateError::RoomClosed) => {
+                        return RuntimeTickAction::CloseToIdle(Some(LinkEndReason::RoomClosed));
+                    }
+                    Err(GuestGateError::AuthSessionInvalid) => {
+                        return RuntimeTickAction::EnterError(
+                            LinkError::new(LinkErrorCode::NotGenuine),
+                            None,
+                        );
+                    }
+                    Err(err) => {
+                        tracing::debug!(%err, "访客控制连接重连暂未成功，等待下一次重试");
+                    }
                 }
             }
         }
@@ -932,7 +965,12 @@ impl RoomMachine {
                 Some(ref tunnel) => tunnel.query_peers().await.unwrap_or_default(),
                 None => Vec::new(),
             };
-            changed |= self.apply_guest_welcome(&welcome, &peers, guest.bound_account_uuid);
+            changed |= self.apply_guest_welcome(
+                &welcome,
+                &peers,
+                guest.bound_account_uuid,
+                gate.is_control_alive(),
+            );
         }
 
         RuntimeTickAction::Continue { changed }
@@ -943,9 +981,12 @@ impl RoomMachine {
         welcome: &WelcomeState,
         peers: &[PeerStatus],
         local_uuid: Uuid,
+        control_alive: bool,
     ) -> bool {
         let mut changed = false;
-        let next_phase = if welcome.host_away {
+        let next_phase = if !control_alive {
+            LinkPhase::ConnectingGate
+        } else if welcome.host_away {
             LinkPhase::HostAway
         } else {
             LinkPhase::Ready
@@ -966,10 +1007,25 @@ impl RoomMachine {
         changed
     }
 
+    /// 清除上次房间被动结束的提示标记（界面确认或关闭提示条后调用）。
+    pub fn clear_end_reason(&mut self) -> bool {
+        if self.snapshot.last_end.take().is_some() {
+            self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+            true
+        } else {
+            false
+        }
+    }
+
     /// 主动关闭或离开当前房间并释放全部隧道与门禁资源。
     pub async fn close(&mut self) -> LinkSnapshot {
+        self.close_with_reason(None).await
+    }
+
+    async fn close_with_reason(&mut self, end_reason: Option<LinkEndReason>) -> LinkSnapshot {
         self.teardown_runtime().await;
         self.snapshot = LinkSnapshot {
+            last_end: end_reason,
             revision: self.snapshot.revision.saturating_add(1),
             ..LinkSnapshot::default()
         };
@@ -999,10 +1055,19 @@ impl RoomMachine {
     }
 
     fn fail_to_error(&mut self, error: LinkError) -> LinkError {
+        self.fail_to_error_with_end(error, None)
+    }
+
+    fn fail_to_error_with_end(
+        &mut self,
+        error: LinkError,
+        end_reason: Option<LinkEndReason>,
+    ) -> LinkError {
         self.snapshot = LinkSnapshot {
             role: LinkRole::Idle,
             phase: LinkPhase::Error,
             error: Some(error.clone()),
+            last_end: end_reason,
             revision: self.snapshot.revision.saturating_add(1),
             ..LinkSnapshot::default()
         };

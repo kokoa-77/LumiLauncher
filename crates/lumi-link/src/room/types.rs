@@ -179,6 +179,18 @@ pub enum LinkRole {
     Guest,
 }
 
+/// 联机房间被动结束原因（便于界面提示一次性结束原因）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum LinkEndReason {
+    RoomClosed,
+    Kicked,
+    HostAwayTimeout,
+    HostGameExited,
+    TunnelFailed,
+}
+
 /// 联机房间当前生命周期阶段。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -238,6 +250,7 @@ pub struct LinkSnapshot {
     pub bound_account_name: Option<String>,
     pub tunnel_mode: TunnelMode,
     pub error: Option<LinkError>,
+    pub last_end: Option<LinkEndReason>,
     pub host_away_remaining_secs: Option<u32>,
     pub revision: u32,
 }
@@ -259,6 +272,7 @@ impl Default for LinkSnapshot {
             bound_account_name: None,
             tunnel_mode: TunnelMode::Standard,
             error: None,
+            last_end: None,
             host_away_remaining_secs: None,
             revision: 0,
         }
@@ -283,6 +297,7 @@ impl fmt::Debug for LinkSnapshot {
             .field("bound_account_name", &self.bound_account_name)
             .field("tunnel_mode", &self.tunnel_mode)
             .field("error", &self.error)
+            .field("last_end", &self.last_end)
             .field("host_away_remaining_secs", &self.host_away_remaining_secs)
             .field("revision", &self.revision)
             .finish()

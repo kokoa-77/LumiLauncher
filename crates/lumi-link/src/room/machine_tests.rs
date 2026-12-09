@@ -12,7 +12,7 @@ use super::test_harness::{
     sample_manifest, sample_welcome,
 };
 use super::types::{
-    ComponentCheckError, GameLifecycleEvent, LinkErrorCode, LinkPhase, LinkRole,
+    ComponentCheckError, GameLifecycleEvent, LinkEndReason, LinkErrorCode, LinkPhase, LinkRole,
     LocalInstanceManifest,
 };
 use crate::code::{GATE_PORT_BASE, RoomCode};
@@ -496,6 +496,10 @@ async fn guest_returns_to_idle_when_host_closes_room() {
     assert_eq!(machine.snapshot().role, LinkRole::Idle);
     assert_eq!(machine.snapshot().phase, LinkPhase::Idle);
     assert!(machine.snapshot().error.is_none());
+    assert_eq!(machine.snapshot().last_end, Some(LinkEndReason::RoomClosed));
+    assert!(machine.clear_end_reason());
+    assert!(machine.snapshot().last_end.is_none());
+    assert!(!machine.clear_end_reason());
 }
 
 #[tokio::test]
@@ -561,4 +565,105 @@ async fn guest_tunnel_restart_updates_gate_route_guard_rpc_port_and_reconnects()
     assert_eq!(g_state.guard_rpc_port.load(Ordering::Relaxed), 31889);
     assert_eq!(g_state.reconnect_calls.load(Ordering::Relaxed), 1);
     assert!(g_state.control_alive.load(Ordering::Relaxed));
+}
+
+#[tokio::test]
+async fn guest_reconnect_shows_connecting_gate_without_ready_overwrite_and_records_end_reasons() {
+    let (mut machine, h) = build_default_machine();
+    push_host_route(&h);
+    let g_state = Arc::new(FakeGuestGateState::new(sample_welcome()));
+    h.gate.set_guest_state(Arc::clone(&g_state));
+
+    let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
+    machine
+        .join_guest(guest_params(code.clone(), LinkSettings::default()))
+        .await
+        .expect("访客入房成功");
+    assert!(machine.snapshot().last_end.is_none());
+
+    // 1. 控制连接首次断开且首次重连失败 -> 切到 ConnectingGate 并拦截开玩
+    g_state.control_alive.store(false, Ordering::Relaxed);
+    *lock(&g_state.reconnect_result) = Some(Err(GuestGateError::HostUnreachable(
+        "dial timeout".to_owned(),
+    )));
+    h.clock.advance(Duration::from_secs(1));
+    assert!(machine.tick().await);
+    assert_eq!(machine.snapshot().phase, LinkPhase::ConnectingGate);
+    assert_eq!(g_state.reconnect_calls.load(Ordering::Relaxed), 1);
+
+    let bound = Uuid::from_u128(0x1111_2222_3333_4444_5555_6666_7777_8888);
+    assert_eq!(
+        machine
+            .validate_guest_play(bound, "1.20.4", Some(LoaderKind::Fabric))
+            .expect_err("重连期间应拦截开始游戏")
+            .code,
+        LinkErrorCode::HostUnreachable
+    );
+
+    // 2. 仍在 3 秒冷却期内但触发 2 秒 status poll 时，绝不能被 apply_guest_welcome 覆写回 Ready
+    h.clock.advance(Duration::from_secs(1));
+    machine.tick().await;
+    assert_eq!(g_state.reconnect_calls.load(Ordering::Relaxed), 1);
+    assert_eq!(machine.snapshot().phase, LinkPhase::ConnectingGate);
+
+    // 3. 冷却期满后再次重连成功，恢复 Ready
+    h.clock.advance(Duration::from_secs(2));
+    assert!(machine.tick().await);
+    assert_eq!(g_state.reconnect_calls.load(Ordering::Relaxed), 2);
+    assert_eq!(machine.snapshot().phase, LinkPhase::Ready);
+
+    // 4. 被踢出记录 Kicked；主动 close 清空 last_end
+    *lock(&g_state.termination) = Some(GuestTerminationReason::Kicked);
+    assert!(machine.tick().await);
+    assert_eq!(machine.snapshot().phase, LinkPhase::Error);
+    assert_eq!(machine.snapshot().last_end, Some(LinkEndReason::Kicked));
+    assert!(machine.close().await.last_end.is_none());
+
+    // 5. 房主退出游戏记录 HostGameExited；再次开房时清空；HostAway 超时记录 HostAwayTimeout；二次崩隧道记录 TunnelFailed
+    machine.open_host(host_params()).await.expect("开房成功");
+    assert!(
+        machine
+            .on_game_event("inst-host", GameLifecycleEvent::Exited)
+            .await
+    );
+    assert_eq!(machine.snapshot().role, LinkRole::Idle);
+    assert_eq!(
+        machine.snapshot().last_end,
+        Some(LinkEndReason::HostGameExited)
+    );
+
+    let reopened = machine.open_host(host_params()).await.expect("重新开房");
+    assert!(reopened.last_end.is_none());
+    assert!(
+        machine
+            .on_game_log("inst-host", "Started serving on 51200")
+            .await
+    );
+    assert!(
+        machine
+            .on_game_event("inst-host", GameLifecycleEvent::MainMenu)
+            .await
+    );
+    h.clock.advance(Duration::from_secs(600));
+    assert!(machine.tick().await);
+    assert_eq!(machine.snapshot().phase, LinkPhase::Error);
+    assert_eq!(
+        machine.snapshot().last_end,
+        Some(LinkEndReason::HostAwayTimeout)
+    );
+
+    let first = Arc::new(FakeTunnelState::new());
+    let second = Arc::new(FakeTunnelState::new());
+    h.tunnel.push_state(Arc::clone(&first));
+    h.tunnel.push_state(Arc::clone(&second));
+    machine.open_host(host_params()).await.expect("开房成功");
+    first.alive.store(false, Ordering::Relaxed);
+    assert!(machine.tick().await);
+    second.alive.store(false, Ordering::Relaxed);
+    assert!(machine.tick().await);
+    assert_eq!(machine.snapshot().phase, LinkPhase::Error);
+    assert_eq!(
+        machine.snapshot().last_end,
+        Some(LinkEndReason::TunnelFailed)
+    );
 }
