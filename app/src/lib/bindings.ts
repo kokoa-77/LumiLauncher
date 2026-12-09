@@ -1849,6 +1849,21 @@ export type Launcher =
 /**  认不出是谁的 `.minecraft` */
 "other";
 
+/**  联机底层组件（EasyTier）版本、官方下载地址与当前本机状态摘要。 */
+export type LinkComponentInfo = {
+	state: LinkComponentState,
+	version: string,
+	releaseUrl: string,
+	archiveUrl: string,
+	archiveName: string,
+	archiveSize: number | null,
+	watchingImport: boolean,
+	importNotice: string | null,
+};
+
+/**  联机底层组件（EasyTier）在本机的安装与认领状态。 */
+export type LinkComponentState = "unknown" | "installed" | "missing" | "corrupt" | "unsupported";
+
 /**  联机房间被动结束原因（便于界面提示一次性结束原因）。 */
 export type LinkEndReason = "roomClosed" | "kicked" | "hostAwayTimeout" | "hostGameExited" | "tunnelFailed";
 
@@ -1908,6 +1923,7 @@ export type LinkSnapshot = {
 	error: LinkError | null,
 	lastEnd: LinkEndReason | null,
 	hostAwayRemainingSecs: number | null,
+	component?: LinkComponentInfo,
 	revision: number,
 };
 

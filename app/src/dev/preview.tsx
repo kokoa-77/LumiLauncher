@@ -3823,6 +3823,17 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     error: null,
     lastEnd: null,
     hostAwayRemainingSecs: null,
+    component: {
+      state: "installed",
+      version: "2.6.4",
+      releaseUrl: "https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4",
+      archiveUrl:
+        "https://github.com/EasyTier/EasyTier/releases/download/v2.6.4/easytier-windows-x86_64-v2.6.4.zip",
+      archiveName: "easytier-windows-x86_64-v2.6.4.zip",
+      archiveSize: 32657720,
+      watchingImport: false,
+      importNotice: null,
+    },
     revision: 0,
   }),
 };

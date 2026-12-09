@@ -14,7 +14,10 @@ use uuid::Uuid;
 
 use crate::code::GateBinding;
 use crate::easytier::args::{EasyTierRole, TunnelMode};
-use crate::easytier::component::InstalledComponent;
+use crate::easytier::component::{
+    EASYTIER_RELEASE_URL, EASYTIER_VERSION, InstalledComponent, TargetPlatform, archive_file_name,
+    package_spec_for,
+};
 use crate::easytier::status::{ConnectionKind, PeerStatus};
 use crate::gate::auth::BoxFuture;
 use crate::gate::frame::GatePlayerInfo;
@@ -232,6 +235,71 @@ pub struct LinkPlayer {
     pub online: bool,
 }
 
+/// 联机底层组件（EasyTier）在本机的安装与认领状态。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum LinkComponentState {
+    #[default]
+    Unknown,
+    Installed,
+    Missing,
+    Corrupt,
+    Unsupported,
+}
+
+/// 联机底层组件（EasyTier）版本、官方下载地址与当前本机状态摘要。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct LinkComponentInfo {
+    pub state: LinkComponentState,
+    pub version: String,
+    pub release_url: String,
+    pub archive_url: String,
+    pub archive_name: String,
+    pub archive_size: f64,
+    pub watching_import: bool,
+    pub import_notice: Option<String>,
+}
+
+impl LinkComponentInfo {
+    /// 生成当前平台对应的默认组件元信息（初始状态为 `Unknown`，不支持的平台为 `Unsupported`）。
+    pub fn for_current_platform() -> Self {
+        match TargetPlatform::current() {
+            Ok(platform) => {
+                let spec = package_spec_for(platform);
+                Self {
+                    state: LinkComponentState::Unknown,
+                    version: EASYTIER_VERSION.to_owned(),
+                    release_url: EASYTIER_RELEASE_URL.to_owned(),
+                    archive_url: spec.url.to_owned(),
+                    archive_name: archive_file_name(spec).to_owned(),
+                    archive_size: spec.archive_size as f64,
+                    watching_import: false,
+                    import_notice: None,
+                }
+            }
+            Err(_) => Self {
+                state: LinkComponentState::Unsupported,
+                version: EASYTIER_VERSION.to_owned(),
+                release_url: EASYTIER_RELEASE_URL.to_owned(),
+                archive_url: String::new(),
+                archive_name: String::new(),
+                archive_size: 0.0,
+                watching_import: false,
+                import_notice: None,
+            },
+        }
+    }
+}
+
+impl Default for LinkComponentInfo {
+    fn default() -> Self {
+        Self::for_current_platform()
+    }
+}
+
 /// 后端同步给界面层的联机唯一状态快照（跨进程数字均不使用 `u64`/`i64`）。
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -253,6 +321,8 @@ pub struct LinkSnapshot {
     pub error: Option<LinkError>,
     pub last_end: Option<LinkEndReason>,
     pub host_away_remaining_secs: Option<u32>,
+    #[serde(default)]
+    pub component: LinkComponentInfo,
     pub revision: u32,
 }
 
@@ -275,6 +345,7 @@ impl Default for LinkSnapshot {
             error: None,
             last_end: None,
             host_away_remaining_secs: None,
+            component: LinkComponentInfo::default(),
             revision: 0,
         }
     }
@@ -300,6 +371,7 @@ impl fmt::Debug for LinkSnapshot {
             .field("error", &self.error)
             .field("last_end", &self.last_end)
             .field("host_away_remaining_secs", &self.host_away_remaining_secs)
+            .field("component", &self.component)
             .field("revision", &self.revision)
             .finish()
     }

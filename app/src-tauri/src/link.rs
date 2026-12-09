@@ -1,17 +1,17 @@
 //! 应用壳联机服务生命周期管理（状态机托管、零开销日志识别、命令暴露、事件推送与退出关闭）。
 
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use launcher_core::launch::GameState;
-use launcher_core::link::easytier::component::component_dir;
+use launcher_core::link::easytier::component::{ComponentError, component_dir, verify_component};
 use launcher_core::link::easytier::process::cleanup_stale_process;
 use launcher_core::link::lan::detect_lan_port;
 use launcher_core::link::room::{
-    GameLifecycleEvent, LanOffer, LinkEndReason, LinkError, LinkPhase, LinkRole, LinkSnapshot,
-    RealLocalPackScanner, RoomMachine, SharedHttpClients,
+    GameLifecycleEvent, LanOffer, LinkComponentInfo, LinkComponentState, LinkEndReason, LinkError,
+    LinkPhase, LinkRole, LinkSnapshot, RealLocalPackScanner, RoomMachine, SharedHttpClients,
 };
 use launcher_core::net::HttpClient;
 use launcher_core::paths::GameDir;
@@ -24,6 +24,9 @@ pub struct LinkService {
     clients: SharedHttpClients,
     machine: Arc<AsyncMutex<RoomMachine>>,
     snapshot_rx: watch::Receiver<LinkSnapshot>,
+    component: Arc<Mutex<LinkComponentInfo>>,
+    component_rev: Arc<AtomicU32>,
+    component_notify: Arc<Notify>,
     tick_notify: Arc<Notify>,
     tick_cancel: Arc<Mutex<CancellationToken>>,
     op_cancel: Arc<Mutex<CancellationToken>>,
@@ -43,6 +46,9 @@ struct LinkKeyState {
     local_proxy_port: Option<u16>,
     error: Option<LinkError>,
     last_end: Option<LinkEndReason>,
+    component_state: LinkComponentState,
+    watching_import: bool,
+    import_notice: Option<String>,
 }
 
 impl LinkKeyState {
@@ -55,6 +61,9 @@ impl LinkKeyState {
             local_proxy_port: snap.local_proxy_port,
             error: snap.error.clone(),
             last_end: snap.last_end,
+            component_state: snap.component.state,
+            watching_import: snap.component.watching_import,
+            import_notice: snap.component.import_notice.clone(),
         }
     }
 }
@@ -106,6 +115,9 @@ impl LinkService {
             clients,
             machine: Arc::new(AsyncMutex::new(machine)),
             snapshot_rx,
+            component: Arc::new(Mutex::new(LinkComponentInfo::for_current_platform())),
+            component_rev: Arc::new(AtomicU32::new(0)),
+            component_notify: Arc::new(Notify::new()),
             tick_notify: Arc::new(Notify::new()),
             tick_cancel: Arc::new(Mutex::new(CancellationToken::new())),
             op_cancel: Arc::new(Mutex::new(CancellationToken::new())),
@@ -117,9 +129,24 @@ impl LinkService {
         }
     }
 
-    /// 无锁读取当前联机状态快照（不等待状态机异步锁）。
+    /// 无锁读取当前联机状态快照（合并组件元数据且不等待状态机异步锁）。
     pub fn snapshot(&self) -> LinkSnapshot {
-        self.snapshot_rx.borrow().clone()
+        compose_snapshot_parts(
+            &self.snapshot_rx.borrow(),
+            &self.component,
+            &self.component_rev,
+        )
+    }
+
+    /// 更新当前组件安装与认领状态并触发前端增量推送。
+    #[cfg(test)]
+    pub(crate) fn update_component(&self, mutate: impl FnOnce(&mut LinkComponentInfo)) {
+        apply_component_update(
+            &self.component,
+            &self.component_rev,
+            &self.component_notify,
+            mutate,
+        );
     }
 
     fn interrupt_tick(&self) {
@@ -149,6 +176,20 @@ impl LinkService {
                     tracing::warn!(%err, "启动时清理残留 EasyTier 进程失败");
                 }
             }
+        });
+    }
+
+    /// 启动时后台检查本机 EasyTier 组件完整性，同步更新到快照。
+    pub fn spawn_component_check(&self) {
+        let dir = component_dir(&self.data_dir);
+        let component = Arc::clone(&self.component);
+        let component_rev = Arc::clone(&self.component_rev);
+        let component_notify = Arc::clone(&self.component_notify);
+        spawn_task(async move {
+            let state = inspect_component_state(&dir).await;
+            apply_component_update(&component, &component_rev, &component_notify, |info| {
+                info.state = state;
+            });
         });
     }
 
@@ -288,6 +329,7 @@ impl LinkService {
         self.shutdown_flag.store(true, Ordering::Release);
         self.cancel_all_inflight();
         self.tick_notify.notify_one();
+        self.component_notify.notify_one();
 
         let machine = Arc::clone(&self.machine);
         let ticker_started = self.ticker_started.load(Ordering::Acquire);
@@ -313,15 +355,23 @@ impl LinkService {
             return;
         }
         let mut rx = self.snapshot_rx.clone();
+        let component = Arc::clone(&self.component);
+        let component_rev = Arc::clone(&self.component_rev);
+        let component_notify = Arc::clone(&self.component_notify);
         let shutdown_flag = Arc::clone(&self.shutdown_flag);
         spawn_task(async move {
             let mut last_emit: Option<Instant> = None;
             let mut last_key: Option<LinkKeyState> = None;
             loop {
-                if rx.changed().await.is_err() || shutdown_flag.load(Ordering::Acquire) {
+                let wait_ok = tokio::select! {
+                    changed = rx.changed() => changed.is_ok(),
+                    _ = component_notify.notified() => true,
+                };
+                if !wait_ok || shutdown_flag.load(Ordering::Acquire) {
                     break;
                 }
-                let mut snap = rx.borrow_and_update().clone();
+                let mut snap =
+                    compose_snapshot_parts(&rx.borrow_and_update(), &component, &component_rev);
                 loop {
                     if shutdown_flag.load(Ordering::Acquire) {
                         return;
@@ -337,14 +387,29 @@ impl LinkService {
                         .unwrap_or(Duration::ZERO);
                     tokio::select! {
                         _ = tokio::time::sleep(remaining) => {
-                            snap = rx.borrow_and_update().clone();
+                            snap = compose_snapshot_parts(
+                                &rx.borrow_and_update(),
+                                &component,
+                                &component_rev,
+                            );
                             break;
                         }
                         changed = rx.changed() => {
                             if changed.is_err() {
                                 return;
                             }
-                            snap = rx.borrow_and_update().clone();
+                            snap = compose_snapshot_parts(
+                                &rx.borrow_and_update(),
+                                &component,
+                                &component_rev,
+                            );
+                        }
+                        _ = component_notify.notified() => {
+                            snap = compose_snapshot_parts(
+                                &rx.borrow_and_update(),
+                                &component,
+                                &component_rev,
+                            );
                         }
                     }
                 }
@@ -356,6 +421,50 @@ impl LinkService {
                 crate::events::emit(&handle, crate::events::LinkUpdated(snap));
             }
         });
+    }
+}
+
+fn compose_snapshot_parts(
+    base: &LinkSnapshot,
+    component: &Mutex<LinkComponentInfo>,
+    component_rev: &AtomicU32,
+) -> LinkSnapshot {
+    let mut snap = base.clone();
+    snap.component = component.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    snap.revision = snap
+        .revision
+        .saturating_add(component_rev.load(Ordering::Acquire));
+    snap
+}
+
+fn apply_component_update(
+    component: &Mutex<LinkComponentInfo>,
+    component_rev: &AtomicU32,
+    component_notify: &Notify,
+    mutate: impl FnOnce(&mut LinkComponentInfo),
+) {
+    let changed = {
+        let mut guard = component.lock().unwrap_or_else(|e| e.into_inner());
+        let before = guard.clone();
+        mutate(&mut guard);
+        *guard != before
+    };
+    if changed {
+        component_rev.fetch_add(1, Ordering::AcqRel);
+        component_notify.notify_one();
+    }
+}
+
+pub(crate) async fn inspect_component_state(dir: &Path) -> LinkComponentState {
+    match verify_component(dir).await {
+        Ok(_) => LinkComponentState::Installed,
+        Err(ComponentError::UnsupportedPlatform { .. }) => LinkComponentState::Unsupported,
+        Err(ComponentError::Missing(_)) => LinkComponentState::Missing,
+        Err(ComponentError::Corrupt(_)) => LinkComponentState::Corrupt,
+        Err(err) => {
+            tracing::warn!(%err, "检查联机组件状态失败");
+            LinkComponentState::Corrupt
+        }
     }
 }
 
@@ -853,6 +962,33 @@ mod tests {
         assert_eq!(snap.role, LinkRole::Host);
         assert_eq!(snap.phase, LinkPhase::Ready);
         assert!(snap.room_code.is_some());
+
+        drop(locked);
+        service.shutdown(Duration::from_secs(1)).await;
+    }
+
+    #[tokio::test]
+    async fn update_component_reads_lock_free_and_advances_revision_while_machine_locked() {
+        let (service, _) = build_test_service();
+        let locked = service.machine.lock().await;
+        assert!(service.machine.try_lock().is_err());
+
+        let before = service.snapshot();
+        let start = std::time::Instant::now();
+        service.update_component(|c| {
+            c.state = LinkComponentState::Installed;
+            c.watching_import = true;
+            c.import_notice = Some("已导入压缩包".to_owned());
+        });
+        let after = service.snapshot();
+        assert!(start.elapsed() < Duration::from_millis(20));
+        assert_eq!(after.component.state, LinkComponentState::Installed);
+        assert!(after.component.watching_import);
+        assert_eq!(
+            after.component.import_notice.as_deref(),
+            Some("已导入压缩包")
+        );
+        assert!(after.revision > before.revision);
 
         drop(locked);
         service.shutdown(Duration::from_secs(1)).await;

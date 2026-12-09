@@ -16,9 +16,9 @@ use super::helpers::{
 };
 use super::types::{
     ComponentChecker, GameLifecycleEvent, GateBackend, GuestGateConnectRequest, GuestGateHandle,
-    GuestJoinParams, HostGateHandle, HostOpenParams, LanOffer, LanProber, LinkClock, LinkEndReason,
-    LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot, LocalPackScanner,
-    RoomTimingConfig, TunnelBackend, TunnelHandle, TunnelStartRequest,
+    GuestJoinParams, HostGateHandle, HostOpenParams, LanOffer, LanProber, LinkClock,
+    LinkComponentInfo, LinkEndReason, LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot,
+    LocalPackScanner, RoomTimingConfig, TunnelBackend, TunnelHandle, TunnelStartRequest,
 };
 use crate::code::{RoomCode, RoomSecrets};
 use crate::easytier::args::{EasyTierRole, TunnelMode};
@@ -395,6 +395,7 @@ impl RoomMachine {
             error: None,
             last_end: None,
             host_away_remaining_secs: None,
+            component: LinkComponentInfo::default(),
             revision: self.snapshot.revision,
         };
         self.commit_snapshot();
@@ -666,6 +667,7 @@ impl RoomMachine {
             error: None,
             last_end: None,
             host_away_remaining_secs: None,
+            component: LinkComponentInfo::default(),
             revision: self.snapshot.revision,
         };
         self.commit_snapshot();
