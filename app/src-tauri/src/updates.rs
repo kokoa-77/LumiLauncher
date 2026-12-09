@@ -14,6 +14,10 @@ use crate::state::AppState;
 const RELEASE_FEED: &str =
     "https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json";
 
+/// 下载更新包的总时长上限：从发出请求算到下完，不是「多久没收到数据」。
+/// 2 分钟时 13 MB 的安装包要 110 KB/s 以上才下得完，国内直连 GitHub 经常不够。
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum UpdateMode {
@@ -138,7 +142,7 @@ pub async fn updates_check(
             .unwrap_or_else(|error| error.into_inner()) = None;
         return Ok(None);
     };
-    update.timeout = Some(Duration::from_secs(120));
+    update.timeout = Some(DOWNLOAD_TIMEOUT);
     let offer = UpdateOffer {
         version: update.version.clone(),
         notes: update
@@ -265,6 +269,17 @@ mod tests {
         assert_eq!(
             permitted(&config, "com.lumilauncher.devqa"),
             cfg!(debug_assertions)
+        );
+    }
+
+    #[test]
+    fn slow_connections_can_still_finish_the_largest_installer() {
+        // Windows 安装包的绝对上限是 22 MB；网速只有 40 KB/s 时也要在超时前下完。
+        const LARGEST_INSTALLER_BYTES: u64 = 22_000_000;
+        const SLOW_BYTES_PER_SECOND: u64 = 40_000;
+        assert!(
+            DOWNLOAD_TIMEOUT.as_secs() >= LARGEST_INSTALLER_BYTES / SLOW_BYTES_PER_SECOND,
+            "{DOWNLOAD_TIMEOUT:?}"
         );
     }
 }
