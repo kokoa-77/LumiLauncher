@@ -565,6 +565,12 @@ export const commands = {
 	linkComponentInstall: () => typedError<string, AppError>(__TAURI_INVOKE("link_component_install")),
 	/**  手动认领用户从 GitHub 下载的官方 EasyTier 压缩包（监听下载目录、手动选包或取消监听）。 */
 	linkComponentImport: (mode: LinkComponentImportMode) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_component_import", { mode })),
+	/**  以当前选中正版账号与指定实例开启房主联机房间（支持可选手动传入局域网端口）。 */
+	linkHostOpen: (instanceId: string, lanPort: number | null) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_host_open", { instanceId, lanPort })),
+	/**  房主手动填入或更新局域网开放端口，并向正版门禁同步模组清单与端口状态。 */
+	linkHostSetPort: (port: number) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_host_set_port", { port })),
+	/**  关闭房主房间或打断进行中的开房流程，释放门禁监听与 EasyTier 隧道进程。 */
+	linkHostClose: () => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_host_close")),
 };
 
 /** Events */

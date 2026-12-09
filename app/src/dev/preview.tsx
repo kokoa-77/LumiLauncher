@@ -3854,6 +3854,90 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     emitPreview("link-updated", previewLinkSnapshot);
     return previewLinkSnapshot;
   },
+  link_host_open: (args) => {
+    const instanceId = String(args.instanceId ?? "");
+    const rawPort = args.lanPort as number | null | undefined;
+    const prev = previewLinkSnapshot;
+    const lanPort =
+      typeof rawPort === "number" && rawPort > 0 ? rawPort : (prev.lanOffer?.port ?? null);
+    const mode = settings.link.privacyMode
+      ? "privacy"
+      : settings.link.directOnly
+        ? "directOnly"
+        : "standard";
+    const inst = instances.find((item) => item.id === instanceId);
+    previewLinkSnapshot = {
+      ...prev,
+      role: "host",
+      phase: lanPort !== null ? "ready" : "waitingLan",
+      roomCode: "LUMI-7K4M-9P2Q-XW8R-3N6V",
+      lanOffer:
+        lanPort !== null
+          ? {
+              instanceId,
+              port: lanPort,
+              protocolVersion: 767,
+              manual: typeof rawPort === "number" && rawPort > 0,
+            }
+          : null,
+      hostName: "Steve",
+      hostInstanceId: instanceId,
+      players: [],
+      manifest: {
+        gameVersion: inst?.gameVersion ?? "1.21.1",
+        protocolVersion: lanPort !== null ? 767 : null,
+        loader: inst?.loader ? { kind: "neoforge", version: "21.1.148" } : null,
+        mods: [],
+      },
+      tunnelMode: mode,
+      error: null,
+      lastEnd: null,
+      hostAwayRemainingSecs: null,
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return previewLinkSnapshot;
+  },
+  link_host_set_port: (args) => {
+    const port = Number(args.port ?? 0);
+    const prev = previewLinkSnapshot;
+    const instanceId = prev.hostInstanceId ?? instances[0]?.id ?? "inst-preview";
+    previewLinkSnapshot = {
+      ...prev,
+      phase: "ready",
+      lanOffer: {
+        instanceId,
+        port,
+        protocolVersion: 767,
+        manual: true,
+      },
+      error: null,
+      hostAwayRemainingSecs: null,
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return previewLinkSnapshot;
+  },
+  link_host_close: () => {
+    const prev = previewLinkSnapshot;
+    previewLinkSnapshot = {
+      ...prev,
+      role: "idle",
+      phase: "idle",
+      roomCode: null,
+      lanOffer: null,
+      hostName: null,
+      hostInstanceId: null,
+      players: [],
+      manifest: null,
+      error: null,
+      lastEnd: null,
+      hostAwayRemainingSecs: null,
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return previewLinkSnapshot;
+  },
 };
 
 const PREVIEW_LINK_COMPONENT: LinkComponentInfo = {

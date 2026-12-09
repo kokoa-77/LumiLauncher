@@ -10,8 +10,9 @@ use launcher_core::link::easytier::component::{ComponentError, component_dir, ve
 use launcher_core::link::easytier::process::cleanup_stale_process;
 use launcher_core::link::lan::detect_lan_port;
 use launcher_core::link::room::{
-    GameLifecycleEvent, LanOffer, LinkComponentInfo, LinkComponentState, LinkEndReason, LinkError,
-    LinkPhase, LinkRole, LinkSnapshot, RealLocalPackScanner, RoomMachine, SharedHttpClients,
+    GameLifecycleEvent, HostOpenParams, LanOffer, LinkComponentInfo, LinkComponentState,
+    LinkEndReason, LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot,
+    RealLocalPackScanner, RoomMachine, SharedHttpClients,
 };
 use launcher_core::net::HttpClient;
 use launcher_core::paths::GameDir;
@@ -131,13 +132,22 @@ impl LinkService {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn new_for_test(
+        data_dir: PathBuf,
+        clients: SharedHttpClients,
+        machine: RoomMachine,
+    ) -> Self {
+        Self::from_parts(data_dir, clients, machine)
+    }
+
+    pub(crate) fn compose_snapshot(&self, base: &LinkSnapshot) -> LinkSnapshot {
+        compose_snapshot_parts(base, &self.component, &self.component_rev)
+    }
+
     /// 无锁读取当前联机状态快照（合并组件元数据且不等待状态机异步锁）。
     pub fn snapshot(&self) -> LinkSnapshot {
-        compose_snapshot_parts(
-            &self.snapshot_rx.borrow(),
-            &self.component,
-            &self.component_rev,
-        )
+        self.compose_snapshot(&self.snapshot_rx.borrow())
     }
 
     pub(crate) fn data_dir(&self) -> &Path {
@@ -191,6 +201,20 @@ impl LinkService {
         self.update_component(|info| {
             info.watching_import = false;
         });
+    }
+
+    pub(crate) fn replace_op_token(&self) -> CancellationToken {
+        let next = CancellationToken::new();
+        if self.shutdown_flag.load(Ordering::Acquire) {
+            next.cancel();
+        }
+        let child = next.clone();
+        let previous = {
+            let mut guard = self.op_cancel.lock().unwrap_or_else(|e| e.into_inner());
+            std::mem::replace(&mut *guard, next)
+        };
+        previous.cancel();
+        child
     }
 
     fn interrupt_tick(&self) {
@@ -351,6 +375,99 @@ impl LinkService {
                 tick_notify.notify_one();
             }
         });
+    }
+
+    /// 以房主身份开启联机房间（支持在途被取消并同步刷新组件状态）。
+    pub(crate) async fn open_host(
+        &self,
+        params: HostOpenParams,
+    ) -> Result<LinkSnapshot, LinkError> {
+        if self.snapshot_rx.borrow().role != LinkRole::Idle {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "当前已在联机房间中，请先退出当前房间",
+            ));
+        }
+        let op_guard = OpPriorityGuard::begin(self);
+        let result = {
+            let mut guard = self.machine.lock().await;
+            if guard.is_active() {
+                Err(LinkError::with_message(
+                    LinkErrorCode::GateRejected,
+                    "当前已在联机房间中，请先退出当前房间",
+                ))
+            } else {
+                let token = self.replace_op_token();
+                guard.open_host_cancellable(params, &token).await
+            }
+        };
+        drop(op_guard);
+
+        match result {
+            Ok(base) => {
+                if base.role == LinkRole::Host {
+                    self.update_component(|info| {
+                        info.state = LinkComponentState::Installed;
+                        info.watching_import = false;
+                        info.import_notice = None;
+                    });
+                }
+                Ok(self.compose_snapshot(&base))
+            }
+            Err(err) => {
+                if matches!(
+                    err.code,
+                    LinkErrorCode::ComponentMissing | LinkErrorCode::ComponentCorrupt
+                ) {
+                    let refreshed = self.refresh_component_state().await;
+                    tracing::debug!(
+                        ?refreshed,
+                        code = err.code.as_str(),
+                        "开房组件校验失败后已同步刷新组件状态"
+                    );
+                }
+                Err(err)
+            }
+        }
+    }
+
+    /// 房主手动填入或修改局域网端口，保留原房间并在探活成功时切为 `Ready`。
+    pub(crate) async fn set_host_lan_port(&self, port: u16) -> Result<LinkSnapshot, LinkError> {
+        if port == 0 {
+            return Err(LinkError::new(LinkErrorCode::LanNotOpen));
+        }
+        let op_guard = OpPriorityGuard::begin(self);
+        let result = {
+            let mut guard = self.machine.lock().await;
+            guard.set_host_lan_port(port, true).await
+        };
+        drop(op_guard);
+        result.map(|base| self.compose_snapshot(&base))
+    }
+
+    /// 关闭房主联机房间或打断在途开房流程（访客态拒绝调用）。
+    pub(crate) async fn close_host(&self) -> Result<LinkSnapshot, LinkError> {
+        if self.snapshot_rx.borrow().role == LinkRole::Guest {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "当前以访客身份在房间中，请使用离开房间退出",
+            ));
+        }
+        self.cancel_all_inflight();
+        let op_guard = OpPriorityGuard::begin(self);
+        let result = {
+            let mut guard = self.machine.lock().await;
+            if guard.snapshot().role == LinkRole::Guest {
+                Err(LinkError::with_message(
+                    LinkErrorCode::GateRejected,
+                    "当前以访客身份在房间中，请使用离开房间退出",
+                ))
+            } else {
+                Ok(guard.close().await)
+            }
+        };
+        drop(op_guard);
+        result.map(|base| self.compose_snapshot(&base))
     }
 
     /// 代理或 DoH 热重载后同步替换普通与认证 HTTP 客户端。

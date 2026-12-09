@@ -20,6 +20,7 @@ mod instances;
 mod lab;
 mod link;
 mod link_component;
+mod link_host;
 mod linked;
 mod logging;
 mod news;
@@ -347,6 +348,9 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             link::link_status,
             link_component::link_component_install,
             link_component::link_component_import,
+            link_host::link_host_open,
+            link_host::link_host_set_port,
+            link_host::link_host_close,
         ])
         .events(collect_events![
             events::JobUpdated,
