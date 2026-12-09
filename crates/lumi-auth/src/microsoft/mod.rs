@@ -157,11 +157,24 @@ impl VerifiedSession {
 
     #[cfg(test)]
     pub(crate) fn for_test(profile: MinecraftProfile) -> Self {
+        Self::for_test_custom(
+            profile,
+            "test-game-token",
+            Instant::now() + Duration::from_secs(60),
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn for_test_custom(
+        profile: MinecraftProfile,
+        game_token: &str,
+        valid_until: Instant,
+    ) -> Self {
         Self {
             profile,
-            game_token: Secret::new("test-game-token".to_owned()),
+            game_token: Secret::new(game_token.to_owned()),
             refresh_token: Secret::new("test-refresh-token".to_owned()),
-            valid_until: Instant::now() + Duration::from_secs(60),
+            valid_until,
         }
     }
 }
