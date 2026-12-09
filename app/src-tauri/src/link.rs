@@ -249,11 +249,13 @@ mod tests {
 
     struct TestComponents;
     impl ComponentChecker for TestComponents {
-        fn verify(&self) -> Result<InstalledComponent, ComponentCheckError> {
-            Ok(InstalledComponent {
-                dir: PathBuf::from("fake-et"),
-                core_path: PathBuf::from("fake-et/core"),
-                cli_path: PathBuf::from("fake-et/cli"),
+        fn verify<'a>(&'a self) -> BoxFuture<'a, Result<InstalledComponent, ComponentCheckError>> {
+            Box::pin(async {
+                Ok(InstalledComponent {
+                    dir: PathBuf::from("fake-et"),
+                    core_path: PathBuf::from("fake-et/core"),
+                    cli_path: PathBuf::from("fake-et/cli"),
+                })
             })
         }
     }
@@ -383,7 +385,11 @@ mod tests {
 
     struct TestScanner;
     impl LocalPackScanner for TestScanner {
-        fn scan_local_manifests<'a>(&'a self) -> BoxFuture<'a, Vec<LocalInstanceManifest>> {
+        fn scan_local_manifests<'a>(
+            &'a self,
+            _target_game_version: &'a str,
+            _target_loader_kind: Option<LoaderKind>,
+        ) -> BoxFuture<'a, Vec<LocalInstanceManifest>> {
             Box::pin(async { Vec::new() })
         }
         fn build_host_manifest<'a>(

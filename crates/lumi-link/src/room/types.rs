@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use lumi_foundation::config::LinkSettings;
 use lumi_foundation::redact::Secret;
-use lumi_instance::InstanceConfig;
+use lumi_instance::{InstanceConfig, LoaderKind};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -109,33 +109,35 @@ impl LinkErrorCode {
     /// 返回面向用户的默认简体中文说明。
     pub const fn default_message(self) -> &'static str {
         match self {
-            Self::ComponentMissing => "还没安装联机组件，先下载后就能开启或加入房间。",
-            Self::ComponentCorrupt => "联机组件文件校验没有通过，请重新下载组件后再试。",
-            Self::TunnelFailed => "联机网络没能连上，检查网络后可以再试一次。",
+            Self::ComponentMissing => "尚未安装联机组件。请先下载并安装组件，再开启或加入房间。",
+            Self::ComponentCorrupt => "联机组件文件校验未通过，请重新下载组件后重试。",
+            Self::TunnelFailed => "无法建立联机网络连接，请检查网络环境后重试。",
             Self::LanNotOpen => {
-                "还没有检测到游戏开放局域网，请在游戏里点击「对局域网开放」，或手动填入聊天栏显示的端口。"
+                "未检测到游戏开放局域网。请在游戏内点击「对局域网开放」，或手动填入聊天栏显示的端口。"
             }
-            Self::CodeInvalid => "这个房间码看起来不太对，请核对后重新输入。",
-            Self::HostUnreachable => "暂时连不上房主，请确认房主还开着房间，或检查双方的网络设置。",
+            Self::CodeInvalid => "房间码格式无效或校验未通过，请核对后重新输入。",
+            Self::HostUnreachable => "无法连接到房主，请确认房间仍处于开启状态并检查双方网络设置。",
             Self::DirectFailed => {
-                "双方没能直接打通连接（当前已开启只直连模式），关闭「只直连」即可改走中转。"
+                "未能与对方建立直连（当前已启用只直连模式）。关闭「只直连」后可通过中转连接。"
             }
-            Self::ProtocolMismatch => "双方的 Lumi 启动器联机版本不一致，请更新后再试。",
-            Self::MojangUnavailable => "现在连不上 Mojang 验证服务，等一会再试试。",
+            Self::ProtocolMismatch => {
+                "双方的 Lumi 启动器联机协议版本不一致，请更新至最新版本后重试。"
+            }
+            Self::MojangUnavailable => "暂时无法连接 Mojang 验证服务，请稍后重试。",
             Self::NotGenuine => {
-                "这个房间只允许正版账号进入，或当前账号登录已失效，请重新验证正版会话。"
+                "此房间仅允许正版账号进入，或当前会话已失效，请重新验证账号后重试。"
             }
-            Self::GateRejected => "当前操作被房间安全门禁拒绝，请稍后再试。",
+            Self::GateRejected => "连接被房间安全门禁拒绝，请稍后重试。",
             Self::NameMismatch => {
-                "游戏内使用的玩家名和加入房间时的账号不一致，请确认使用同一正版账号启动。"
+                "游戏内使用的玩家名与加入房间时的正版账号不一致，请确认使用同一账号启动。"
             }
-            Self::RoomFull => "房间里的人数已经满了。",
+            Self::RoomFull => "房间人数已达上限。",
             Self::Kicked => "你已被房主请出该房间。",
-            Self::HostAway => "房主已经离开世界太久，房间已自动关闭。",
+            Self::HostAway => "房主离开世界已超过时限，房间已自动关闭。",
             Self::AccountChanged => {
-                "当前选中的账号和加入房间时绑定的不是同一个，请切回原账号或重新加入。"
+                "当前选中的账号与加入房间时绑定的账号不一致，请切回原账号或重新加入。"
             }
-            Self::VersionMismatch => "所选实例的游戏版本或加载器和房主不一致，无法直接进入。",
+            Self::VersionMismatch => "所选实例的游戏版本或加载器与房主不一致，无法直接进入。",
         }
     }
 }
@@ -394,7 +396,7 @@ pub enum ComponentCheckError {
 
 /// 组件校验注入特征。
 pub trait ComponentChecker: Send + Sync {
-    fn verify(&self) -> Result<InstalledComponent, ComponentCheckError>;
+    fn verify<'a>(&'a self) -> BoxFuture<'a, Result<InstalledComponent, ComponentCheckError>>;
 }
 
 /// 局域网 Status 探活注入特征。
@@ -537,7 +539,11 @@ pub trait GateBackend: Send + Sync {
 
 /// 本地实例模组清单扫描注入特征。
 pub trait LocalPackScanner: Send + Sync {
-    fn scan_local_manifests<'a>(&'a self) -> BoxFuture<'a, Vec<LocalInstanceManifest>>;
+    fn scan_local_manifests<'a>(
+        &'a self,
+        target_game_version: &'a str,
+        target_loader_kind: Option<LoaderKind>,
+    ) -> BoxFuture<'a, Vec<LocalInstanceManifest>>;
 
     fn build_host_manifest<'a>(
         &'a self,
@@ -564,6 +570,21 @@ mod tests {
                 code
             );
             assert!(!code.default_message().trim().is_empty());
+            for colloquial in [
+                "看起来不太对",
+                "等一会再试试",
+                "可以再试一次",
+                "先下载后就能",
+                "再试",
+            ] {
+                assert!(
+                    !code.default_message().contains(colloquial),
+                    "错误码 {:?} 默认文案包含口语「{}」：{}",
+                    code,
+                    colloquial,
+                    code.default_message()
+                );
+            }
             let json = serde_json::to_string(&code).expect("错误码序列化成功");
             assert_eq!(json, format!("\"{}\"", code.as_str()));
             let roundtrip: LinkErrorCode = serde_json::from_str(&json).expect("错误码反序列化成功");

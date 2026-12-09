@@ -222,10 +222,10 @@ impl GateRejectCode {
             Self::ProtocolMismatch => "房主与访客的 Lumi 联机协议版本不一致，请更新启动器",
             Self::NotGenuine => "这个房间只允许正版账号进入",
             Self::MojangUnavailable => "暂时无法向 Mojang 核验正版会话，请稍后重试",
-            Self::GateRejected => "门禁验证未通过，请稍后再试",
+            Self::GateRejected => "门禁验证未通过，请稍后重试",
             Self::RoomFull => "房间人数已满",
             Self::Kicked => "你已被房主请出该房间",
-            Self::HostAway => "房主暂时离开了世界，请稍后再试",
+            Self::HostAway => "房主暂时离开了世界，请稍后重试",
             Self::PassInvalid => "原通行证已失效，需要重新进行正版验证",
         }
     }

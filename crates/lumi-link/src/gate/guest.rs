@@ -1043,7 +1043,7 @@ fn map_server_reject(code: GateRejectCode, host_proto: Option<u32>) -> GuestGate
                     "你的 Lumi 版本较旧，请更新到最新版本后再加入".to_owned()
                 }
                 Some(hp) if hp < GATE_PROTO_VERSION => {
-                    "房主的 Lumi 版本较旧，请让房主更新后再试".to_owned()
+                    "房主的 Lumi 版本较旧，请房主更新至最新版本后重试".to_owned()
                 }
                 _ => GateRejectCode::ProtocolMismatch
                     .default_message()

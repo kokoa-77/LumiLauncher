@@ -160,7 +160,7 @@ impl RoomMachine {
 
         let settings = params.settings.normalized();
         let tunnel_mode = TunnelMode::from_flags(settings.privacy_mode, settings.direct_only);
-        let component = match self.deps.components.verify() {
+        let component = match self.deps.components.verify().await {
             Ok(component) => component,
             Err(err) => return Err(self.fail_to_error(map_component_error(err))),
         };
@@ -223,7 +223,13 @@ impl RoomMachine {
             Err(err) => return Err(self.fail_to_error(err)),
         };
 
-        let (machine_id, hostname) = random_tunnel_identity()?;
+        let (machine_id, hostname) = match random_tunnel_identity() {
+            Ok(identity) => identity,
+            Err(err) => {
+                gate.shutdown().await;
+                return Err(self.fail_to_error(err));
+            }
+        };
         let gate_port = room_code.gate_port();
         let request = TunnelStartRequest {
             component: component.clone(),
@@ -443,13 +449,16 @@ impl RoomMachine {
         let settings = params.settings.normalized();
         let tunnel_mode = TunnelMode::from_flags(settings.privacy_mode, settings.direct_only);
 
-        let component = match self.deps.components.verify() {
+        let component = match self.deps.components.verify().await {
             Ok(component) => component,
             Err(err) => return Err(self.fail_to_error(map_component_error(err))),
         };
 
         let secrets = room_code.derive_secrets();
-        let (machine_id, hostname) = random_tunnel_identity()?;
+        let (machine_id, hostname) = match random_tunnel_identity() {
+            Ok(identity) => identity,
+            Err(err) => return Err(self.fail_to_error(err)),
+        };
         let request = TunnelStartRequest {
             component: component.clone(),
             role: EasyTierRole::Guest {
@@ -505,7 +514,12 @@ impl RoomMachine {
         };
 
         let welcome = gate.welcome_state();
-        let local_manifests = self.deps.scanner.scan_local_manifests().await;
+        let host_loader_kind = welcome.manifest.loader.as_ref().map(|l| l.kind);
+        let local_manifests = self
+            .deps
+            .scanner
+            .scan_local_manifests(&welcome.manifest.game_version, host_loader_kind)
+            .await;
         let candidates: Vec<(String, crate::manifest::PackManifest)> = local_manifests
             .into_iter()
             .map(|item| (item.instance_id, item.manifest))
@@ -1074,7 +1088,7 @@ fn map_component_error(err: ComponentCheckError) -> LinkError {
         ComponentCheckError::Missing => LinkError::new(LinkErrorCode::ComponentMissing),
         ComponentCheckError::Corrupt(detail) => LinkError::with_message(
             LinkErrorCode::ComponentCorrupt,
-            format!("联机组件文件校验未通过（{detail}），请重新下载后再试。"),
+            format!("联机组件文件校验未通过（{detail}），请重新下载组件后重试。"),
         ),
     }
 }

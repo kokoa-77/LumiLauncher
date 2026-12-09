@@ -76,11 +76,13 @@ impl FakeComponentChecker {
 }
 
 impl ComponentChecker for FakeComponentChecker {
-    fn verify(&self) -> Result<InstalledComponent, ComponentCheckError> {
-        self.result
+    fn verify<'a>(&'a self) -> BoxFuture<'a, Result<InstalledComponent, ComponentCheckError>> {
+        let res = self
+            .result
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .clone()
+            .clone();
+        Box::pin(async move { res })
     }
 }
 
@@ -535,8 +537,24 @@ impl FakePackScanner {
 }
 
 impl LocalPackScanner for FakePackScanner {
-    fn scan_local_manifests<'a>(&'a self) -> BoxFuture<'a, Vec<LocalInstanceManifest>> {
-        Box::pin(async move { self.local.lock().unwrap_or_else(|e| e.into_inner()).clone() })
+    fn scan_local_manifests<'a>(
+        &'a self,
+        target_game_version: &'a str,
+        target_loader_kind: Option<LoaderKind>,
+    ) -> BoxFuture<'a, Vec<LocalInstanceManifest>> {
+        let expected_version = target_game_version.to_owned();
+        Box::pin(async move {
+            self.local
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .iter()
+                .filter(|item| {
+                    item.manifest.game_version == expected_version
+                        && item.manifest.loader.as_ref().map(|l| l.kind) == target_loader_kind
+                })
+                .cloned()
+                .collect()
+        })
     }
 
     fn build_host_manifest<'a>(

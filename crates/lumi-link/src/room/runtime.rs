@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use lumi_foundation::paths::GameDir;
-use lumi_instance::InstanceConfig;
+use lumi_instance::{InstanceConfig, LoaderKind};
 use lumi_net::HttpClient;
 use tokio::sync::Mutex as AsyncMutex;
 use tokio_util::sync::CancellationToken;
@@ -22,7 +22,8 @@ use super::types::{
 };
 use crate::easytier::args::{EasyTierLaunchConfig, EasyTierRole, build_core_args};
 use crate::easytier::component::{
-    ComponentError, TargetPlatform, component_dir, package_spec_for, verify_component_sync,
+    ComponentError, InstalledComponent, TargetPlatform, component_dir, package_spec_for,
+    verify_component_sync,
 };
 use crate::easytier::nodes::CommunityNodeCache;
 use crate::easytier::process::EasyTierProcess;
@@ -94,16 +95,23 @@ impl RealComponentChecker {
 }
 
 impl ComponentChecker for RealComponentChecker {
-    fn verify(
-        &self,
-    ) -> Result<crate::easytier::component::InstalledComponent, ComponentCheckError> {
-        let platform = TargetPlatform::current()
-            .map_err(|err| ComponentCheckError::Corrupt(err.to_string()))?;
-        let spec = package_spec_for(platform);
-        let dir = component_dir(&self.data_dir);
-        verify_component_sync(&dir, spec).map_err(|err| match err {
-            ComponentError::Missing(_) => ComponentCheckError::Missing,
-            other => ComponentCheckError::Corrupt(other.to_string()),
+    fn verify<'a>(&'a self) -> BoxFuture<'a, Result<InstalledComponent, ComponentCheckError>> {
+        let data_dir = self.data_dir.clone();
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || {
+                let platform = TargetPlatform::current()
+                    .map_err(|err| ComponentCheckError::Corrupt(err.to_string()))?;
+                let spec = package_spec_for(platform);
+                let dir = component_dir(&data_dir);
+                verify_component_sync(&dir, spec).map_err(|err| match err {
+                    ComponentError::Missing(_) => ComponentCheckError::Missing,
+                    other => ComponentCheckError::Corrupt(other.to_string()),
+                })
+            })
+            .await
+            .map_err(|err| {
+                ComponentCheckError::Corrupt(format!("校验联机组件任务异常中止：{err}"))
+            })?
         })
     }
 }
@@ -420,12 +428,21 @@ impl RealLocalPackScanner {
 }
 
 impl LocalPackScanner for RealLocalPackScanner {
-    fn scan_local_manifests<'a>(&'a self) -> BoxFuture<'a, Vec<LocalInstanceManifest>> {
+    fn scan_local_manifests<'a>(
+        &'a self,
+        target_game_version: &'a str,
+        target_loader_kind: Option<LoaderKind>,
+    ) -> BoxFuture<'a, Vec<LocalInstanceManifest>> {
+        let expected_version = target_game_version.to_owned();
         Box::pin(async move {
             let game = (self.game_dir_provider)();
             match tokio::task::spawn_blocking(move || {
                 lumi_instance::list(&game)
                     .into_iter()
+                    .filter(|inst| {
+                        inst.config.game_version == expected_version
+                            && inst.config.loader.as_ref().map(|l| l.kind) == target_loader_kind
+                    })
                     .filter_map(|inst| {
                         let dir = match inst.game_dir(&game) {
                             Ok(dir) => dir,
@@ -505,4 +522,85 @@ fn allocate_loopback_port() -> Result<u16, String> {
         .local_addr()
         .map_err(|err| format!("读取分配的本机端口失败：{err}"))?;
     Ok(addr.port())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lumi_instance::LoaderRef;
+    use tempfile::tempdir;
+
+    #[tokio::test]
+    async fn real_component_checker_verifies_async_missing_and_corrupt() {
+        let dir = tempdir().expect("创建临时目录");
+        let checker = RealComponentChecker::new(dir.path().to_path_buf());
+        assert_eq!(checker.verify().await, Err(ComponentCheckError::Missing));
+
+        let platform = TargetPlatform::current().expect("支持当前平台");
+        let spec = package_spec_for(platform);
+        let comp_dir = component_dir(dir.path());
+        std::fs::create_dir_all(&comp_dir).expect("创建组件目录");
+        for retained in spec.retained_files {
+            std::fs::write(comp_dir.join(retained.file_name), b"corrupt-bytes")
+                .expect("写入损坏组件文件");
+        }
+        assert!(matches!(
+            checker.verify().await,
+            Err(ComponentCheckError::Corrupt(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn real_local_pack_scanner_filters_before_building_manifests() {
+        let dir = tempdir().expect("创建临时游戏目录");
+        let game = GameDir::new(dir.path());
+
+        let match_cfg = InstanceConfig::new(
+            "Match",
+            "1.20.4",
+            Some(LoaderRef {
+                kind: LoaderKind::Fabric,
+                version: "0.15.11".to_owned(),
+            }),
+        );
+        let wrong_ver_cfg = InstanceConfig::new(
+            "WrongVer",
+            "1.19.4",
+            Some(LoaderRef {
+                kind: LoaderKind::Fabric,
+                version: "0.15.11".to_owned(),
+            }),
+        );
+        let wrong_loader_cfg = InstanceConfig::new(
+            "WrongLoader",
+            "1.20.4",
+            Some(LoaderRef {
+                kind: LoaderKind::Forge,
+                version: "49.0.30".to_owned(),
+            }),
+        );
+        let vanilla_cfg = InstanceConfig::new("Vanilla", "1.20.4", None);
+
+        lumi_instance::create(&game, "inst-match", &match_cfg).expect("创建匹配实例");
+        lumi_instance::create(&game, "inst-wrong-ver", &wrong_ver_cfg).expect("创建错版本实例");
+        lumi_instance::create(&game, "inst-wrong-loader", &wrong_loader_cfg)
+            .expect("创建错加载器实例");
+        lumi_instance::create(&game, "inst-vanilla", &vanilla_cfg).expect("创建原版实例");
+
+        let match_mods = game.instance_dir("inst-match").unwrap().join("mods");
+        std::fs::create_dir_all(&match_mods).expect("创建 mods 目录");
+        std::fs::write(match_mods.join("sodium.jar"), b"sodium-bytes").expect("写入模组");
+
+        let scanner = RealLocalPackScanner::new(Arc::new(move || game.clone()));
+        let fabric_matches = scanner
+            .scan_local_manifests("1.20.4", Some(LoaderKind::Fabric))
+            .await;
+        assert_eq!(fabric_matches.len(), 1);
+        assert_eq!(fabric_matches[0].instance_id, "inst-match");
+        assert_eq!(fabric_matches[0].manifest.mods.len(), 1);
+
+        let vanilla_matches = scanner.scan_local_manifests("1.20.4", None).await;
+        assert_eq!(vanilla_matches.len(), 1);
+        assert_eq!(vanilla_matches[0].instance_id, "inst-vanilla");
+    }
 }
