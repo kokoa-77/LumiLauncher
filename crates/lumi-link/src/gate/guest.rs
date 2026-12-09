@@ -16,6 +16,7 @@ use lumi_auth::microsoft::VerifiedSession;
 use lumi_auth::session_server::{SessionServerError, join_link};
 use lumi_net::HttpClient;
 use tokio::io::AsyncWriteExt;
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -755,76 +756,117 @@ fn spawn_control_task(
 }
 
 async fn run_guest_control_loop(
-    mut stream: TcpStream,
+    stream: TcpStream,
     heartbeat_interval: Duration,
     shared: Arc<GuestSharedState>,
     cancel: CancellationToken,
     leave_flag: Arc<AtomicBool>,
 ) {
     let hb_interval = heartbeat_interval.max(Duration::from_millis(20));
+    let read_timeout = hb_interval.saturating_mul(4).max(Duration::from_secs(1));
+    let (mut reader, mut writer) = stream.into_split();
+    let stop = CancellationToken::new();
+
+    tokio::join!(
+        run_guest_control_reader(&mut reader, read_timeout, &shared, &cancel, &stop),
+        run_guest_control_writer(&mut writer, hb_interval, &cancel, &stop, &leave_flag),
+    );
+}
+
+async fn run_guest_control_reader(
+    reader: &mut OwnedReadHalf,
+    read_timeout: Duration,
+    shared: &GuestSharedState,
+    cancel: &CancellationToken,
+    stop: &CancellationToken,
+) {
+    loop {
+        let res = tokio::select! {
+            biased;
+            () = cancel.cancelled() => break,
+            () = stop.cancelled() => break,
+            res = read_frame::<_, ServerFrame>(reader, MAX_CONTROL_FRAME_BYTES, read_timeout) => res,
+        };
+        match res {
+            Ok(ServerFrame::Pong { .. }) => {}
+            Ok(ServerFrame::PlayersUpdate { players, host_away }) => {
+                let mut guard = shared
+                    .welcome
+                    .write()
+                    .unwrap_or_else(PoisonError::into_inner);
+                guard.players = players;
+                guard.host_away = host_away;
+            }
+            Ok(ServerFrame::Kicked { reason }) => {
+                *shared
+                    .terminated
+                    .write()
+                    .unwrap_or_else(PoisonError::into_inner) =
+                    Some(GuestTermination::Kicked(reason));
+                shared.proxy_cancel.cancel();
+                break;
+            }
+            Ok(ServerFrame::RoomClosed) => {
+                *shared
+                    .terminated
+                    .write()
+                    .unwrap_or_else(PoisonError::into_inner) = Some(GuestTermination::RoomClosed);
+                shared.proxy_cancel.cancel();
+                break;
+            }
+            Ok(_) => break,
+            Err(err) => {
+                tracing::debug!(%err, "访客门禁控制连接读取结束");
+                break;
+            }
+        }
+    }
+    stop.cancel();
+}
+
+async fn run_guest_control_writer(
+    writer: &mut OwnedWriteHalf,
+    hb_interval: Duration,
+    cancel: &CancellationToken,
+    stop: &CancellationToken,
+    leave_flag: &AtomicBool,
+) {
     let mut ticker = tokio::time::interval(hb_interval);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     ticker.tick().await;
-
-    let read_timeout = hb_interval.saturating_mul(4);
     let mut next_seq = 1u32;
 
     loop {
         tokio::select! {
             biased;
-            () = cancel.cancelled() => {
-                if leave_flag.load(Ordering::SeqCst)
-                    && let Err(err) = tokio::time::timeout(
-                        Duration::from_millis(500),
-                        write_and_flush_leave(&mut stream),
-                    )
-                    .await
-                {
-                    tracing::debug!(%err, "发送访客主动离开帧超时");
-                }
-                break;
-            }
+            () = cancel.cancelled() => break,
+            () = stop.cancelled() => break,
             _ = ticker.tick() => {
                 let seq = next_seq;
                 next_seq = next_seq.wrapping_add(1);
-                if let Err(err) = write_frame(&mut stream, &ClientFrame::Ping { seq }, MAX_CONTROL_FRAME_BYTES).await {
+                if let Err(err) = write_frame(writer, &ClientFrame::Ping { seq }, MAX_CONTROL_FRAME_BYTES).await {
                     tracing::debug!(%err, "发送访客门禁心跳失败");
                     break;
                 }
             }
-            res = read_frame::<_, ServerFrame>(&mut stream, MAX_CONTROL_FRAME_BYTES, read_timeout) => {
-                match res {
-                    Ok(ServerFrame::Pong { .. }) => {}
-                    Ok(ServerFrame::PlayersUpdate { players, host_away }) => {
-                        let mut guard = shared.welcome.write().unwrap_or_else(PoisonError::into_inner);
-                        guard.players = players;
-                        guard.host_away = host_away;
-                    }
-                    Ok(ServerFrame::Kicked { reason }) => {
-                        *shared.terminated.write().unwrap_or_else(PoisonError::into_inner) =
-                            Some(GuestTermination::Kicked(reason));
-                        shared.proxy_cancel.cancel();
-                        break;
-                    }
-                    Ok(ServerFrame::RoomClosed) => {
-                        *shared.terminated.write().unwrap_or_else(PoisonError::into_inner) =
-                            Some(GuestTermination::RoomClosed);
-                        shared.proxy_cancel.cancel();
-                        break;
-                    }
-                    Ok(_) | Err(_) => break,
-                }
-            }
         }
     }
+
+    if leave_flag.load(Ordering::SeqCst)
+        && let Err(err) =
+            tokio::time::timeout(Duration::from_millis(500), write_and_flush_leave(writer)).await
+    {
+        tracing::debug!(%err, "发送访客主动离开帧超时");
+    }
+    stop.cancel();
 }
 
-async fn write_and_flush_leave(stream: &mut TcpStream) {
-    if let Err(err) = write_frame(stream, &ClientFrame::Leave, MAX_CONTROL_FRAME_BYTES).await {
+async fn write_and_flush_leave(writer: &mut OwnedWriteHalf) {
+    if let Err(err) = write_frame(writer, &ClientFrame::Leave, MAX_CONTROL_FRAME_BYTES).await {
         tracing::debug!(%err, "写入访客 Leave 帧失败");
         return;
     }
-    if let Err(err) = stream.flush().await {
+    if let Err(err) = writer.flush().await {
         tracing::debug!(%err, "刷新访客 Leave 帧缓冲区失败");
     }
 }

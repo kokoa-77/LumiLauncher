@@ -349,14 +349,17 @@ async fn run_control_loop(
                 } else {
                     None
                 };
-                if let Some(frame) = notice
-                    && let Err(err) = tokio::time::timeout(
+                if let Some(frame) = notice {
+                    match tokio::time::timeout(
                         CONTROL_NOTIFY_WRITE_TIMEOUT,
                         write_frame(&mut stream, &frame, MAX_CONTROL_FRAME_BYTES),
                     )
                     .await
-                {
-                    tracing::debug!(%err, "发送控制关闭/踢出通知超时");
+                    {
+                        Ok(Ok(())) => shutdown_and_drain_control(&mut stream).await,
+                        Ok(Err(err)) => tracing::debug!(%err, "发送控制关闭/踢出通知失败"),
+                        Err(err) => tracing::debug!(%err, "发送控制关闭/踢出通知超时"),
+                    }
                 }
                 break;
             }
@@ -385,6 +388,27 @@ async fn run_control_loop(
                 }
             }
         }
+    }
+}
+
+/// 发出 `Kicked` / `RoomClosed` 通知后优雅半关闭写端并短暂排空在途心跳字节，防止 Windows 下直接 close 发出 TCP RST 冲毁客户端未读通知。
+async fn shutdown_and_drain_control(stream: &mut TcpStream) {
+    if let Err(err) = stream.shutdown().await {
+        tracing::debug!(%err, "控制连接发送半关闭 FIN 失败");
+        return;
+    }
+    let drain_res = tokio::time::timeout(Duration::from_millis(100), async {
+        let mut buf = [0u8; 256];
+        loop {
+            match stream.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+        }
+    })
+    .await;
+    if drain_res.is_err() {
+        tracing::debug!("控制连接排空对端读缓冲达到短超时");
     }
 }
 

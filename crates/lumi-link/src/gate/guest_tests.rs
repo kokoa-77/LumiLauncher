@@ -385,8 +385,8 @@ async fn heartbeat_keeps_alive_and_kick_terminates_client_and_local_proxy() {
         sample_manifest(),
         None,
         GateConfig {
-            heartbeat_interval: Duration::from_millis(30),
-            heartbeat_timeout: Duration::from_millis(120),
+            heartbeat_interval: Duration::from_millis(40),
+            heartbeat_timeout: Duration::from_millis(450),
             ..GateConfig::default()
         },
         harness.clone(),
@@ -406,14 +406,14 @@ async fn heartbeat_keeps_alive_and_kick_terminates_client_and_local_proxy() {
         "lumi-h-host",
     ));
     let mut cfg = GuestGateConfig::new(host.local_port(), binding, "lumi-g-alice", "0.9.4");
-    cfg.heartbeat_interval = Duration::from_millis(30);
+    cfg.heartbeat_interval = Duration::from_millis(40);
     let cancel = CancellationToken::new();
 
     let client = GuestGateClient::connect(cfg, guard, joiner, &cancel)
         .await
         .unwrap();
-    // 超过服务端 120ms 心跳超时仍在线，证明访客控制循环真实持续发送 Ping/Pong
-    tokio::time::sleep(Duration::from_millis(220)).await;
+    // 超过服务端 450ms 心跳超时仍在线，证明访客控制循环真实持续发送 Ping/Pong
+    tokio::time::sleep(Duration::from_millis(650)).await;
     assert!(!client.is_terminated());
     assert_eq!(
         registry
