@@ -493,6 +493,9 @@ pub fn on_event(handle: &AppHandle, event: RunEvent) {
             if let Some(state) = handle.try_state::<AppState>() {
                 state.jobs.shutdown(std::time::Duration::from_secs(3));
                 tauri::async_runtime::block_on(
+                    state.link.shutdown(std::time::Duration::from_secs(2)),
+                );
+                tauri::async_runtime::block_on(
                     state
                         .telemetry
                         .flush_on_exit(std::time::Duration::from_secs(1)),

@@ -388,8 +388,12 @@ pub fn launch_start(
                     ));
                 }
             }
-            GameEvent::Log(line) => pending.lock().unwrap_or_else(|e| e.into_inner()).push(line),
+            GameEvent::Log(line) => {
+                state.link.observe_game_log(&instance_id, &line.message);
+                pending.lock().unwrap_or_else(|e| e.into_inner()).push(line);
+            }
             GameEvent::State(game_state) => {
+                state.link.observe_game_state(&instance_id, &game_state);
                 cover_state.send_replace(game_state.clone());
                 // 自定义游戏窗口标题：游戏窗口出现与进入主菜单时更新一次标题
                 if let (Some(pid), Some(title)) = (game_pid, custom_title.as_ref())
@@ -471,6 +475,7 @@ pub fn launch_start(
             }
         })
         .await;
+        state.link.observe_game_exit(&instance_id);
         if let Some(task) = discord_task
             && let Ok(Some(session)) = task.await
         {

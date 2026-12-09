@@ -18,6 +18,7 @@ mod installer;
 mod instance_gate;
 mod instances;
 mod lab;
+mod link;
 mod linked;
 mod logging;
 mod news;
@@ -41,7 +42,7 @@ mod window_size;
 mod worlds;
 
 use std::sync::atomic::AtomicBool;
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use launcher_core::config::SettingsStore;
 use launcher_core::content::cache::TtlCache;
@@ -640,6 +641,13 @@ pub fn run() {
                 isolated_data.is_some(),
                 accounts::install_onboarding_marker(is_portable),
             );
+            let game_dir = Arc::new(Mutex::new(GameDir::new(game_root)));
+            let link = Arc::new(link::LinkService::new(
+                data_dir.clone(),
+                Arc::clone(&game_dir),
+                client.clone(),
+                auth_client.clone(),
+            ));
             app.manage(AppState {
                 data_dir: data_dir.clone(),
                 log_dir,
@@ -651,7 +659,7 @@ pub fn run() {
                 ui_ready: AtomicBool::new(false),
                 ui_language: Mutex::new("zh-CN".to_owned()),
                 backdrop: Mutex::new(backdrop),
-                game_dir: Mutex::new(GameDir::new(game_root)),
+                game_dir,
                 game_dir_from_env,
                 ignore_system_java,
                 client: RwLock::new(client),
@@ -687,7 +695,10 @@ pub fn run() {
                 catalog_db,
                 failure_receipts: Mutex::default(),
                 picked_schematics: Mutex::default(),
+                link: Arc::clone(&link),
             });
+            link.spawn_startup_cleanup();
+            link.spawn_ticker();
             // 挂上的别家目录：别家新装、删掉的版本跟着变，放后台不耽误首屏
             linked::spawn_rescan(app.handle());
             // 上次改到一半被关掉的实例：后台退回改之前
@@ -747,7 +758,8 @@ pub fn run() {
                                 *state.client.write().unwrap_or_else(|e| e.into_inner()) =
                                     next.clone();
                                 state.curseforge.set_client(next.clone());
-                                state.telemetry.set_client(next);
+                                state.telemetry.set_client(next.clone());
+                                state.link.update_general_client(next);
                             }
                             Err(err) => {
                                 tracing::warn!(%err, "热重建 HTTP 客户端池失败");
@@ -759,7 +771,8 @@ pub fn run() {
                             Some(&snap),
                         ) {
                             *state.auth_client.write().unwrap_or_else(|e| e.into_inner()) =
-                                next_auth;
+                                next_auth.clone();
+                            state.link.update_auth_client(next_auth);
                         }
                     }
                 }

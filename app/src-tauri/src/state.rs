@@ -52,7 +52,7 @@ pub struct AppState {
     pub ui_language: Mutex<String>,
     pub backdrop: Mutex<Backdrop>,
     /// 当前游戏目录（.minecraft）。界面只拿实例 ID，路径都在这里解析；用 [`AppState::game`] 读
-    pub game_dir: Mutex<GameDir>,
+    pub game_dir: Arc<Mutex<GameDir>>,
     /// 游戏目录是不是由环境变量 `MCL_GAME_DIR` 指定的（开发时用，界面里不能改）
     pub game_dir_from_env: bool,
     /// 假装电脑上没有 Java，只用启动器自己下载的（开发时用环境变量 `MCL_IGNORE_SYSTEM_JAVA` 打开，
@@ -124,6 +124,8 @@ pub struct AppState {
     pub failure_receipts: Mutex<HashMap<String, FailureReceiptEntry>>,
     /// 实验室投影工坊通过原生对话框挑选的外部蓝图路径（仅留后端内存，前端只持不透明令牌）
     pub picked_schematics: Mutex<HashMap<String, PathBuf>>,
+    /// 联机后台状态机与 EasyTier 生命周期管理（阶段 4 仅内部接线，暂不注册命令或事件）
+    pub link: Arc<crate::link::LinkService>,
 }
 
 impl AppState {
@@ -198,9 +200,10 @@ impl AppState {
         self.proxy_watcher.bump_epoch();
         self.doh.on_network_epoch_change();
         *self.client.write().unwrap_or_else(|e| e.into_inner()) = next.clone();
-        *self.auth_client.write().unwrap_or_else(|e| e.into_inner()) = next_auth;
+        *self.auth_client.write().unwrap_or_else(|e| e.into_inner()) = next_auth.clone();
         self.curseforge.set_client(next.clone());
-        self.telemetry.set_client(next);
+        self.telemetry.set_client(next.clone());
+        self.link.update_clients(next, next_auth);
         Ok(())
     }
 
@@ -212,11 +215,13 @@ impl AppState {
         if let Ok(next_auth) =
             launcher_core::net::build_auth_client(self.doh.clone(), &proxy, Some(&snap))
         {
-            *self.auth_client.write().unwrap_or_else(|e| e.into_inner()) = next_auth;
+            *self.auth_client.write().unwrap_or_else(|e| e.into_inner()) = next_auth.clone();
+            self.link.update_auth_client(next_auth);
         }
         *self.client.write().unwrap_or_else(|e| e.into_inner()) = next.clone();
         self.curseforge.set_client(next.clone());
         self.telemetry.set_client(next.clone());
+        self.link.update_general_client(next.clone());
         Some(next)
     }
 
