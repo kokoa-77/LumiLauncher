@@ -10,8 +10,8 @@ use launcher_core::link::easytier::component::{ComponentError, component_dir, ve
 use launcher_core::link::easytier::process::cleanup_stale_process;
 use launcher_core::link::lan::detect_lan_port;
 use launcher_core::link::room::{
-    GameLifecycleEvent, HostOpenParams, LanOffer, LinkComponentInfo, LinkComponentState,
-    LinkEndReason, LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot,
+    GameLifecycleEvent, GuestJoinParams, HostOpenParams, LanOffer, LinkComponentInfo,
+    LinkComponentState, LinkEndReason, LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot,
     RealLocalPackScanner, RoomMachine, SharedHttpClients,
 };
 use launcher_core::net::HttpClient;
@@ -33,6 +33,7 @@ pub struct LinkService {
     op_cancel: Arc<Mutex<CancellationToken>>,
     import_watch_cancel: Arc<Mutex<CancellationToken>>,
     pending_ops: Arc<AtomicUsize>,
+    join_preparing: Arc<AtomicBool>,
     shutdown_flag: Arc<AtomicBool>,
     ticker_started: AtomicBool,
     emitter_started: AtomicBool,
@@ -67,6 +68,18 @@ impl LinkKeyState {
             watching_import: snap.component.watching_import,
             import_notice: snap.component.import_notice.clone(),
         }
+    }
+}
+
+/// 访客加入房间前置正版认证阶段并发占位守卫（释放时自动清除标记）。
+#[derive(Debug)]
+pub(crate) struct GuestJoinAuthGuard {
+    flag: Arc<AtomicBool>,
+}
+
+impl Drop for GuestJoinAuthGuard {
+    fn drop(&mut self) {
+        self.flag.store(false, Ordering::Release);
     }
 }
 
@@ -125,6 +138,7 @@ impl LinkService {
             op_cancel: Arc::new(Mutex::new(CancellationToken::new())),
             import_watch_cancel: Arc::new(Mutex::new(CancellationToken::new())),
             pending_ops: Arc::new(AtomicUsize::new(0)),
+            join_preparing: Arc::new(AtomicBool::new(false)),
             shutdown_flag: Arc::new(AtomicBool::new(false)),
             ticker_started: AtomicBool::new(false),
             emitter_started: AtomicBool::new(false),
@@ -388,6 +402,12 @@ impl LinkService {
                 "当前已在联机房间中，请先退出当前房间",
             ));
         }
+        if self.join_preparing.load(Ordering::Acquire) {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "当前正在加入联机房间，请稍候或先取消",
+            ));
+        }
         let op_guard = OpPriorityGuard::begin(self);
         let result = {
             let mut guard = self.machine.lock().await;
@@ -395,6 +415,11 @@ impl LinkService {
                 Err(LinkError::with_message(
                     LinkErrorCode::GateRejected,
                     "当前已在联机房间中，请先退出当前房间",
+                ))
+            } else if self.join_preparing.load(Ordering::Acquire) {
+                Err(LinkError::with_message(
+                    LinkErrorCode::GateRejected,
+                    "当前正在加入联机房间，请稍候或先取消",
                 ))
             } else {
                 let token = self.replace_op_token();
@@ -461,6 +486,117 @@ impl LinkService {
                 Err(LinkError::with_message(
                     LinkErrorCode::GateRejected,
                     "当前以访客身份在房间中，请使用离开房间退出",
+                ))
+            } else {
+                Ok(guard.close().await)
+            }
+        };
+        drop(op_guard);
+        result.map(|base| self.compose_snapshot(&base))
+    }
+
+    /// 抢占访客入房认证阶段并发权，并返回关联的可取消令牌。
+    pub(crate) fn begin_guest_join_auth(
+        &self,
+    ) -> Result<(GuestJoinAuthGuard, CancellationToken), LinkError> {
+        if self.snapshot_rx.borrow().role != LinkRole::Idle {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "当前已在联机房间中，请先退出当前房间",
+            ));
+        }
+        if self
+            .join_preparing
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "正在加入联机房间，请稍候",
+            ));
+        }
+        let guard = GuestJoinAuthGuard {
+            flag: Arc::clone(&self.join_preparing),
+        };
+        let token = self.replace_op_token();
+        Ok((guard, token))
+    }
+
+    /// 使用既有取消令牌推进访客入房流程（支持认证与连接途中随时被取消，失败时同步刷新组件状态）。
+    pub(crate) async fn join_guest_with_token(
+        &self,
+        params: GuestJoinParams,
+        token: CancellationToken,
+    ) -> Result<LinkSnapshot, LinkError> {
+        if token.is_cancelled() {
+            return Ok(self.snapshot());
+        }
+        if self.snapshot_rx.borrow().role != LinkRole::Idle {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "当前已在联机房间中，请先退出当前房间",
+            ));
+        }
+        let op_guard = OpPriorityGuard::begin(self);
+        let result = {
+            let mut guard = self.machine.lock().await;
+            if guard.is_active() {
+                Err(LinkError::with_message(
+                    LinkErrorCode::GateRejected,
+                    "当前已在联机房间中，请先退出当前房间",
+                ))
+            } else if token.is_cancelled() {
+                Ok(guard.snapshot())
+            } else {
+                guard.join_guest_cancellable(params, &token).await
+            }
+        };
+        drop(op_guard);
+
+        match result {
+            Ok(base) => {
+                if base.role == LinkRole::Guest {
+                    self.update_component(|info| {
+                        info.state = LinkComponentState::Installed;
+                        info.watching_import = false;
+                        info.import_notice = None;
+                    });
+                }
+                Ok(self.compose_snapshot(&base))
+            }
+            Err(err) => {
+                if matches!(
+                    err.code,
+                    LinkErrorCode::ComponentMissing | LinkErrorCode::ComponentCorrupt
+                ) {
+                    let refreshed = self.refresh_component_state().await;
+                    tracing::debug!(
+                        ?refreshed,
+                        code = err.code.as_str(),
+                        "访客入房组件校验失败后已同步刷新组件状态"
+                    );
+                }
+                Err(err)
+            }
+        }
+    }
+
+    /// 离开当前访客房间或立即打断在途入房（房主态拒绝误操作）。
+    pub(crate) async fn leave_guest(&self) -> Result<LinkSnapshot, LinkError> {
+        if self.snapshot_rx.borrow().role == LinkRole::Host {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "当前以房主身份在房间中，请使用关闭房间退出",
+            ));
+        }
+        self.cancel_all_inflight();
+        let op_guard = OpPriorityGuard::begin(self);
+        let result = {
+            let mut guard = self.machine.lock().await;
+            if guard.snapshot().role == LinkRole::Host {
+                Err(LinkError::with_message(
+                    LinkErrorCode::GateRejected,
+                    "当前以房主身份在房间中，请使用关闭房间退出",
                 ))
             } else {
                 Ok(guard.close().await)

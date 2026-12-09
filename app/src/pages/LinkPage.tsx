@@ -3,17 +3,20 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { LumiIcon } from "@/components/art/LumiIcon";
 import { LinkComponentCard } from "@/components/link/LinkComponentCard";
+import { LinkGuestEntryCard } from "@/components/link/LinkGuestEntryCard";
+import { LinkGuestRoomCard } from "@/components/link/LinkGuestRoomCard";
 import { LinkHostEntryCard } from "@/components/link/LinkHostEntryCard";
 import { LinkHostRoomCard } from "@/components/link/LinkHostRoomCard";
 import { Button } from "@/components/ui/Button";
 import { IconTile } from "@/components/ui/IconTile";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Notice } from "@/components/ui/Notice";
-import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Tag } from "@/components/ui/Tag";
+import { unwrap } from "@/lib/api";
 import { getBackendErrorMessage } from "@/lib/backendErrors";
+import { commands } from "@/lib/bindings";
 import { PAGE } from "@/lib/layout";
-import { logError } from "@/lib/report";
+import { logError, reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useLinkStore } from "@/stores/link";
 
@@ -21,6 +24,9 @@ export function LinkPage() {
   const { t } = useTranslation();
   const snapshot = useLinkStore((s) => s.snapshot);
   const loaded = useLinkStore((s) => s.loaded);
+  const guestRejoining = useLinkStore((s) => s.guestRejoining);
+  const applySnapshot = useLinkStore((s) => s.applySnapshot);
+  const clearGuestRoomCode = useLinkStore((s) => s.clearGuestRoomCode);
   const refresh = useLinkStore((s) => s.refresh);
   const openSettings = useAppStore((s) => s.openSettings);
 
@@ -84,31 +90,44 @@ export function LinkPage() {
             <LinkHostRoomCard snapshot={snapshot} />
           </>
         ) : snapshot.role === "guest" ? (
-          <section className="lumi-mat-card flex flex-col gap-2 rounded-panel p-5">
-            <SectionTitle title={t("link.guestGuideTitle")} />
-            <p className="text-fg-muted text-xs leading-relaxed">
-              {t("link.guestActiveHint", { host: snapshot.hostName ?? "" })}
-            </p>
+          <>
+            {snapshot.component && snapshot.component.state !== "installed" && (
+              <LinkComponentCard component={snapshot.component} />
+            )}
+            <LinkGuestRoomCard snapshot={snapshot} />
+          </>
+        ) : guestRejoining ? (
+          <section className="lumi-mat-card flex flex-wrap items-center justify-between gap-4 rounded-panel p-5">
+            <div className="flex items-center gap-3">
+              <LightSpinner className="size-5 shrink-0 text-accent" />
+              <div>
+                <p className="font-medium text-fg text-sm">{t("link.guest.rejoiningTitle")}</p>
+                <p className="mt-0.5 text-fg-muted text-xs">{t("link.guest.rejoiningHint")}</p>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                void commands
+                  .linkLeave()
+                  .then(unwrap)
+                  .then((next) => {
+                    clearGuestRoomCode();
+                    applySnapshot(next);
+                  })
+                  .catch((error: unknown) => reportError(error, "取消重新加入房间"));
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
           </section>
         ) : (
           <>
             {snapshot.component && <LinkComponentCard component={snapshot.component} />}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <LinkHostEntryCard snapshot={snapshot} onOpenSettings={() => openSettings("link")} />
-              <section className="lumi-mat-card flex flex-col justify-between gap-3 rounded-panel p-5">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <SectionTitle title={t("link.guestGuideTitle")} />
-                    <Tag tone="neutral">{t("link.guestPendingBadge")}</Tag>
-                  </div>
-                  <p className="text-fg-muted text-xs leading-relaxed">
-                    {t("link.guestGuideBody")}
-                  </p>
-                </div>
-                <p className="text-fg-muted text-xs leading-relaxed">
-                  {t("link.guestPendingHint")}
-                </p>
-              </section>
+              <LinkGuestEntryCard snapshot={snapshot} onOpenSettings={() => openSettings("link")} />
             </div>
           </>
         )

@@ -571,6 +571,12 @@ export const commands = {
 	linkHostSetPort: (port: number) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_host_set_port", { port })),
 	/**  关闭房主房间或打断进行中的开房流程，释放门禁监听与 EasyTier 隧道进程。 */
 	linkHostClose: () => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_host_close")),
+	/**  实时校验输入的房间码格式与 CRC-10 校验位，并返回标准大写分段格式。 */
+	linkCodeParse: (raw: string) => __TAURI_INVOKE<LinkCodeParseResult>("link_code_parse", { raw }),
+	/**  以当前选中正版账号通过房间码加入联机房间（支持在途被 `link_leave` 取消）。 */
+	linkJoin: (roomCode: string) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_join", { roomCode })),
+	/**  访客主动离开当前联机房间或取消进行中的加入流程。 */
+	linkLeave: () => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_leave")),
 };
 
 /** Events */
@@ -1858,6 +1864,16 @@ export type Launcher =
 "multiMc" | "curseForge" | "atLauncher" | "modrinthApp" | 
 /**  认不出是谁的 `.minecraft` */
 "other";
+
+/**  房间码输入实时校验的错误分类。 */
+export type LinkCodeParseError = "empty" | "invalidFormat" | "invalidChecksum";
+
+/**  房间码输入实时校验与规范化结果。 */
+export type LinkCodeParseResult = {
+	valid: boolean,
+	normalized: string | null,
+	errorCode: LinkCodeParseError | null,
+};
 
 /**  手动导入联机组件压缩包的操作模式。 */
 export type LinkComponentImportMode = "watch" | "pick" | "cancel";

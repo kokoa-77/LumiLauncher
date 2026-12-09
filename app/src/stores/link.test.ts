@@ -154,4 +154,26 @@ describe("联机前端状态同步", () => {
     store.applySnapshot(makeSnapshot({ lanOffer: null, revision: 5 }));
     expect(useLinkStore.getState().dismissedOfferKey).toBeNull();
   });
+
+  it("仅在内存中保留当前访客会话房间码，回到空闲或切为房主时自动清空", () => {
+    const store = useLinkStore.getState();
+    store.setGuestRoomCode("LUMI-7K4M-9P2Q-XW8R-3N6V");
+    expect(useLinkStore.getState().guestRoomCode).toBe("LUMI-7K4M-9P2Q-XW8R-3N6V");
+
+    store.applySnapshot(makeSnapshot({ role: "guest", phase: "ready", revision: 2 }));
+    expect(useLinkStore.getState().guestRoomCode).toBe("LUMI-7K4M-9P2Q-XW8R-3N6V");
+
+    store.applySnapshot(makeSnapshot({ role: "idle", phase: "idle", revision: 3 }));
+    expect(useLinkStore.getState().guestRoomCode).toBeNull();
+
+    store.setGuestRoomCode("LUMI-7K4M-9P2Q-XW8R-3N6V");
+    store.setGuestRejoining(true);
+    // 重加入过程收到离开的 idle 快照时，暂不清空内存房间码
+    store.applySnapshot(makeSnapshot({ role: "idle", phase: "idle", revision: 4 }));
+    expect(useLinkStore.getState().guestRoomCode).toBe("LUMI-7K4M-9P2Q-XW8R-3N6V");
+
+    store.setGuestRejoining(false);
+    store.applySnapshot(makeSnapshot({ role: "host", phase: "waitingLan", revision: 5 }));
+    expect(useLinkStore.getState().guestRoomCode).toBeNull();
+  });
 });

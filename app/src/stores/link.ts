@@ -7,8 +7,15 @@ interface LinkStore {
   snapshot: LinkSnapshot | null;
   loaded: boolean;
   dismissedOfferKey: string | null;
+  /** 仅驻留内存的当前访客房间码（用于切号后一键重新加入；绝不写入持久化存储或日志）。 */
+  guestRoomCode: string | null;
+  /** 正在执行「用当前账号重新加入」（离开再加入期间抑制空闲表单闪回）。 */
+  guestRejoining: boolean;
   applySnapshot(next: LinkSnapshot): void;
   dismissLanOffer(key: string): void;
+  setGuestRoomCode(code: string | null): void;
+  clearGuestRoomCode(): void;
+  setGuestRejoining(rejoining: boolean): void;
   refresh(): Promise<LinkSnapshot>;
 }
 
@@ -16,18 +23,38 @@ export const useLinkStore = create<LinkStore>((set, get) => ({
   snapshot: null,
   loaded: false,
   dismissedOfferKey: null,
+  guestRoomCode: null,
+  guestRejoining: false,
 
   applySnapshot(next) {
-    const { snapshot: current, dismissedOfferKey } = get();
+    const { snapshot: current, dismissedOfferKey, guestRoomCode, guestRejoining } = get();
     if (current && next.revision < current.revision) return;
     const nextOfferKey = next.lanOffer ? lanOfferKey(next.lanOffer) : null;
     const nextDismissed =
       dismissedOfferKey !== null && nextOfferKey === dismissedOfferKey ? dismissedOfferKey : null;
-    set({ snapshot: next, loaded: true, dismissedOfferKey: nextDismissed });
+    const nextGuestCode = next.role === "guest" || guestRejoining ? guestRoomCode : null;
+    set({
+      snapshot: next,
+      loaded: true,
+      dismissedOfferKey: nextDismissed,
+      guestRoomCode: nextGuestCode,
+    });
   },
 
   dismissLanOffer(key) {
     set({ dismissedOfferKey: key });
+  },
+
+  setGuestRoomCode(code) {
+    set({ guestRoomCode: code });
+  },
+
+  clearGuestRoomCode() {
+    set({ guestRoomCode: null });
+  },
+
+  setGuestRejoining(guestRejoining) {
+    set({ guestRejoining });
   },
 
   async refresh() {

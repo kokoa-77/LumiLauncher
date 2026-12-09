@@ -4,6 +4,7 @@
 import type {
   AccountsState,
   AccountView,
+  LinkCodeParseResult,
   LinkComponentImportMode,
   LinkComponentInfo,
   LinkSnapshot,
@@ -3870,7 +3871,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       ...prev,
       role: "host",
       phase: lanPort !== null ? "ready" : "waitingLan",
-      roomCode: "LUMI-7K4M-9P2Q-XW8R-3N6V",
+      roomCode: PREVIEW_LINK_CODE,
       lanOffer:
         lanPort !== null
           ? {
@@ -3938,7 +3939,184 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     emitPreview("link-updated", previewLinkSnapshot);
     return previewLinkSnapshot;
   },
+  link_code_parse: (args) => parsePreviewRoomCode(String(args.raw ?? "")),
+  link_join: (args) => {
+    const parsed = parsePreviewRoomCode(String(args.roomCode ?? ""));
+    if (!parsed.valid) {
+      throw {
+        code: "link.codeInvalid",
+        message: "房间码格式无效或校验未通过，请核对后重新输入。",
+      };
+    }
+    const account =
+      previewAccounts.find((item) => item.id === previewSelected) ?? previewAccounts[0];
+    if (!account) {
+      throw { code: "auth.no_account", message: "请先使用 Microsoft 账号登录" };
+    }
+    const prev = previewLinkSnapshot;
+    const mode = settings.link.privacyMode
+      ? "privacy"
+      : settings.link.directOnly
+        ? "directOnly"
+        : "standard";
+    const missingMods = [
+      {
+        fileName: "jei-1.21.1-neoforge-19.21.0.247.jar",
+        sha1: "0000000000000000000000000000000000000011",
+        size: 1_540_000,
+        modrinthProjectId: "u6dXQJwZ",
+        curseforgeProjectId: null,
+        versionNumber: "19.21.0.247",
+      },
+      {
+        fileName: "appleskin-neoforge-mc1.21-3.0.6.jar",
+        sha1: "0000000000000000000000000000000000000012",
+        size: 86_000,
+        modrinthProjectId: "EsAfCjCV",
+        curseforgeProjectId: null,
+        versionNumber: "3.0.6",
+      },
+    ];
+    const extraMods = [
+      {
+        fileName: "iris-neoforge-1.8.8+mc1.21.1.jar",
+        sha1: "0000000000000000000000000000000000000021",
+        size: 2_380_000,
+        modrinthProjectId: "YL57xq9U",
+        curseforgeProjectId: null,
+        versionNumber: "1.8.8",
+      },
+    ];
+    const versionDiffMods = [
+      {
+        key: "sodium",
+        hostFile: "sodium-neoforge-0.6.5+mc1.21.1.jar",
+        guestFile: "sodium-neoforge-0.6.3+mc1.21.1.jar",
+        hostVersion: "0.6.5",
+        guestVersion: "0.6.3",
+      },
+    ];
+    previewLinkSnapshot = {
+      ...prev,
+      role: "guest",
+      phase: "ready",
+      roomCode: null,
+      lanOffer: null,
+      hostName: "Steve",
+      hostInstanceId: null,
+      players: [
+        {
+          name: account.name,
+          uuid: account.uuid,
+          connection: mode === "privacy" ? "relay" : "direct",
+          latencyMs: mode === "privacy" ? 38 : 14,
+          online: true,
+        },
+      ],
+      manifest: {
+        gameVersion: "1.21.1",
+        protocolVersion: 767,
+        loader: { kind: "neoforge", version: "21.1.248" },
+        mods: [...missingMods],
+      },
+      matchedInstance: {
+        instanceId: DEMO_INSTANCE_ID,
+        diff: {
+          gameVersionMatch: true,
+          loaderKindMatch: true,
+          loaderVersionMatch: false,
+          compatible: true,
+          matchedCount: 12,
+          missingCount: missingMods.length,
+          extraCount: extraMods.length,
+          versionDiffCount: versionDiffMods.length,
+          missing: missingMods,
+          extra: extraMods,
+          versionDiff: versionDiffMods,
+        },
+      },
+      localProxyPort: 45678,
+      boundAccountUuid: account.uuid,
+      boundAccountName: account.name,
+      tunnelMode: mode,
+      error: null,
+      lastEnd: null,
+      hostAwayRemainingSecs: null,
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return previewLinkSnapshot;
+  },
+  link_leave: () => {
+    const prev = previewLinkSnapshot;
+    previewLinkSnapshot = {
+      ...prev,
+      role: "idle",
+      phase: "idle",
+      roomCode: null,
+      lanOffer: null,
+      hostName: null,
+      hostInstanceId: null,
+      players: [],
+      manifest: null,
+      matchedInstance: null,
+      localProxyPort: null,
+      boundAccountUuid: null,
+      boundAccountName: null,
+      error: null,
+      lastEnd: null,
+      hostAwayRemainingSecs: null,
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return previewLinkSnapshot;
+  },
 };
+
+const PREVIEW_LINK_CODE = "LUMI-07JT-FGXS-T821-1AKJ";
+const PREVIEW_CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+function parsePreviewRoomCode(raw: string): LinkCodeParseResult {
+  const compact = raw.replace(/[\s-]+/g, "").toUpperCase();
+  if (!compact) {
+    return { valid: false, normalized: null, errorCode: "empty" };
+  }
+  const body = compact.startsWith("LUMI") ? compact.slice(4) : compact;
+  if (body.length !== 16) {
+    return { valid: false, normalized: null, errorCode: "invalidFormat" };
+  }
+  let bits = 0n;
+  for (const ch of body) {
+    const norm = ch === "O" ? "0" : ch === "I" || ch === "L" ? "1" : ch;
+    const idx = PREVIEW_CROCKFORD.indexOf(norm);
+    if (idx < 0) {
+      return { valid: false, normalized: null, errorCode: "invalidFormat" };
+    }
+    bits = (bits << 5n) | BigInt(idx);
+  }
+  const checksum = Number(bits & 0x3ffn);
+  const payload70 = bits >> 10n;
+  let reg = 0;
+  for (let shift = 69n; shift >= 0n; shift--) {
+    const bit = Number((payload70 >> shift) & 1n);
+    const msb = (reg >> 9) & 1;
+    reg = (reg << 1) & 0x3ff;
+    if ((msb ^ bit) !== 0) reg ^= 0x233;
+  }
+  if (reg !== checksum) {
+    return { valid: false, normalized: null, errorCode: "invalidChecksum" };
+  }
+  let formatted = "";
+  for (let i = 0; i < 16; i++) {
+    const sym = Number((bits >> BigInt((15 - i) * 5)) & 0x1fn);
+    formatted += PREVIEW_CROCKFORD[sym];
+  }
+  return {
+    valid: true,
+    normalized: `LUMI-${formatted.slice(0, 4)}-${formatted.slice(4, 8)}-${formatted.slice(8, 12)}-${formatted.slice(12, 16)}`,
+    errorCode: null,
+  };
+}
 
 const PREVIEW_LINK_COMPONENT: LinkComponentInfo = {
   state: "installed",
