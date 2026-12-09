@@ -3,17 +3,27 @@
 //! 皮肤文件很小（64×64 的 PNG 一般几 KB），存在应用数据目录，换游戏目录也还在。
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use image::{ImageFormat, RgbaImage};
+use reqwest::header::ACCEPT;
+use reqwest::{Response, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use uuid::Uuid;
 
 use lumi_foundation::fs::{AtomicWriteError, write_atomic};
 
+/// 官方 Mojang 玩家公开档案接口（仅按 UUID 读取只读皮肤贴图地址，不附带用户凭据）。
+pub const OFFICIAL_PROFILE_ORIGIN: &str = "https://sessionserver.mojang.com";
+/// 官方 Minecraft 材质服务器域名。
+pub const OFFICIAL_TEXTURE_HOST: &str = "textures.minecraft.net";
 /// 皮肤文件最多多少字节（正常的几 KB，留足余量；再大就不是皮肤了）
 pub const MAX_SKIN_BYTES: usize = 256 * 1024;
+const MAX_PROFILE_RESPONSE_BYTES: usize = 64 * 1024;
+const PLAYER_SKIN_TIMEOUT: Duration = Duration::from_secs(8);
 
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
@@ -285,29 +295,187 @@ pub async fn cache_profile_assets(
     (skin, capes_opt)
 }
 
+/// 按正版 UUID 从官方 Mojang 档案与材质服务器按需拉取玩家皮肤（返回 `data:image/png;base64,...`）。
+///
+/// 安全约束：仅请求写死官方域名，拒绝重定向、限制响应字节数并校验 PNG 合法性，失败返回 `None`。
+pub async fn fetch_official_player_skin_data_url(
+    client: &reqwest::Client,
+    uuid: Uuid,
+) -> Option<String> {
+    fetch_official_player_skin_at(
+        client,
+        OFFICIAL_PROFILE_ORIGIN,
+        OFFICIAL_TEXTURE_HOST,
+        true,
+        uuid,
+        PLAYER_SKIN_TIMEOUT,
+    )
+    .await
+}
+
+async fn fetch_official_player_skin_at(
+    client: &reqwest::Client,
+    profile_origin: &str,
+    expected_texture_host: &str,
+    force_https: bool,
+    uuid: Uuid,
+    timeout: Duration,
+) -> Option<String> {
+    #[derive(Deserialize)]
+    struct ProfilePayload {
+        #[serde(default)]
+        properties: Vec<ProfileProperty>,
+    }
+    #[derive(Deserialize)]
+    struct ProfileProperty {
+        name: String,
+        value: String,
+    }
+
+    if uuid.is_nil() {
+        return None;
+    }
+    let mut url = Url::parse(profile_origin).ok()?;
+    url.set_path(&format!("/session/minecraft/profile/{}", uuid.simple()));
+    url.set_query(None);
+    url.set_fragment(None);
+
+    let body = fetch_same_origin_bytes(
+        client,
+        &url,
+        Some("application/json"),
+        MAX_PROFILE_RESPONSE_BYTES,
+        timeout,
+    )
+    .await?;
+    let payload: ProfilePayload = serde_json::from_slice(&body).ok()?;
+    let textures_value = payload
+        .properties
+        .into_iter()
+        .find(|prop| prop.name == "textures")?
+        .value;
+    let (skin_url, _model) = parse_textures(&textures_value)?;
+    let bytes = download_official_texture_at(
+        client,
+        &skin_url,
+        expected_texture_host,
+        force_https,
+        timeout,
+    )
+    .await?;
+    check(&bytes).ok()?;
+    Some(data_url(&bytes))
+}
+
 async fn download_official_texture(client: &reqwest::Client, raw_url: &str) -> Option<Vec<u8>> {
-    let mut url = reqwest::Url::parse(raw_url).ok()?;
-    if url.host_str() != Some("textures.minecraft.net")
-        || url.port().is_some()
+    download_official_texture_at(
+        client,
+        raw_url,
+        OFFICIAL_TEXTURE_HOST,
+        true,
+        PLAYER_SKIN_TIMEOUT,
+    )
+    .await
+}
+
+async fn download_official_texture_at(
+    client: &reqwest::Client,
+    raw_url: &str,
+    expected_host: &str,
+    force_https: bool,
+    timeout: Duration,
+) -> Option<Vec<u8>> {
+    let mut url = Url::parse(raw_url).ok()?;
+    if url.host_str() != Some(expected_host)
         || !url.username().is_empty()
         || url.password().is_some()
         || !url.path().starts_with("/texture/")
     {
         return None;
     }
-    url.set_scheme("https").ok()?;
-    let mut response = client.get(url).send().await.ok()?;
-    if !response.status().is_success() {
-        return None;
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.ok()? {
-        if bytes.len().saturating_add(chunk.len()) > MAX_SKIN_BYTES {
+    if force_https {
+        if url.port().is_some() {
             return None;
         }
-        bytes.extend_from_slice(&chunk);
+        url.set_scheme("https").ok()?;
+    } else if url.scheme() != "http" && url.scheme() != "https" {
+        return None;
     }
-    Some(bytes)
+    fetch_same_origin_bytes(client, &url, None, MAX_SKIN_BYTES, timeout).await
+}
+
+async fn fetch_same_origin_bytes(
+    client: &reqwest::Client,
+    url: &Url,
+    accept: Option<&str>,
+    max_bytes: usize,
+    timeout: Duration,
+) -> Option<Vec<u8>> {
+    let mut req = client.get(url.clone());
+    if let Some(header_value) = accept {
+        req = req.header(ACCEPT, header_value);
+    }
+    let response = match tokio::time::timeout(timeout, req.send()).await {
+        Ok(Ok(res)) => res,
+        Ok(Err(err)) => {
+            tracing::debug!(%err, host = ?url.host_str(), "拉取官方玩家材质请求失败");
+            return None;
+        }
+        Err(_) => {
+            tracing::debug!(host = ?url.host_str(), "拉取官方玩家材质请求超时");
+            return None;
+        }
+    };
+    if !ensure_same_origin(url, &response) {
+        tracing::debug!(
+            status = response.status().as_u16(),
+            "官方玩家材质接口返回重定向或跨域响应，已拒绝"
+        );
+        return None;
+    }
+    if response.status() != StatusCode::OK {
+        return None;
+    }
+    read_bounded_response(response, max_bytes, timeout).await
+}
+
+fn ensure_same_origin(expected: &Url, response: &Response) -> bool {
+    if response.status().is_redirection() {
+        return false;
+    }
+    let actual = response.url();
+    let same_host = match (expected.host_str(), actual.host_str()) {
+        (Some(lhs), Some(rhs)) => lhs.eq_ignore_ascii_case(rhs),
+        _ => false,
+    };
+    actual.scheme() == expected.scheme()
+        && same_host
+        && actual.port_or_known_default() == expected.port_or_known_default()
+}
+
+async fn read_bounded_response(
+    mut response: Response,
+    max_bytes: usize,
+    timeout: Duration,
+) -> Option<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|len| len > max_bytes as u64)
+    {
+        return None;
+    }
+    tokio::time::timeout(timeout, async move {
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.ok()? {
+            if bytes.len().saturating_add(chunk.len()) > max_bytes {
+                return None;
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Some(bytes)
+    })
+    .await
+    .ok()?
 }
 
 #[cfg(test)]
@@ -416,5 +584,301 @@ pub(crate) mod tests {
         assert!(!path_of(dir.path(), &dead_hash).unwrap().exists());
         assert!(path_of(dir.path(), &recent_dead_hash).unwrap().is_file());
         assert!(dir.path().join("notes.txt").is_file());
+    }
+
+    async fn spawn_mock_skin_server(
+        build_routes: impl FnOnce(&str) -> std::collections::HashMap<String, (u16, String, Vec<u8>)>,
+        hits: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    ) -> (String, tokio_util::sync::CancellationToken) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .expect("绑定测试监听端口");
+        let addr = listener.local_addr().expect("读取本地监听地址");
+        let origin = format!("http://{addr}");
+        let routes = std::sync::Arc::new(build_routes(&origin));
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let loop_cancel = cancel.clone();
+
+        tokio::spawn(async move {
+            loop {
+                let accepted = tokio::select! {
+                    biased;
+                    () = loop_cancel.cancelled() => return,
+                    res = listener.accept() => res,
+                };
+                let Ok((stream, _)) = accepted else {
+                    return;
+                };
+                let routes = std::sync::Arc::clone(&routes);
+                let hits = std::sync::Arc::clone(&hits);
+                tokio::spawn(async move {
+                    hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let mut reader = BufReader::new(stream);
+                    let mut req_line = String::new();
+                    if reader.read_line(&mut req_line).await.unwrap_or(0) == 0 {
+                        return;
+                    }
+                    loop {
+                        let mut line = String::new();
+                        if reader.read_line(&mut line).await.unwrap_or(0) == 0 {
+                            break;
+                        }
+                        if line == "\r\n" || line == "\n" {
+                            break;
+                        }
+                    }
+                    let target = req_line.split_whitespace().nth(1).unwrap_or("");
+                    let reply = routes.get(target).cloned();
+                    let mut stream = reader.into_inner();
+                    let raw = match reply {
+                        Some((code @ (301 | 302 | 307 | 308), loc, _)) => format!(
+                            "HTTP/1.1 {code} Redirect\r\nLocation: {loc}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        )
+                        .into_bytes(),
+                        Some((code, ctype, body)) => {
+                            let mut head = format!(
+                                "HTTP/1.1 {code} Status\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                body.len()
+                            )
+                            .into_bytes();
+                            head.extend_from_slice(&body);
+                            head
+                        }
+                        None => b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+                    };
+                    let _ = stream.write_all(&raw).await;
+                });
+            }
+        });
+
+        (origin, cancel)
+    }
+
+    fn test_skin_client() -> reqwest::Client {
+        reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("构造测试 HTTP 客户端")
+    }
+
+    fn encoded_textures_profile(skin_url: Option<&str>) -> Vec<u8> {
+        let payload = match skin_url {
+            Some(url) => serde_json::json!({
+                "textures": {
+                    "SKIN": { "url": url }
+                }
+            }),
+            None => serde_json::json!({ "textures": {} }),
+        };
+        let b64 = STANDARD.encode(payload.to_string());
+        serde_json::json!({
+            "properties": [
+                { "name": "textures", "value": b64 }
+            ]
+        })
+        .to_string()
+        .into_bytes()
+    }
+
+    #[tokio::test]
+    async fn fetches_official_player_skin_and_enforces_origin_redirect_size_and_png_bounds() {
+        assert_eq!(OFFICIAL_PROFILE_ORIGIN, "https://sessionserver.mojang.com");
+        assert_eq!(OFFICIAL_TEXTURE_HOST, "textures.minecraft.net");
+
+        let client = test_skin_client();
+        let valid_png = sample_png(64, 64, false);
+        let huge_png = sample_png(128, 128, false);
+
+        let u_ok = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0001);
+        let u_204 = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0002);
+        let u_404 = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0003);
+        let u_empty_tex = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0004);
+        let u_prof_redir = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0005);
+        let u_prof_huge = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0006);
+        let u_bad_host = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0007);
+        let u_bad_path = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0008);
+        let u_tex_redir = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_0009);
+        let u_tex_not_png = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_000A);
+        let u_tex_bad_dim = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_000B);
+        let u_tex_oversize = Uuid::from_u128(0x1111_2222_3333_4444_8000_0000_0000_000C);
+
+        let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let valid_for_server = valid_png.clone();
+        let (origin, cancel) = spawn_mock_skin_server(
+            |origin| {
+                let mut routes = std::collections::HashMap::new();
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_ok.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(Some(&format!("{origin}/texture/abc"))),
+                    ),
+                );
+                routes.insert(
+                    "/texture/abc".to_owned(),
+                    (200, "image/png".to_owned(), valid_for_server),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_204.simple()),
+                    (204, "application/json".to_owned(), Vec::new()),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_empty_tex.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(None),
+                    ),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_prof_redir.simple()),
+                    (302, format!("{origin}/other"), Vec::new()),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_prof_huge.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        vec![b' '; MAX_PROFILE_RESPONSE_BYTES + 1],
+                    ),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_bad_host.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(Some("http://evil.example/texture/abc")),
+                    ),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_bad_path.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(Some(&format!("{origin}/not-texture/abc"))),
+                    ),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_tex_redir.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(Some(&format!("{origin}/texture/redir"))),
+                    ),
+                );
+                routes.insert(
+                    "/texture/redir".to_owned(),
+                    (
+                        302,
+                        "http://evil.example/texture/abc".to_owned(),
+                        Vec::new(),
+                    ),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_tex_not_png.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(Some(&format!("{origin}/texture/bad-png"))),
+                    ),
+                );
+                routes.insert(
+                    "/texture/bad-png".to_owned(),
+                    (200, "text/plain".to_owned(), b"not-a-png".to_vec()),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_tex_bad_dim.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(Some(&format!("{origin}/texture/bad-dim"))),
+                    ),
+                );
+                routes.insert(
+                    "/texture/bad-dim".to_owned(),
+                    (200, "image/png".to_owned(), huge_png),
+                );
+                routes.insert(
+                    format!("/session/minecraft/profile/{}", u_tex_oversize.simple()),
+                    (
+                        200,
+                        "application/json".to_owned(),
+                        encoded_textures_profile(Some(&format!("{origin}/texture/oversize"))),
+                    ),
+                );
+                routes.insert(
+                    "/texture/oversize".to_owned(),
+                    (200, "image/png".to_owned(), vec![0u8; MAX_SKIN_BYTES + 1]),
+                );
+                routes
+            },
+            std::sync::Arc::clone(&hits),
+        )
+        .await;
+
+        assert_eq!(
+            fetch_official_player_skin_at(
+                &client,
+                &origin,
+                "127.0.0.1",
+                false,
+                Uuid::nil(),
+                Duration::from_secs(2),
+            )
+            .await,
+            None
+        );
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0);
+
+        let url = fetch_official_player_skin_at(
+            &client,
+            &origin,
+            "127.0.0.1",
+            false,
+            u_ok,
+            Duration::from_secs(2),
+        )
+        .await
+        .expect("合法正版档案与贴图应返回 data URL");
+        assert!(url.starts_with("data:image/png;base64,"));
+        let decoded = STANDARD
+            .decode(url.trim_start_matches("data:image/png;base64,"))
+            .expect("base64 解码应成功");
+        assert_eq!(decoded, valid_png);
+
+        for rejected in [
+            u_204,
+            u_404,
+            u_empty_tex,
+            u_prof_redir,
+            u_prof_huge,
+            u_bad_host,
+            u_bad_path,
+            u_tex_redir,
+            u_tex_not_png,
+            u_tex_bad_dim,
+            u_tex_oversize,
+        ] {
+            assert_eq!(
+                fetch_official_player_skin_at(
+                    &client,
+                    &origin,
+                    "127.0.0.1",
+                    false,
+                    rejected,
+                    Duration::from_secs(2),
+                )
+                .await,
+                None,
+                "异常档案或贴图应被安全拦截：{rejected}"
+            );
+        }
+
+        cancel.cancel();
     }
 }
