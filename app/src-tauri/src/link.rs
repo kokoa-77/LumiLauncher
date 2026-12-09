@@ -3,7 +3,7 @@
 //! 阶段 4 仅完成内部集成，不对外登记任何 Tauri 命令或前端事件。
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -12,21 +12,50 @@ use launcher_core::link::easytier::component::component_dir;
 use launcher_core::link::easytier::process::cleanup_stale_process;
 use launcher_core::link::lan::detect_lan_port;
 use launcher_core::link::room::{
-    GameLifecycleEvent, RealLocalPackScanner, RoomMachine, SharedHttpClients,
+    GameLifecycleEvent, LinkRole, LinkSnapshot, RealLocalPackScanner, RoomMachine,
+    SharedHttpClients,
 };
 use launcher_core::net::HttpClient;
 use launcher_core::paths::GameDir;
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
+use tokio_util::sync::CancellationToken;
 
 /// 托管联机房间状态机与 EasyTier 后台周期任务的应用壳服务。
 pub struct LinkService {
     data_dir: PathBuf,
     clients: SharedHttpClients,
     machine: Arc<AsyncMutex<RoomMachine>>,
+    snapshot_rx: watch::Receiver<LinkSnapshot>,
     tick_notify: Arc<Notify>,
+    tick_cancel: Arc<Mutex<CancellationToken>>,
+    op_cancel: Arc<Mutex<CancellationToken>>,
+    pending_ops: Arc<AtomicUsize>,
     shutdown_flag: Arc<AtomicBool>,
     ticker_started: AtomicBool,
     ticker_done: Arc<watch::Sender<bool>>,
+}
+
+struct OpPriorityGuard {
+    pending_ops: Arc<AtomicUsize>,
+    tick_notify: Arc<Notify>,
+}
+
+impl OpPriorityGuard {
+    fn begin(service: &LinkService) -> Self {
+        service.pending_ops.fetch_add(1, Ordering::AcqRel);
+        service.interrupt_tick();
+        Self {
+            pending_ops: Arc::clone(&service.pending_ops),
+            tick_notify: Arc::clone(&service.tick_notify),
+        }
+    }
+}
+
+impl Drop for OpPriorityGuard {
+    fn drop(&mut self) {
+        self.pending_ops.fetch_sub(1, Ordering::AcqRel);
+        self.tick_notify.notify_one();
+    }
 }
 
 impl LinkService {
@@ -46,16 +75,36 @@ impl LinkService {
     }
 
     fn from_parts(data_dir: PathBuf, clients: SharedHttpClients, machine: RoomMachine) -> Self {
+        let snapshot_rx = machine.subscribe();
         let (ticker_done, _) = watch::channel(false);
         Self {
             data_dir,
             clients,
             machine: Arc::new(AsyncMutex::new(machine)),
+            snapshot_rx,
             tick_notify: Arc::new(Notify::new()),
+            tick_cancel: Arc::new(Mutex::new(CancellationToken::new())),
+            op_cancel: Arc::new(Mutex::new(CancellationToken::new())),
+            pending_ops: Arc::new(AtomicUsize::new(0)),
             shutdown_flag: Arc::new(AtomicBool::new(false)),
             ticker_started: AtomicBool::new(false),
             ticker_done: Arc::new(ticker_done),
         }
+    }
+
+    fn interrupt_tick(&self) {
+        self.tick_cancel
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .cancel();
+    }
+
+    fn cancel_all_inflight(&self) {
+        self.op_cancel
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .cancel();
+        self.interrupt_tick();
     }
 
     /// 启动时后台按 `running.json` 定点清理上次异常退出遗留的组件进程。
@@ -79,7 +128,10 @@ impl LinkService {
             return;
         }
         let machine = Arc::clone(&self.machine);
+        let snapshot_rx = self.snapshot_rx.clone();
         let tick_notify = Arc::clone(&self.tick_notify);
+        let tick_cancel = Arc::clone(&self.tick_cancel);
+        let pending_ops = Arc::clone(&self.pending_ops);
         let shutdown_flag = Arc::clone(&self.shutdown_flag);
         let ticker_done = Arc::clone(&self.ticker_done);
         spawn_task(async move {
@@ -96,10 +148,7 @@ impl LinkService {
                 if shutdown_flag.load(Ordering::Acquire) {
                     break;
                 }
-                let active = {
-                    let guard = machine.lock().await;
-                    guard.is_active()
-                };
+                let active = !matches!(snapshot_rx.borrow().role, LinkRole::Idle);
                 if !active {
                     tick_notify.notified().await;
                     continue;
@@ -111,8 +160,22 @@ impl LinkService {
                 if shutdown_flag.load(Ordering::Acquire) {
                     break;
                 }
+                if pending_ops.load(Ordering::Acquire) > 0 {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                    continue;
+                }
+                let token = CancellationToken::new();
+                *tick_cancel.lock().unwrap_or_else(|e| e.into_inner()) = token.clone();
+                if shutdown_flag.load(Ordering::Acquire) || pending_ops.load(Ordering::Acquire) > 0
+                {
+                    token.cancel();
+                    continue;
+                }
                 let mut guard = machine.lock().await;
-                if guard.tick().await {
+                if shutdown_flag.load(Ordering::Acquire) {
+                    break;
+                }
+                if guard.tick_cancellable(&token).await {
                     tracing::trace!("联机状态机定期轮询已更新快照");
                 }
             }
@@ -124,6 +187,7 @@ impl LinkService {
         if self.shutdown_flag.load(Ordering::Acquire) || detect_lan_port(message).is_none() {
             return;
         }
+        let op_guard = OpPriorityGuard::begin(self);
         let machine = Arc::clone(&self.machine);
         let tick_notify = Arc::clone(&self.tick_notify);
         let instance_id = instance_id.to_owned();
@@ -133,6 +197,7 @@ impl LinkService {
                 let mut guard = machine.lock().await;
                 guard.on_game_log(&instance_id, &message).await
             };
+            drop(op_guard);
             if changed {
                 tick_notify.notify_one();
             }
@@ -157,6 +222,7 @@ impl LinkService {
     }
 
     fn dispatch_game_event(&self, instance_id: &str, event: GameLifecycleEvent) {
+        let op_guard = OpPriorityGuard::begin(self);
         let machine = Arc::clone(&self.machine);
         let tick_notify = Arc::clone(&self.tick_notify);
         let instance_id = instance_id.to_owned();
@@ -165,6 +231,7 @@ impl LinkService {
                 let mut guard = machine.lock().await;
                 guard.on_game_event(&instance_id, event).await
             };
+            drop(op_guard);
             if changed {
                 tick_notify.notify_one();
             }
@@ -189,7 +256,8 @@ impl LinkService {
     /// 退出前关闭联机房间并结束托管子进程，严格在给定超时内返回。
     pub async fn shutdown(&self, timeout: Duration) {
         self.shutdown_flag.store(true, Ordering::Release);
-        self.tick_notify.notify_waiters();
+        self.cancel_all_inflight();
+        self.tick_notify.notify_one();
 
         let machine = Arc::clone(&self.machine);
         let ticker_started = self.ticker_started.load(Ordering::Acquire);
@@ -533,5 +601,145 @@ mod tests {
         service.shutdown(Duration::from_secs(2)).await;
         assert_eq!(service.machine.lock().await.snapshot().role, LinkRole::Idle);
         assert!(stopped.load(Ordering::Relaxed));
+    }
+
+    struct SlowProber {
+        slow: Arc<AtomicBool>,
+        entered: Arc<Notify>,
+    }
+    impl LanProber for SlowProber {
+        fn probe<'a>(
+            &'a self,
+            _port: u16,
+            _timeout: Duration,
+        ) -> BoxFuture<'a, Result<LanServerStatus, String>> {
+            let slow = Arc::clone(&self.slow);
+            let entered = Arc::clone(&self.entered);
+            Box::pin(async move {
+                if slow.load(Ordering::Acquire) {
+                    entered.notify_one();
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                }
+                Ok(LanServerStatus {
+                    protocol_version: 765,
+                    version_name: "1.20.4".to_owned(),
+                    players_online: 1,
+                    players_max: 8,
+                    description: "World".to_owned(),
+                })
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn snapshot_reads_stay_lock_free_and_ops_interrupt_slow_tick_promptly() {
+        let http = build_client().expect("测试 HTTP 客户端初始化");
+        let clients = SharedHttpClients::new(http.clone(), http);
+        let stopped = Arc::new(AtomicBool::new(false));
+        let slow = Arc::new(AtomicBool::new(false));
+        let probe_entered = Arc::new(Notify::new());
+
+        let deps = RoomMachineDeps {
+            clock: Arc::new(SystemClock),
+            components: Arc::new(TestComponents),
+            prober: Arc::new(SlowProber {
+                slow: Arc::clone(&slow),
+                entered: Arc::clone(&probe_entered),
+            }),
+            tunnel: Arc::new(TestTunnelBackend {
+                stopped: Arc::clone(&stopped),
+            }),
+            gate: Arc::new(TestGateBackend),
+            scanner: Arc::new(TestScanner),
+            timing: RoomTimingConfig {
+                lan_probe_interval: Duration::from_millis(10),
+                status_poll_interval: Duration::from_secs(60),
+                ..RoomTimingConfig::default()
+            },
+        };
+        let service =
+            LinkService::from_parts(PathBuf::from("data"), clients, RoomMachine::new(deps));
+        open_test_host(&service).await;
+        assert!(
+            service
+                .machine
+                .lock()
+                .await
+                .on_game_log("inst-1", "Started serving on 51234")
+                .await
+        );
+
+        slow.store(true, Ordering::Release);
+        service.spawn_ticker();
+
+        // 等待后台 ticker 真正进入 5 秒慢探活并占住 machine 锁
+        tokio::time::timeout(Duration::from_secs(3), probe_entered.notified())
+            .await
+            .expect("后台 ticker 应按时进入探活");
+        assert!(
+            service.machine.try_lock().is_err(),
+            "慢探活期间 machine 互斥锁应已被占用"
+        );
+
+        // 1. 慢探活占锁期间，通过 watch 通道无锁读快照必须在 50ms 内返回
+        let read_start = std::time::Instant::now();
+        let snap = service.snapshot_rx.borrow().clone();
+        assert!(read_start.elapsed() < Duration::from_millis(50));
+        assert_eq!(snap.phase, LinkPhase::Ready);
+
+        // 2. 游戏切回主菜单应通过 OpPriorityGuard 立即打断慢 tick 并抢到锁切入 HostAway
+        let op_start = std::time::Instant::now();
+        service.observe_game_state("inst-1", &GameState::MainMenu);
+        let mut rx = service.snapshot_rx.clone();
+        tokio::time::timeout(Duration::from_millis(300), async {
+            loop {
+                if rx.borrow().phase == LinkPhase::HostAway {
+                    break;
+                }
+                if rx.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
+        .await
+        .expect("业务操作应即时打断慢 tick 切到 HostAway");
+        assert!(op_start.elapsed() < Duration::from_millis(300));
+
+        // 3. 重新就绪并再次进入慢探活后，shutdown(2s) 必须立刻打断慢 tick 退出，不卡满 2 秒
+        slow.store(false, Ordering::Release);
+        assert!(
+            service
+                .machine
+                .lock()
+                .await
+                .on_game_log("inst-1", "Started serving on 51234")
+                .await
+        );
+        slow.store(true, Ordering::Release);
+        service.tick_notify.notify_one();
+        tokio::time::timeout(Duration::from_secs(3), probe_entered.notified())
+            .await
+            .expect("重新进入慢探活");
+
+        let stop_start = std::time::Instant::now();
+        service.shutdown(Duration::from_secs(2)).await;
+        assert!(stop_start.elapsed() < Duration::from_millis(300));
+        assert_eq!(service.snapshot_rx.borrow().role, LinkRole::Idle);
+        assert!(stopped.load(Ordering::Relaxed));
+    }
+
+    #[tokio::test]
+    async fn idle_shutdown_exits_promptly_without_losing_wakeup() {
+        for _ in 0..8 {
+            let (service, _) = build_test_service();
+            service.spawn_ticker();
+            tokio::task::yield_now().await;
+            let start = std::time::Instant::now();
+            service.shutdown(Duration::from_secs(2)).await;
+            assert!(
+                start.elapsed() < Duration::from_millis(150),
+                "空闲态 shutdown 不应丢唤醒并白等 2 秒超时"
+            );
+        }
     }
 }
