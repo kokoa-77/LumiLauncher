@@ -1,6 +1,7 @@
 //! 联机模组清单生成、差异比对与最佳实例自动挑选（仅传元数据，绝不传输文件本体）。
 
 use std::cmp::Ordering;
+use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -14,6 +15,10 @@ use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 
 const HASH_BUF_BYTES: usize = 64 * 1024;
+/// 远端清单允许携带的最大模组条目数。
+pub const MAX_MANIFEST_MODS: usize = 2000;
+/// 远端清单单个字符串字段允许的最大字节数。
+pub const MAX_MANIFEST_FIELD_BYTES: usize = 256;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
@@ -22,6 +27,23 @@ pub enum ManifestError {
         path: String,
         #[source]
         source: std::io::Error,
+    },
+}
+
+/// 校验远端传来的不可信清单时发现的异常。
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ManifestValidationError {
+    #[error("清单中的游戏版本号无效或超过 {MAX_MANIFEST_FIELD_BYTES} 字节上限")]
+    InvalidGameVersion,
+    #[error("清单中的加载器版本号无效或超过 {MAX_MANIFEST_FIELD_BYTES} 字节上限")]
+    InvalidLoaderVersion,
+    #[error("清单模组数量（{count}）超过允许上限（{limit}）")]
+    TooManyMods { count: usize, limit: usize },
+    #[error("清单第 {index} 条模组的 {field} 字段无效或超过 {limit} 字节上限")]
+    InvalidModField {
+        index: usize,
+        field: &'static str,
+        limit: usize,
     },
 }
 
@@ -159,6 +181,85 @@ fn hash_and_size(path: &Path) -> Result<(String, f64), ManifestError> {
     Ok((to_hex(&hasher.finalize()), meta.len() as f64))
 }
 
+/// 校验来自对端的不可信清单（条数上限、单字段字节上限、非负有限大小与路径字符安全）。
+pub fn validate_untrusted_manifest(manifest: &PackManifest) -> Result<(), ManifestValidationError> {
+    if !is_valid_required_text(&manifest.game_version) {
+        return Err(ManifestValidationError::InvalidGameVersion);
+    }
+    if let Some(loader) = &manifest.loader
+        && !is_valid_required_text(&loader.version)
+    {
+        return Err(ManifestValidationError::InvalidLoaderVersion);
+    }
+    if manifest.mods.len() > MAX_MANIFEST_MODS {
+        return Err(ManifestValidationError::TooManyMods {
+            count: manifest.mods.len(),
+            limit: MAX_MANIFEST_MODS,
+        });
+    }
+
+    for (index, entry) in manifest.mods.iter().enumerate() {
+        if !is_valid_mod_file_name(&entry.file_name) {
+            return Err(ManifestValidationError::InvalidModField {
+                index,
+                field: "fileName",
+                limit: MAX_MANIFEST_FIELD_BYTES,
+            });
+        }
+        if !is_valid_bounded_text(&entry.sha1) {
+            return Err(ManifestValidationError::InvalidModField {
+                index,
+                field: "sha1",
+                limit: MAX_MANIFEST_FIELD_BYTES,
+            });
+        }
+        if !entry.size.is_finite() || entry.size < 0.0 {
+            return Err(ManifestValidationError::InvalidModField {
+                index,
+                field: "size",
+                limit: MAX_MANIFEST_FIELD_BYTES,
+            });
+        }
+        for (field, value) in [
+            ("modrinthProjectId", entry.modrinth_project_id.as_deref()),
+            (
+                "curseforgeProjectId",
+                entry.curseforge_project_id.as_deref(),
+            ),
+            ("versionNumber", entry.version_number.as_deref()),
+        ] {
+            if let Some(v) = value
+                && !is_valid_bounded_text(v)
+            {
+                return Err(ManifestValidationError::InvalidModField {
+                    index,
+                    field,
+                    limit: MAX_MANIFEST_FIELD_BYTES,
+                });
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn is_valid_required_text(value: &str) -> bool {
+    !value.is_empty() && is_valid_bounded_text(value)
+}
+
+fn is_valid_bounded_text(value: &str) -> bool {
+    value.len() <= MAX_MANIFEST_FIELD_BYTES && !value.chars().any(char::is_control)
+}
+
+fn is_valid_mod_file_name(name: &str) -> bool {
+    is_valid_required_text(name)
+        && !name.contains('\\')
+        && !name.starts_with('/')
+        && name
+            .split('/')
+            .all(|seg| !seg.is_empty() && seg != "." && seg != "..")
+}
+
 /// 比对房主与访客的模组清单，区分完全一致、版本不同、缺失与多余。
 pub fn diff_manifests(host: &PackManifest, guest: &PackManifest) -> ManifestDiff {
     let game_version_match = host.game_version == guest.game_version;
@@ -169,26 +270,11 @@ pub fn diff_manifests(host: &PackManifest, guest: &PackManifest) -> ManifestDiff
 
     let mut host_used = vec![false; host.mods.len()];
     let mut guest_used = vec![false; guest.mods.len()];
-    let mut matched_count: u32 = 0;
 
     // 第一轮：按 SHA-1 精确 1:1 匹配（同文件即使改过中文前缀也算完全一致）
-    for (hi, h) in host.mods.iter().enumerate() {
-        if h.sha1.is_empty() {
-            continue;
-        }
-        if let Some(gi) = guest
-            .mods
-            .iter()
-            .enumerate()
-            .position(|(gi, g)| !guest_used[gi] && g.sha1 == h.sha1)
-        {
-            host_used[hi] = true;
-            guest_used[gi] = true;
-            matched_count = matched_count.saturating_add(1);
-        }
-    }
+    let matched_count = match_by_sha1(&host.mods, &guest.mods, &mut host_used, &mut guest_used);
 
-    // 第二轮：按 Modrinth ID -> CurseForge ID -> 规范化文件主干 依次配对版本差异
+    // 第二轮：按 Modrinth ID -> CurseForge ID -> 规范化文件主干 依次线性配对版本差异
     let mut version_diff = Vec::new();
     pair_by_key(
         &host.mods,
@@ -271,6 +357,41 @@ pub fn diff_manifests(host: &PackManifest, guest: &PackManifest) -> ManifestDiff
     }
 }
 
+fn match_by_sha1(
+    host_mods: &[ModEntry],
+    guest_mods: &[ModEntry],
+    host_used: &mut [bool],
+    guest_used: &mut [bool],
+) -> u32 {
+    let mut guest_by_sha1: HashMap<&str, VecDeque<usize>> = HashMap::new();
+    for (gi, g) in guest_mods.iter().enumerate() {
+        if !g.sha1.is_empty() {
+            guest_by_sha1
+                .entry(g.sha1.as_str())
+                .or_default()
+                .push_back(gi);
+        }
+    }
+
+    let mut matched_count: u32 = 0;
+    for (hi, h) in host_mods.iter().enumerate() {
+        if h.sha1.is_empty() {
+            continue;
+        }
+        if let Some(queue) = guest_by_sha1.get_mut(h.sha1.as_str()) {
+            while let Some(gi) = queue.pop_front() {
+                if !guest_used[gi] {
+                    host_used[hi] = true;
+                    guest_used[gi] = true;
+                    matched_count = matched_count.saturating_add(1);
+                    break;
+                }
+            }
+        }
+    }
+    matched_count
+}
+
 fn pair_by_key<F>(
     host_mods: &[ModEntry],
     guest_mods: &[ModEntry],
@@ -281,6 +402,16 @@ fn pair_by_key<F>(
 ) where
     F: FnMut(&ModEntry) -> Option<String>,
 {
+    let mut guest_by_key: HashMap<String, VecDeque<usize>> = HashMap::new();
+    for (gi, g) in guest_mods.iter().enumerate() {
+        if guest_used[gi] {
+            continue;
+        }
+        if let Some(key) = key_fn(g) {
+            guest_by_key.entry(key).or_default().push_back(gi);
+        }
+    }
+
     for (hi, h) in host_mods.iter().enumerate() {
         if host_used[hi] {
             continue;
@@ -288,21 +419,22 @@ fn pair_by_key<F>(
         let Some(key) = key_fn(h) else {
             continue;
         };
-        let found = guest_mods
-            .iter()
-            .enumerate()
-            .position(|(gi, g)| !guest_used[gi] && key_fn(g).as_deref() == Some(key.as_str()));
-        if let Some(gi) = found {
-            let g = &guest_mods[gi];
-            host_used[hi] = true;
-            guest_used[gi] = true;
-            out.push(ModVersionDiff {
-                key,
-                host_file: h.file_name.clone(),
-                guest_file: g.file_name.clone(),
-                host_version: h.version_number.clone(),
-                guest_version: g.version_number.clone(),
-            });
+        if let Some(queue) = guest_by_key.get_mut(&key) {
+            while let Some(gi) = queue.pop_front() {
+                if !guest_used[gi] {
+                    let g = &guest_mods[gi];
+                    host_used[hi] = true;
+                    guest_used[gi] = true;
+                    out.push(ModVersionDiff {
+                        key,
+                        host_file: h.file_name.clone(),
+                        guest_file: g.file_name.clone(),
+                        host_version: h.version_number.clone(),
+                        guest_version: g.version_number.clone(),
+                    });
+                    break;
+                }
+            }
         }
     }
 }
@@ -685,5 +817,258 @@ mod tests {
                 "unexpected manifest mod key {key}"
             );
         }
+    }
+
+    #[test]
+    fn validates_untrusted_manifest_limits_and_rejects_malicious_fields() {
+        let valid_mod = mod_entry(
+            "1.20.1/sodium-fabric.jar",
+            "0123456789abcdef0123456789abcdef01234567",
+            Some("AANobbMI"),
+            Some("394468"),
+            Some("0.5.8"),
+        );
+
+        let exact_limit = PackManifest {
+            game_version: "1".repeat(MAX_MANIFEST_FIELD_BYTES),
+            protocol_version: Some(763),
+            loader: Some(LoaderRef {
+                kind: LoaderKind::Fabric,
+                version: "v".repeat(MAX_MANIFEST_FIELD_BYTES),
+            }),
+            mods: (0..MAX_MANIFEST_MODS)
+                .map(|i| {
+                    let prefix = format!("m{i:04}-");
+                    let pad = "a".repeat(MAX_MANIFEST_FIELD_BYTES - prefix.len() - 4);
+                    mod_entry(
+                        &format!("{prefix}{pad}.jar"),
+                        &"f".repeat(MAX_MANIFEST_FIELD_BYTES),
+                        Some(&"m".repeat(MAX_MANIFEST_FIELD_BYTES)),
+                        Some(&"c".repeat(MAX_MANIFEST_FIELD_BYTES)),
+                        Some(&"v".repeat(MAX_MANIFEST_FIELD_BYTES)),
+                    )
+                })
+                .collect(),
+        };
+        validate_untrusted_manifest(&exact_limit).unwrap();
+
+        let mut too_many = exact_limit.clone();
+        too_many.mods.push(valid_mod.clone());
+        assert_eq!(
+            validate_untrusted_manifest(&too_many).unwrap_err(),
+            ManifestValidationError::TooManyMods {
+                count: MAX_MANIFEST_MODS + 1,
+                limit: MAX_MANIFEST_MODS,
+            }
+        );
+
+        let mut empty_game_ver = PackManifest {
+            game_version: String::new(),
+            protocol_version: None,
+            loader: None,
+            mods: vec![],
+        };
+        assert_eq!(
+            validate_untrusted_manifest(&empty_game_ver).unwrap_err(),
+            ManifestValidationError::InvalidGameVersion
+        );
+        empty_game_ver.game_version = "a".repeat(MAX_MANIFEST_FIELD_BYTES + 1);
+        assert_eq!(
+            validate_untrusted_manifest(&empty_game_ver).unwrap_err(),
+            ManifestValidationError::InvalidGameVersion
+        );
+
+        let bad_loader_ver = PackManifest {
+            game_version: "1.20.1".to_owned(),
+            protocol_version: None,
+            loader: Some(LoaderRef {
+                kind: LoaderKind::Fabric,
+                version: "0.15\n.0".to_owned(),
+            }),
+            mods: vec![],
+        };
+        assert_eq!(
+            validate_untrusted_manifest(&bad_loader_ver).unwrap_err(),
+            ManifestValidationError::InvalidLoaderVersion
+        );
+
+        for (field_name, bad_entry) in [
+            (
+                "fileName",
+                mod_entry("../evil.jar", "abc", None, None, None),
+            ),
+            (
+                "fileName",
+                mod_entry("mods\\evil.jar", "abc", None, None, None),
+            ),
+            ("fileName", mod_entry("/abs.jar", "abc", None, None, None)),
+            (
+                "fileName",
+                mod_entry(
+                    &"x".repeat(MAX_MANIFEST_FIELD_BYTES + 1),
+                    "abc",
+                    None,
+                    None,
+                    None,
+                ),
+            ),
+            (
+                "sha1",
+                mod_entry(
+                    "a.jar",
+                    &"a".repeat(MAX_MANIFEST_FIELD_BYTES + 1),
+                    None,
+                    None,
+                    None,
+                ),
+            ),
+            (
+                "modrinthProjectId",
+                mod_entry(
+                    "a.jar",
+                    "abc",
+                    Some(&"m".repeat(MAX_MANIFEST_FIELD_BYTES + 1)),
+                    None,
+                    None,
+                ),
+            ),
+            (
+                "curseforgeProjectId",
+                mod_entry(
+                    "a.jar",
+                    "abc",
+                    None,
+                    Some(&"c".repeat(MAX_MANIFEST_FIELD_BYTES + 1)),
+                    None,
+                ),
+            ),
+            (
+                "versionNumber",
+                mod_entry("a.jar", "abc", None, None, Some("1.0\0")),
+            ),
+        ] {
+            let m = PackManifest {
+                game_version: "1.20.1".to_owned(),
+                protocol_version: None,
+                loader: None,
+                mods: vec![bad_entry],
+            };
+            assert_eq!(
+                validate_untrusted_manifest(&m).unwrap_err(),
+                ManifestValidationError::InvalidModField {
+                    index: 0,
+                    field: field_name,
+                    limit: MAX_MANIFEST_FIELD_BYTES,
+                }
+            );
+        }
+
+        for bad_size in [-1.0_f64, f64::NAN, f64::INFINITY] {
+            let mut e = valid_mod.clone();
+            e.size = bad_size;
+            let m = PackManifest {
+                game_version: "1.20.1".to_owned(),
+                protocol_version: None,
+                loader: None,
+                mods: vec![e],
+            };
+            assert_eq!(
+                validate_untrusted_manifest(&m).unwrap_err(),
+                ManifestValidationError::InvalidModField {
+                    index: 0,
+                    field: "size",
+                    limit: MAX_MANIFEST_FIELD_BYTES,
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn diffs_2000_mods_in_linear_time_accurately() {
+        let mut host_mods = Vec::with_capacity(MAX_MANIFEST_MODS);
+        let mut guest_mods = Vec::with_capacity(MAX_MANIFEST_MODS);
+        for i in 0..500 {
+            host_mods.push(mod_entry(
+                &format!("same-{i}.jar"),
+                &format!("sha_same_{i}"),
+                None,
+                None,
+                None,
+            ));
+            guest_mods.push(mod_entry(
+                &format!("renamed-same-{i}.jar"),
+                &format!("sha_same_{i}"),
+                None,
+                None,
+                None,
+            ));
+        }
+        for i in 0..500 {
+            host_mods.push(mod_entry(
+                &format!("mr-{i}-new.jar"),
+                &format!("sha_mr_new_{i}"),
+                Some(&format!("mr_{i}")),
+                None,
+                Some("2.0"),
+            ));
+            guest_mods.push(mod_entry(
+                &format!("mr-{i}-old.jar"),
+                &format!("sha_mr_old_{i}"),
+                Some(&format!("mr_{i}")),
+                None,
+                Some("1.0"),
+            ));
+        }
+        for i in 0..500 {
+            host_mods.push(mod_entry(
+                &format!("stemmod{i}-mc1.20.1-2.0.jar"),
+                &format!("sha_stem_new_{i}"),
+                None,
+                None,
+                None,
+            ));
+            guest_mods.push(mod_entry(
+                &format!("stemmod{i}-mc1.20.1-1.0.jar"),
+                &format!("sha_stem_old_{i}"),
+                None,
+                None,
+                None,
+            ));
+        }
+        for i in 0..500 {
+            host_mods.push(mod_entry(
+                &format!("only-host-{i}.jar"),
+                &format!("sha_only_h_{i}"),
+                None,
+                None,
+                None,
+            ));
+            guest_mods.push(mod_entry(
+                &format!("only-guest-{i}.jar"),
+                &format!("sha_only_g_{i}"),
+                None,
+                None,
+                None,
+            ));
+        }
+
+        let host = PackManifest {
+            game_version: "1.20.1".to_owned(),
+            protocol_version: Some(763),
+            loader: None,
+            mods: host_mods,
+        };
+        let guest = PackManifest {
+            game_version: "1.20.1".to_owned(),
+            protocol_version: None,
+            loader: None,
+            mods: guest_mods,
+        };
+
+        let diff = diff_manifests(&host, &guest);
+        assert_eq!(diff.matched_count, 500);
+        assert_eq!(diff.version_diff_count, 1000);
+        assert_eq!(diff.missing_count, 500);
+        assert_eq!(diff.extra_count, 500);
     }
 }
