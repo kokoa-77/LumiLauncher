@@ -6,3 +6,4 @@ pub mod gate;
 pub mod lan;
 pub mod manifest;
 pub mod mc;
+pub mod room;

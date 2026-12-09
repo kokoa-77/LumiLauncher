@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use lumi_foundation::redact::Secret;
+use serde::{Deserialize, Serialize};
 
 pub use lumi_foundation::config::{
     MAX_CUSTOM_NODES, MAX_NODE_URL_LEN, NodeUrlError, sanitize_custom_nodes, validate_node_url,
@@ -32,9 +33,12 @@ pub enum EasyTierArgsError {
 }
 
 /// 隧道连接模式。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
 pub enum TunnelMode {
     /// 默认：优先打洞直连，失败自动走中转。
+    #[default]
     Standard,
     /// 只直连，不走中转。
     DirectOnly,
