@@ -346,8 +346,11 @@ impl GuestGateHandle for RealGuestGateHandle {
         self.client.is_control_alive()
     }
 
-    fn reconnect<'a>(&'a self) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>> {
-        Box::pin(async move { self.client.reconnect(&CancellationToken::new()).await })
+    fn reconnect<'a>(
+        &'a self,
+        cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>> {
+        Box::pin(async move { self.client.reconnect(cancel).await })
     }
 
     fn leave(self: Box<Self>) -> BoxFuture<'static, ()> {
@@ -409,8 +412,7 @@ impl GateBackend for RealGateBackend {
                 request.lumi_version,
             );
             let client =
-                GuestGateClient::connect(config, guard, request.joiner, &CancellationToken::new())
-                    .await?;
+                GuestGateClient::connect(config, guard, request.joiner, &request.cancel).await?;
             Ok(Box::new(RealGuestGateHandle { client }) as Box<dyn GuestGateHandle>)
         })
     }

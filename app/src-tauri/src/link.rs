@@ -357,7 +357,10 @@ mod tests {
         fn is_control_alive(&self) -> bool {
             true
         }
-        fn reconnect<'a>(&'a self) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>> {
+        fn reconnect<'a>(
+            &'a self,
+            _cancel: &'a tokio_util::sync::CancellationToken,
+        ) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>> {
             Box::pin(async { Err(GuestGateError::RoomClosed) })
         }
         fn leave(self: Box<Self>) -> BoxFuture<'static, ()> {

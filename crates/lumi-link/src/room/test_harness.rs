@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use lumi_auth::session_server::SessionServerError;
 use lumi_foundation::config::LinkSettings;
 use lumi_instance::{InstanceConfig, LoaderKind, LoaderRef};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::machine::{RoomMachine, RoomMachineDeps};
@@ -55,6 +56,7 @@ impl LinkClock for FakeClock {
 
 pub(super) struct FakeComponentChecker {
     pub(super) result: Mutex<Result<InstalledComponent, ComponentCheckError>>,
+    pub(super) verify_delay: Mutex<Option<Duration>>,
 }
 
 impl FakeComponentChecker {
@@ -65,30 +67,39 @@ impl FakeComponentChecker {
                 core_path: PathBuf::from("fake-easytier/easytier-core"),
                 cli_path: PathBuf::from("fake-easytier/easytier-cli"),
             })),
+            verify_delay: Mutex::new(None),
         }
     }
 
     pub(super) fn err(err: ComponentCheckError) -> Self {
         Self {
             result: Mutex::new(Err(err)),
+            verify_delay: Mutex::new(None),
         }
     }
 }
 
 impl ComponentChecker for FakeComponentChecker {
     fn verify<'a>(&'a self) -> BoxFuture<'a, Result<InstalledComponent, ComponentCheckError>> {
+        let delay = *lock(&self.verify_delay);
         let res = self
             .result
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
-        Box::pin(async move { res })
+        Box::pin(async move {
+            if let Some(d) = delay {
+                tokio::time::sleep(d).await;
+            }
+            res
+        })
     }
 }
 
 pub(super) struct FakeLanProber {
     pub(super) responses: Mutex<VecDeque<Result<LanServerStatus, String>>>,
     pub(super) fallback: Mutex<Result<LanServerStatus, String>>,
+    pub(super) probe_delay: Mutex<Option<Duration>>,
 }
 
 impl FakeLanProber {
@@ -96,6 +107,7 @@ impl FakeLanProber {
         Self {
             responses: Mutex::new(VecDeque::new()),
             fallback: Mutex::new(Ok(sample_lan_status(protocol_version))),
+            probe_delay: Mutex::new(None),
         }
     }
 
@@ -115,6 +127,10 @@ impl LanProber for FakeLanProber {
         _timeout: Duration,
     ) -> BoxFuture<'a, Result<LanServerStatus, String>> {
         Box::pin(async move {
+            let delay = *lock(&self.probe_delay);
+            if let Some(d) = delay {
+                tokio::time::sleep(d).await;
+            }
             let next = lock(&self.responses).pop_front();
             match next {
                 Some(res) => res,
@@ -130,6 +146,7 @@ pub(super) struct FakeTunnelState {
     pub(super) routes: Mutex<Vec<PeerStatus>>,
     pub(super) stopped: AtomicBool,
     pub(super) rpc_port: AtomicU16,
+    pub(super) peers_delay: Mutex<Option<Duration>>,
 }
 
 impl FakeTunnelState {
@@ -140,6 +157,7 @@ impl FakeTunnelState {
             routes: Mutex::new(Vec::new()),
             stopped: AtomicBool::new(false),
             rpc_port: AtomicU16::new(0),
+            peers_delay: Mutex::new(None),
         }
     }
 }
@@ -169,7 +187,13 @@ impl TunnelHandle for FakeTunnelHandle {
     }
 
     fn query_peers<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>> {
-        Box::pin(async move { Ok(lock(&self.state.peers).clone()) })
+        Box::pin(async move {
+            let delay = *lock(&self.state.peers_delay);
+            if let Some(d) = delay {
+                tokio::time::sleep(d).await;
+            }
+            Ok(lock(&self.state.peers).clone())
+        })
     }
 
     fn query_routes<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>> {
@@ -190,6 +214,7 @@ pub(super) struct FakeTunnelBackend {
     pub(super) start_results: Mutex<VecDeque<Result<Arc<FakeTunnelState>, String>>>,
     pub(super) started_requests: Mutex<Vec<TunnelStartRequest>>,
     pub(super) last_state: Mutex<Option<Arc<FakeTunnelState>>>,
+    pub(super) start_delay: Mutex<Option<Duration>>,
 }
 
 impl FakeTunnelBackend {
@@ -200,6 +225,7 @@ impl FakeTunnelBackend {
             start_results: Mutex::new(VecDeque::new()),
             started_requests: Mutex::new(Vec::new()),
             last_state: Mutex::new(None),
+            start_delay: Mutex::new(None),
         }
     }
 
@@ -232,6 +258,10 @@ impl TunnelBackend for FakeTunnelBackend {
         request: TunnelStartRequest,
     ) -> BoxFuture<'a, Result<Box<dyn TunnelHandle>, String>> {
         Box::pin(async move {
+            let delay = *lock(&self.start_delay);
+            if let Some(d) = delay {
+                tokio::time::sleep(d).await;
+            }
             let forward_port = match request.role {
                 crate::easytier::args::EasyTierRole::Host { .. } => None,
                 crate::easytier::args::EasyTierRole::Guest {
@@ -339,6 +369,7 @@ pub(super) struct FakeGuestGateState {
     pub(super) control_alive: AtomicBool,
     pub(super) reconnect_calls: AtomicU32,
     pub(super) reconnect_result: Mutex<Option<Result<WelcomeState, GuestGateError>>>,
+    pub(super) reconnect_delay: Mutex<Option<Duration>>,
     pub(super) left: AtomicBool,
 }
 
@@ -353,6 +384,7 @@ impl FakeGuestGateState {
             control_alive: AtomicBool::new(true),
             reconnect_calls: AtomicU32::new(0),
             reconnect_result: Mutex::new(None),
+            reconnect_delay: Mutex::new(None),
             left: AtomicBool::new(false),
         }
     }
@@ -398,8 +430,19 @@ impl GuestGateHandle for FakeGuestGateHandle {
         self.state.control_alive.load(Ordering::Relaxed)
     }
 
-    fn reconnect<'a>(&'a self) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>> {
+    fn reconnect<'a>(
+        &'a self,
+        cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>> {
         Box::pin(async move {
+            let delay = *lock(&self.state.reconnect_delay);
+            if let Some(d) = delay {
+                tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => return Err(GuestGateError::Cancelled),
+                    () = tokio::time::sleep(d) => {}
+                }
+            }
             self.state.reconnect_calls.fetch_add(1, Ordering::Relaxed);
             if let Some(expected) = self
                 .state
@@ -444,6 +487,7 @@ pub(super) struct FakeGateBackend {
     pub(super) last_host: Mutex<Option<Arc<FakeHostGateState>>>,
     pub(super) guest_connect_result: Mutex<Option<Result<Arc<FakeGuestGateState>, GuestGateError>>>,
     pub(super) last_guest: Mutex<Option<Arc<FakeGuestGateState>>>,
+    pub(super) connect_delay: Mutex<Option<Duration>>,
 }
 
 impl FakeGateBackend {
@@ -453,6 +497,7 @@ impl FakeGateBackend {
             last_host: Mutex::new(None),
             guest_connect_result: Mutex::new(None),
             last_guest: Mutex::new(None),
+            connect_delay: Mutex::new(None),
         }
     }
 
@@ -505,6 +550,14 @@ impl GateBackend for FakeGateBackend {
         request: GuestGateConnectRequest,
     ) -> BoxFuture<'a, Result<Box<dyn GuestGateHandle>, GuestGateError>> {
         Box::pin(async move {
+            let delay = *lock(&self.connect_delay);
+            if let Some(d) = delay {
+                tokio::select! {
+                    biased;
+                    () = request.cancel.cancelled() => return Err(GuestGateError::Cancelled),
+                    () = tokio::time::sleep(d) => {}
+                }
+            }
             let custom = self
                 .guest_connect_result
                 .lock()

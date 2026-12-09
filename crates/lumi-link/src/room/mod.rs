@@ -6,6 +6,8 @@ pub mod runtime;
 pub mod types;
 
 #[cfg(test)]
+mod machine_cancel_tests;
+#[cfg(test)]
 mod machine_tests;
 #[cfg(test)]
 mod test_harness;

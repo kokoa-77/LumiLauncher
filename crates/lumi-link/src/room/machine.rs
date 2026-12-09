@@ -5,23 +5,25 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use lumi_instance::{InstanceConfig, LoaderKind};
+use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::helpers::{
-    map_component_error, map_guest_gate_error, mark_host_away_fields, merge_players,
-    random_port_offset, random_tunnel_identity, restart_tunnel_once, stop_tunnel_logged,
+    RouteWaitOutcome, bind_host_gate_with_retry, map_component_error, map_guest_gate_error,
+    mark_host_away_fields, merge_players, race_cancel, random_tunnel_identity, restart_tunnel_once,
+    stop_tunnel_logged, wait_for_guest_host_route,
 };
 use super::types::{
     ComponentChecker, GameLifecycleEvent, GateBackend, GuestGateConnectRequest, GuestGateHandle,
-    GuestJoinParams, HostGateHandle, HostGateStartError, HostGateStartRequest, HostOpenParams,
-    LanOffer, LanProber, LinkClock, LinkEndReason, LinkError, LinkErrorCode, LinkPhase, LinkRole,
-    LinkSnapshot, LocalPackScanner, RoomTimingConfig, TunnelBackend, TunnelHandle,
-    TunnelStartRequest,
+    GuestJoinParams, HostGateHandle, HostOpenParams, LanOffer, LanProber, LinkClock, LinkEndReason,
+    LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot, LocalPackScanner,
+    RoomTimingConfig, TunnelBackend, TunnelHandle, TunnelStartRequest,
 };
-use crate::code::{GATE_PORT_BASE, GATE_PORT_COUNT, RoomCode, RoomSecrets};
+use crate::code::{RoomCode, RoomSecrets};
 use crate::easytier::args::{EasyTierRole, TunnelMode};
 use crate::easytier::component::InstalledComponent;
-use crate::easytier::status::{HostRouteError, PeerStatus, verify_guest_host_route};
+use crate::easytier::status::PeerStatus;
 use crate::gate::guest::{GuestGateError, GuestTerminationReason, WelcomeState};
 use crate::lan::detect_lan_port;
 use crate::manifest::select_best_instance;
@@ -128,16 +130,25 @@ impl GuestRuntime {
 pub struct RoomMachine {
     deps: RoomMachineDeps,
     snapshot: LinkSnapshot,
+    snapshot_tx: watch::Sender<LinkSnapshot>,
     runtime: ActiveRuntime,
 }
 
 impl RoomMachine {
     pub fn new(deps: RoomMachineDeps) -> Self {
+        let snapshot = LinkSnapshot::default();
+        let (snapshot_tx, _) = watch::channel(snapshot.clone());
         Self {
             deps,
-            snapshot: LinkSnapshot::default(),
+            snapshot,
+            snapshot_tx,
             runtime: ActiveRuntime::None,
         }
+    }
+
+    /// 订阅房间状态快照变化（无锁 `watch` 通道，供应用壳推送与前端读取）。
+    pub fn subscribe(&self) -> watch::Receiver<LinkSnapshot> {
+        self.snapshot_tx.subscribe()
     }
 
     /// 返回当前房间状态只读快照。
@@ -150,8 +161,48 @@ impl RoomMachine {
         !matches!(self.snapshot.role, LinkRole::Idle)
     }
 
+    fn commit_snapshot(&mut self) {
+        self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+        drop(self.snapshot_tx.send_replace(self.snapshot.clone()));
+    }
+
+    fn publish_transient_stage(
+        &mut self,
+        role: LinkRole,
+        phase: LinkPhase,
+        lan_offer: Option<LanOffer>,
+    ) {
+        self.snapshot = LinkSnapshot {
+            role,
+            phase,
+            lan_offer,
+            revision: self.snapshot.revision,
+            ..LinkSnapshot::default()
+        };
+        self.commit_snapshot();
+    }
+
+    fn reset_cancelled_to_idle(&mut self) -> LinkSnapshot {
+        self.snapshot = LinkSnapshot {
+            revision: self.snapshot.revision,
+            ..LinkSnapshot::default()
+        };
+        self.commit_snapshot();
+        self.snapshot()
+    }
+
     /// 以房主身份开启新房间（组件校验 → 端口探测 → 门禁端口最多重试 16 次 → 启动隧道）。
     pub async fn open_host(&mut self, params: HostOpenParams) -> Result<LinkSnapshot, LinkError> {
+        self.open_host_cancellable(params, &CancellationToken::new())
+            .await
+    }
+
+    /// 可取消的房主开房流程：实时发布中间阶段快照；取消时立即回滚清理并回到干净 `Idle`。
+    pub async fn open_host_cancellable(
+        &mut self,
+        params: HostOpenParams,
+        cancel: &CancellationToken,
+    ) -> Result<LinkSnapshot, LinkError> {
         if self.is_active() {
             return Err(LinkError::with_message(
                 LinkErrorCode::GateRejected,
@@ -159,49 +210,72 @@ impl RoomMachine {
             ));
         }
 
-        let settings = params.settings.normalized();
-        let tunnel_mode = TunnelMode::from_flags(settings.privacy_mode, settings.direct_only);
-        let component = match self.deps.components.verify().await {
-            Ok(component) => component,
-            Err(err) => return Err(self.fail_to_error(map_component_error(err))),
-        };
-
-        let cached_lan = self
+        let cached_offer = self
             .snapshot
             .lan_offer
             .as_ref()
             .filter(|offer| offer.instance_id == params.instance_id)
-            .map(|offer| (offer.port, offer.manual));
+            .cloned();
+        let settings = params.settings.normalized();
+        let tunnel_mode = TunnelMode::from_flags(settings.privacy_mode, settings.direct_only);
+
+        self.publish_transient_stage(
+            LinkRole::Host,
+            LinkPhase::CheckingComponent,
+            cached_offer.clone(),
+        );
+        let Some(component_res) = race_cancel(cancel, self.deps.components.verify()).await else {
+            return Ok(self.reset_cancelled_to_idle());
+        };
+        let component = match component_res {
+            Ok(component) => component,
+            Err(err) => return Err(self.fail_to_error(map_component_error(err))),
+        };
+
         let (candidate_lan, lan_manual) = match params.lan_port {
             Some(port) => (Some(port), params.lan_manual),
-            None => match cached_lan {
-                Some((port, manual)) => (Some(port), manual),
+            None => match cached_offer.as_ref() {
+                Some(offer) => (Some(offer.port), offer.manual),
                 None => (None, false),
             },
         };
         let verified_lan = match candidate_lan {
-            Some(port) => match self
-                .deps
-                .prober
-                .probe(port, self.deps.timing.lan_probe_timeout)
+            Some(port) => {
+                let Some(probe_res) = race_cancel(
+                    cancel,
+                    self.deps
+                        .prober
+                        .probe(port, self.deps.timing.lan_probe_timeout),
+                )
                 .await
-            {
-                Ok(status) => Some((port, status.protocol_version, lan_manual)),
-                Err(_) if params.lan_port.is_some() && params.lan_manual => {
-                    return Err(self.fail_to_error(LinkError::new(LinkErrorCode::LanNotOpen)));
+                else {
+                    return Ok(self.reset_cancelled_to_idle());
+                };
+                match probe_res {
+                    Ok(status) => Some((port, status.protocol_version, lan_manual)),
+                    Err(_) if params.lan_port.is_some() && params.lan_manual => {
+                        return Err(self.fail_to_error(LinkError::new(LinkErrorCode::LanNotOpen)));
+                    }
+                    Err(_) => None,
                 }
-                Err(_) => None,
-            },
+            }
             None => None,
         };
 
         let initial_proto = verified_lan.map(|(_, proto, _)| proto);
-        let manifest = match self
-            .deps
-            .scanner
-            .build_host_manifest(&params.instance_dir, &params.instance_config, initial_proto)
-            .await
-        {
+        let Some(manifest_res) = race_cancel(
+            cancel,
+            self.deps.scanner.build_host_manifest(
+                &params.instance_dir,
+                &params.instance_config,
+                initial_proto,
+            ),
+        )
+        .await
+        else {
+            return Ok(self.reset_cancelled_to_idle());
+        };
+        let manifest = match manifest_res {
             Ok(manifest) => manifest,
             Err(err) => {
                 return Err(self.fail_to_error(LinkError::with_message(
@@ -211,19 +285,35 @@ impl RoomMachine {
             }
         };
 
-        let (room_code, secrets, gate) = match self
-            .bind_host_gate_with_retry(
-                &params.host_name,
-                manifest.clone(),
-                verified_lan.map(|(port, _, _)| port),
-                settings.max_players.into(),
-            )
-            .await
+        if cancel.is_cancelled() {
+            return Ok(self.reset_cancelled_to_idle());
+        }
+        let lan_offer = verified_lan.map(|(port, proto, manual)| LanOffer {
+            instance_id: params.instance_id.clone(),
+            port,
+            protocol_version: Some(proto),
+            manual,
+        });
+        self.publish_transient_stage(LinkRole::Host, LinkPhase::StartingTunnel, lan_offer.clone());
+
+        let (room_code, secrets, gate) = match bind_host_gate_with_retry(
+            &*self.deps.gate,
+            self.deps.timing.max_gate_port_retries,
+            &params.host_name,
+            manifest.clone(),
+            verified_lan.map(|(port, _, _)| port),
+            settings.max_players.into(),
+        )
+        .await
         {
             Ok(bound) => bound,
             Err(err) => return Err(self.fail_to_error(err)),
         };
 
+        if cancel.is_cancelled() {
+            gate.shutdown().await;
+            return Ok(self.reset_cancelled_to_idle());
+        }
         let (machine_id, hostname) = match random_tunnel_identity() {
             Ok(identity) => identity,
             Err(err) => {
@@ -253,14 +343,13 @@ impl RoomMachine {
                 )));
             }
         };
+        if cancel.is_cancelled() {
+            stop_tunnel_logged(tunnel).await;
+            gate.shutdown().await;
+            return Ok(self.reset_cancelled_to_idle());
+        }
 
         let now = self.deps.clock.now();
-        let lan_offer = verified_lan.map(|(port, proto, manual)| LanOffer {
-            instance_id: params.instance_id.clone(),
-            port,
-            protocol_version: Some(proto),
-            manual,
-        });
         let phase = if lan_offer.is_some() {
             LinkPhase::Ready
         } else {
@@ -306,52 +395,10 @@ impl RoomMachine {
             error: None,
             last_end: None,
             host_away_remaining_secs: None,
-            revision: self.snapshot.revision.saturating_add(1),
+            revision: self.snapshot.revision,
         };
+        self.commit_snapshot();
         Ok(self.snapshot())
-    }
-
-    async fn bind_host_gate_with_retry(
-        &self,
-        host_name: &str,
-        manifest: crate::manifest::PackManifest,
-        lan_port: Option<u16>,
-        max_players: u32,
-    ) -> Result<(RoomCode, RoomSecrets, Box<dyn HostGateHandle>), LinkError> {
-        let start_offset = random_port_offset()?;
-        let retries = self.deps.timing.max_gate_port_retries.max(1);
-        for attempt in 0..retries {
-            let gate_port = GATE_PORT_BASE + ((start_offset + attempt) % GATE_PORT_COUNT);
-            let room_code = RoomCode::generate(gate_port).map_err(|err| {
-                LinkError::with_message(
-                    LinkErrorCode::TunnelFailed,
-                    format!("生成房间码失败：{err}"),
-                )
-            })?;
-            let secrets = room_code.derive_secrets();
-            let req = HostGateStartRequest {
-                gate_port,
-                room_binding: secrets.gate_binding.clone(),
-                host_name: host_name.to_owned(),
-                manifest: manifest.clone(),
-                lan_port,
-                max_players,
-            };
-            match self.deps.gate.start_host(req).await {
-                Ok(handle) => return Ok((room_code, secrets, handle)),
-                Err(HostGateStartError::BindInUse(_)) => continue,
-                Err(HostGateStartError::Other(msg)) => {
-                    return Err(LinkError::with_message(
-                        LinkErrorCode::TunnelFailed,
-                        format!("启动房间门禁失败：{msg}"),
-                    ));
-                }
-            }
-        }
-        Err(LinkError::with_message(
-            LinkErrorCode::TunnelFailed,
-            "找不到可用的本地门禁端口，请关闭冲突程序后重试",
-        ))
     }
 
     /// 房主手动或通过接口设置局域网端口。探活失败时保持房间继续等待并返回 `link.lanNotOpen`。
@@ -412,7 +459,7 @@ impl RoomMachine {
         self.snapshot.phase = LinkPhase::Ready;
         self.snapshot.error = None;
         self.snapshot.host_away_remaining_secs = None;
-        self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+        self.commit_snapshot();
         Ok(())
     }
 
@@ -430,13 +477,23 @@ impl RoomMachine {
         if gate.kick_player(uuid) {
             let gate_players = gate.players_snapshot();
             self.snapshot.players = merge_players(&gate_players, &host.last_peers, None);
-            self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+            self.commit_snapshot();
         }
         Ok(self.snapshot())
     }
 
     /// 以访客身份通过房间码加入联机房间（绝不在访客快照保留房间码）。
     pub async fn join_guest(&mut self, params: GuestJoinParams) -> Result<LinkSnapshot, LinkError> {
+        self.join_guest_cancellable(params, &CancellationToken::new())
+            .await
+    }
+
+    /// 可取消的访客入房流程：实时发布中间阶段快照；取消时停止已启资源并干净回到 `Idle`。
+    pub async fn join_guest_cancellable(
+        &mut self,
+        params: GuestJoinParams,
+        cancel: &CancellationToken,
+    ) -> Result<LinkSnapshot, LinkError> {
         if self.is_active() {
             return Err(LinkError::with_message(
                 LinkErrorCode::GateRejected,
@@ -451,7 +508,11 @@ impl RoomMachine {
         let settings = params.settings.normalized();
         let tunnel_mode = TunnelMode::from_flags(settings.privacy_mode, settings.direct_only);
 
-        let component = match self.deps.components.verify().await {
+        self.publish_transient_stage(LinkRole::Guest, LinkPhase::CheckingComponent, None);
+        let Some(component_res) = race_cancel(cancel, self.deps.components.verify()).await else {
+            return Ok(self.reset_cancelled_to_idle());
+        };
+        let component = match component_res {
             Ok(component) => component,
             Err(err) => return Err(self.fail_to_error(map_component_error(err))),
         };
@@ -461,6 +522,11 @@ impl RoomMachine {
             Ok(identity) => identity,
             Err(err) => return Err(self.fail_to_error(err)),
         };
+        if cancel.is_cancelled() {
+            return Ok(self.reset_cancelled_to_idle());
+        }
+        self.publish_transient_stage(LinkRole::Guest, LinkPhase::StartingTunnel, None);
+
         let request = TunnelStartRequest {
             component: component.clone(),
             role: EasyTierRole::Guest {
@@ -484,20 +550,31 @@ impl RoomMachine {
                 )));
             }
         };
+        if cancel.is_cancelled() {
+            stop_tunnel_logged(tunnel).await;
+            return Ok(self.reset_cancelled_to_idle());
+        }
 
         let Some(forward_port) = tunnel.forward_port() else {
             stop_tunnel_logged(tunnel).await;
             return Err(self.fail_to_error(LinkError::new(LinkErrorCode::TunnelFailed)));
         };
 
-        if let Err(err) = self
-            .wait_for_guest_host_route(tunnel.as_ref(), tunnel_mode)
+        match wait_for_guest_host_route(tunnel.as_ref(), tunnel_mode, &self.deps.timing, cancel)
             .await
         {
-            stop_tunnel_logged(tunnel).await;
-            return Err(self.fail_to_error(err));
+            RouteWaitOutcome::Ready => {}
+            RouteWaitOutcome::Cancelled => {
+                stop_tunnel_logged(tunnel).await;
+                return Ok(self.reset_cancelled_to_idle());
+            }
+            RouteWaitOutcome::Failed(err) => {
+                stop_tunnel_logged(tunnel).await;
+                return Err(self.fail_to_error(err));
+            }
         }
 
+        self.publish_transient_stage(LinkRole::Guest, LinkPhase::ConnectingGate, None);
         let connect_req = GuestGateConnectRequest {
             forward_port,
             room_binding: secrets.gate_binding.clone(),
@@ -506,9 +583,21 @@ impl RoomMachine {
             cli_path: component.cli_path.clone(),
             rpc_port: tunnel.rpc_port(),
             joiner: params.joiner,
+            cancel: cancel.clone(),
         };
         let gate = match self.deps.gate.connect_guest(connect_req).await {
-            Ok(gate) => gate,
+            Ok(gate) => {
+                if cancel.is_cancelled() {
+                    gate.leave().await;
+                    stop_tunnel_logged(tunnel).await;
+                    return Ok(self.reset_cancelled_to_idle());
+                }
+                gate
+            }
+            Err(GuestGateError::Cancelled) => {
+                stop_tunnel_logged(tunnel).await;
+                return Ok(self.reset_cancelled_to_idle());
+            }
             Err(err) => {
                 stop_tunnel_logged(tunnel).await;
                 return Err(self.fail_to_error(map_guest_gate_error(&err)));
@@ -517,11 +606,18 @@ impl RoomMachine {
 
         let welcome = gate.welcome_state();
         let host_loader_kind = welcome.manifest.loader.as_ref().map(|l| l.kind);
-        let local_manifests = self
-            .deps
-            .scanner
-            .scan_local_manifests(&welcome.manifest.game_version, host_loader_kind)
-            .await;
+        let Some(local_manifests) = race_cancel(
+            cancel,
+            self.deps
+                .scanner
+                .scan_local_manifests(&welcome.manifest.game_version, host_loader_kind),
+        )
+        .await
+        else {
+            gate.leave().await;
+            stop_tunnel_logged(tunnel).await;
+            return Ok(self.reset_cancelled_to_idle());
+        };
         let candidates: Vec<(String, crate::manifest::PackManifest)> = local_manifests
             .into_iter()
             .map(|item| (item.instance_id, item.manifest))
@@ -570,44 +666,10 @@ impl RoomMachine {
             error: None,
             last_end: None,
             host_away_remaining_secs: None,
-            revision: self.snapshot.revision.saturating_add(1),
+            revision: self.snapshot.revision,
         };
+        self.commit_snapshot();
         Ok(self.snapshot())
-    }
-
-    async fn wait_for_guest_host_route(
-        &self,
-        tunnel: &dyn TunnelHandle,
-        mode: TunnelMode,
-    ) -> Result<(), LinkError> {
-        let start = tokio::time::Instant::now();
-        loop {
-            if let Ok(routes) = tunnel.query_routes().await {
-                match verify_guest_host_route(&routes, tunnel.hostname(), None) {
-                    Ok(_) => return Ok(()),
-                    Err(
-                        HostRouteError::SelfClaimedHostIp { .. }
-                        | HostRouteError::AmbiguousHostIp { .. },
-                    ) => {
-                        return Err(LinkError::new(LinkErrorCode::HostUnreachable));
-                    }
-                    Err(
-                        HostRouteError::HostNotFound | HostRouteError::UnexpectedHostNode { .. },
-                    ) => {}
-                }
-            }
-            if tokio::time::Instant::now().saturating_duration_since(start)
-                >= self.deps.timing.route_wait_timeout
-            {
-                let code = if mode == TunnelMode::DirectOnly {
-                    LinkErrorCode::DirectFailed
-                } else {
-                    LinkErrorCode::HostUnreachable
-                };
-                return Err(LinkError::new(code));
-            }
-            tokio::time::sleep(self.deps.timing.route_poll_interval).await;
-        }
     }
 
     /// 访客点击「开始游戏」前校验：房主未离开、当前账号与入房绑定一致、实例版本与加载器种类一致。
@@ -674,7 +736,7 @@ impl RoomMachine {
                     protocol_version: Some(status.protocol_version),
                     manual: false,
                 });
-                self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+                self.commit_snapshot();
                 true
             }
             _ => false,
@@ -707,7 +769,7 @@ impl RoomMachine {
                     .is_some_and(|offer| offer.instance_id == instance_id) =>
             {
                 self.snapshot.lan_offer = None;
-                self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+                self.commit_snapshot();
                 true
             }
             _ => false,
@@ -724,11 +786,16 @@ impl RoomMachine {
             self.deps.clock.now(),
             self.deps.timing.host_away_timeout,
         );
-        self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+        self.commit_snapshot();
     }
 
     /// 定期推进房主/访客后台探活、对端延迟合并、10 分钟超时与断线自动恢复。
     pub async fn tick(&mut self) -> bool {
+        self.tick_cancellable(&CancellationToken::new()).await
+    }
+
+    /// 可协同取消的状态机周期步进：长耗时网络/探活等待可由 `cancel` 即时打断且不破坏房间状态。
+    pub async fn tick_cancellable(&mut self, cancel: &CancellationToken) -> bool {
         let now = self.deps.clock.now();
         let mut runtime = std::mem::replace(&mut self.runtime, ActiveRuntime::None);
         let action = match runtime {
@@ -736,15 +803,15 @@ impl RoomMachine {
                 self.runtime = runtime;
                 return false;
             }
-            ActiveRuntime::Host(ref mut host) => self.tick_host(host, now).await,
-            ActiveRuntime::Guest(ref mut guest) => self.tick_guest(guest, now).await,
+            ActiveRuntime::Host(ref mut host) => self.tick_host(host, now, cancel).await,
+            ActiveRuntime::Guest(ref mut guest) => self.tick_guest(guest, now, cancel).await,
         };
         self.runtime = runtime;
 
         match action {
             RuntimeTickAction::Continue { changed } => {
                 if changed {
-                    self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+                    self.commit_snapshot();
                 }
                 changed
             }
@@ -760,7 +827,12 @@ impl RoomMachine {
         }
     }
 
-    async fn tick_host(&mut self, host: &mut HostRuntime, now: Instant) -> RuntimeTickAction {
+    async fn tick_host(
+        &mut self,
+        host: &mut HostRuntime,
+        now: Instant,
+        cancel: &CancellationToken,
+    ) -> RuntimeTickAction {
         let mut changed = false;
         let tunnel_alive = host
             .tunnel
@@ -768,6 +840,9 @@ impl RoomMachine {
             .and_then(|t| t.poll_alive().ok())
             .unwrap_or(false);
         if !tunnel_alive {
+            if cancel.is_cancelled() {
+                return RuntimeTickAction::Continue { changed };
+            }
             let req = host.tunnel_request();
             match restart_tunnel_once(
                 &mut host.tunnel,
@@ -812,13 +887,18 @@ impl RoomMachine {
             && now.saturating_duration_since(host.last_lan_probe_at)
                 >= self.deps.timing.lan_probe_interval
         {
+            let Some(probe_res) = race_cancel(
+                cancel,
+                self.deps
+                    .prober
+                    .probe(port, self.deps.timing.lan_probe_timeout),
+            )
+            .await
+            else {
+                return RuntimeTickAction::Continue { changed };
+            };
             host.last_lan_probe_at = now;
-            match self
-                .deps
-                .prober
-                .probe(port, self.deps.timing.lan_probe_timeout)
-                .await
-            {
+            match probe_res {
                 Ok(status) => {
                     host.consecutive_probe_failures = 0;
                     if let Some(ref mut offer) = self.snapshot.lan_offer
@@ -843,20 +923,24 @@ impl RoomMachine {
             }
         }
 
-        if now.saturating_duration_since(host.last_status_poll_at)
-            >= self.deps.timing.status_poll_interval
+        if !cancel.is_cancelled()
+            && now.saturating_duration_since(host.last_status_poll_at)
+                >= self.deps.timing.status_poll_interval
         {
-            host.last_status_poll_at = now;
             let gate_players = host
                 .gate
                 .as_ref()
                 .map(|g| g.players_snapshot())
                 .unwrap_or_default();
-            if let Some(ref tunnel) = host.tunnel
-                && let Ok(peers) = tunnel.query_peers().await
-            {
-                host.last_peers = peers;
+            if let Some(ref tunnel) = host.tunnel {
+                let Some(peers_res) = race_cancel(cancel, tunnel.query_peers()).await else {
+                    return RuntimeTickAction::Continue { changed };
+                };
+                if let Ok(peers) = peers_res {
+                    host.last_peers = peers;
+                }
             }
+            host.last_status_poll_at = now;
             let merged = merge_players(&gate_players, &host.last_peers, None);
             if self.snapshot.players != merged {
                 self.snapshot.players = merged;
@@ -867,7 +951,12 @@ impl RoomMachine {
         RuntimeTickAction::Continue { changed }
     }
 
-    async fn tick_guest(&mut self, guest: &mut GuestRuntime, now: Instant) -> RuntimeTickAction {
+    async fn tick_guest(
+        &mut self,
+        guest: &mut GuestRuntime,
+        now: Instant,
+        cancel: &CancellationToken,
+    ) -> RuntimeTickAction {
         let mut changed = false;
         let tunnel_alive = guest
             .tunnel
@@ -875,6 +964,9 @@ impl RoomMachine {
             .and_then(|t| t.poll_alive().ok())
             .unwrap_or(false);
         if !tunnel_alive {
+            if cancel.is_cancelled() {
+                return RuntimeTickAction::Continue { changed };
+            }
             let req = guest.tunnel_request();
             match restart_tunnel_once(
                 &mut guest.tunnel,
@@ -921,11 +1013,13 @@ impl RoomMachine {
                 self.snapshot.phase = LinkPhase::ConnectingGate;
                 changed = true;
             }
-            if guest.last_reconnect_at.is_none_or(|t| {
-                now.saturating_duration_since(t) >= self.deps.timing.reconnect_cooldown
-            }) {
+            if !cancel.is_cancelled()
+                && guest.last_reconnect_at.is_none_or(|t| {
+                    now.saturating_duration_since(t) >= self.deps.timing.reconnect_cooldown
+                })
+            {
                 guest.last_reconnect_at = Some(now);
-                match gate.reconnect().await {
+                match gate.reconnect(cancel).await {
                     Ok(welcome) => {
                         changed |= self.apply_guest_welcome(
                             &welcome,
@@ -933,6 +1027,10 @@ impl RoomMachine {
                             guest.bound_account_uuid,
                             gate.is_control_alive(),
                         );
+                    }
+                    Err(GuestGateError::Cancelled) => {
+                        guest.last_reconnect_at = None;
+                        return RuntimeTickAction::Continue { changed };
                     }
                     Err(GuestGateError::Kicked(_)) => {
                         return RuntimeTickAction::EnterError(
@@ -956,15 +1054,21 @@ impl RoomMachine {
             }
         }
 
-        if now.saturating_duration_since(guest.last_status_poll_at)
-            >= self.deps.timing.status_poll_interval
+        if !cancel.is_cancelled()
+            && now.saturating_duration_since(guest.last_status_poll_at)
+                >= self.deps.timing.status_poll_interval
         {
-            guest.last_status_poll_at = now;
             let welcome = gate.welcome_state();
             let peers = match guest.tunnel {
-                Some(ref tunnel) => tunnel.query_peers().await.unwrap_or_default(),
+                Some(ref tunnel) => {
+                    let Some(peers_res) = race_cancel(cancel, tunnel.query_peers()).await else {
+                        return RuntimeTickAction::Continue { changed };
+                    };
+                    peers_res.unwrap_or_default()
+                }
                 None => Vec::new(),
             };
+            guest.last_status_poll_at = now;
             changed |= self.apply_guest_welcome(
                 &welcome,
                 &peers,
@@ -1010,7 +1114,7 @@ impl RoomMachine {
     /// 清除上次房间被动结束的提示标记（界面确认或关闭提示条后调用）。
     pub fn clear_end_reason(&mut self) -> bool {
         if self.snapshot.last_end.take().is_some() {
-            self.snapshot.revision = self.snapshot.revision.saturating_add(1);
+            self.commit_snapshot();
             true
         } else {
             false
@@ -1026,9 +1130,10 @@ impl RoomMachine {
         self.teardown_runtime().await;
         self.snapshot = LinkSnapshot {
             last_end: end_reason,
-            revision: self.snapshot.revision.saturating_add(1),
+            revision: self.snapshot.revision,
             ..LinkSnapshot::default()
         };
+        self.commit_snapshot();
         self.snapshot()
     }
 
@@ -1068,9 +1173,10 @@ impl RoomMachine {
             phase: LinkPhase::Error,
             error: Some(error.clone()),
             last_end: end_reason,
-            revision: self.snapshot.revision.saturating_add(1),
+            revision: self.snapshot.revision,
             ..LinkSnapshot::default()
         };
+        self.commit_snapshot();
         error
     }
 }

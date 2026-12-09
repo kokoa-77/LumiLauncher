@@ -1,18 +1,129 @@
 //! 状态机底层纯辅助与错误/玩家状态映射函数（保持 `machine.rs` 专注于状态迁移本身）。
 
+use std::future::Future;
 use std::time::{Duration, Instant};
 
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::machine::HostRuntime;
 use super::types::{
-    ComponentCheckError, LinkError, LinkErrorCode, LinkPhase, LinkPlayer, LinkSnapshot,
-    TunnelBackend, TunnelHandle, TunnelStartRequest,
+    ComponentCheckError, GateBackend, HostGateHandle, HostGateStartError, HostGateStartRequest,
+    LinkError, LinkErrorCode, LinkPhase, LinkPlayer, LinkSnapshot, RoomTimingConfig, TunnelBackend,
+    TunnelHandle, TunnelStartRequest,
 };
-use crate::code::GATE_PORT_COUNT;
-use crate::easytier::status::{ConnectionKind, PeerStatus, find_peer_by_hostname};
+use crate::code::{GATE_PORT_BASE, GATE_PORT_COUNT, RoomCode, RoomSecrets};
+use crate::easytier::args::TunnelMode;
+use crate::easytier::status::{
+    ConnectionKind, HostRouteError, PeerStatus, find_peer_by_hostname, verify_guest_host_route,
+};
 use crate::gate::frame::{GatePlayerInfo, GateRejectCode};
 use crate::gate::guest::GuestGateError;
+use crate::manifest::PackManifest;
+
+pub(super) enum RouteWaitOutcome {
+    Ready,
+    Failed(LinkError),
+    Cancelled,
+}
+
+pub(super) async fn bind_host_gate_with_retry(
+    gate: &dyn GateBackend,
+    max_gate_port_retries: u16,
+    host_name: &str,
+    manifest: PackManifest,
+    lan_port: Option<u16>,
+    max_players: u32,
+) -> Result<(RoomCode, RoomSecrets, Box<dyn HostGateHandle>), LinkError> {
+    let start_offset = random_port_offset()?;
+    let retries = max_gate_port_retries.max(1);
+    for attempt in 0..retries {
+        let gate_port = GATE_PORT_BASE + ((start_offset + attempt) % GATE_PORT_COUNT);
+        let room_code = RoomCode::generate(gate_port).map_err(|err| {
+            LinkError::with_message(
+                LinkErrorCode::TunnelFailed,
+                format!("生成房间码失败：{err}"),
+            )
+        })?;
+        let secrets = room_code.derive_secrets();
+        let req = HostGateStartRequest {
+            gate_port,
+            room_binding: secrets.gate_binding.clone(),
+            host_name: host_name.to_owned(),
+            manifest: manifest.clone(),
+            lan_port,
+            max_players,
+        };
+        match gate.start_host(req).await {
+            Ok(handle) => return Ok((room_code, secrets, handle)),
+            Err(HostGateStartError::BindInUse(_)) => continue,
+            Err(HostGateStartError::Other(msg)) => {
+                return Err(LinkError::with_message(
+                    LinkErrorCode::TunnelFailed,
+                    format!("启动房间门禁失败：{msg}"),
+                ));
+            }
+        }
+    }
+    Err(LinkError::with_message(
+        LinkErrorCode::TunnelFailed,
+        "找不到可用的本地门禁端口，请关闭冲突程序后重试",
+    ))
+}
+
+pub(super) async fn wait_for_guest_host_route(
+    tunnel: &dyn TunnelHandle,
+    mode: TunnelMode,
+    timing: &RoomTimingConfig,
+    cancel: &CancellationToken,
+) -> RouteWaitOutcome {
+    let start = tokio::time::Instant::now();
+    loop {
+        let Some(routes_res) = race_cancel(cancel, tunnel.query_routes()).await else {
+            return RouteWaitOutcome::Cancelled;
+        };
+        if let Ok(routes) = routes_res {
+            match verify_guest_host_route(&routes, tunnel.hostname(), None) {
+                Ok(_) => return RouteWaitOutcome::Ready,
+                Err(
+                    HostRouteError::SelfClaimedHostIp { .. }
+                    | HostRouteError::AmbiguousHostIp { .. },
+                ) => {
+                    return RouteWaitOutcome::Failed(LinkError::new(
+                        LinkErrorCode::HostUnreachable,
+                    ));
+                }
+                Err(HostRouteError::HostNotFound | HostRouteError::UnexpectedHostNode { .. }) => {}
+            }
+        }
+        if tokio::time::Instant::now().saturating_duration_since(start) >= timing.route_wait_timeout
+        {
+            let code = if mode == TunnelMode::DirectOnly {
+                LinkErrorCode::DirectFailed
+            } else {
+                LinkErrorCode::HostUnreachable
+            };
+            return RouteWaitOutcome::Failed(LinkError::new(code));
+        }
+        if race_cancel(cancel, tokio::time::sleep(timing.route_poll_interval))
+            .await
+            .is_none()
+        {
+            return RouteWaitOutcome::Cancelled;
+        }
+    }
+}
+
+pub(super) async fn race_cancel<T>(
+    cancel: &CancellationToken,
+    fut: impl Future<Output = T>,
+) -> Option<T> {
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => None,
+        out = fut => Some(out),
+    }
+}
 
 pub(super) async fn restart_tunnel_once(
     tunnel: &mut Option<Box<dyn TunnelHandle>>,

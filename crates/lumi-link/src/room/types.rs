@@ -9,6 +9,7 @@ use lumi_foundation::config::LinkSettings;
 use lumi_foundation::redact::Secret;
 use lumi_instance::{InstanceConfig, LoaderKind};
 use serde::{Deserialize, Serialize};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::code::GateBinding;
@@ -512,6 +513,7 @@ pub struct GuestGateConnectRequest {
     pub cli_path: PathBuf,
     pub rpc_port: u16,
     pub joiner: Arc<dyn SessionJoiner>,
+    pub cancel: CancellationToken,
 }
 
 impl fmt::Debug for GuestGateConnectRequest {
@@ -524,6 +526,7 @@ impl fmt::Debug for GuestGateConnectRequest {
             .field("cli_path", &self.cli_path)
             .field("rpc_port", &self.rpc_port)
             .field("joiner", &"<SessionJoiner>")
+            .field("cancel", &self.cancel.is_cancelled())
             .finish()
     }
 }
@@ -535,7 +538,10 @@ pub trait GuestGateHandle: Send + Sync {
     fn welcome_state(&self) -> WelcomeState;
     fn termination_reason(&self) -> Option<GuestTerminationReason>;
     fn is_control_alive(&self) -> bool;
-    fn reconnect<'a>(&'a self) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>>;
+    fn reconnect<'a>(
+        &'a self,
+        cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, Result<WelcomeState, GuestGateError>>;
     fn leave(self: Box<Self>) -> BoxFuture<'static, ()>;
 }
 
