@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -7,10 +7,12 @@ use lumi_net::HttpClient;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
+use super::super::args::{MAX_PEERS_ARGS, validate_node_url};
 use super::{
-    COMMUNITY_HEARTBEAT_URL, COMMUNITY_STATUS_PAGE_URL, CommunityNodeCache, MAX_STATUS_PAGE_BYTES,
-    NODE_CACHE_TTL, NODE_FETCH_TIMEOUT, NodeFetchError, NodeProtocol, fetch_community_nodes_from,
-    parse_community_nodes,
+    COMMUNITY_HEARTBEAT_URL, COMMUNITY_STATUS_PAGE_URL, CommunityNodeCache,
+    FALLBACK_COMMUNITY_NODES, MAX_STATUS_PAGE_BYTES, NODE_CACHE_TTL, NODE_FETCH_TIMEOUT,
+    NodeFetchError, NodeProtocol, fallback_community_node_urls, fetch_community_nodes_from,
+    is_public_community_url, parse_community_nodes,
 };
 
 const REAL_STATUS_PAGE_CORPUS: &str =
@@ -448,4 +450,172 @@ async fn fetch_reports_http_status_error() {
     .expect_err("HTTP 503 必须返回状态码错误");
     assert!(matches!(err, NodeFetchError::HttpStatus(503)));
     server.abort();
+}
+
+#[test]
+fn fallback_community_nodes_are_valid_unique_public_and_within_cap() {
+    assert!(!FALLBACK_COMMUNITY_NODES.is_empty());
+    assert!(FALLBACK_COMMUNITY_NODES.len() <= MAX_PEERS_ARGS);
+
+    let list = fallback_community_node_urls();
+    assert_eq!(list.len(), FALLBACK_COMMUNITY_NODES.len());
+
+    let mut seen = HashSet::new();
+    for (raw, owned) in FALLBACK_COMMUNITY_NODES.iter().zip(list.iter()) {
+        assert_eq!(raw, &owned.as_str());
+        assert!(
+            raw.starts_with("tcp://") || raw.starts_with("udp://"),
+            "兜底节点仅允许 tcp:// 或 udp://：{raw}"
+        );
+        let validated = validate_node_url(raw).expect("兜底节点必须通过地址校验");
+        assert_eq!(&validated, raw, "兜底节点应为规范化小写形式：{raw}");
+        assert!(
+            is_public_community_url(&validated),
+            "兜底节点必须是公网社区地址：{raw}"
+        );
+        assert!(seen.insert(validated), "兜底节点存在重复项：{raw}");
+    }
+}
+
+#[tokio::test]
+async fn resolve_node_urls_uses_live_list_or_falls_back_without_polluting_cache() {
+    let client = direct_test_client();
+    let expected_fallback = fallback_community_node_urls();
+    let t0 = Instant::now();
+
+    // 1. 远端 503 失败：回退兜底列表，且失败不写入缓存
+    let mut err_routes = HashMap::new();
+    err_routes.insert(
+        "/status".to_owned(),
+        MockResponse {
+            status_line: "503 Service Unavailable".to_owned(),
+            headers: Vec::new(),
+            body: Vec::new(),
+            chunked: false,
+            delay: Duration::ZERO,
+        },
+    );
+    err_routes.insert(
+        "/heartbeat".to_owned(),
+        MockResponse::json_ok(REAL_HEARTBEAT_CORPUS),
+    );
+    let (err_base, _, err_server) = spawn_mock_server(err_routes).await;
+    let mut cache = CommunityNodeCache::default();
+    let fallback_on_err = cache
+        .resolve_node_urls_at(
+            &client,
+            &format!("{err_base}/status"),
+            &format!("{err_base}/heartbeat"),
+            NODE_FETCH_TIMEOUT,
+            MAX_STATUS_PAGE_BYTES,
+            t0,
+        )
+        .await;
+    assert_eq!(fallback_on_err, expected_fallback);
+    assert!(cache.get_fresh_at(t0).is_none(), "拉取失败回退不得污染缓存");
+    err_server.abort();
+
+    // 2. 远端超时：同样回退兜底列表且不污染缓存
+    let mut slow_routes = HashMap::new();
+    slow_routes.insert(
+        "/status".to_owned(),
+        MockResponse {
+            status_line: "200 OK".to_owned(),
+            headers: vec![("Content-Type".to_owned(), "application/json".to_owned())],
+            body: REAL_STATUS_PAGE_CORPUS.as_bytes().to_vec(),
+            chunked: false,
+            delay: Duration::from_millis(300),
+        },
+    );
+    slow_routes.insert(
+        "/heartbeat".to_owned(),
+        MockResponse::json_ok(REAL_HEARTBEAT_CORPUS),
+    );
+    let (slow_base, _, slow_server) = spawn_mock_server(slow_routes).await;
+    let fallback_on_timeout = cache
+        .resolve_node_urls_at(
+            &client,
+            &format!("{slow_base}/status"),
+            &format!("{slow_base}/heartbeat"),
+            Duration::from_millis(60),
+            MAX_STATUS_PAGE_BYTES,
+            t0 + Duration::from_secs(1),
+        )
+        .await;
+    assert_eq!(fallback_on_timeout, expected_fallback);
+    assert!(cache.get_fresh_at(t0 + Duration::from_secs(1)).is_none());
+    slow_server.abort();
+
+    // 3. 远端返回空在线列表：同样回退兜底列表
+    let mut empty_routes = HashMap::new();
+    empty_routes.insert(
+        "/status".to_owned(),
+        MockResponse::json_ok(r#"{"publicGroupList":[]}"#),
+    );
+    empty_routes.insert(
+        "/heartbeat".to_owned(),
+        MockResponse::json_ok(r#"{"heartbeatList":{},"uptimeList":{}}"#),
+    );
+    let (empty_base, _, empty_server) = spawn_mock_server(empty_routes).await;
+    let mut empty_cache = CommunityNodeCache::default();
+    let fallback_on_empty = empty_cache
+        .resolve_node_urls_at(
+            &client,
+            &format!("{empty_base}/status"),
+            &format!("{empty_base}/heartbeat"),
+            NODE_FETCH_TIMEOUT,
+            MAX_STATUS_PAGE_BYTES,
+            t0,
+        )
+        .await;
+    assert_eq!(fallback_on_empty, expected_fallback);
+    empty_server.abort();
+
+    // 4. 远端正常返回：优先采用实时拉取的社区列表并写入缓存
+    let mut ok_routes = HashMap::new();
+    ok_routes.insert(
+        "/status".to_owned(),
+        MockResponse::json_ok(REAL_STATUS_PAGE_CORPUS),
+    );
+    ok_routes.insert(
+        "/heartbeat".to_owned(),
+        MockResponse::json_ok(REAL_HEARTBEAT_CORPUS),
+    );
+    let (ok_base, ok_hits, ok_server) = spawn_mock_server(ok_routes).await;
+    let t_live = t0 + Duration::from_secs(2);
+    let live_urls = cache
+        .resolve_node_urls_at(
+            &client,
+            &format!("{ok_base}/status"),
+            &format!("{ok_base}/heartbeat"),
+            NODE_FETCH_TIMEOUT,
+            MAX_STATUS_PAGE_BYTES,
+            t_live,
+        )
+        .await;
+    assert_eq!(
+        live_urls,
+        vec![
+            "tcp://225284.xyz:11010",
+            "tcp://easytier.weiai.org.cn:11010",
+            "tcp://et1.fuis.top:11010",
+            "tcp://183.230.36.171:11010",
+            "udp://et.basd1.de:11010",
+            "udp://us01.225284.xyz:11010",
+        ]
+    );
+    assert_eq!(ok_hits.load(Ordering::SeqCst), 2);
+    let cached_again = cache
+        .resolve_node_urls_at(
+            &client,
+            &format!("{ok_base}/status"),
+            &format!("{ok_base}/heartbeat"),
+            NODE_FETCH_TIMEOUT,
+            MAX_STATUS_PAGE_BYTES,
+            t_live + Duration::from_secs(60),
+        )
+        .await;
+    assert_eq!(cached_again, live_urls);
+    assert_eq!(ok_hits.load(Ordering::SeqCst), 2);
+    ok_server.abort();
 }

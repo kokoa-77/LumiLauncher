@@ -27,6 +27,21 @@ pub const MAX_STATUS_PAGE_BYTES: usize = 256 * 1024;
 /// 节点列表内存缓存有效期（1 小时）
 pub const NODE_CACHE_TTL: Duration = Duration::from_secs(3600);
 
+/// 2026-12-08 经 EasyTier v2.6.4 `--disable-p2p --no-listener` 强制中转实测通过的社区公共节点兜底表（按实测延迟升序）
+pub const FALLBACK_COMMUNITY_NODES: &[&str] = &[
+    "tcp://easytier.weiai.org.cn:11010",
+    "tcp://183.230.36.171:11010",
+    "tcp://225284.xyz:11010",
+];
+
+/// 返回经实测验证的社区公共节点兜底地址列表
+pub fn fallback_community_node_urls() -> Vec<String> {
+    FALLBACK_COMMUNITY_NODES
+        .iter()
+        .map(|url| (*url).to_owned())
+        .collect()
+}
+
 /// 允许用于联机的传输协议
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -155,6 +170,49 @@ impl CommunityNodeCache {
         client: &HttpClient,
     ) -> Result<Vec<CommunityNode>, NodeFetchError> {
         self.fetch_or_cached_at(
+            client,
+            COMMUNITY_STATUS_PAGE_URL,
+            COMMUNITY_HEARTBEAT_URL,
+            NODE_FETCH_TIMEOUT,
+            MAX_STATUS_PAGE_BYTES,
+            Instant::now(),
+        )
+        .await
+    }
+
+    /// 优先返回在线（或缓存中）的社区节点地址列表；拉取失败或结果为空时回退实测兜底表且不污染缓存
+    pub async fn resolve_node_urls_at(
+        &mut self,
+        client: &HttpClient,
+        status_page_url: &str,
+        heartbeat_url: &str,
+        timeout: Duration,
+        max_bytes: usize,
+        now: Instant,
+    ) -> Vec<String> {
+        match self
+            .fetch_or_cached_at(
+                client,
+                status_page_url,
+                heartbeat_url,
+                timeout,
+                max_bytes,
+                now,
+            )
+            .await
+        {
+            Ok(nodes) if !nodes.is_empty() => nodes.into_iter().map(|n| n.url).collect(),
+            Ok(_) => fallback_community_node_urls(),
+            Err(err) => {
+                tracing::warn!(%err, "拉取社区公共节点失败，已回退内置实测兜底列表");
+                fallback_community_node_urls()
+            }
+        }
+    }
+
+    /// 使用默认状态页地址解析可用社区节点地址列表，失败或空列表时回退实测兜底表
+    pub async fn resolve_node_urls(&mut self, client: &HttpClient) -> Vec<String> {
+        self.resolve_node_urls_at(
             client,
             COMMUNITY_STATUS_PAGE_URL,
             COMMUNITY_HEARTBEAT_URL,
