@@ -2,4 +2,5 @@
 
 pub mod auth;
 pub mod frame;
+pub mod guest;
 pub mod host;
