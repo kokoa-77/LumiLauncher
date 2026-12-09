@@ -1,7 +1,15 @@
 // 整个界面的浏览器预览（只在开发时用）：假装有后端，喂假数据，不用编译 Rust、不开启动器就能点来点去。
 // `pnpm --dir app dev` 后浏览器打开 http://localhost:1420/preview.html 。正式包不包含它（vite 只打包 index.html）。
 // 后端做的事（下载、启动游戏）这里都不会真的发生。
-import type { AccountsState, AccountView, UpdateMode, UpdateOffer } from "@/lib/bindings";
+import type {
+  AccountsState,
+  AccountView,
+  LinkComponentImportMode,
+  LinkComponentInfo,
+  LinkSnapshot,
+  UpdateMode,
+  UpdateOffer,
+} from "@/lib/bindings";
 // 原创的简单示意图标（不用真实整合包的图标）。用 PNG：世界小图会在地址后面加尺寸参数，
 // 而几 KB 的 SVG 打包时会被内联成 data 地址，加了参数就坏了
 import gearsIcon from "./fixtures/icon-gears.png";
@@ -3806,36 +3814,79 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     jobId: "preview-sandbox-clone",
     instanceId: "preview-migrated",
   }),
-  link_status: () => ({
-    role: "idle",
-    phase: "idle",
-    roomCode: null,
-    lanOffer: null,
-    hostName: null,
-    hostInstanceId: null,
-    players: [],
-    manifest: null,
-    matchedInstance: null,
-    localProxyPort: null,
-    boundAccountUuid: null,
-    boundAccountName: null,
-    tunnelMode: "standard",
-    error: null,
-    lastEnd: null,
-    hostAwayRemainingSecs: null,
-    component: {
-      state: "installed",
-      version: "2.6.4",
-      releaseUrl: "https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4",
-      archiveUrl:
-        "https://github.com/EasyTier/EasyTier/releases/download/v2.6.4/easytier-windows-x86_64-v2.6.4.zip",
-      archiveName: "easytier-windows-x86_64-v2.6.4.zip",
-      archiveSize: 32657720,
-      watchingImport: false,
-      importNotice: null,
-    },
-    revision: 0,
-  }),
+  link_status: () => previewLinkSnapshot,
+  link_component_install: () => {
+    const prev = previewLinkSnapshot;
+    const baseComponent = prev.component ?? PREVIEW_LINK_COMPONENT;
+    previewLinkSnapshot = {
+      ...prev,
+      component: {
+        ...baseComponent,
+        state: "installed",
+        watchingImport: false,
+        importNotice: null,
+      },
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return "preview-link-component";
+  },
+  link_component_import: (args) => {
+    const mode = args.mode as LinkComponentImportMode;
+    const prev = previewLinkSnapshot;
+    const baseComponent = prev.component ?? PREVIEW_LINK_COMPONENT;
+    const nextComponent: LinkComponentInfo =
+      mode === "watch"
+        ? { ...baseComponent, watchingImport: true, importNotice: null }
+        : mode === "cancel"
+          ? { ...baseComponent, watchingImport: false, importNotice: null }
+          : {
+              ...baseComponent,
+              state: "installed",
+              watchingImport: false,
+              importNotice: null,
+            };
+    previewLinkSnapshot = {
+      ...prev,
+      component: nextComponent,
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return previewLinkSnapshot;
+  },
+};
+
+const PREVIEW_LINK_COMPONENT: LinkComponentInfo = {
+  state: "installed",
+  version: "2.6.4",
+  releaseUrl: "https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4",
+  archiveUrl:
+    "https://github.com/EasyTier/EasyTier/releases/download/v2.6.4/easytier-windows-x86_64-v2.6.4.zip",
+  archiveName: "easytier-windows-x86_64-v2.6.4.zip",
+  archiveSize: 32657720,
+  watchingImport: false,
+  importNotice: null,
+};
+
+let previewLinkSnapshot: LinkSnapshot = {
+  role: "idle",
+  phase: "idle",
+  roomCode: null,
+  lanOffer: null,
+  hostName: null,
+  hostInstanceId: null,
+  players: [],
+  manifest: null,
+  matchedInstance: null,
+  localProxyPort: null,
+  boundAccountUuid: null,
+  boundAccountName: null,
+  tunnelMode: "standard",
+  error: null,
+  lastEnd: null,
+  hostAwayRemainingSecs: null,
+  component: PREVIEW_LINK_COMPONENT,
+  revision: 0,
 };
 
 /** 设置的版本号：和后端一样每改一次加 1 */

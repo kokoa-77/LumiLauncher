@@ -1,7 +1,9 @@
-import { Radio } from "lucide-react";
+import { Radio, Settings } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { LumiIcon } from "@/components/art/LumiIcon";
+import { LinkComponentCard } from "@/components/link/LinkComponentCard";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconTile } from "@/components/ui/IconTile";
 import { LightSpinner } from "@/components/ui/LightSpinner";
@@ -11,6 +13,7 @@ import { Tag } from "@/components/ui/Tag";
 import { getBackendErrorMessage } from "@/lib/backendErrors";
 import { PAGE } from "@/lib/layout";
 import { logError } from "@/lib/report";
+import { useAppStore } from "@/stores/app";
 import { useLinkStore } from "@/stores/link";
 
 export function LinkPage() {
@@ -18,6 +21,7 @@ export function LinkPage() {
   const snapshot = useLinkStore((s) => s.snapshot);
   const loaded = useLinkStore((s) => s.loaded);
   const refresh = useLinkStore((s) => s.refresh);
+  const openSettings = useAppStore((s) => s.openSettings);
 
   useEffect(() => {
     void refresh().catch((error: unknown) => logError(error, "刷新联机状态"));
@@ -37,12 +41,18 @@ export function LinkPage() {
           </div>
         </div>
 
-        {snapshot && snapshot.role !== "idle" && (
-          <div className="flex items-center gap-2">
-            <Tag tone="neutral">{t(`link.roles.${snapshot.role}`)}</Tag>
-            <Tag tone="accent">{t(`link.phases.${snapshot.phase}`)}</Tag>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          {snapshot && snapshot.role !== "idle" && (
+            <>
+              <Tag tone="neutral">{t(`link.roles.${snapshot.role}`)}</Tag>
+              <Tag tone="accent">{t(`link.phases.${snapshot.phase}`)}</Tag>
+            </>
+          )}
+          <Button variant="ghost" size="sm" onClick={() => openSettings("link")}>
+            <Settings className="size-4" aria-hidden />
+            {t("link.openSettings")}
+          </Button>
+        </div>
       </header>
 
       {snapshot?.error && (
@@ -56,6 +66,8 @@ export function LinkPage() {
           {t(`link.endReason.${snapshot.lastEnd}`)}
         </Notice>
       )}
+
+      {snapshot?.component && <LinkComponentCard component={snapshot.component} />}
 
       {loaded ? (
         <EmptyState

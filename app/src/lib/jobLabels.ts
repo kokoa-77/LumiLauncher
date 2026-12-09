@@ -39,6 +39,7 @@ const TITLE_PATTERNS = new Map<string, readonly (readonly [RegExp, string])[]>([
     ],
   ],
   ["repair", [[/^修复游戏文件 · (.+)$/s, "repair"]]],
+  ["link-component", [[/^下载联机组件 (.+)$/s, "linkComponent"]]],
 ]);
 
 export function jobTitle(job: Pick<JobSnapshot, "key" | "title">, t: TFunction): string {
@@ -83,6 +84,7 @@ const PROGRESS_LABELS = new Map([
   ["复制文件", "copyFiles"],
   ["进世界前先备份一份", "backupBeforePlay"],
   ["排队中：等同一个游戏目录前面的事做完", "waitingTurn"],
+  ["下载联机组件", "linkComponent"],
 ]);
 
 function progressStage(text: string, t: TFunction): string | undefined {

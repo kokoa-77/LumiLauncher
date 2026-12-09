@@ -19,6 +19,7 @@ mod instance_gate;
 mod instances;
 mod lab;
 mod link;
+mod link_component;
 mod linked;
 mod logging;
 mod news;
@@ -344,6 +345,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             lab::lab_sandbox_simulate,
             lab::lab_sandbox_clone_upgraded,
             link::link_status,
+            link_component::link_component_install,
+            link_component::link_component_import,
         ])
         .events(collect_events![
             events::JobUpdated,

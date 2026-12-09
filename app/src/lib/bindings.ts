@@ -561,6 +561,10 @@ export const commands = {
 	labSandboxCloneUpgraded: (instanceId: string, targetGameVersion: string, targetLoader: LoaderRef, cloneName: string | null, includeWorlds: boolean) => typedError<UpgradeStarted, AppError>(__TAURI_INVOKE("lab_sandbox_clone_upgraded", { instanceId, targetGameVersion, targetLoader, cloneName, includeWorlds })),
 	/**  无锁获取当前联机状态快照（供前端挂载及窗口回到前台时对账）。 */
 	linkStatus: () => __TAURI_INVOKE<LinkSnapshot>("link_status"),
+	/**  一键下载并校验当前平台官方 EasyTier 组件包，通过任务中心推送字节进度。 */
+	linkComponentInstall: () => typedError<string, AppError>(__TAURI_INVOKE("link_component_install")),
+	/**  手动认领用户从 GitHub 下载的官方 EasyTier 压缩包（监听下载目录、手动选包或取消监听）。 */
+	linkComponentImport: (mode: LinkComponentImportMode) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_component_import", { mode })),
 };
 
 /** Events */
@@ -1848,6 +1852,9 @@ export type Launcher =
 "multiMc" | "curseForge" | "atLauncher" | "modrinthApp" | 
 /**  认不出是谁的 `.minecraft` */
 "other";
+
+/**  手动导入联机组件压缩包的操作模式。 */
+export type LinkComponentImportMode = "watch" | "pick" | "cancel";
 
 /**  联机底层组件（EasyTier）版本、官方下载地址与当前本机状态摘要。 */
 export type LinkComponentInfo = {

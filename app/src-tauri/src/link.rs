@@ -30,6 +30,7 @@ pub struct LinkService {
     tick_notify: Arc<Notify>,
     tick_cancel: Arc<Mutex<CancellationToken>>,
     op_cancel: Arc<Mutex<CancellationToken>>,
+    import_watch_cancel: Arc<Mutex<CancellationToken>>,
     pending_ops: Arc<AtomicUsize>,
     shutdown_flag: Arc<AtomicBool>,
     ticker_started: AtomicBool,
@@ -121,6 +122,7 @@ impl LinkService {
             tick_notify: Arc::new(Notify::new()),
             tick_cancel: Arc::new(Mutex::new(CancellationToken::new())),
             op_cancel: Arc::new(Mutex::new(CancellationToken::new())),
+            import_watch_cancel: Arc::new(Mutex::new(CancellationToken::new())),
             pending_ops: Arc::new(AtomicUsize::new(0)),
             shutdown_flag: Arc::new(AtomicBool::new(false)),
             ticker_started: AtomicBool::new(false),
@@ -138,8 +140,11 @@ impl LinkService {
         )
     }
 
+    pub(crate) fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
     /// 更新当前组件安装与认领状态并触发前端增量推送。
-    #[cfg(test)]
     pub(crate) fn update_component(&self, mutate: impl FnOnce(&mut LinkComponentInfo)) {
         apply_component_update(
             &self.component,
@@ -147,6 +152,45 @@ impl LinkService {
             &self.component_notify,
             mutate,
         );
+    }
+
+    /// 重新检查磁盘上的 EasyTier 组件完整性并同步更新快照（已安装时清理认领等待提示）。
+    pub(crate) async fn refresh_component_state(&self) -> LinkComponentState {
+        let state = inspect_component_state(&component_dir(&self.data_dir)).await;
+        self.update_component(|info| {
+            info.state = state;
+            if state == LinkComponentState::Installed {
+                info.watching_import = false;
+                info.import_notice = None;
+            }
+        });
+        state
+    }
+
+    /// 替换并返回全新的手动认领目录监听取消令牌，先中止上一轮监听。
+    pub(crate) fn replace_import_watch_token(&self) -> CancellationToken {
+        let next = CancellationToken::new();
+        let child = next.clone();
+        let previous = {
+            let mut guard = self
+                .import_watch_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            std::mem::replace(&mut *guard, next)
+        };
+        previous.cancel();
+        child
+    }
+
+    /// 取消进行中的下载目录自动监测，并更新快照标记。
+    pub(crate) fn cancel_import_watch(&self) {
+        self.import_watch_cancel
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .cancel();
+        self.update_component(|info| {
+            info.watching_import = false;
+        });
     }
 
     fn interrupt_tick(&self) {
@@ -328,6 +372,7 @@ impl LinkService {
     pub async fn shutdown(&self, timeout: Duration) {
         self.shutdown_flag.store(true, Ordering::Release);
         self.cancel_all_inflight();
+        self.cancel_import_watch();
         self.tick_notify.notify_one();
         self.component_notify.notify_one();
 

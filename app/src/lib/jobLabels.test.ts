@@ -34,6 +34,7 @@ describe("任务显示文案", () => {
         "Waiting for 1 manual download (author restrictions)",
       );
       expect(jobProgressLabel("某模组 3/4", i18n.t)).toBe("某模组 3/4");
+      expect(jobProgressLabel("下载联机组件", i18n.t)).toBe("Downloading multiplayer component");
       expect(jobProgressLabel(null, i18n.t)).toBeNull();
     } finally {
       await setLanguagePreference(previous);
@@ -49,6 +50,9 @@ describe("任务显示文案", () => {
       );
       expect(jobTitle({ key: "drop:id:files", title: "装进 名字：副本：1 个文件" }, i18n.t)).toBe(
         "Add 1 file to 名字：副本",
+      );
+      expect(jobTitle({ key: "link-component", title: "下载联机组件 EasyTier" }, i18n.t)).toBe(
+        "Download multiplayer component EasyTier",
       );
       expect(jobTitle({ key: "unknown:source", title: "安装 示例模组" }, i18n.t)).toBe(
         "安装 示例模组",
