@@ -27,6 +27,14 @@ use crate::turns::busy_error;
 
 // ---------- 启动 ----------
 
+pub(crate) struct LaunchRequest {
+    pub instance_id: String,
+    pub world: Option<String>,
+    pub server: Option<String>,
+    pub memory_mb: Option<u32>,
+    pub record_quick_play: bool,
+}
+
 /// 启动实例。`world` 是要直接进入的存档文件夹名，`server` 是要直接进入的服务器地址（两个都给时进存档）。
 /// `memory_mb` 是「这次给多少内存」（启动前检查发现内存不够、用户选了这次少给一点时传），平时为空。
 /// 准备过程是一个任务，游戏状态通过事件推送。
@@ -40,8 +48,33 @@ pub fn launch_start(
     server: Option<String>,
     memory_mb: Option<u32>,
 ) -> Result<(), AppError> {
-    let selection = crate::accounts::preflight(&state)?;
-    let instance = load_instance(&state, &instance_id)?;
+    start_launch(
+        app,
+        &state,
+        LaunchRequest {
+            instance_id,
+            world,
+            server,
+            memory_mb,
+            record_quick_play: true,
+        },
+    )
+}
+
+pub(crate) fn start_launch(
+    app: AppHandle,
+    state: &AppState,
+    request: LaunchRequest,
+) -> Result<(), AppError> {
+    let LaunchRequest {
+        instance_id,
+        world,
+        server,
+        memory_mb,
+        record_quick_play,
+    } = request;
+    let selection = crate::accounts::preflight(state)?;
+    let instance = load_instance(state, &instance_id)?;
     let game = state.game();
     let directory = instance.game_dir(&game)?;
     let directory_key = crate::turns::directory_key(&directory);
@@ -63,14 +96,20 @@ pub fn launch_start(
         code: String::new(),
         message: String::new(),
     };
-    let quick_play = guard_quick_play_target(&instance.config.game_version, world, server);
+    let resolved_qp = resolve_quick_play(
+        &instance.config.game_version,
+        world,
+        server,
+        record_quick_play,
+    );
+    let quick_play = resolved_qp.launch;
     if state.sessions.running_in(&directory_key) {
         return Err(AppError::new(
             "launch.already_running",
             "同一个游戏目录已有实例在运行",
         ));
     }
-    if instance_working(&state, &instance_id, &directory) {
+    if instance_working(state, &instance_id, &directory) {
         return Err(AppError::new(
             "launch.instance_busy",
             format!(
@@ -106,7 +145,7 @@ pub fn launch_start(
     {
         emit(&app, SessionUpdated(snapshot));
     }
-    let quick_play_record = quick_play.as_ref().map(QuickPlayRecord::from);
+    let quick_play_record = resolved_qp.record;
 
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
@@ -797,12 +836,19 @@ pub fn launch_log(state: State<'_, AppState>, instance_id: String) -> Vec<LogLin
     state.sessions.log(&instance_id)
 }
 
-fn guard_quick_play_target(
+#[derive(Debug, PartialEq, Eq)]
+struct ResolvedQuickPlay {
+    launch: Option<QuickPlay>,
+    record: Option<QuickPlayRecord>,
+}
+
+fn resolve_quick_play(
     game_version: &str,
     world: Option<String>,
     server: Option<String>,
-) -> Option<QuickPlay> {
-    match world {
+    record_quick_play: bool,
+) -> ResolvedQuickPlay {
+    let launch = match world {
         Some(folder) => launcher_core::saves::supports_quick_play(game_version)
             .then_some(QuickPlay::World(folder)),
         None => server
@@ -810,7 +856,13 @@ fn guard_quick_play_target(
             .filter(|addr| !addr.is_empty())
             .filter(|_| launcher_core::saves::supports_server_quick_play(game_version))
             .map(QuickPlay::Server),
-    }
+    };
+    let record = if record_quick_play {
+        launch.as_ref().map(QuickPlayRecord::from)
+    } else {
+        None
+    };
+    ResolvedQuickPlay { launch, record }
 }
 
 #[cfg(test)]
@@ -859,20 +911,80 @@ mod tests {
     }
 
     #[test]
-    fn guards_server_quick_play_by_version_and_trims_blank_addresses() {
+    fn guards_server_quick_play_and_omits_ephemeral_link_records() {
+        let recorded =
+            super::resolve_quick_play("1.12.2", None, Some(" 127.0.0.1:25565 ".into()), true);
         assert_eq!(
-            super::guard_quick_play_target("1.12.2", None, Some(" 127.0.0.1:25565 ".into())),
+            recorded.launch,
             Some(launcher_core::launch::QuickPlay::Server(
                 "127.0.0.1:25565".into()
             ))
         );
         assert_eq!(
-            super::guard_quick_play_target("1.7.1", None, Some("127.0.0.1:25565".into())),
+            recorded.record,
+            Some(launcher_core::launch::QuickPlayRecord::Server {
+                address: "127.0.0.1:25565".into()
+            })
+        );
+
+        // 1.21.1 与 1.12.2 联机临时回环服：启动仍直连，但记录永不保存该地址
+        for ver in ["1.21.1", "1.12.2"] {
+            let ephemeral =
+                super::resolve_quick_play(ver, None, Some(" 127.0.0.1:45678 ".into()), false);
+            assert_eq!(
+                ephemeral.launch,
+                Some(launcher_core::launch::QuickPlay::Server(
+                    "127.0.0.1:45678".into()
+                ))
+            );
+            assert_eq!(ephemeral.record, None);
+        }
+
+        assert_eq!(
+            super::resolve_quick_play("1.7.1", None, Some("127.0.0.1:25565".into()), true).launch,
             None
         );
         assert_eq!(
-            super::guard_quick_play_target("1.21.1", None, Some("   ".into())),
+            super::resolve_quick_play("1.21.1", None, Some("   ".into()), true).launch,
             None
         );
+    }
+
+    #[test]
+    fn ephemeral_link_launch_writes_null_quick_play_on_disk() {
+        use launcher_core::launch::{LaunchOutcome, LaunchRecord, RecordEnd, RecordWriter, record};
+
+        let dir = tempfile::tempdir().expect("创建临时目录");
+        let resolved =
+            super::resolve_quick_play("1.21.1", None, Some("127.0.0.1:45678".into()), false);
+        assert!(resolved.launch.is_some());
+        assert!(resolved.record.is_none());
+
+        let started = LaunchRecord::start(
+            1_700_000_000_000.0,
+            "1.21.1".to_owned(),
+            None,
+            resolved.record,
+            &[],
+        );
+        let writer = RecordWriter::begin(dir.path(), started).expect("初始化启动记录");
+        let id = writer.id().to_owned();
+        let _done = writer.finish(RecordEnd {
+            ended_at: 1_700_000_005_000.0,
+            outcome: LaunchOutcome::Exited,
+            exit_code: Some(0),
+            reached_world: true,
+            reached_main_menu: true,
+            error: None,
+            crash_report: None,
+            timings: None,
+            log_warnings: Vec::new(),
+        });
+
+        let json_path = record::records_dir(dir.path()).join(format!("{id}.json"));
+        let raw = std::fs::read_to_string(&json_path).expect("读取启动记录 JSON");
+        let parsed: serde_json::Value = serde_json::from_str(&raw).expect("解析启动记录 JSON");
+        assert!(parsed["quickPlay"].is_null());
+        assert!(!raw.contains("127.0.0.1:45678"));
     }
 }
