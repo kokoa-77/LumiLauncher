@@ -1,5 +1,6 @@
 //! Lumi 联机房间状态机与可注入运行时边界。
 
+mod helpers;
 pub mod machine;
 pub mod runtime;
 pub mod types;
