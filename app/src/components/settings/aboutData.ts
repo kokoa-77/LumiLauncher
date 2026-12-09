@@ -37,6 +37,7 @@ export interface ThirdPartyEntry {
   category: LicenseCategory;
   name: string;
   license: string;
+  url?: string;
   usage: {
     zh: string;
     en: string;
@@ -206,6 +207,16 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
     usage: {
       zh: "GBK 日志解码、脱敏正则、PKCE 与皮肤编码、命令行与临时文件管理",
       en: "GBK log decoding, redaction patterns, PKCE/skin encoding, CLI, and temporary files",
+    },
+  },
+  {
+    category: "rust",
+    name: "EasyTier (v2.6.4)",
+    license: "LGPL-3.0",
+    url: "https://github.com/EasyTier/EasyTier",
+    usage: {
+      zh: "联机功能按需从官方发布页下载并锁定 SHA-256 校验的加密隧道组件（独立子进程运行，仅放行本机正版门禁端口）",
+      en: "On-demand encrypted P2P tunnel binary downloaded from official releases with pinned SHA-256 verification (isolated child process forwarding only the local auth gate port)",
     },
   },
 

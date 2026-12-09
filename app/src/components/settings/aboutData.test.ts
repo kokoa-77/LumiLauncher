@@ -11,6 +11,21 @@ describe("about page compliance data", () => {
     for (const credit of SERVICE_CREDITS) {
       expect(credit.url.startsWith("https://")).toBe(true);
     }
+    for (const entry of THIRD_PARTY_ENTRIES) {
+      if (entry.url !== undefined) {
+        expect(entry.url.startsWith("https://")).toBe(true);
+      }
+    }
+  });
+
+  it("documents EasyTier LGPL-3.0 component with official repository URL", () => {
+    const easytier = THIRD_PARTY_ENTRIES.find((item) => item.name.startsWith("EasyTier"));
+    expect(easytier).toBeDefined();
+    expect(easytier?.category).toBe("rust");
+    expect(easytier?.license).toBe("LGPL-3.0");
+    expect(easytier?.url).toBe("https://github.com/EasyTier/EasyTier");
+    expect(easytier?.usage.zh.trim().length).toBeGreaterThan(0);
+    expect(easytier?.usage.en.trim().length).toBeGreaterThan(0);
   });
 
   it("includes required community service credits", () => {
