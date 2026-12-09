@@ -3700,8 +3700,6 @@
     "subtitle": "Connect directly to friends' LAN worlds with Microsoft session gate protection.",
     "openSettings": "Multiplayer settings",
     "errorTitle": "Multiplayer Error",
-    "emptyTitle": "No active multiplayer session",
-    "emptyHint": "Hosting and joining controls will unlock in the next updates; local multiplayer state now syncs here in real time.",
     "firewallNoticeTitle": "Allow Windows Firewall when prompted",
     "firewallNoticeBody": "When launching the multiplayer component for the first time, allow Private and Public network access in Windows Security Alert so friends can connect.",
     "firewallNoticeDismiss": "Got it",
@@ -3730,10 +3728,6 @@
         "unsupported": "Unsupported"
       }
     },
-    "hostGuideTitle": "Host a Room",
-    "hostGuideBody": "Open a singleplayer world to LAN inside Minecraft and Lumi will detect the port, create an encrypted tunnel, and share a room code.",
-    "guestGuideTitle": "Join as a Guest",
-    "guestGuideBody": "Enter a room code from a friend, pass genuine account gate checks, and automatically match an instance with compatible mods.",
     "guest": {
       "entryTitle": "Join as a Guest",
       "entrySubtitle": "Enter your friend's room code and verify your Microsoft account to connect and match a compatible instance.",

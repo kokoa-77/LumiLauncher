@@ -3435,8 +3435,6 @@
     "subtitle": "与好友直接连接局域网世界，通过正版会话门禁保护房间安全",
     "openSettings": "联机设置",
     "errorTitle": "联机异常",
-    "emptyTitle": "暂未加入或开启联机房间",
-    "emptyHint": "创建或加入房间的操作将在后续更新开放；当前可在此实时同步本机联机服务状态。",
     "firewallNoticeTitle": "首次联机请留意系统防火墙提示",
     "firewallNoticeBody": "启动联机组件后若弹出 Windows 安全警报，请允许专用网络与公用网络访问，确保好友可以顺利连接。",
     "firewallNoticeDismiss": "我知道了",
@@ -3465,10 +3463,6 @@
         "unsupported": "不支持"
       }
     },
-    "hostGuideTitle": "作为房主开启房间",
-    "hostGuideBody": "在 Minecraft 中开启单人世界并点击「对局域网开放」，Lumi 会识别端口并生成加密房间码与加密隧道。",
-    "guestGuideTitle": "作为访客加入好友",
-    "guestGuideBody": "输入好友分享的房间码并完成正版门禁核验后，自动匹配对应版本与模组清单的实例进入游戏。",
     "guest": {
       "entryTitle": "作为访客加入好友",
       "entrySubtitle": "输入好友分享的房间码并验证正版账号后，即可加入联机房间并匹配对应实例。",
