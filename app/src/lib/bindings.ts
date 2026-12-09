@@ -2552,7 +2552,7 @@ export type QuickPlayRecord = { kind: "world"; folder: string } | { kind: "serve
 /**  一个实例 `servers.dat` 里的多人服务器（首页「直达你的世界与服务器」用）。 */
 export type RecentServer = {
 	instanceId: string,
-	/**  这个实例的游戏版本支不支持启动时直接连服（1.20 起） */
+	/**  这个实例的游戏版本支不支持启动时直接连服（1.7.2 起） */
 	quickPlay: boolean,
 	name: string,
 	address: string,

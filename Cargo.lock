@@ -2742,6 +2742,7 @@ dependencies = [
  "lumi-instance",
  "lumi-java",
  "lumi-launch",
+ "lumi-link",
  "lumi-meta",
  "lumi-modpack",
  "lumi-net",
