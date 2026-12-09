@@ -1,9 +1,59 @@
 //! 解析 `easytier-cli -o json peer / route` 输出，提取各节点的直连/中转方式与毫秒延迟。
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
 
+use lumi_foundation::redact::{SanitizeOptions, sanitize_diagnostic_text};
+use lumi_platform::process::hidden_command;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use tokio::io::{AsyncRead, AsyncReadExt};
+
+use super::args::{CliSubcommand, EasyTierArgsError, HOST_VIRTUAL_IP, build_cli_args};
+
+/// `easytier-cli` 状态查询默认超时时间。
+pub const DEFAULT_CLI_QUERY_TIMEOUT: Duration = Duration::from_secs(3);
+/// `easytier-cli` 输出流最大读取字节上限（256 KiB）。
+pub const MAX_CLI_OUTPUT_BYTES: usize = 256 * 1024;
+
+/// 访客校验房主虚拟 IP（`10.126.126.1`）路由归属时的错误。
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum HostRouteError {
+    #[error(
+        "本机节点（{local_hostname}）分到了房主虚拟地址 10.126.126.1，已阻止连回自身，请重试加入或等待房主重连"
+    )]
+    SelfClaimedHostIp { local_hostname: String },
+    #[error("路由表中未找到持有 10.126.126.1 的房主节点，请稍候重试")]
+    HostNotFound,
+    #[error(
+        "路由表中存在多个远端节点同时持有 10.126.126.1（{}），无法确定房主节点",
+        .hostnames.join("、")
+    )]
+    AmbiguousHostIp { hostnames: Vec<String> },
+    #[error("10.126.126.1 对应的节点名异常（{hostname}），已拒绝端口转发")]
+    UnexpectedHostNode { hostname: String },
+}
+
+/// 调用 `easytier-cli` 查询状态时的错误。
+#[derive(Debug, Error)]
+pub enum CliQueryError {
+    #[error(transparent)]
+    Args(#[from] EasyTierArgsError),
+    #[error("启动 easytier-cli 查询进程失败：{0}")]
+    Spawn(#[source] std::io::Error),
+    #[error("查询 easytier-cli 状态超时")]
+    Timeout,
+    #[error("easytier-cli 返回异常退出码（{code:?}）")]
+    NonZeroExit { code: Option<i32> },
+    #[error("easytier-cli 输出超过 {limit} 字节上限")]
+    OutputTooLarge { limit: usize },
+    #[error("easytier-cli 输出不是合法 UTF-8")]
+    OutputNotUtf8,
+    #[error(transparent)]
+    Parse(#[from] StatusParseError),
+}
 
 /// 与联机节点的传输连接方式
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,6 +190,170 @@ pub fn find_peer_by_hostname<'a>(
     hostname: &str,
 ) -> Option<&'a PeerStatus> {
     peers.iter().find(|peer| peer.hostname == hostname)
+}
+
+/// 访客开启端口转发或建立门禁连接前，校验 `10.126.126.1` 在路由表中的真实归属：
+/// 绝不允许本机分到该地址（防止端口转发打回自己），且远端房主节点必须唯一且主机名合法。
+pub fn verify_guest_host_route(
+    routes: &[PeerStatus],
+    local_hostname: &str,
+    expected_host_hostname: Option<&str>,
+) -> Result<PeerStatus, HostRouteError> {
+    if let Some(self_claim) = routes.iter().find(|r| {
+        (r.connection == ConnectionKind::Local
+            || (!local_hostname.is_empty() && r.hostname == local_hostname))
+            && r.ipv4.as_deref() == Some(HOST_VIRTUAL_IP)
+    }) {
+        let local_name = if self_claim.hostname.is_empty() {
+            local_hostname.to_owned()
+        } else {
+            self_claim.hostname.clone()
+        };
+        return Err(HostRouteError::SelfClaimedHostIp {
+            local_hostname: local_name,
+        });
+    }
+
+    let host_candidates: Vec<&PeerStatus> = routes
+        .iter()
+        .filter(|r| {
+            r.connection != ConnectionKind::Local
+                && (local_hostname.is_empty() || r.hostname != local_hostname)
+                && r.ipv4.as_deref() == Some(HOST_VIRTUAL_IP)
+        })
+        .collect();
+
+    match host_candidates.as_slice() {
+        [] => Err(HostRouteError::HostNotFound),
+        [host_peer] => {
+            if !is_valid_lumi_hostname(&host_peer.hostname) {
+                return Err(HostRouteError::UnexpectedHostNode {
+                    hostname: host_peer.hostname.clone(),
+                });
+            }
+            if let Some(expected) = expected_host_hostname
+                && host_peer.hostname != expected
+            {
+                return Err(HostRouteError::UnexpectedHostNode {
+                    hostname: host_peer.hostname.clone(),
+                });
+            }
+            Ok((*host_peer).clone())
+        }
+        many => Err(HostRouteError::AmbiguousHostIp {
+            hostnames: many.iter().map(|p| p.hostname.clone()).collect(),
+        }),
+    }
+}
+
+fn is_valid_lumi_hostname(hostname: &str) -> bool {
+    hostname.starts_with("lumi-")
+        && hostname.len() > "lumi-".len()
+        && !hostname
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control())
+}
+
+/// 调用 `easytier-cli -o json route` 获取并解析当前隧道路由表。
+pub async fn query_cli_routes(
+    cli_path: &Path,
+    rpc_port: u16,
+    timeout: Duration,
+) -> Result<Vec<PeerStatus>, CliQueryError> {
+    let json = run_cli_json(cli_path, rpc_port, CliSubcommand::Route, timeout).await?;
+    Ok(parse_route_json(&json)?)
+}
+
+/// 调用 `easytier-cli -o json peer` 获取并解析当前隧道对端表。
+pub async fn query_cli_peers(
+    cli_path: &Path,
+    rpc_port: u16,
+    timeout: Duration,
+) -> Result<Vec<PeerStatus>, CliQueryError> {
+    let json = run_cli_json(cli_path, rpc_port, CliSubcommand::Peer, timeout).await?;
+    Ok(parse_peer_json(&json)?)
+}
+
+async fn run_cli_json(
+    cli_path: &Path,
+    rpc_port: u16,
+    subcommand: CliSubcommand,
+    timeout: Duration,
+) -> Result<String, CliQueryError> {
+    let args = build_cli_args(rpc_port, subcommand)?;
+    let mut command = hidden_command(cli_path);
+    command
+        .args(&args)
+        .kill_on_drop(true)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let mut child = command.spawn().map_err(CliQueryError::Spawn)?;
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+
+    let wait_res = tokio::time::timeout(timeout, async {
+        let out_fut = read_bounded_stream(stdout, MAX_CLI_OUTPUT_BYTES);
+        let err_fut = read_bounded_stream(stderr, MAX_CLI_OUTPUT_BYTES);
+        let (out_res, err_res, status_res) = tokio::join!(out_fut, err_fut, child.wait());
+        (out_res, err_res, status_res)
+    })
+    .await;
+
+    let (out_res, err_res, status_res) = match wait_res {
+        Ok(tuple) => tuple,
+        Err(_) => {
+            if let Err(err) = child.start_kill() {
+                tracing::debug!(%err, "easytier-cli 查询超时后终止进程失败或已退出");
+            }
+            return Err(CliQueryError::Timeout);
+        }
+    };
+
+    let status = status_res.map_err(CliQueryError::Spawn)?;
+    let stderr_bytes = err_res.unwrap_or_default();
+    if !status.success() {
+        let sanitized = sanitize_diagnostic_text(
+            &String::from_utf8_lossy(&stderr_bytes),
+            &SanitizeOptions::default(),
+        );
+        tracing::warn!(
+            code = ?status.code(),
+            stderr = %sanitized,
+            "easytier-cli 状态查询失败"
+        );
+        return Err(CliQueryError::NonZeroExit {
+            code: status.code(),
+        });
+    }
+
+    let stdout_bytes = out_res?;
+    String::from_utf8(stdout_bytes).map_err(|_| CliQueryError::OutputNotUtf8)
+}
+
+async fn read_bounded_stream<R: AsyncRead + Unpin>(
+    stream: Option<R>,
+    limit: usize,
+) -> Result<Vec<u8>, CliQueryError> {
+    let Some(mut reader) = stream else {
+        return Ok(Vec::new());
+    };
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        let n = reader
+            .read(&mut chunk)
+            .await
+            .map_err(CliQueryError::Spawn)?;
+        if n == 0 {
+            return Ok(buf);
+        }
+        if buf.len().saturating_add(n) > limit {
+            return Err(CliQueryError::OutputTooLarge { limit });
+        }
+        buf.extend_from_slice(&chunk[..n]);
+    }
 }
 
 fn parse_peer_cost(cost: &str) -> (ConnectionKind, Option<u32>) {
@@ -410,5 +624,141 @@ mod tests {
             find_peer_by_hostname(&merged, "route-only").expect("应保留仅出现在路由的节点");
         assert_eq!(route_only.connection, ConnectionKind::Direct);
         assert_eq!(route_only.latency_ms, Some(12));
+    }
+
+    #[test]
+    fn verifies_host_virtual_ip_route_and_rejects_self_claimed_ip() {
+        // 真实访客视角样本（peer-p2p-local）：本机 lumi-g-c5ba0754 持 10.126.126.2，房主 lumi-h-f71cc0f1 持 10.126.126.1
+        let real_guest_peers = parse_peer_json(PEER_P2P_LOCAL).unwrap();
+        let ok_host = verify_guest_host_route(&real_guest_peers, "lumi-g-c5ba0754", None).unwrap();
+        assert_eq!(ok_host.hostname, "lumi-h-f71cc0f1");
+        assert_eq!(ok_host.ipv4.as_deref(), Some("10.126.126.1"));
+
+        // 正常访客视角 route 表
+        let valid_guest_routes = parse_route_json(
+            r#"[
+                {"ipv4":"10.126.126.2/24","hostname":"lumi-mobile-guest","next_hop_hostname":"Local","path_len":0,"path_latency":0},
+                {"ipv4":"","hostname":"PublicServer_RelayA","next_hop_hostname":"DIRECT","path_len":1,"path_latency":53},
+                {"ipv4":"10.126.126.1/24","hostname":"lumi-pc-host","next_hop_hostname":"DIRECT","path_len":1,"path_latency":76}
+            ]"#,
+        )
+        .unwrap();
+        let route_host =
+            verify_guest_host_route(&valid_guest_routes, "lumi-mobile-guest", None).unwrap();
+        assert_eq!(route_host.hostname, "lumi-pc-host");
+        assert_eq!(
+            verify_guest_host_route(
+                &valid_guest_routes,
+                "lumi-mobile-guest",
+                Some("lumi-pc-host")
+            )
+            .unwrap()
+            .hostname,
+            "lumi-pc-host"
+        );
+        assert_eq!(
+            verify_guest_host_route(
+                &valid_guest_routes,
+                "lumi-mobile-guest",
+                Some("lumi-h-other")
+            )
+            .unwrap_err(),
+            HostRouteError::UnexpectedHostNode {
+                hostname: "lumi-pc-host".to_owned(),
+            }
+        );
+
+        // 真实样本 route-p2p-mobile 为房主视角（Local 节点持有 10.126.126.1），访客若看到本机 Local 占了 10.126.126.1 必须立即拦截
+        let host_perspective_routes = parse_route_json(ROUTE_P2P_MOBILE).unwrap();
+        assert_eq!(
+            verify_guest_host_route(&host_perspective_routes, "lumi-pc-host", None).unwrap_err(),
+            HostRouteError::SelfClaimedHostIp {
+                local_hostname: "lumi-pc-host".to_owned(),
+            }
+        );
+
+        // 访客先接入中继节点时，自己以 -d 分到 10.126.126.1
+        let guest_stole_json = r#"[
+            {
+                "ipv4": "10.126.126.1/24",
+                "hostname": "lumi-g-abcd1234",
+                "next_hop_hostname": "Local",
+                "path_len": 0,
+                "path_latency": 0
+            },
+            {
+                "ipv4": "",
+                "hostname": "PublicServer_RelayA",
+                "next_hop_hostname": "DIRECT",
+                "path_len": 1,
+                "path_latency": 40
+            },
+            {
+                "ipv4": "10.126.126.2/24",
+                "hostname": "lumi-h-host0001",
+                "next_hop_hostname": "PublicServer_RelayA",
+                "path_len": 2,
+                "path_latency": 80
+            }
+        ]"#;
+        let guest_stole_routes = parse_route_json(guest_stole_json).unwrap();
+        assert_eq!(
+            verify_guest_host_route(&guest_stole_routes, "lumi-g-abcd1234", None).unwrap_err(),
+            HostRouteError::SelfClaimedHostIp {
+                local_hostname: "lumi-g-abcd1234".to_owned(),
+            }
+        );
+
+        // 未发现任何 10.126.126.1 节点
+        let no_host_routes = parse_route_json(
+            r#"[{"ipv4":"10.126.126.2/24","hostname":"lumi-g-1","next_hop_hostname":"Local","path_len":0}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            verify_guest_host_route(&no_host_routes, "lumi-g-1", None).unwrap_err(),
+            HostRouteError::HostNotFound
+        );
+
+        // 多个远端节点持有 10.126.126.1（冲突）
+        let duplicate_host_routes = parse_route_json(
+            r#"[
+                {"ipv4":"10.126.126.2/24","hostname":"lumi-g-1","next_hop_hostname":"Local","path_len":0},
+                {"ipv4":"10.126.126.1/24","hostname":"lumi-h-a","next_hop_hostname":"DIRECT","path_len":1},
+                {"ipv4":"10.126.126.1/24","hostname":"lumi-h-b","next_hop_hostname":"DIRECT","path_len":1}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            verify_guest_host_route(&duplicate_host_routes, "lumi-g-1", None).unwrap_err(),
+            HostRouteError::AmbiguousHostIp {
+                hostnames: vec!["lumi-h-a".to_owned(), "lumi-h-b".to_owned()],
+            }
+        );
+
+        // 非 lumi- 开头节点名
+        let rogue_routes = parse_route_json(
+            r#"[
+                {"ipv4":"10.126.126.2/24","hostname":"lumi-g-1","next_hop_hostname":"Local","path_len":0},
+                {"ipv4":"10.126.126.1/24","hostname":"other-client","next_hop_hostname":"DIRECT","path_len":1}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            verify_guest_host_route(&rogue_routes, "lumi-g-1", None).unwrap_err(),
+            HostRouteError::UnexpectedHostNode {
+                hostname: "other-client".to_owned(),
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn query_cli_routes_validates_rpc_port_before_spawning() {
+        let err = query_cli_routes(Path::new("easytier-cli"), 0, DEFAULT_CLI_QUERY_TIMEOUT)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            CliQueryError::Args(EasyTierArgsError::ZeroRpcPort)
+        ));
     }
 }
