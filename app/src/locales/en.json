@@ -331,7 +331,7 @@
       "continue": "Join server · {{instance}}",
       "join": "Join",
       "joinSub": "Connect to “{{server}}”",
-      "noQuickPlay": "Minecraft {{version}} will open at the title screen. Quick Play requires 1.20 or later."
+      "noQuickPlay": "Minecraft {{version}} will open at the title screen. Joining a server on launch requires 1.7.2 or later."
     },
     "instance": {
       "title": "Minecraft {{version}}"

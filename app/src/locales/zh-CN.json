@@ -331,7 +331,7 @@
       "continue": "直达多人服务器 · {{instance}}",
       "join": "进入",
       "joinSub": "直接连入「{{server}}」",
-      "noQuickPlay": "Minecraft {{version}} 还不支持直接连入服务器（1.20 起才有），会先停在标题画面"
+      "noQuickPlay": "Minecraft {{version}} 还不支持直接连入服务器（1.7.2 起才有），会先停在标题画面"
     },
     "instance": {
       "title": "Minecraft {{version}}"
