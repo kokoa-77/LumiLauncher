@@ -3797,8 +3797,35 @@
         "hostVersionTag": "Host: {{ver}}",
         "guestVersionTag": "Local: {{ver}}",
         "clientOnlyNote": "For reference only: visual or client-side mods are often optional. Note that the tunnel forwards TCP only, so UDP voice chat mods cannot work."
+      }
+    },
+    "players": {
+      "title": "Room Members",
+      "selfBadge": "You",
+      "online": "Online",
+      "offline": "Reconnecting",
+      "emptyHost": "No guests connected yet. Share the room code above to invite friends.",
+      "emptyGuest": "Syncing room member list.",
+      "directCountTag": "{{count}} direct",
+      "relayCountTag": "{{count}} relay",
+      "kickBtn": "Kick",
+      "kickedToast": "Removed {{name}} from the room",
+      "kickDialogTitle": "Remove Player",
+      "kickDialogBody": "Remove \"{{name}}\" from the room? Their active connections will close immediately, and they cannot rejoin until you close and reopen this room.",
+      "kickConfirmBtn": "Remove",
+      "latencyHint": "Round-trip latency measured across the EasyTier tunnel. In-game responsiveness may vary slightly.",
+      "connection": {
+        "direct": "Direct",
+        "relay": "Relay",
+        "local": "Local",
+        "unknown": "Probing"
       },
-      "membersEmpty": "Syncing room member list."
+      "connectionHint": {
+        "direct": "Connected via direct peer-to-peer tunnel without relay hops.",
+        "relay": "Traffic is relayed through a node because privacy mode is active or direct NAT traversal is unavailable.",
+        "local": "Local node for this device.",
+        "unknown": "Probing route and connection state to this peer."
+      }
     },
     "host": {
       "entryTitle": "Host a Room",
@@ -3855,10 +3882,9 @@
       "manualPortPlaceholder": "Enter port shown in chat (e.g. 51234)",
       "applyPortBtn": "Apply Port",
       "portAppliedToast": "Bound LAN port {{port}}",
-      "membersTitle": "Room Members",
-      "membersEmpty": "No guests connected yet. Share the room code above to invite friends.",
-      "memberOnline": "Online",
-      "memberOffline": "Reconnecting"
+      "closeConfirmTitle": "Close Multiplayer Room",
+      "closeConfirmBody": "{{count}} friend(s) are still in this room. Closing the room disconnects everyone immediately and invalidates the current room code.",
+      "closeConfirmBtn": "Close Room"
     },
     "lanBanner": {
       "titlePrefix": "Open LAN world detected (port",

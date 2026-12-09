@@ -1,4 +1,4 @@
-import { Check, Copy, LogOut, PackagePlus, Play, Users } from "lucide-react";
+import { Check, Copy, LogOut, PackagePlus, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import { SectionTitle } from "../ui/SectionTitle";
 import { Select } from "../ui/Select";
 import { Tag } from "../ui/Tag";
 import { LinkManifestDiffPanel } from "./LinkManifestDiffPanel";
+import { LinkPlayerList } from "./LinkPlayerList";
 
 /** 访客房间面板卡片：展示连接进度、账号检查、兼容实例与清单对比、启动游戏或运行中直连复制。 */
 export function LinkGuestRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
@@ -394,30 +395,11 @@ export function LinkGuestRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
         )
       )}
 
-      <div className="flex flex-col gap-2 border-line border-t pt-3">
-        <SectionTitle title={t("link.host.membersTitle")} count={snapshot.players.length} />
-
-        {snapshot.players.length === 0 ? (
-          <div className="flex items-center gap-2 text-fg-muted text-xs">
-            <Users className="size-4 shrink-0" aria-hidden />
-            <span>{t("link.guest.membersEmpty")}</span>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {snapshot.players.map((player) => (
-              <div
-                key={player.uuid}
-                className="lumi-mat-well flex items-center gap-2 rounded-row px-3 py-1.5 text-xs"
-              >
-                <span className="font-medium text-fg">{player.name}</span>
-                <Tag tone={player.online ? "success" : "neutral"}>
-                  {player.online ? t("link.host.memberOnline") : t("link.host.memberOffline")}
-                </Tag>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <LinkPlayerList
+        role="guest"
+        players={snapshot.players}
+        selfUuid={snapshot.boundAccountUuid}
+      />
     </section>
   );
 }

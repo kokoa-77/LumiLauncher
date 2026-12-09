@@ -1,21 +1,23 @@
-import { Check, Copy, Pencil, Power, Radio, Users } from "lucide-react";
+import { Check, Copy, Pencil, Power, Radio } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { CommandError, unwrap } from "@/lib/api";
 import { getBackendErrorMessage } from "@/lib/backendErrors";
-import { commands, type LinkSnapshot } from "@/lib/bindings";
+import { commands, type LinkPlayer, type LinkSnapshot } from "@/lib/bindings";
 import { formatCountdown, parseLanPortInput } from "@/lib/linkHost";
 import { logError, reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { useLinkStore } from "@/stores/link";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 import { TextInput } from "../ui/Field";
 import { LightSpinner } from "../ui/LightSpinner";
 import { Notice } from "../ui/Notice";
 import { SectionTitle } from "../ui/SectionTitle";
 import { Tag } from "../ui/Tag";
+import { LinkPlayerList } from "./LinkPlayerList";
 
 /** 房主房间管理卡片：展示房间码一键复制、局域网开放/离开状态、手动填端口与成员摘要。 */
 export function LinkHostRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
@@ -33,6 +35,9 @@ export function LinkHostRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
   >(null);
   const [portBackendError, setPortBackendError] = useState<string | null>(null);
   const [settingPort, setSettingPort] = useState(false);
+  const [kickTarget, setKickTarget] = useState<LinkPlayer | null>(null);
+  const [kickingUuid, setKickingUuid] = useState<string | null>(null);
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const copyTimerRef = useRef<number>(0);
 
   useEffect(() => {
@@ -49,6 +54,12 @@ export function LinkHostRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
     }
   }, [snapshot.phase, snapshot.lanOffer?.port]);
 
+  useEffect(() => {
+    if (kickTarget && !snapshot.players.some((player) => player.uuid === kickTarget.uuid)) {
+      setKickTarget(null);
+    }
+  }, [kickTarget, snapshot.players]);
+
   const hostInstance = useMemo(() => {
     if (!snapshot.hostInstanceId) return null;
     return instances.find((item) => item.id === snapshot.hostInstanceId) ?? null;
@@ -59,11 +70,37 @@ export function LinkHostRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
     setClosing(true);
     try {
       const next = unwrap(await commands.linkHostClose());
+      setCloseConfirmOpen(false);
       applySnapshot(next);
     } catch (error: unknown) {
       reportError(error, "关闭联机房间");
     } finally {
       setClosing(false);
+    }
+  };
+
+  const handleRequestClose = () => {
+    if (closing) return;
+    if (snapshot.players.length > 0) {
+      setCloseConfirmOpen(true);
+      return;
+    }
+    void handleClose();
+  };
+
+  const handleConfirmKick = async () => {
+    if (!kickTarget || kickingUuid !== null) return;
+    const target = kickTarget;
+    setKickingUuid(target.uuid);
+    try {
+      const next = unwrap(await commands.linkKick(target.uuid));
+      applySnapshot(next);
+      setKickTarget(null);
+      toast.success(t("link.players.kickedToast", { name: target.name }));
+    } catch (error: unknown) {
+      reportError(error, "请出联机玩家");
+    } finally {
+      setKickingUuid(null);
     }
   };
 
@@ -164,7 +201,7 @@ export function LinkHostRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
           </p>
         </div>
 
-        <Button variant="danger" size="sm" disabled={closing} onClick={() => void handleClose()}>
+        <Button variant="danger" size="sm" disabled={closing} onClick={handleRequestClose}>
           <Power className="size-4" aria-hidden />
           {closing ? t("link.host.closingBtn") : t("link.host.closeBtn")}
         </Button>
@@ -274,33 +311,79 @@ export function LinkHostRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
         </form>
       )}
 
-      <div className="flex flex-col gap-2 border-line border-t pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionTitle title={t("link.host.membersTitle")} count={snapshot.players.length} />
-          <Tag tone="neutral">{t("link.host.maxPlayersTag", { count: maxPlayers })}</Tag>
-        </div>
+      <LinkPlayerList
+        role="host"
+        players={snapshot.players}
+        maxPlayers={maxPlayers}
+        kickingUuid={kickingUuid}
+        onKickPlayer={setKickTarget}
+      />
 
-        {snapshot.players.length === 0 ? (
-          <div className="flex items-center gap-2 text-fg-muted text-xs">
-            <Users className="size-4 shrink-0" aria-hidden />
-            <span>{t("link.host.membersEmpty")}</span>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {snapshot.players.map((player) => (
-              <div
-                key={player.uuid}
-                className="lumi-mat-well flex items-center gap-2 rounded-row px-3 py-1.5 text-xs"
-              >
-                <span className="font-medium text-fg">{player.name}</span>
-                <Tag tone={player.online ? "success" : "neutral"}>
-                  {player.online ? t("link.host.memberOnline") : t("link.host.memberOffline")}
-                </Tag>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <Dialog
+        open={kickTarget !== null}
+        onClose={() => {
+          if (kickingUuid === null) setKickTarget(null);
+        }}
+        title={t("link.players.kickDialogTitle")}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={kickingUuid !== null}
+              onClick={() => setKickTarget(null)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={kickingUuid !== null}
+              onClick={() => void handleConfirmKick()}
+            >
+              {kickingUuid !== null ? <LightSpinner className="size-4" /> : null}
+              {t("link.players.kickConfirmBtn")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-fg-muted text-sm leading-relaxed">
+          {t("link.players.kickDialogBody", { name: kickTarget?.name ?? "" })}
+        </p>
+      </Dialog>
+
+      <Dialog
+        open={closeConfirmOpen}
+        onClose={() => {
+          if (!closing) setCloseConfirmOpen(false);
+        }}
+        title={t("link.host.closeConfirmTitle")}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={closing}
+              onClick={() => setCloseConfirmOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={closing}
+              onClick={() => void handleClose()}
+            >
+              {closing ? <LightSpinner className="size-4" /> : null}
+              {t("link.host.closeConfirmBtn")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-fg-muted text-sm leading-relaxed">
+          {t("link.host.closeConfirmBody", { count: snapshot.players.length })}
+        </p>
+      </Dialog>
     </section>
   );
 }

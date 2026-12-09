@@ -3532,8 +3532,35 @@
         "hostVersionTag": "房主：{{ver}}",
         "guestVersionTag": "本机：{{ver}}",
         "clientOnlyNote": "清单仅供参考：画面或优化类客户端模组不装通常也能正常进入；另外联机隧道仅转发 TCP，依赖 UDP 的语音模组暂不可用。"
+      }
+    },
+    "players": {
+      "title": "房间成员",
+      "selfBadge": "你",
+      "online": "在线",
+      "offline": "重连中",
+      "emptyHost": "暂无访客加入，将上方房间码分享给好友即可开始联机。",
+      "emptyGuest": "正在同步房间成员列表。",
+      "directCountTag": "{{count}} 人直连",
+      "relayCountTag": "{{count}} 人中转",
+      "kickBtn": "请出房间",
+      "kickedToast": "已将 {{name}} 请出房间",
+      "kickDialogTitle": "请出玩家",
+      "kickDialogBody": "确认将「{{name}}」请出房间？对方与游戏世界的连接将立即断开，且在当前房间关闭前无法再次加入。",
+      "kickConfirmBtn": "确认请出",
+      "latencyHint": "经 EasyTier 隧道测得的对端往返延迟；仅作连接质量参考，实际以游戏内体验为准。",
+      "connection": {
+        "direct": "直连",
+        "relay": "中转",
+        "local": "本机",
+        "unknown": "探测中"
       },
-      "membersEmpty": "正在同步房间成员列表。"
+      "connectionHint": {
+        "direct": "已建立 P2P 直连通道，数据不经中转节点。",
+        "relay": "当前通过中转节点转发加密流量；双方或一方启用了隐私模式，或当前网络环境暂无法穿透直连。",
+        "local": "本机当前所在节点。",
+        "unknown": "正在探测与对端节点之间的路由和连通方式。"
+      }
     },
     "host": {
       "entryTitle": "作为房主开启房间",
@@ -3590,10 +3617,9 @@
       "manualPortPlaceholder": "输入聊天栏显示的端口号（例如 51234）",
       "applyPortBtn": "确认端口",
       "portAppliedToast": "已绑定局域网端口 {{port}}",
-      "membersTitle": "房间成员",
-      "membersEmpty": "暂无访客加入，将上方房间码分享给好友即可开始联机。",
-      "memberOnline": "在线",
-      "memberOffline": "重连中"
+      "closeConfirmTitle": "关闭联机房间",
+      "closeConfirmBody": "当前仍有 {{count}} 位好友在房间内。关闭后所有连接将立即断开，当前房间码也会随之作废。",
+      "closeConfirmBtn": "确认关闭"
     },
     "lanBanner": {
       "titlePrefix": "检测到已开放局域网（端口",

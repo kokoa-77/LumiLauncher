@@ -2,6 +2,7 @@
 
 use launcher_core::link::room::{HostOpenParams, LinkError, LinkErrorCode, LinkSnapshot};
 use tauri::State;
+use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::state::AppState;
@@ -68,6 +69,30 @@ pub async fn link_host_close(state: State<'_, AppState>) -> Result<LinkSnapshot,
     state
         .link
         .close_host()
+        .await
+        .map_err(link_error_to_app_error)
+}
+
+pub(crate) fn parse_kick_uuid(raw: &str) -> Result<Uuid, LinkError> {
+    let parsed = Uuid::parse_str(raw.trim())
+        .map_err(|_| LinkError::with_message(LinkErrorCode::GateRejected, "玩家标识无效"))?;
+    if parsed.is_nil() {
+        return Err(LinkError::with_message(
+            LinkErrorCode::GateRejected,
+            "玩家标识无效",
+        ));
+    }
+    Ok(parsed)
+}
+
+/// 房主请出指定正版玩家（作废其通行证、断开全部连接，且在房间关闭前禁止再次加入）。
+#[tauri::command]
+#[specta::specta]
+pub async fn link_kick(state: State<'_, AppState>, uuid: String) -> Result<LinkSnapshot, AppError> {
+    let parsed = parse_kick_uuid(&uuid).map_err(link_error_to_app_error)?;
+    state
+        .link
+        .kick_player(parsed)
         .await
         .map_err(link_error_to_app_error)
 }
@@ -250,19 +275,31 @@ mod tests {
         }
     }
 
-    struct FakeHostGateHandle(u16);
+    struct FakeHostGateHandle {
+        port: u16,
+        players: Arc<Mutex<Vec<GatePlayerInfo>>>,
+        kicked: Arc<Mutex<Vec<Uuid>>>,
+    }
 
     impl HostGateHandle for FakeHostGateHandle {
         fn local_port(&self) -> u16 {
-            self.0
+            self.port
         }
         fn set_lan_port(&self, _port: Option<u16>) {}
         fn update_manifest(&self, _manifest: PackManifest) {}
         fn players_snapshot(&self) -> Vec<GatePlayerInfo> {
-            Vec::new()
+            self.players.lock().unwrap().clone()
         }
-        fn kick_player(&self, _uuid: Uuid) -> bool {
-            false
+        fn kick_player(&self, uuid: Uuid) -> bool {
+            let mut players = self.players.lock().unwrap();
+            let before = players.len();
+            players.retain(|player| player.uuid != uuid);
+            if players.len() < before {
+                self.kicked.lock().unwrap().push(uuid);
+                true
+            } else {
+                false
+            }
         }
         fn shutdown(self: Box<Self>) -> BoxFuture<'static, ()> {
             Box::pin(async {})
@@ -307,15 +344,33 @@ mod tests {
         }
     }
 
-    struct FakeGateBackend;
+    struct FakeGateBackend {
+        players: Arc<Mutex<Vec<GatePlayerInfo>>>,
+        kicked: Arc<Mutex<Vec<Uuid>>>,
+    }
+
+    impl FakeGateBackend {
+        fn empty() -> Self {
+            Self {
+                players: Arc::new(Mutex::new(Vec::new())),
+                kicked: Arc::new(Mutex::new(Vec::new())),
+            }
+        }
+    }
 
     impl GateBackend for FakeGateBackend {
         fn start_host<'a>(
             &'a self,
             request: HostGateStartRequest,
         ) -> BoxFuture<'a, Result<Box<dyn HostGateHandle>, HostGateStartError>> {
+            let players = Arc::clone(&self.players);
+            let kicked = Arc::clone(&self.kicked);
             Box::pin(async move {
-                Ok(Box::new(FakeHostGateHandle(request.gate_port)) as Box<dyn HostGateHandle>)
+                Ok(Box::new(FakeHostGateHandle {
+                    port: request.gate_port,
+                    players,
+                    kicked,
+                }) as Box<dyn HostGateHandle>)
             })
         }
         fn connect_guest<'a>(
@@ -414,7 +469,7 @@ mod tests {
                 delay: tunnel_delay,
                 entered: tunnel_entered,
             }),
-            gate: Arc::new(FakeGateBackend),
+            gate: Arc::new(FakeGateBackend::empty()),
             scanner: Arc::new(FakeScanner),
             timing: RoomTimingConfig {
                 route_wait_timeout: Duration::from_millis(50),
@@ -642,7 +697,7 @@ mod tests {
                 ok: Arc::new(AtomicBool::new(true)),
             }),
             tunnel: Arc::new(GuestRouteTunnelBackend(Arc::clone(&stopped))),
-            gate: Arc::new(FakeGateBackend),
+            gate: Arc::new(FakeGateBackend::empty()),
             scanner: Arc::new(FakeScanner),
             timing: RoomTimingConfig::default(),
         };
@@ -671,6 +726,12 @@ mod tests {
         assert_eq!(service.snapshot().role, LinkRole::Guest);
         assert!(!stopped.load(Ordering::Relaxed));
 
+        let kick_err = service
+            .kick_player(Uuid::new_v4())
+            .await
+            .expect_err("访客状态下调用 kick_player 应被拒绝");
+        assert_eq!(kick_err.code, LinkErrorCode::GateRejected);
+
         service.shutdown(Duration::from_secs(1)).await;
     }
 
@@ -698,5 +759,89 @@ mod tests {
             service.snapshot().component.state,
             LinkComponentState::Missing
         );
+    }
+
+    #[tokio::test]
+    async fn kick_player_validates_uuid_role_and_removes_member_immediately() {
+        assert_eq!(
+            super::parse_kick_uuid("not-a-uuid").unwrap_err().code,
+            LinkErrorCode::GateRejected
+        );
+        assert_eq!(
+            super::parse_kick_uuid(&Uuid::nil().to_string())
+                .unwrap_err()
+                .code,
+            LinkErrorCode::GateRejected
+        );
+        let target_uuid = Uuid::new_v4();
+        assert_eq!(
+            super::parse_kick_uuid(&format!(" {} ", target_uuid)).expect("合法 UUID 应通过"),
+            target_uuid
+        );
+
+        let players = Arc::new(Mutex::new(vec![GatePlayerInfo {
+            uuid: target_uuid,
+            name: "GuestAlice".to_owned(),
+            et_hostname: "lumi-alice".to_owned(),
+            online: true,
+        }]));
+        let kicked = Arc::new(Mutex::new(Vec::new()));
+        let http = build_client().expect("测试 HTTP 客户端初始化");
+        let clients = SharedHttpClients::new(http.clone(), http);
+        let deps = RoomMachineDeps {
+            clock: Arc::new(SystemClock),
+            components: Arc::new(ConfigurableComponents::ok()),
+            prober: Arc::new(ToggleProber {
+                ok: Arc::new(AtomicBool::new(true)),
+            }),
+            tunnel: Arc::new(FakeTunnelBackend {
+                stopped: Arc::new(AtomicBool::new(false)),
+                delay: Duration::ZERO,
+                entered: None,
+            }),
+            gate: Arc::new(FakeGateBackend {
+                players: Arc::clone(&players),
+                kicked: Arc::clone(&kicked),
+            }),
+            scanner: Arc::new(FakeScanner),
+            timing: RoomTimingConfig {
+                status_poll_interval: Duration::ZERO,
+                ..RoomTimingConfig::default()
+            },
+        };
+        let service =
+            LinkService::new_for_test(PathBuf::from("data"), clients, RoomMachine::new(deps));
+
+        let idle_err = service
+            .kick_player(target_uuid)
+            .await
+            .expect_err("空闲态不应允许踢人");
+        assert_eq!(idle_err.code, LinkErrorCode::GateRejected);
+
+        service
+            .open_host(host_params(Some(51234)))
+            .await
+            .expect("测试开房成功");
+        service.spawn_ticker();
+
+        // 等待一轮轮询将 GuestAlice 合并进快照，再调用 kick_player
+        for _ in 0..50 {
+            if service.snapshot().players.len() == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+        assert_eq!(service.snapshot().players.len(), 1);
+
+        let before_rev = service.snapshot().revision;
+        let after_kick = service
+            .kick_player(target_uuid)
+            .await
+            .expect("房主踢人应成功");
+        assert!(after_kick.players.is_empty());
+        assert!(after_kick.revision > before_rev);
+        assert_eq!(kicked.lock().unwrap().as_slice(), &[target_uuid]);
+
+        service.close_host().await.expect("清理测试房间");
     }
 }

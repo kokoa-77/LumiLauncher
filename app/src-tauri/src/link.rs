@@ -40,6 +40,7 @@ pub struct LinkService {
     ticker_started: AtomicBool,
     emitter_started: AtomicBool,
     ticker_done: Arc<watch::Sender<bool>>,
+    avatars: Arc<crate::link_avatar::LinkAvatarCache>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -49,6 +50,7 @@ struct LinkKeyState {
     room_code: Option<String>,
     lan_offer: Option<LanOffer>,
     local_proxy_port: Option<u16>,
+    players_presence: Vec<(String, bool)>,
     error: Option<LinkError>,
     last_end: Option<LinkEndReason>,
     component_state: LinkComponentState,
@@ -64,6 +66,11 @@ impl LinkKeyState {
             room_code: snap.room_code.clone(),
             lan_offer: snap.lan_offer.clone(),
             local_proxy_port: snap.local_proxy_port,
+            players_presence: snap
+                .players
+                .iter()
+                .map(|p| (p.uuid.clone(), p.online))
+                .collect(),
             error: snap.error.clone(),
             last_end: snap.last_end,
             component_state: snap.component.state,
@@ -145,6 +152,7 @@ impl LinkService {
             ticker_started: AtomicBool::new(false),
             emitter_started: AtomicBool::new(false),
             ticker_done: Arc::new(ticker_done),
+            avatars: Arc::new(crate::link_avatar::LinkAvatarCache::new()),
         }
     }
 
@@ -168,6 +176,16 @@ impl LinkService {
 
     pub(crate) fn data_dir(&self) -> &Path {
         &self.data_dir
+    }
+
+    /// 通过有界内存缓存按正版 UUID 拉取 Mojang 官方玩家皮肤（未命中且失败时返回 `None`）。
+    pub(crate) async fn resolve_player_avatar(&self, uuid: Uuid) -> Option<String> {
+        let client = self.clients.auth();
+        self.avatars
+            .get_or_fetch(uuid, || {
+                launcher_core::auth::skin::fetch_official_player_skin_data_url(&client, uuid)
+            })
+            .await
     }
 
     /// 更新当前组件安装与认领状态并触发前端增量推送。
@@ -467,6 +485,23 @@ impl LinkService {
         let result = {
             let mut guard = self.machine.lock().await;
             guard.set_host_lan_port(port, true).await
+        };
+        drop(op_guard);
+        result.map(|base| self.compose_snapshot(&base))
+    }
+
+    /// 房主请出指定访客：立即作废通行证、切断连接，并在房间关闭前禁止再度入房。
+    pub(crate) async fn kick_player(&self, uuid: Uuid) -> Result<LinkSnapshot, LinkError> {
+        if self.snapshot_rx.borrow().role != LinkRole::Host {
+            return Err(LinkError::with_message(
+                LinkErrorCode::GateRejected,
+                "只有房主可以请出玩家",
+            ));
+        }
+        let op_guard = OpPriorityGuard::begin(self);
+        let result = {
+            let mut guard = self.machine.lock().await;
+            guard.kick_player(uuid).await
         };
         drop(op_guard);
         result.map(|base| self.compose_snapshot(&base))

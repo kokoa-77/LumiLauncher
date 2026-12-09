@@ -1603,6 +1603,10 @@ function fakeSkin(arm: [number, number, number], slim: boolean): string {
 const previewSkins: Record<string, string> = {
   "skin-b": fakeSkin([250, 140, 20], true),
 };
+const previewGuestSkins: Record<string, string> = {
+  "1c1a3a4e000040008000000000000011": fakeSkin([64, 180, 220], true),
+  "1c1a3a4e000040008000000000000012": fakeSkin([145, 92, 220], false),
+};
 const previewParams = new URLSearchParams(location.search);
 const previewUpdateParam = previewParams.get("updater");
 const previewUpdateMode: UpdateMode =
@@ -3884,7 +3888,29 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
           : null,
       hostName: "Steve",
       hostInstanceId: instanceId,
-      players: [],
+      players: [
+        {
+          name: "Alex",
+          uuid: "1c1a3a4e-0000-4000-8000-000000000011",
+          connection: mode === "privacy" ? "relay" : "direct",
+          latencyMs: mode === "privacy" ? 42 : 18,
+          online: true,
+        },
+        {
+          name: "BuilderLin",
+          uuid: "1c1a3a4e-0000-4000-8000-000000000012",
+          connection: "relay",
+          latencyMs: 96,
+          online: true,
+        },
+        {
+          name: "Charlie",
+          uuid: "1c1a3a4e-0000-4000-8000-000000000013",
+          connection: "relay",
+          latencyMs: null,
+          online: false,
+        },
+      ],
       manifest: {
         gameVersion: inst?.gameVersion ?? "1.21.1",
         protocolVersion: lanPort !== null ? 767 : null,
@@ -3939,6 +3965,39 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     };
     emitPreview("link-updated", previewLinkSnapshot);
     return previewLinkSnapshot;
+  },
+  link_kick: (args) => {
+    const prev = previewLinkSnapshot;
+    if (prev.role !== "host") {
+      throw { code: "link.gateRejected", message: "只有房主可以请出玩家" };
+    }
+    const target = String(args.uuid ?? "")
+      .trim()
+      .replaceAll("-", "")
+      .toLowerCase();
+    previewLinkSnapshot = {
+      ...prev,
+      players: prev.players.filter(
+        (player) => player.uuid.replaceAll("-", "").toLowerCase() !== target,
+      ),
+      revision: prev.revision + 1,
+    };
+    emitPreview("link-updated", previewLinkSnapshot);
+    return previewLinkSnapshot;
+  },
+  link_player_avatar: (args) => {
+    const key = String(args.uuid ?? "")
+      .trim()
+      .replaceAll("-", "")
+      .toLowerCase();
+    if (!key) return null;
+    const localAcc = previewAccounts.find(
+      (item) => item.uuid.replaceAll("-", "").toLowerCase() === key,
+    );
+    if (localAcc?.skinHash && previewSkins[localAcc.skinHash]) {
+      return previewSkins[localAcc.skinHash];
+    }
+    return previewGuestSkins[key] ?? null;
   },
   link_code_parse: (args) => parsePreviewRoomCode(String(args.raw ?? "")),
   link_join: (args) => {
@@ -4043,8 +4102,22 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
         {
           name: account.name,
           uuid: account.uuid,
+          connection: "local",
+          latencyMs: null,
+          online: true,
+        },
+        {
+          name: "Alex",
+          uuid: "1c1a3a4e-0000-4000-8000-000000000011",
           connection: mode === "privacy" ? "relay" : "direct",
-          latencyMs: mode === "privacy" ? 38 : 14,
+          latencyMs: mode === "privacy" ? 42 : 16,
+          online: true,
+        },
+        {
+          name: "Charlie",
+          uuid: "1c1a3a4e-0000-4000-8000-000000000013",
+          connection: "relay",
+          latencyMs: 142,
           online: true,
         },
       ],

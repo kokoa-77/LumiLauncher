@@ -59,6 +59,7 @@ vi.mock("@/lib/bindings", async (importOriginal) => {
     commands: {
       ...actual.commands,
       linkStatus: vi.fn(async () => makeSnapshot({ revision: 1 })),
+      linkPlayerAvatar: vi.fn(async () => ({ status: "ok" as const, data: null as string | null })),
     },
   };
 });
@@ -72,6 +73,7 @@ import { commands } from "@/lib/bindings";
 import {
   initLinkEvents,
   reconcileLinkOnFocus,
+  resetLinkAvatarCacheForTest,
   resetLinkReconcileForTest,
   useLinkStore,
 } from "./link";
@@ -82,6 +84,8 @@ afterEach(() => {
   stopped.length = 0;
   logError.mockClear();
   vi.mocked(commands.linkStatus).mockClear();
+  vi.mocked(commands.linkPlayerAvatar).mockClear();
+  resetLinkAvatarCacheForTest();
   resetLinkReconcileForTest();
 });
 
@@ -175,5 +179,39 @@ describe("联机前端状态同步", () => {
     store.setGuestRejoining(false);
     store.applySnapshot(makeSnapshot({ role: "host", phase: "waitingLan", revision: 5 }));
     expect(useLinkStore.getState().guestRoomCode).toBeNull();
+  });
+
+  it("按规范化 UUID 拉取玩家头像并去重缓存，异常时记日志不抛出", async () => {
+    const uuid = "1C1A3A4E-0000-4000-8000-000000000099";
+    const key = "1c1a3a4e000040008000000000000099";
+    let resolveAvatar!: (val: { status: "ok"; data: string | null }) => void;
+    vi.mocked(commands.linkPlayerAvatar).mockImplementationOnce(
+      () =>
+        new Promise<{ status: "ok"; data: string | null }>((resolve) => {
+          resolveAvatar = resolve;
+        }),
+    );
+
+    const store = useLinkStore.getState();
+    store.loadPlayerAvatar(uuid);
+    store.loadPlayerAvatar(uuid.toLowerCase());
+    expect(commands.linkPlayerAvatar).toHaveBeenCalledTimes(1);
+
+    resolveAvatar({ status: "ok", data: "data:image/png;base64,ZmFrZQ==" });
+    await vi.waitFor(() => {
+      expect(useLinkStore.getState().playerAvatars[key]).toBe("data:image/png;base64,ZmFrZQ==");
+    });
+
+    // 命中内存缓存后再次触发不再重复请求后端
+    store.loadPlayerAvatar(uuid);
+    expect(commands.linkPlayerAvatar).toHaveBeenCalledTimes(1);
+
+    // 失败时记录错误日志，不写入假缓存且释放去重占位以便重试
+    const uuidErr = "1c1a3a4e-0000-4000-8000-000000000098";
+    vi.mocked(commands.linkPlayerAvatar).mockRejectedValueOnce(new Error("avatar net error"));
+    store.loadPlayerAvatar(uuidErr);
+    await vi.waitFor(() => {
+      expect(logError).toHaveBeenCalledTimes(1);
+    });
   });
 });

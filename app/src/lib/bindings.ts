@@ -571,6 +571,10 @@ export const commands = {
 	linkHostSetPort: (port: number) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_host_set_port", { port })),
 	/**  关闭房主房间或打断进行中的开房流程，释放门禁监听与 EasyTier 隧道进程。 */
 	linkHostClose: () => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_host_close")),
+	/**  房主请出指定正版玩家（作废其通行证、断开全部连接，且在房间关闭前禁止再次加入）。 */
+	linkKick: (uuid: string) => typedError<LinkSnapshot, AppError>(__TAURI_INVOKE("link_kick", { uuid })),
+	/**  按正版 UUID 返回玩家皮肤的 `data:image/png;base64,...`；优先命中本机已登录账号缓存，失败静默返回 `Ok(None)`。 */
+	linkPlayerAvatar: (uuid: string) => typedError<string | null, AppError>(__TAURI_INVOKE("link_player_avatar", { uuid })),
 	/**  实时校验输入的房间码格式与 CRC-10 校验位，并返回标准大写分段格式。 */
 	linkCodeParse: (raw: string) => __TAURI_INVOKE<LinkCodeParseResult>("link_code_parse", { raw }),
 	/**  以当前选中正版账号通过房间码加入联机房间（支持在途被 `link_leave` 取消）。 */
