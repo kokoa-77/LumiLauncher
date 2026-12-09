@@ -9,7 +9,7 @@ body:
         Lumi 的取舍准则是：**它让进游戏更快，还是更慢？** 让进游戏更慢的功能会往后放。
         还没想清楚细节、想先听听大家意见的，请发到 [Discussions → Ideas](https://github.com/kokoa-77/LumiLauncher/discussions/categories/ideas)。
 
-        以下内容不在 Lumi 的范围内，提交后会直接关闭：离线登录或绕过正版验证、第三方认证服务器或认证注入器、非官方披风、绕过 CurseForge 作者的下载限制、遥测或广告。
+        以下内容不在 Lumi 的范围内，提交后会直接关闭：离线登录或绕过正版验证、第三方认证服务器或认证注入器、非官方披风、绕过 CurseForge 作者的下载限制或广告。
 
   - type: checkboxes
     id: checks

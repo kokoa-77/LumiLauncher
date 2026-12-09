@@ -808,6 +808,7 @@ let settings = {
     customNodes: [],
   },
   autoCheckUpdates: true,
+  telemetryEnabled: true,
 };
 let previewCacheBytes = 148_500_000;
 let previewCacheFiles = 342;
@@ -2048,6 +2049,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     return null;
   },
   app_log: () => null,
+  telemetry_report_error: () => null,
+  telemetry_track_features: () => null,
   settings_get: () => ({ revision: settingsRevision, settings }),
   settings_patch: (args) =>
     changePreviewSettings(

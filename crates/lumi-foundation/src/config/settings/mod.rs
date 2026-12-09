@@ -62,6 +62,8 @@ pub struct Settings {
     pub link: LinkSettings,
     /// 启动时自动静默检查启动器更新（默认开）
     pub auto_check_updates: bool,
+    /// 允许采集并上报脱敏诊断与运行遥测（默认开，关闭后实时停发并清空本地队列）
+    pub telemetry_enabled: bool,
 }
 
 impl Default for Settings {
@@ -75,6 +77,7 @@ impl Default for Settings {
             sync: SyncSettings::default(),
             link: LinkSettings::default(),
             auto_check_updates: true,
+            telemetry_enabled: true,
         }
     }
 }
@@ -637,6 +640,7 @@ impl Settings {
         self.game.env_vars = from.game.env_vars.clone();
         self.game.jvm_args = from.game.jvm_args.clone();
         self.link.custom_nodes = from.link.custom_nodes.clone();
+        self.telemetry_enabled = from.telemetry_enabled;
     }
 }
 

@@ -52,6 +52,9 @@ pub(crate) fn update_with<T>(
 
 /// 存完以后的副作用
 fn apply_effects(app: &AppHandle, state: &AppState, previous: &Settings, current: &Settings) {
+    if previous.telemetry_enabled != current.telemetry_enabled {
+        state.telemetry.set_enabled(current.telemetry_enabled);
+    }
     if previous.download != current.download {
         state.apply_download_settings(&current.download);
         emit(app, TransferMetricsUpdated(state.engine.runtime_metrics()));

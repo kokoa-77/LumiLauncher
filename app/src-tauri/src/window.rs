@@ -492,6 +492,11 @@ pub fn on_event(handle: &AppHandle, event: RunEvent) {
             // 外部 Java（Forge 处理器）随任务被丢弃一起结束，下次打开显示「已中断」并能重试
             if let Some(state) = handle.try_state::<AppState>() {
                 state.jobs.shutdown(std::time::Duration::from_secs(3));
+                tauri::async_runtime::block_on(
+                    state
+                        .telemetry
+                        .flush_on_exit(std::time::Duration::from_secs(1)),
+                );
             }
         }
         RunEvent::WindowEvent {

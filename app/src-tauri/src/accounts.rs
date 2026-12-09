@@ -177,6 +177,10 @@ impl Accounts {
             })
     }
 
+    pub(crate) fn is_onboarding_required(&self) -> bool {
+        self.onboarding_required(self.store.snapshot().onboarded)
+    }
+
     fn finish_onboarding(&self) -> Result<(), AppError> {
         self.store.finish_onboarding()?;
         if let Some(path) = &self.onboarding_marker {

@@ -9,7 +9,7 @@ use launcher_core::jobs::{JobRegistry, JobSnapshot};
 use launcher_core::launch::LogLine;
 use launcher_core::net::{DownloadEngine, TransferMetrics};
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -130,9 +130,26 @@ pub fn emit<E: Event + Serialize + Clone>(handle: &AppHandle, event: E) {
 pub fn forward_job_events(handle: AppHandle, jobs: &JobRegistry) {
     let mut rx = jobs.subscribe();
     tauri::async_runtime::spawn(async move {
+        let mut recorded_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
         loop {
             match rx.recv().await {
-                Ok(snapshot) => emit(&handle, JobUpdated(snapshot)),
+                Ok(snapshot) => {
+                    if matches!(
+                        snapshot.state,
+                        launcher_core::jobs::JobState::Succeeded
+                            | launcher_core::jobs::JobState::Failed
+                    ) && recorded_ids.insert(snapshot.id.clone())
+                    {
+                        if recorded_ids.len() > 512 {
+                            recorded_ids.clear();
+                            recorded_ids.insert(snapshot.id.clone());
+                        }
+                        if let Some(state) = handle.try_state::<crate::state::AppState>() {
+                            crate::telemetry::record_job_transfer(&state, &snapshot);
+                        }
+                    }
+                    emit(&handle, JobUpdated(snapshot));
+                }
                 Err(RecvError::Lagged(skipped)) => {
                     tracing::warn!(skipped, "任务事件积压，跳过了部分中间进度");
                 }

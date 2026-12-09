@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useEffect } 
 import { useRouteError } from "react-router";
 import i18n from "@/lib/i18n";
 import { reportError } from "@/lib/report";
+import { reportFrontendError } from "@/lib/telemetry";
 import { Button } from "./ui/Button";
 
 const SpotArt = lazy(async () => ({
@@ -22,6 +23,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     reportError(error, `界面渲染错误${info.componentStack ?? ""}`);
+    reportFrontendError("react_boundary", "ErrorBoundary", error);
   }
 
   render() {
@@ -35,6 +37,7 @@ export function RouteErrorFallback() {
   const error = useRouteError();
   useEffect(() => {
     reportError(error, "页面渲染错误");
+    reportFrontendError("react_boundary", "RouteErrorFallback", error);
   }, [error]);
   return <ErrorFallback />;
 }

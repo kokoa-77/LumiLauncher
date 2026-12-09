@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { CommandError } from "./api";
 import { commands } from "./bindings";
 import i18n from "./i18n";
+import { reportFrontendError } from "./telemetry";
 
 function describe(error: unknown): string {
   if (error instanceof CommandError) {
@@ -33,9 +34,12 @@ export function reportError(error: unknown, context: string): void {
 
 export function installGlobalErrorHandlers(): void {
   window.addEventListener("error", (event) => {
-    reportError(event.error ?? event.message, "页面脚本错误");
+    const err = event.error ?? event.message;
+    reportError(err, "页面脚本错误");
+    reportFrontendError("window_error", "window", err);
   });
   window.addEventListener("unhandledrejection", (event) => {
     reportError(event.reason, "未处理的异步错误");
+    reportFrontendError("unhandled_rejection", "window", event.reason);
   });
 }

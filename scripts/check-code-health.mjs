@@ -250,7 +250,7 @@ const SECRET_PATTERNS = [
     name: "local Windows user path",
     re: /[A-Za-z]:\\Users\\(?!(?:Alice|Bob|Player|Steve|Example|User)\\)[A-Za-z0-9._-]+\\/,
   },
-  { name: "local dev path", re: /\bD:\\(?:Claude|Antigravity|dev)\\/i },
+  { name: "local dev path", re: /\b[A-Za-z]:\\(?:dev|work|workspace|workspaces|projects|repos)\\/i },
   { name: "private key header", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
 ];
 

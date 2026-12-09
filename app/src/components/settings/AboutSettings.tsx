@@ -7,10 +7,12 @@ import lumiMark from "@/assets/art/lumi-mark.png";
 import type { AppInfo } from "@/lib/bindings";
 import { reportError } from "@/lib/report";
 import { useAccountStore } from "@/stores/accounts";
+import { useAppStore } from "@/stores/app";
 import { SceneBackground } from "../art/SceneBackground";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Segmented } from "../ui/Segmented";
+import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
 import {
   APP_LICENSE,
@@ -41,6 +43,8 @@ export function AboutSettings({
 }) {
   const { t, i18n } = useTranslation();
   const restartOnboarding = useAccountStore((s) => s.restartOnboarding);
+  const settings = useAppStore((s) => s.settings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [thirdPartyOpen, setThirdPartyOpen] = useState(false);
@@ -179,8 +183,23 @@ export function AboutSettings({
 
       <UpdateSettings />
 
-      {/* 账号数据与隐私说明（与 README / SECURITY.md / 完全一致） */}
+      {/* 账号数据与隐私说明（与 README / SECURITY.md 保持一致） */}
       <Group title={t("settings.aboutPage.privacyGroup")}>
+        {settings && (
+          <Row
+            label={t("settings.aboutPage.telemetry")}
+            hint={t("settings.aboutPage.telemetryHint")}
+            control={
+              <Switch
+                label={t("settings.aboutPage.telemetry")}
+                checked={settings.telemetryEnabled}
+                onChange={(telemetryEnabled) =>
+                  void updateSettings((current) => ({ ...current, telemetryEnabled }))
+                }
+              />
+            }
+          />
+        )}
         <Row
           label={t("settings.aboutPage.privacyTitle")}
           hint={t("settings.aboutPage.privacyHint")}

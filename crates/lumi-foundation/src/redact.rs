@@ -500,6 +500,75 @@ pub fn redact_jvm_args(
         .collect()
 }
 
+#[allow(clippy::expect_used)]
+static TELEMETRY_EXTRA_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
+    let rule = |pattern: &str, replacement: &'static str| Rule {
+        pattern: Regex::new(pattern).expect("遥测脱敏规则必须是合法正则"),
+        replacement,
+    };
+    vec![
+        // 标准 UUID（防止设备磁盘 UUID / 玩家 UUID 混入摘要）
+        rule(
+            r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b",
+            "<redacted-uuid>",
+        ),
+        // 邮箱地址
+        rule(
+            r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+            "<redacted-email>",
+        ),
+        // 联机房间码（例如 LUMI-ABCD-EFGH-1234）
+        rule(
+            r"(?i)\bLUMI-[A-Z0-9]{4}(?:-[A-Z0-9]{4})+\b",
+            "<redacted-room>",
+        ),
+        // 联机网络密钥、门禁通行证与环境变量赋值
+        rule(r"(?i)\b(ET_NETWORK_SECRET\s*[:=]\s*)\S+", "${1}<redacted>"),
+        rule(
+            r#"(?i)("(?:network_?secret|pass_?token|gate_?token|room_?code|player_?name|player|username|email|uuid|xuid|account_?id|account|profile|proxy_?url)"\s*:\s*")(?:\\.|[^"\\])*(")"#,
+            "${1}<redacted>${2}",
+        ),
+        rule(
+            r#"(?i)(^|[?&\s,])(network_?secret|pass_?token|gate_?token|room_?code|player_?name|player|username|email|uuid|account|profile|proxy_?url|proxy)\s*([:=])\s*(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;\]"&]+)"#,
+            "${1}${2}${3}<redacted>",
+        ),
+        // Minecraft 启动参数里的用户名与 UUID
+        rule(
+            r#"(?i)(--(?:username|uuid)["']?(?:\s*[,=]\s*|\s+))(?:"(?:\\.|[^"\\])*"|'[^']*'|[^,\s\]]+)"#,
+            "${1}<redacted>",
+        ),
+        // 兜底剩余 Windows 盘符绝对路径（用户主目录已先在 sanitize_diagnostic_text 变为 <USER_HOME>）
+        rule(
+            r#"(^|[\s"'(=,:;\[\]])[A-Za-z]:[\\/][^\s"'<>]+"#,
+            "${1}<path>",
+        ),
+    ]
+});
+
+/// 遥测字段统一脱敏并截断为单行文本（禁止凭据、房间码、UUID、邮箱、盘符路径、IP、聊天行）。
+pub fn sanitize_telemetry_text(text: &str, max_chars: usize) -> String {
+    if max_chars == 0 {
+        return String::new();
+    }
+    let mut current = sanitize_diagnostic_text(
+        text,
+        &SanitizeOptions {
+            strip_chat: true,
+            ..Default::default()
+        },
+    );
+    for rule in TELEMETRY_EXTRA_RULES.iter() {
+        if rule.pattern.is_match(&current) {
+            current = rule
+                .pattern
+                .replace_all(&current, rule.replacement)
+                .into_owned();
+        }
+    }
+    let collapsed = current.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.chars().take(max_chars).collect()
+}
+
 /// 敏感值的包装。`Debug` 和 `Display` 都只显示 `<redacted>`，真实值必须显式调用 `expose`。
 #[derive(Clone, Default)]
 pub struct Secret<T>(T);
@@ -771,5 +840,54 @@ mod tests {
                 "误伤了回环或版本号/时间 {preserved}：{sanitized}"
             );
         }
+    }
+
+    #[test]
+    fn telemetry_sanitization_strips_secrets_pii_paths_and_truncates() {
+        let raw = concat!(
+            "Error launching:\n",
+            "room=LUMI-ABCD-EFGH-1234 ET_NETWORK_SECRET=net_secret_val\n",
+            "player=SteveMC uuid=550e8400-e29b-41d4-a716-446655440000 alice@example.com\n",
+            "bare=11111111-2222-3333-4444-555555555555\n",
+            "--username Steve --accessToken SECRET_MC x-api-key: CF_SECRET\n",
+            "XBL3.0 x=123;XBOX_SECRET eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig12345\n",
+            r"Path1=C:\Users\Alice\AppData\Roaming\.minecraft Path2=E:\Games\Lumi\mod.jar",
+            "\nProxy=http://user:pw123@proxy.corp.example:7890 peer=192.168.1.42\n",
+            "[12:00:00] [Render thread/INFO]: [CHAT] private chat message\n",
+        );
+        let out = sanitize_telemetry_text(raw, 1024);
+        for leaked in [
+            "LUMI-ABCD-EFGH-1234",
+            "net_secret_val",
+            "550e8400-e29b-41d4-a716-446655440000",
+            "11111111-2222-3333-4444-555555555555",
+            "alice@example.com",
+            "SteveMC",
+            "Steve",
+            "SECRET_MC",
+            "CF_SECRET",
+            "XBOX_SECRET",
+            "sig12345",
+            "Alice",
+            "Games",
+            "user:pw123",
+            "proxy.corp.example",
+            "192.168.1.42",
+            "private chat message",
+        ] {
+            assert!(
+                !out.contains(leaked),
+                "遥测脱敏漏掉了敏感值 {leaked}：{out}"
+            );
+        }
+        assert!(out.contains("<redacted-room>"), "{out}");
+        assert!(out.contains("<redacted-uuid>"), "{out}");
+        assert!(out.contains("<redacted-email>"), "{out}");
+        assert!(out.contains("<USER_HOME>"), "{out}");
+        assert!(!out.contains('\n'));
+
+        let long_zh = "测试".repeat(200);
+        let truncated = sanitize_telemetry_text(&long_zh, 256);
+        assert_eq!(truncated.chars().count(), 256);
     }
 }

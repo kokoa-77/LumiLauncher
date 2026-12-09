@@ -13,6 +13,7 @@ import { commands } from "./lib/bindings";
 import { applyEffects, isLowEnd, rememberLowEnd, resolveGpuTier } from "./lib/effects";
 import { installIconStroke } from "./lib/iconStroke";
 import { logError, reportError } from "./lib/report";
+import { installFeatureTracker } from "./lib/telemetry";
 import {
   applyBackdrop,
   applyReduceMotion,
@@ -98,6 +99,8 @@ export function App() {
   useEffect(() => {
     void commands.appSetUiLanguage(i18n.language).catch(() => undefined);
   }, [i18n.language]);
+
+  useEffect(() => installFeatureTracker(router), []);
 
   // 订阅后端事件（任务进度、游戏状态、日志、10 Hz 传输指标），读取实例列表
   useEffect(() => {

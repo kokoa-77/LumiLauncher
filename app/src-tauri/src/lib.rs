@@ -32,6 +32,7 @@ mod state;
 mod storage;
 mod sync;
 mod system;
+mod telemetry;
 mod turns;
 mod updates;
 mod window;
@@ -51,6 +52,7 @@ use launcher_core::jobs::JobRegistry;
 use launcher_core::net::{
     Doh, DownloadEngine, ProxyWatcher, TransferMetricEventKind, clean_orphan_part_files,
     is_metered_network,
+    telemetry::{TelemetryClient, TelemetryConfig},
 };
 use launcher_core::paths::GameDir;
 #[cfg(any(debug_assertions, test))]
@@ -84,6 +86,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             news::news_feed,
             drops::drops_shell_ready,
             commands::app_log,
+            telemetry::telemetry_report_error,
+            telemetry::telemetry_track_features,
             updates::updates_mode,
             updates::updates_check,
             updates::updates_install,
@@ -454,6 +458,7 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            let started_at = std::time::Instant::now();
             specta.mount_events(app);
             app.manage(updates::Updates::new(app, is_portable));
 
@@ -596,6 +601,18 @@ pub fn run() {
                 });
             }
             let client = engine.h2_client();
+            let telemetry_cfg = TelemetryConfig::from_env(
+                data_dir.clone(),
+                env!("CARGO_PKG_VERSION"),
+                settings.get().telemetry_enabled,
+            );
+            let telemetry =
+                std::sync::Arc::new(TelemetryClient::new(telemetry_cfg, client.clone()));
+            logging::attach_panic_telemetry(
+                data_dir.clone(),
+                telemetry.enabled_flag(),
+                env!("CARGO_PKG_VERSION").to_owned(),
+            );
             let auth_client = match launcher_core::net::build_auth_client(
                 doh.clone(),
                 &current_download.proxy,
@@ -626,6 +643,9 @@ pub fn run() {
             app.manage(AppState {
                 data_dir: data_dir.clone(),
                 log_dir,
+                is_portable,
+                started_at,
+                telemetry: telemetry.clone(),
                 settings,
                 jobs,
                 ui_ready: AtomicBool::new(false),
@@ -672,6 +692,7 @@ pub fn run() {
             linked::spawn_rescan(app.handle());
             // 上次改到一半被关掉的实例：后台退回改之前
             recovery::spawn(app.handle());
+            telemetry::spawn_background(app.handle().clone(), telemetry);
 
             // 活跃下载期间每 1 秒、前台静置或托盘态自动退避至每 5 秒热感知系统代理、计费网络状态与休眠唤醒
             let watch_app = app.handle().clone();
@@ -725,7 +746,8 @@ pub fn run() {
                             Ok(next) => {
                                 *state.client.write().unwrap_or_else(|e| e.into_inner()) =
                                     next.clone();
-                                state.curseforge.set_client(next);
+                                state.curseforge.set_client(next.clone());
+                                state.telemetry.set_client(next);
                             }
                             Err(err) => {
                                 tracing::warn!(%err, "热重建 HTTP 客户端池失败");

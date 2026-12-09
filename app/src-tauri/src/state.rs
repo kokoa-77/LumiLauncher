@@ -20,7 +20,7 @@ use launcher_core::modpack::export::ExportPlan;
 use launcher_core::modpack::update::PackUpdatePlan;
 use launcher_core::net::{
     DownloadEngine, FailedDownloadEntry, FailureDiagnosis, FileFailure, HttpError,
-    PartialFailureReceipt, ProxyWatcher, RootCauseKind,
+    PartialFailureReceipt, ProxyWatcher, RootCauseKind, telemetry::TelemetryClient,
 };
 
 use crate::error::AppError;
@@ -41,6 +41,9 @@ pub type FailureReceiptEntry = (PartialFailureReceipt, Option<FailureDiagnosis>,
 pub struct AppState {
     pub data_dir: PathBuf,
     pub log_dir: PathBuf,
+    pub is_portable: bool,
+    pub started_at: std::time::Instant,
+    pub telemetry: Arc<TelemetryClient>,
     pub settings: SettingsStore,
     pub jobs: JobRegistry,
     /// 前端是否已经报告第一帧画好
@@ -196,7 +199,8 @@ impl AppState {
         self.doh.on_network_epoch_change();
         *self.client.write().unwrap_or_else(|e| e.into_inner()) = next.clone();
         *self.auth_client.write().unwrap_or_else(|e| e.into_inner()) = next_auth;
-        self.curseforge.set_client(next);
+        self.curseforge.set_client(next.clone());
+        self.telemetry.set_client(next);
         Ok(())
     }
 
@@ -212,6 +216,7 @@ impl AppState {
         }
         *self.client.write().unwrap_or_else(|e| e.into_inner()) = next.clone();
         self.curseforge.set_client(next.clone());
+        self.telemetry.set_client(next.clone());
         Some(next)
     }
 

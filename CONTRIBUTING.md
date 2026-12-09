@@ -70,7 +70,7 @@ To protect players and comply with the Minecraft EULA and Usage Guidelines, we *
 
 - Bypass Microsoft / Minecraft: Java Edition ownership verification (offline play, external authentication servers, authentication injectors).
 - Bypass CurseForge creators' third-party download restrictions, or guess or scrape restricted CDN URLs.
-- Add unofficial capes, telemetry, tracking or advertisements.
+- Add unofficial capes or advertisements.
 
 ### Code of Conduct and License
 
@@ -144,7 +144,7 @@ pnpm check
 
 - 绕过 Microsoft / Minecraft Java 版正版验证（离线游玩、第三方认证服务器、认证注入器）。
 - 绕过 CurseForge 作者的第三方下载限制，或推导、抓取受限的 CDN 地址。
-- 加入非官方披风、遥测、追踪或广告。
+- 加入非官方披风或广告。
 
 ### 行为准则与许可
 
