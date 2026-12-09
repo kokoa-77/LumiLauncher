@@ -3487,7 +3487,7 @@
       "runningInstanceTag": "运行中",
       "optionalPortLabel": "局域网端口（选填）",
       "optionalPortHint": "留空将自动从日志识别；也可填入聊天栏显示的端口。",
-      "portPlaceholder": "自动识别或填写端口号",
+      "portPlaceholder": "自动识别或手填端口",
       "portError": {
         "emptyPort": "请填写局域网端口号（1–65535）。",
         "invalidPort": "请输入 1 至 65535 之间的有效整数端口号。"

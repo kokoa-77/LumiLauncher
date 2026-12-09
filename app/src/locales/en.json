@@ -3752,7 +3752,7 @@
       "runningInstanceTag": "Running",
       "optionalPortLabel": "LAN port (optional)",
       "optionalPortHint": "Leave blank to detect from logs, or enter the chat port manually.",
-      "portPlaceholder": "Auto-detect or enter port",
+      "portPlaceholder": "Auto or port",
       "portError": {
         "emptyPort": "Enter a LAN port number (1–65535).",
         "invalidPort": "Enter a valid integer port number between 1 and 65535."

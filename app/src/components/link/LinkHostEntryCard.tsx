@@ -137,8 +137,8 @@ export function LinkHostEntryCard({
 
   return (
     <section className="lumi-mat-card flex flex-col gap-4 rounded-panel p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <IconTile icon={<LumiIcon name="link" size={20} active />} size={40} />
           <div className="min-w-0">
             <SectionTitle title={t("link.host.entryTitle")} />
@@ -192,7 +192,7 @@ export function LinkHostEntryCard({
               inputMode="numeric"
               aria-label={t("link.host.optionalPortLabel")}
               disabled={submitting}
-              className="font-mono lumi-num"
+              className="font-mono text-xs placeholder:text-xs lumi-num"
             />
           </Field>
         </div>
