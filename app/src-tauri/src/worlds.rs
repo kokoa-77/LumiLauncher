@@ -161,7 +161,8 @@ pub async fn worlds_recent(state: State<'_, AppState>) -> Result<Vec<RecentWorld
                     .entry(key)
                     .or_insert_with(|| saves::recent(&dir, &player))
                     .clone()?;
-                let quick_play = saves::supports_server_quick_play(&instance.config.game_version);
+                // 单人存档直接进入要 1.20 起的 `--quickPlaySingleplayer`，和服务器（1.7.2 起）不同
+                let quick_play = saves::supports_quick_play(&instance.config.game_version);
                 Some((instance.id, quick_play, world))
             })
             .collect::<Vec<_>>()
