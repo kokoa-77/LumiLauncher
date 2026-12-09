@@ -296,11 +296,12 @@ mod tests {
     }
 
     #[test]
-    fn parses_all_seven_stage0_real_handshake_samples() {
+    fn parses_all_eight_real_handshake_samples() {
         let files = [
             "1.8.9-forge-p47.json",
             "1.12.2-forge-p340.json",
             "1.16.5-fabric-p754.json",
+            "1.19.2-vanilla-p760.json",
             "1.19.4-vanilla-p762.json",
             "1.20.1-fabric-p763.json",
             "1.21.11-neoforge-p774.json",
