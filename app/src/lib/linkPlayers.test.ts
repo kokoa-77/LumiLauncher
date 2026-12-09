@@ -4,6 +4,7 @@ import {
   connectionTagTone,
   formatLatencyMs,
   latencyToneClass,
+  linkPhaseTagTone,
   normalizePlayerUuid,
   sortRoomPlayers,
   summarizePlayerConnections,
@@ -48,6 +49,22 @@ describe("linkPlayers 工具函数", () => {
     expect(connectionTagTone("relay")).toBe("warning");
     expect(connectionTagTone("local")).toBe("neutral");
     expect(connectionTagTone("unknown")).toBe("neutral");
+  });
+
+  it("按联机阶段映射标题栏 Tag 语义色调", () => {
+    expect(linkPhaseTagTone("ready")).toBe("accent");
+    expect(linkPhaseTagTone("error")).toBe("danger");
+    for (const phase of [
+      "idle",
+      "checkingComponent",
+      "startingTunnel",
+      "waitingLan",
+      "connectingGate",
+      "hostAway",
+      "closing",
+    ] as const) {
+      expect(linkPhaseTagTone(phase)).toBe("neutral");
+    }
   });
 
   it("按本人最前、在线优先、延迟升序、用户名排序且不改动原数组", () => {

@@ -1,4 +1,4 @@
-import type { ConnectionKind, LinkPlayer } from "@/lib/bindings";
+import type { ConnectionKind, LinkPhase, LinkPlayer } from "@/lib/bindings";
 
 /** 将 UUID 规范化为无横杠小写十六进制串，便于前后端与账户缓存一致索引。 */
 export function normalizePlayerUuid(uuid: string): string {
@@ -27,6 +27,13 @@ export function latencyToneClass(latencyMs: number | null, online: boolean): str
 export function connectionTagTone(connection: ConnectionKind): "success" | "warning" | "neutral" {
   if (connection === "direct") return "success";
   if (connection === "relay") return "warning";
+  return "neutral";
+}
+
+/** 将联机阶段映射为标题栏 `ui/Tag` 语义色调（就绪主色、异常危险色、其余中性）。 */
+export function linkPhaseTagTone(phase: LinkPhase): "accent" | "danger" | "neutral" {
+  if (phase === "ready") return "accent";
+  if (phase === "error") return "danger";
   return "neutral";
 }
 

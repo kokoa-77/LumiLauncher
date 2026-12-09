@@ -16,6 +16,7 @@ import { unwrap } from "@/lib/api";
 import { getBackendErrorMessage } from "@/lib/backendErrors";
 import { commands } from "@/lib/bindings";
 import { PAGE } from "@/lib/layout";
+import { linkPhaseTagTone } from "@/lib/linkPlayers";
 import { logError, reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useLinkStore } from "@/stores/link";
@@ -59,7 +60,9 @@ export function LinkPage() {
           {snapshot && snapshot.role !== "idle" && (
             <>
               <Tag tone="neutral">{t(`link.roles.${snapshot.role}`)}</Tag>
-              <Tag tone="accent">{t(`link.phases.${snapshot.phase}`)}</Tag>
+              <Tag tone={linkPhaseTagTone(snapshot.phase)}>
+                {t(`link.phases.${snapshot.phase}`)}
+              </Tag>
             </>
           )}
           <Button variant="ghost" size="sm" onClick={() => openSettings("link")}>
