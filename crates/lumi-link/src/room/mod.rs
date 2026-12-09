@@ -1,10 +1,12 @@
 //! Lumi 联机房间状态机与可注入运行时边界。
 
 pub mod machine;
+pub mod runtime;
 pub mod types;
 
 #[cfg(test)]
 mod machine_tests;
 
 pub use machine::{RoomMachine, RoomMachineDeps};
+pub use runtime::{RealLocalPackScanner, SharedHttpClients};
 pub use types::*;

@@ -13,6 +13,7 @@ pub use lumi_instance as instance;
 pub use lumi_java as java;
 pub use lumi_launch as launch;
 pub use lumi_launch::capture;
+pub use lumi_link as link;
 pub use lumi_meta as meta;
 pub use lumi_modpack as modpack;
 pub use lumi_net as net;
