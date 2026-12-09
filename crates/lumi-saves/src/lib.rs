@@ -586,6 +586,32 @@ pub fn supports_quick_play(game_version: &str) -> bool {
     }
 }
 
+/// 这个游戏版本支不支持启动时直接连服（1.20+ 走 Quick Play，1.7.2–1.19.4 走 `--server`/`--port`）。
+/// 认不出的远古版本（b1.7.3、a1.2.6）与 1.7.1 及以前当作不支持。
+pub fn supports_server_quick_play(game_version: &str) -> bool {
+    let mut parts = game_version.split(['.', '-', ' ']);
+    let first = parts.next().unwrap_or_default();
+    if let Some((year, rest)) = first.split_once('w') {
+        let week: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        return match (year.parse::<u32>(), week.parse::<u32>()) {
+            (Ok(y), Ok(w)) => y > 13 || (y == 13 && w >= 41),
+            _ => false,
+        };
+    }
+    match first.parse::<u32>() {
+        Ok(1) => match parts.next().and_then(|minor| minor.parse::<u32>().ok()) {
+            Some(minor) if minor > 7 => true,
+            Some(7) => parts
+                .next()
+                .and_then(|patch| patch.parse::<u32>().ok())
+                .is_some_and(|patch| patch >= 2),
+            _ => false,
+        },
+        Ok(major) => major >= 2,
+        Err(_) => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Write;
@@ -793,6 +819,29 @@ mod tests {
             "1.19.4", "1.12.2", "23w13a", "22w45a", "b1.7.3", "", "neoforge",
         ] {
             assert!(!supports_quick_play(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn knows_which_versions_support_server_quick_play() {
+        for yes in [
+            "1.7.2", "1.7.10", "1.8.9", "1.12.2", "1.16.5", "1.19.4", "1.20", "1.21.11", "26.1",
+            "13w41a", "23w14a",
+        ] {
+            assert!(supports_server_quick_play(yes), "{yes}");
+        }
+        for no in [
+            "1.6.4",
+            "1.7",
+            "1.7.1",
+            "13w39a",
+            "b1.7.3",
+            "a1.2.6",
+            "rd-132211",
+            "",
+            "neoforge",
+        ] {
+            assert!(!supports_server_quick_play(no), "{no}");
         }
     }
 

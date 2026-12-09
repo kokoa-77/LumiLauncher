@@ -69,7 +69,7 @@ pub struct RecentWorld {
 #[serde(rename_all = "camelCase")]
 pub struct RecentServer {
     pub instance_id: String,
-    /// 这个实例的游戏版本支不支持启动时直接连服（1.20 起）
+    /// 这个实例的游戏版本支不支持启动时直接连服（1.7.2 起）
     pub quick_play: bool,
     pub name: String,
     pub address: String,
@@ -161,7 +161,7 @@ pub async fn worlds_recent(state: State<'_, AppState>) -> Result<Vec<RecentWorld
                     .entry(key)
                     .or_insert_with(|| saves::recent(&dir, &player))
                     .clone()?;
-                let quick_play = saves::supports_quick_play(&instance.config.game_version);
+                let quick_play = saves::supports_server_quick_play(&instance.config.game_version);
                 Some((instance.id, quick_play, world))
             })
             .collect::<Vec<_>>()
@@ -212,7 +212,7 @@ pub async fn worlds_recent_servers(
             let entries = by_dir
                 .entry(key)
                 .or_insert_with(|| saves::servers::list_unique(&dir));
-            let quick_play = saves::supports_quick_play(&instance.config.game_version);
+            let quick_play = saves::supports_server_quick_play(&instance.config.game_version);
             for entry in entries.iter().take(12) {
                 out.push(RecentServer {
                     instance_id: instance.id.clone(),

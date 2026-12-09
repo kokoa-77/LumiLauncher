@@ -63,11 +63,7 @@ pub fn launch_start(
         code: String::new(),
         message: String::new(),
     };
-    let quick_play = match world {
-        Some(folder) => launcher_core::saves::supports_quick_play(&instance.config.game_version)
-            .then_some(QuickPlay::World(folder)),
-        None => server.map(QuickPlay::Server),
-    };
+    let quick_play = guard_quick_play_target(&instance.config.game_version, world, server);
     if state.sessions.running_in(&directory_key) {
         return Err(AppError::new(
             "launch.already_running",
@@ -796,6 +792,22 @@ pub fn launch_log(state: State<'_, AppState>, instance_id: String) -> Vec<LogLin
     state.sessions.log(&instance_id)
 }
 
+fn guard_quick_play_target(
+    game_version: &str,
+    world: Option<String>,
+    server: Option<String>,
+) -> Option<QuickPlay> {
+    match world {
+        Some(folder) => launcher_core::saves::supports_quick_play(game_version)
+            .then_some(QuickPlay::World(folder)),
+        None => server
+            .map(|addr| addr.trim().to_owned())
+            .filter(|addr| !addr.is_empty())
+            .filter(|_| launcher_core::saves::supports_server_quick_play(game_version))
+            .map(QuickPlay::Server),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::resolve_preflight_java_major;
@@ -838,6 +850,24 @@ mod tests {
         assert_eq!(
             resolve_preflight_java_major(Some(&j26_id), &installs, 21),
             Some(26)
+        );
+    }
+
+    #[test]
+    fn guards_server_quick_play_by_version_and_trims_blank_addresses() {
+        assert_eq!(
+            super::guard_quick_play_target("1.12.2", None, Some(" 127.0.0.1:25565 ".into())),
+            Some(launcher_core::launch::QuickPlay::Server(
+                "127.0.0.1:25565".into()
+            ))
+        );
+        assert_eq!(
+            super::guard_quick_play_target("1.7.1", None, Some("127.0.0.1:25565".into())),
+            None
+        );
+        assert_eq!(
+            super::guard_quick_play_target("1.21.1", None, Some("   ".into())),
+            None
         );
     }
 }

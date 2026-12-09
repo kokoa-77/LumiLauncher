@@ -194,6 +194,15 @@ pub(super) fn build_args(
             height.to_string(),
         ]);
     }
+    // 1.7.2–1.19.4（含仅含现代 arguments.game 但无 Quick Play 规则的 1.13–1.19.4）改走 `--server` + `--port`
+    if let Some(QuickPlay::Server(address)) = &spec.quick_play
+        && !game
+            .iter()
+            .any(|arg| arg == "--quickPlayMultiplayer" || arg == "--server")
+        && let Some((host, port)) = parse_server_host_port(address)
+    {
+        game.extend(["--server".into(), host, "--port".into(), port.to_string()]);
+    }
 
     game.extend(spec.extra_game_args.iter().cloned());
     Ok(LaunchArguments {
@@ -326,6 +335,41 @@ fn active_args<'a>(arguments: &'a [Argument], env: &Environment) -> Vec<&'a str>
 
 fn value_tokens(value: &ArgValue) -> impl Iterator<Item = &String> {
     value.values().iter()
+}
+
+/// 将服务器地址解析为 `(主机名, 端口)`；默认 25565，拒绝空白、控制字符、`-` 开头和 0 端口。
+fn parse_server_host_port(address: &str) -> Option<(String, u16)> {
+    let trimmed = address.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with('-')
+        || trimmed.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return None;
+    }
+    if let Some(after_open) = trimmed.strip_prefix('[') {
+        let (host, rest) = after_open.split_once(']')?;
+        host.parse::<std::net::Ipv6Addr>().ok()?;
+        let port = match rest {
+            "" => 25565,
+            tail => tail
+                .strip_prefix(':')?
+                .parse::<u16>()
+                .ok()
+                .filter(|&p| p > 0)?,
+        };
+        return Some((host.to_owned(), port));
+    }
+    if trimmed.parse::<std::net::Ipv6Addr>().is_ok() {
+        return Some((trimmed.to_owned(), 25565));
+    }
+    if let Some((host, port_str)) = trimmed.rsplit_once(':') {
+        if host.is_empty() || host.contains(':') || host.starts_with('-') {
+            return None;
+        }
+        let port = port_str.parse::<u16>().ok().filter(|&p| p > 0)?;
+        return Some((host.to_owned(), port));
+    }
+    Some((trimmed.to_owned(), 25565))
 }
 
 fn path_string(path: &Path) -> String {
@@ -781,5 +825,95 @@ mod tests {
         assert_eq!(substitute("${unknown}", &values), "${unknown}");
         assert_eq!(substitute("broken ${a", &values), "broken ${a");
         assert_eq!(substitute("plain", &values), "plain");
+    }
+
+    #[test]
+    fn legacy_and_pre_1_20_server_quick_play_injects_server_and_port() {
+        // 1.12.2 旧版 minecraftArguments 注入 `--server` + `--port`
+        let mut legacy = installed();
+        legacy.version.arguments = None;
+        legacy.version.minecraft_arguments =
+            Some("--username ${auth_player_name} --session ${auth_session}".into());
+        let game = GameDir::new("D:/mc");
+        let account = LaunchAccount::for_test(
+            &LaunchAuthority::default(),
+            Instant::now() + Duration::from_secs(60),
+        );
+        let spec_legacy = LaunchSpec {
+            installed: &legacy,
+            game: &game,
+            game_directory: PathBuf::from("D:/mc/instances/1.12.2"),
+            account: &account,
+            max_memory_mb: 2048,
+            launcher_name: "Lumi",
+            launcher_version: "0.9.4",
+            resolution: None,
+            quick_play: Some(QuickPlay::Server("127.0.0.1:45678".into())),
+            extra_jvm_args: vec![],
+            extra_game_args: vec![],
+        };
+        let built_legacy = build_args(&spec_legacy, &windows()).unwrap();
+        let legacy_game = built_legacy.game.expose();
+        assert_eq!(value_after(legacy_game, "--server"), Some("127.0.0.1"));
+        assert_eq!(value_after(legacy_game, "--port"), Some("45678"));
+        assert!(!legacy_game.iter().any(|a| a == "--quickPlayMultiplayer"));
+
+        // 1.16.5 / 1.19.4 现代 arguments.game 但无 is_quick_play_multiplayer 规则同样走 `--server/--port`
+        let mut mid = installed();
+        mid.version.arguments = Some(lumi_meta::Arguments {
+            game: vec![
+                Argument::Plain("--username".into()),
+                Argument::Plain("${auth_player_name}".into()),
+                Argument::Plain("--uuid".into()),
+                Argument::Plain("${auth_uuid}".into()),
+                Argument::Plain("--accessToken".into()),
+                Argument::Plain("${auth_access_token}".into()),
+            ],
+            jvm: vec![],
+        });
+        let spec_mid = LaunchSpec {
+            installed: &mid,
+            quick_play: Some(QuickPlay::Server("play.example.com".into())),
+            ..spec_legacy.clone()
+        };
+        let built_mid = build_args(&spec_mid, &windows()).unwrap();
+        let mid_game = built_mid.game.expose();
+        assert_eq!(value_after(mid_game, "--server"), Some("play.example.com"));
+        assert_eq!(value_after(mid_game, "--port"), Some("25565"));
+
+        // 1.20+ 已有 `--quickPlayMultiplayer` 时绝不重复追加 `--server`
+        let modern_args = build_quick(Some(QuickPlay::Server("[::1]:25570".into())), None);
+        assert_eq!(
+            value_after(&modern_args, "--quickPlayMultiplayer"),
+            Some("[::1]:25570")
+        );
+        assert!(!modern_args.iter().any(|a| a == "--server"));
+    }
+
+    #[test]
+    fn parse_server_host_port_handles_ipv6_and_rejects_malformed() {
+        assert_eq!(
+            parse_server_host_port("[::1]:25570"),
+            Some(("::1".to_owned(), 25570))
+        );
+        assert_eq!(
+            parse_server_host_port("  [::1] "),
+            Some(("::1".to_owned(), 25565))
+        );
+        assert_eq!(
+            parse_server_host_port("::1"),
+            Some(("::1".to_owned(), 25565))
+        );
+        for bad in [
+            "",
+            "   ",
+            "-evil.example.com",
+            "127.0.0.1 --username=Bob",
+            "127.0.0.1:0",
+            "127.0.0.1:99999",
+            ":25565",
+        ] {
+            assert_eq!(parse_server_host_port(bad), None, "{bad}");
+        }
     }
 }
