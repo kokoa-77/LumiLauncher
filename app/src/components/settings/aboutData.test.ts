@@ -21,7 +21,7 @@ describe("about page compliance data", () => {
   it("documents EasyTier LGPL-3.0 component with official repository URL", () => {
     const easytier = THIRD_PARTY_ENTRIES.find((item) => item.name.startsWith("EasyTier"));
     expect(easytier).toBeDefined();
-    expect(easytier?.category).toBe("rust");
+    expect(easytier?.category).toBe("component");
     expect(easytier?.license).toBe("LGPL-3.0");
     expect(easytier?.url).toBe("https://github.com/EasyTier/EasyTier");
     expect(easytier?.usage.zh.trim().length).toBeGreaterThan(0);

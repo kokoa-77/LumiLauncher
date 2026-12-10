@@ -31,7 +31,7 @@ export const SERVICE_CREDITS: readonly ServiceCredit[] = [
   { id: "curseforge", name: "CurseForge", url: "https://www.curseforge.com/minecraft" },
 ];
 
-export type LicenseCategory = "rust" | "frontend" | "reference";
+export type LicenseCategory = "rust" | "frontend" | "component" | "reference";
 
 export interface ThirdPartyEntry {
   category: LicenseCategory;
@@ -44,7 +44,7 @@ export interface ThirdPartyEntry {
   };
 }
 
-/** 关于页「第三方开源许可」清单：直接使用的开源库、参考与模板。新增直接依赖时在这里补一条 */
+/** 关于页「第三方开源许可」清单：直接使用的开源库、按需下载的独立组件、参考与模板。新增直接依赖时在这里补一条 */
 export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
   // Rust 核心与应用壳
   {
@@ -210,7 +210,7 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
     },
   },
   {
-    category: "rust",
+    category: "component",
     name: "EasyTier (v2.6.4)",
     license: "LGPL-3.0",
     url: "https://github.com/EasyTier/EasyTier",

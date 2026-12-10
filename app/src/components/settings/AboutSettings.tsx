@@ -55,6 +55,7 @@ export function AboutSettings({
     () => ({
       rust: THIRD_PARTY_ENTRIES.filter((item) => item.category === "rust").length,
       frontend: THIRD_PARTY_ENTRIES.filter((item) => item.category === "frontend").length,
+      component: THIRD_PARTY_ENTRIES.filter((item) => item.category === "component").length,
       reference: THIRD_PARTY_ENTRIES.filter((item) => item.category === "reference").length,
     }),
     [],
@@ -369,6 +370,10 @@ export function AboutSettings({
                   label: t("settings.aboutPage.categoryFrontend", { count: counts.frontend }),
                 },
                 {
+                  value: "component",
+                  label: t("settings.aboutPage.categoryComponent", { count: counts.component }),
+                },
+                {
                   value: "reference",
                   label: t("settings.aboutPage.categoryReference", { count: counts.reference }),
                 },
@@ -393,10 +398,10 @@ export function AboutSettings({
                       <button
                         type="button"
                         onClick={() => openExternal(entryUrl, `打开 ${entry.name}`)}
-                        className="mt-1 inline-flex max-w-full items-center gap-1 font-mono text-2xs text-accent-text hover:underline"
+                        className="mt-1 inline-flex max-w-full items-center gap-1 font-mono text-accent-text text-xs hover:underline"
                       >
                         <span className="truncate">{entryUrl}</span>
-                        <ExternalLink className="size-3 shrink-0" aria-hidden />
+                        <ExternalLink className="size-4 shrink-0" aria-hidden />
                       </button>
                     )}
                   </div>
