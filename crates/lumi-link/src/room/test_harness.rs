@@ -144,6 +144,7 @@ pub(super) struct FakeTunnelState {
     pub(super) alive: AtomicBool,
     pub(super) peers: Mutex<Vec<PeerStatus>>,
     pub(super) routes: Mutex<Vec<PeerStatus>>,
+    pub(super) routes_sequence: Mutex<VecDeque<Vec<PeerStatus>>>,
     pub(super) logs: Mutex<Vec<String>>,
     pub(super) stopped: AtomicBool,
     pub(super) rpc_port: AtomicU16,
@@ -156,6 +157,7 @@ impl FakeTunnelState {
             alive: AtomicBool::new(true),
             peers: Mutex::new(Vec::new()),
             routes: Mutex::new(Vec::new()),
+            routes_sequence: Mutex::new(VecDeque::new()),
             logs: Mutex::new(Vec::new()),
             stopped: AtomicBool::new(false),
             rpc_port: AtomicU16::new(0),
@@ -199,7 +201,12 @@ impl TunnelHandle for FakeTunnelHandle {
     }
 
     fn query_routes<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>> {
-        Box::pin(async move { Ok(lock(&self.state.routes).clone()) })
+        Box::pin(async move {
+            if let Some(next_step) = lock(&self.state.routes_sequence).pop_front() {
+                return Ok(next_step);
+            }
+            Ok(lock(&self.state.routes).clone())
+        })
     }
 
     fn recent_logs(&self) -> Vec<String> {
@@ -750,9 +757,9 @@ pub(super) fn build_machine(
         lan_probe_timeout: Duration::from_millis(50),
         status_poll_interval: Duration::from_secs(2),
         host_away_timeout: Duration::from_secs(600),
-        route_wait_timeout: Duration::from_millis(40),
+        route_wait_timeout: Duration::from_millis(100),
         route_poll_interval: Duration::from_millis(5),
-        self_claimed_grace: Duration::from_millis(10),
+        self_claimed_grace: Duration::from_millis(20),
         guest_gate_connect_retries: 2,
         guest_gate_retry_delay: Duration::from_millis(5),
         reconnect_cooldown: Duration::from_secs(3),

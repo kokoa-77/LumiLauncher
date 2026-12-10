@@ -736,8 +736,8 @@ async fn guest_reconnect_shows_connecting_gate_without_ready_overwrite_and_recor
 async fn guest_waits_for_local_dhcp_ip_before_connecting_gate() {
     let (mut machine, h) = build_default_machine();
     let t_state = Arc::new(FakeTunnelState::new());
-    // 复现真实竞态：房主 10.126.126.1 已经到路由表，但本机 Local 行 ipv4 仍为空
-    lock(&t_state.routes).extend([
+    // 复现真实竞态：第 1、2 次查询路由表已有房主 10.126.126.1，但本机 Local 行 ipv4 为空；第 3 次起分到 10.126.126.2
+    let pending_step = vec![
         PeerStatus {
             hostname: "lumi-local".to_owned(),
             ipv4: None,
@@ -748,14 +748,11 @@ async fn guest_waits_for_local_dhcp_ip_before_connecting_gate() {
             next_hop_hostname: Some("Local".to_owned()),
         },
         host_route_peer(),
-    ]);
+    ];
+    lock(&t_state.routes_sequence).push_back(pending_step.clone());
+    lock(&t_state.routes_sequence).push_back(pending_step);
+    lock(&t_state.routes).extend([local_guest_route_peer(), host_route_peer()]);
     h.tunnel.push_state(Arc::clone(&t_state));
-
-    let delayed_routes = Arc::clone(&t_state);
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(18)).await;
-        lock(&delayed_routes.routes)[0].ipv4 = Some("10.126.126.2".to_owned());
-    });
 
     let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
     let snap = machine
@@ -765,6 +762,7 @@ async fn guest_waits_for_local_dhcp_ip_before_connecting_gate() {
     assert_eq!(snap.role, LinkRole::Guest);
     assert_eq!(snap.phase, LinkPhase::Ready);
     assert_eq!(h.gate.guest_connect_calls.load(Ordering::Relaxed), 1);
+    assert!(lock(&t_state.routes_sequence).is_empty());
 }
 
 #[tokio::test]
@@ -850,9 +848,9 @@ async fn guest_tolerates_brief_self_claimed_host_ip_before_failing() {
     let diag = lock(&machine.diagnostics_buffer()).join("\n");
     assert!(diag.contains("self_claimed_host_ip"));
 
-    // 2. 宽限期内恢复为正常分配（10.126.126.2 + 房主 10.126.126.1）则可成功入房
+    // 2. 宽限期内（第 1 次轮询占用了 10.126.126.1，第 2 次在 5ms 内恢复为 10.126.126.2 + 房主 10.126.126.1）则可成功入房
     let t2 = Arc::new(FakeTunnelState::new());
-    lock(&t2.routes).push(PeerStatus {
+    lock(&t2.routes_sequence).push_back(vec![PeerStatus {
         hostname: "lumi-local".to_owned(),
         ipv4: Some("10.126.126.1".to_owned()),
         connection: ConnectionKind::Local,
@@ -860,18 +858,13 @@ async fn guest_tolerates_brief_self_claimed_host_ip_before_failing() {
         hops: Some(0),
         tunnel_proto: None,
         next_hop_hostname: Some("Local".to_owned()),
-    });
+    }]);
+    lock(&t2.routes).extend([local_guest_route_peer(), host_route_peer()]);
     h.tunnel.push_state(Arc::clone(&t2));
-    let updater = Arc::clone(&t2);
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(3)).await;
-        let mut routes = lock(&updater.routes);
-        routes.clear();
-        routes.extend([local_guest_route_peer(), host_route_peer()]);
-    });
     let snap = machine
         .join_guest(guest_params(code, LinkSettings::default()))
         .await
         .expect("宽限期内 DHCP 重分配后应顺利入房");
     assert_eq!(snap.role, LinkRole::Guest);
+    assert!(lock(&t2.routes_sequence).is_empty());
 }
