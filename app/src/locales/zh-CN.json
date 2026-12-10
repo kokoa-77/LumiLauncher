@@ -1774,7 +1774,7 @@
     "linkPage": {
       "connectionGroup": "连接与房间",
       "privacyMode": "隐私模式",
-      "privacyModeHint": "用 Lumi 加入的玩家看不到你的 IP；房间码只发给信得过的人。开启后禁用直连与入站监听，全程走中转。",
+      "privacyModeHint": "通过 Lumi 加入的玩家看不到你的 IP；房间码请仅发给信任的人。开启后禁用直连与入站监听，全程走中转。",
       "directOnly": "只直连",
       "directOnlyHint": "仅通过点对点直连建立联机，不使用公共或自定义中转节点。",
       "directOnlyOverriddenHint": "隐私模式优先级更高，开启后当前仅通过中转连接。",

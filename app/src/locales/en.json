@@ -1776,7 +1776,7 @@
     "linkPage": {
       "connectionGroup": "Connection & Room",
       "privacyMode": "Privacy mode",
-      "privacyModeHint": "Players joining through Lumi cannot see your IP address; share room codes only with people you trust. Disables P2P listening and routes all traffic through relays.",
+      "privacyModeHint": "Players joining through Lumi cannot see your IP; share the room code only with people you trust. Disables P2P listening and routes all traffic through relays.",
       "directOnly": "Direct connection only",
       "directOnlyHint": "Establish peer-to-peer direct connections only without public or custom relay nodes.",
       "directOnlyOverriddenHint": "Privacy mode takes precedence and currently routes all connections through relays.",

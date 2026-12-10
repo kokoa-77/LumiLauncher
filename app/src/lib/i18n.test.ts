@@ -126,4 +126,15 @@ describe("locale copy audit", () => {
       expect(val, `forbidden string in en:${key}`).not.toMatch(forbidden);
     }
   });
+
+  it("uses one wording for the link privacy reminder in settings and on the room card", () => {
+    for (const [lang, flat] of [
+      ["zh-CN", flatZh],
+      ["en", flatEn],
+    ] as const) {
+      const card = flat["link.host.privacyCodeHint"] ?? "";
+      expect(card.length, lang).toBeGreaterThan(0);
+      expect(flat["settings.linkPage.privacyModeHint"]?.startsWith(card), lang).toBe(true);
+    }
+  });
 });
