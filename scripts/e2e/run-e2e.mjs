@@ -668,7 +668,7 @@ async function runSuite() {
       await wd.clickByAriaLabel("发现内容");
       await wd.waitFor("进入发现内容页", async () => {
         const body = await wd.bodyText();
-        return body.includes("探索") && body.includes("整合包") && body.includes("资源包");
+        return body.includes("发现内容") && body.includes("整合包") && body.includes("资源包");
       });
       for (const kind of ["整合包", "资源包", "模组"]) {
         await wd.clickButtonByText(kind);
