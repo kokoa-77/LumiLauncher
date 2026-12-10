@@ -198,17 +198,24 @@ mod tests {
         assert_eq!(integ.primary_fix, QuickFixAction::SwitchOfficialCdnAndRetry);
     }
 
-    /// 一个真实的「连不上」错误：先占一个端口再放掉，连过去被拒绝。
+    /// 一个真实的「连不上」错误：持有已绑定但未 listen 的本机套接字，既保证返回 ConnectionRefused，
+    /// 又防止并发测试复用同一临时端口产生竞态。
     async fn refused_error() -> reqwest::Error {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
+        let reserved = tokio::net::TcpSocket::new_v4().unwrap();
+        reserved.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let port = reserved.local_addr().unwrap().port();
+        assert!(
+            std::net::TcpListener::bind(("127.0.0.1", port)).is_err(),
+            "保留套接字必须独占该端口以杜绝并发测试复用"
+        );
         let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        client
+        let err = client
             .get(format!("http://127.0.0.1:{port}/a.jar.sha1"))
             .send()
             .await
-            .unwrap_err()
+            .unwrap_err();
+        drop(reserved);
+        err
     }
 
     #[tokio::test]

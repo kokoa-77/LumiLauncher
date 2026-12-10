@@ -1015,9 +1015,13 @@ async fn sha256_and_sha512_verify_and_reject_tamper() {
 /// 2026-12-05 阶段 1 真机日志：只有一个地址的文件连不上，失败原因却写「（已切换备选源）」。
 #[tokio::test]
 async fn single_url_failure_does_not_claim_a_switched_source() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    drop(listener);
+    let reserved = tokio::net::TcpSocket::new_v4().unwrap();
+    reserved.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = reserved.local_addr().unwrap().port();
+    assert!(
+        std::net::TcpListener::bind(("127.0.0.1", port)).is_err(),
+        "保留套接字必须独占该端口以杜绝并发测试复用"
+    );
 
     let doh = Arc::new(Doh::new(false).unwrap());
     let watcher = Arc::new(ProxyWatcher::new());
@@ -1037,6 +1041,7 @@ async fn single_url_failure_does_not_claim_a_switched_source() {
             |_| {},
         )
         .await;
+    drop(reserved);
     let Err(DownloadError::Failed(failures)) = result else {
         panic!("应当下载失败：{result:?}");
     };

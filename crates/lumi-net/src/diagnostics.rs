@@ -235,20 +235,33 @@ mod tests {
     async fn probes_local_endpoint_and_handles_head_405_fallback() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            for _ in 0..2 {
+        let server = tokio::spawn(async move {
+            loop {
                 let Ok((mut socket, _)) = listener.accept().await else {
                     break;
                 };
-                let mut buf = [0u8; 1024];
-                let n = socket.read(&mut buf).await.unwrap_or(0);
-                let req = String::from_utf8_lossy(&buf[..n]);
+                let mut req_buf = Vec::with_capacity(512);
+                let mut chunk = [0u8; 512];
+                while req_buf.len() < 4096 {
+                    match socket.read(&mut chunk).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            req_buf.extend_from_slice(&chunk[..n]);
+                            if req_buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                                break;
+                            }
+                        }
+                    }
+                }
+                let req = String::from_utf8_lossy(&req_buf);
                 let reply = if req.starts_with("HEAD ") {
                     "HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 } else {
                     "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
                 };
                 let _ = socket.write_all(reply.as_bytes()).await;
+                let _ = socket.flush().await;
+                let _ = socket.shutdown().await;
             }
         });
 
@@ -261,7 +274,8 @@ mod tests {
             false,
         )
         .await;
-        assert_eq!(result.status, EndpointStatus::Ok);
+        server.abort();
+        assert_eq!(result.status, EndpointStatus::Ok, "{result:?}");
         assert_eq!(result.http_status, Some(200));
         assert_eq!(result.http_version.as_deref(), Some("HTTP/1.1"));
         assert!(result.latency_ms.is_some());
