@@ -2691,7 +2691,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "launcher-app"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "launcher-core",
  "lumi-platform",
@@ -2718,7 +2718,7 @@ dependencies = [
 
 [[package]]
 name = "launcher-cli"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "launcher-core"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "image",
  "lumi-auth",
@@ -2944,7 +2944,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "lumi-auth"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.23.1",
@@ -2971,7 +2971,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-content"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -3001,7 +3001,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-foundation"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "encoding_rs",
  "regex",
@@ -3018,7 +3018,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-install"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "futures-util",
  "lumi-foundation",
@@ -3041,7 +3041,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-instance"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "lumi-foundation",
  "serde",
@@ -3057,7 +3057,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-java"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "flate2",
  "lumi-foundation",
@@ -3081,7 +3081,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-launch"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "encoding_rs",
  "image",
@@ -3116,7 +3116,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-link"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "blake3",
  "getrandom 0.4.3",
@@ -3144,7 +3144,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-meta"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "lumi-foundation",
  "lumi-net",
@@ -3163,7 +3163,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-modpack"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "encoding_rs",
  "lumi-content",
@@ -3190,7 +3190,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-net"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "futures-util",
  "lumi-foundation",
@@ -3216,7 +3216,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-platform"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "lumi-foundation",
  "reflink-copy",
@@ -3230,7 +3230,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-plugin"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "lumi-foundation",
  "serde",
@@ -3241,7 +3241,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-saves"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "flate2",
  "image",
@@ -3263,7 +3263,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-storage"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "blake3",
  "fastcdc",
