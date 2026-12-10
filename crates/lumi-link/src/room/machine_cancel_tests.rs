@@ -9,7 +9,7 @@ use super::machine::{RoomMachine, RoomMachineDeps};
 use super::test_harness::{
     FakeComponentChecker, FakeGateBackend, FakeGuestGateState, FakeLanProber, FakePackScanner,
     FakeTunnelBackend, FakeTunnelState, build_machine, guest_params, host_params, host_route_peer,
-    lock, sample_welcome,
+    local_guest_route_peer, lock, sample_welcome,
 };
 use super::types::{
     ComponentChecker, GateBackend, LanProber, LinkClock, LinkPhase, LinkRole, LocalPackScanner,
@@ -58,7 +58,7 @@ async fn watch_subscription_publishes_intermediate_phases_for_host_and_guest() {
     lock(&seen).clear();
 
     let t_state = Arc::new(FakeTunnelState::new());
-    lock(&t_state.routes).push(host_route_peer());
+    lock(&t_state.routes).extend([local_guest_route_peer(), host_route_peer()]);
     h.tunnel.push_state(t_state);
     *lock(&h.gate.connect_delay) = Some(Duration::from_millis(20));
     let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
@@ -171,7 +171,7 @@ async fn cancelling_tick_during_slow_query_peers_and_slow_reconnect_works_cleanl
         Arc::new(FakePackScanner::new(Vec::new())),
     );
     let t_state = Arc::new(FakeTunnelState::new());
-    lock(&t_state.routes).push(host_route_peer());
+    lock(&t_state.routes).extend([local_guest_route_peer(), host_route_peer()]);
     h.tunnel.push_state(Arc::clone(&t_state));
 
     let g_state = Arc::new(FakeGuestGateState::new(sample_welcome()));

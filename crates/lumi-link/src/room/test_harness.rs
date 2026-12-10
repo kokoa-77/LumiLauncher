@@ -144,6 +144,7 @@ pub(super) struct FakeTunnelState {
     pub(super) alive: AtomicBool,
     pub(super) peers: Mutex<Vec<PeerStatus>>,
     pub(super) routes: Mutex<Vec<PeerStatus>>,
+    pub(super) logs: Mutex<Vec<String>>,
     pub(super) stopped: AtomicBool,
     pub(super) rpc_port: AtomicU16,
     pub(super) peers_delay: Mutex<Option<Duration>>,
@@ -155,6 +156,7 @@ impl FakeTunnelState {
             alive: AtomicBool::new(true),
             peers: Mutex::new(Vec::new()),
             routes: Mutex::new(Vec::new()),
+            logs: Mutex::new(Vec::new()),
             stopped: AtomicBool::new(false),
             rpc_port: AtomicU16::new(0),
             peers_delay: Mutex::new(None),
@@ -198,6 +200,10 @@ impl TunnelHandle for FakeTunnelHandle {
 
     fn query_routes<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>> {
         Box::pin(async move { Ok(lock(&self.state.routes).clone()) })
+    }
+
+    fn recent_logs(&self) -> Vec<String> {
+        lock(&self.state.logs).clone()
     }
 
     fn stop(self: Box<Self>) -> BoxFuture<'static, Result<(), String>> {
@@ -485,7 +491,9 @@ impl GuestGateHandle for FakeGuestGateHandle {
 pub(super) struct FakeGateBackend {
     pub(super) host_bind_failures_remaining: AtomicU16,
     pub(super) last_host: Mutex<Option<Arc<FakeHostGateState>>>,
-    pub(super) guest_connect_result: Mutex<Option<Result<Arc<FakeGuestGateState>, GuestGateError>>>,
+    pub(super) guest_connect_results:
+        Mutex<VecDeque<Result<Arc<FakeGuestGateState>, GuestGateError>>>,
+    pub(super) guest_connect_calls: AtomicU32,
     pub(super) last_guest: Mutex<Option<Arc<FakeGuestGateState>>>,
     pub(super) connect_delay: Mutex<Option<Duration>>,
 }
@@ -495,7 +503,8 @@ impl FakeGateBackend {
         Self {
             host_bind_failures_remaining: AtomicU16::new(0),
             last_host: Mutex::new(None),
-            guest_connect_result: Mutex::new(None),
+            guest_connect_results: Mutex::new(VecDeque::new()),
+            guest_connect_calls: AtomicU32::new(0),
             last_guest: Mutex::new(None),
             connect_delay: Mutex::new(None),
         }
@@ -507,17 +516,19 @@ impl FakeGateBackend {
     }
 
     pub(super) fn set_guest_error(&self, err: GuestGateError) {
-        *self
-            .guest_connect_result
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Some(Err(err));
+        let mut queue = lock(&self.guest_connect_results);
+        queue.clear();
+        queue.push_back(Err(err));
     }
 
     pub(super) fn set_guest_state(&self, state: Arc<FakeGuestGateState>) {
-        *self
-            .guest_connect_result
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Some(Ok(state));
+        let mut queue = lock(&self.guest_connect_results);
+        queue.clear();
+        queue.push_back(Ok(state));
+    }
+
+    pub(super) fn push_guest_result(&self, res: Result<Arc<FakeGuestGateState>, GuestGateError>) {
+        lock(&self.guest_connect_results).push_back(res);
     }
 }
 
@@ -558,11 +569,8 @@ impl GateBackend for FakeGateBackend {
                     () = tokio::time::sleep(d) => {}
                 }
             }
-            let custom = self
-                .guest_connect_result
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .take();
+            self.guest_connect_calls.fetch_add(1, Ordering::Relaxed);
+            let custom = lock(&self.guest_connect_results).pop_front();
             let state = match custom {
                 Some(Err(err)) => return Err(err),
                 Some(Ok(state)) => state,
@@ -691,6 +699,18 @@ pub(super) fn sample_welcome() -> WelcomeState {
     }
 }
 
+pub(super) fn local_guest_route_peer() -> PeerStatus {
+    PeerStatus {
+        hostname: "lumi-local".to_owned(),
+        ipv4: Some("10.126.126.2".to_owned()),
+        connection: ConnectionKind::Local,
+        latency_ms: None,
+        hops: Some(0),
+        tunnel_proto: None,
+        next_hop_hostname: Some("Local".to_owned()),
+    }
+}
+
 pub(super) fn host_route_peer() -> PeerStatus {
     PeerStatus {
         hostname: "lumi-host01".to_owned(),
@@ -732,6 +752,9 @@ pub(super) fn build_machine(
         host_away_timeout: Duration::from_secs(600),
         route_wait_timeout: Duration::from_millis(40),
         route_poll_interval: Duration::from_millis(5),
+        self_claimed_grace: Duration::from_millis(10),
+        guest_gate_connect_retries: 2,
+        guest_gate_retry_delay: Duration::from_millis(5),
         reconnect_cooldown: Duration::from_secs(3),
         max_gate_port_retries: 16,
         max_tunnel_restarts: 1,

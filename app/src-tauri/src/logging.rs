@@ -14,7 +14,8 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 /// xcap（找窗口）读不了受保护进程的名字时会自己打一条错误日志，列「谁占着内存」时每次都有好几条，
 /// 而失败本身我们已经处理了（返回值里有），所以关掉它自己的日志
-const DEFAULT_FILTER: &str = "info,launcher_core=debug,launcher_app_lib=debug,xcap=off";
+const DEFAULT_FILTER: &str =
+    "info,launcher_core=debug,launcher_app_lib=debug,lumi_link=debug,xcap=off";
 const KEEP_DAYS: usize = 7;
 
 struct PanicTelemetryTarget {

@@ -3436,6 +3436,8 @@
     "subtitle": "与好友直接连接局域网世界，通过正版会话门禁保护房间安全",
     "openSettings": "联机设置",
     "errorTitle": "联机异常",
+    "copyDiagnostics": "复制诊断信息",
+    "diagnosticsCopied": "联机诊断信息已复制到剪贴板（已自动脱敏）",
     "firewallNoticeTitle": "首次联机请留意系统防火墙提示",
     "firewallNoticeBody": "启动联机组件后若弹出 Windows 安全警报，请允许专用网络与公用网络访问，确保好友可以顺利连接。",
     "firewallNoticeDismiss": "我知道了",

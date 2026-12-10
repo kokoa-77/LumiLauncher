@@ -25,6 +25,8 @@ pub enum HostRouteError {
         "本机节点（{local_hostname}）分到了房主虚拟地址 10.126.126.1，已阻止连回自身，请重试加入或等待房主重连"
     )]
     SelfClaimedHostIp { local_hostname: String },
+    #[error("本机尚未分配联机虚拟地址，正在等待隧道初始化完成")]
+    LocalIpPending,
     #[error("路由表中未找到持有 10.126.126.1 的房主节点，请稍候重试")]
     HostNotFound,
     #[error(
@@ -199,11 +201,15 @@ pub fn verify_guest_host_route(
     local_hostname: &str,
     expected_host_hostname: Option<&str>,
 ) -> Result<PeerStatus, HostRouteError> {
-    if let Some(self_claim) = routes.iter().find(|r| {
-        (r.connection == ConnectionKind::Local
-            || (!local_hostname.is_empty() && r.hostname == local_hostname))
-            && r.ipv4.as_deref() == Some(HOST_VIRTUAL_IP)
-    }) {
+    let is_local = |r: &PeerStatus| {
+        r.connection == ConnectionKind::Local
+            || (!local_hostname.is_empty() && r.hostname == local_hostname)
+    };
+
+    if let Some(self_claim) = routes
+        .iter()
+        .find(|r| is_local(r) && r.ipv4.as_deref() == Some(HOST_VIRTUAL_IP))
+    {
         let local_name = if self_claim.hostname.is_empty() {
             local_hostname.to_owned()
         } else {
@@ -216,15 +222,11 @@ pub fn verify_guest_host_route(
 
     let host_candidates: Vec<&PeerStatus> = routes
         .iter()
-        .filter(|r| {
-            r.connection != ConnectionKind::Local
-                && (local_hostname.is_empty() || r.hostname != local_hostname)
-                && r.ipv4.as_deref() == Some(HOST_VIRTUAL_IP)
-        })
+        .filter(|r| !is_local(r) && r.ipv4.as_deref() == Some(HOST_VIRTUAL_IP))
         .collect();
 
-    match host_candidates.as_slice() {
-        [] => Err(HostRouteError::HostNotFound),
+    let host_peer = match host_candidates.as_slice() {
+        [] => return Err(HostRouteError::HostNotFound),
         [host_peer] => {
             if !is_valid_lumi_hostname(&host_peer.hostname) {
                 return Err(HostRouteError::UnexpectedHostNode {
@@ -238,12 +240,23 @@ pub fn verify_guest_host_route(
                     hostname: host_peer.hostname.clone(),
                 });
             }
-            Ok((*host_peer).clone())
+            (*host_peer).clone()
         }
-        many => Err(HostRouteError::AmbiguousHostIp {
-            hostnames: many.iter().map(|p| p.hostname.clone()).collect(),
-        }),
+        many => {
+            return Err(HostRouteError::AmbiguousHostIp {
+                hostnames: many.iter().map(|p| p.hostname.clone()).collect(),
+            });
+        }
+    };
+
+    let local_has_ip = routes
+        .iter()
+        .any(|r| is_local(r) && r.ipv4.as_deref().is_some_and(|ip| !ip.trim().is_empty()));
+    if !local_has_ip {
+        return Err(HostRouteError::LocalIpPending);
     }
+
+    Ok(host_peer)
 }
 
 fn is_valid_lumi_hostname(hostname: &str) -> bool {
@@ -748,6 +761,44 @@ mod tests {
             HostRouteError::UnexpectedHostNode {
                 hostname: "other-client".to_owned(),
             }
+        );
+
+        // 真实复现：路由表已发现房主 10.126.126.1，但本机 Local 行 ipv4 尚为空（等待 DHCP 分配）
+        let pending_local_ip_routes = parse_route_json(
+            r#"[
+                {"ipv4":"","hostname":"lumi-g-repro","next_hop_hostname":"Local","path_len":0,"path_latency":0},
+                {"ipv4":"10.126.126.1/24","hostname":"lumi-h-repro","next_hop_hostname":"PublicServer_RelayA","path_len":2,"path_latency":45},
+                {"ipv4":"","hostname":"PublicServer_RelayA","next_hop_hostname":"DIRECT","path_len":1,"path_latency":22}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            verify_guest_host_route(&pending_local_ip_routes, "lumi-g-repro", None).unwrap_err(),
+            HostRouteError::LocalIpPending
+        );
+
+        // 本机分配到 10.126.126.2 后立即通过校验
+        let ready_after_dhcp_routes = parse_route_json(
+            r#"[
+                {"ipv4":"10.126.126.2/24","hostname":"lumi-g-repro","next_hop_hostname":"Local","path_len":0,"path_latency":0},
+                {"ipv4":"10.126.126.1/24","hostname":"lumi-h-repro","next_hop_hostname":"PublicServer_RelayA","path_len":2,"path_latency":45}
+            ]"#,
+        )
+        .unwrap();
+        let resolved_host =
+            verify_guest_host_route(&ready_after_dhcp_routes, "lumi-g-repro", None).unwrap();
+        assert_eq!(resolved_host.hostname, "lumi-h-repro");
+
+        // 路由表仅含远端房主、完全缺失本机 Local 行时同样返回 LocalIpPending
+        let missing_local_row_routes = parse_route_json(
+            r#"[
+                {"ipv4":"10.126.126.1/24","hostname":"lumi-h-repro","next_hop_hostname":"DIRECT","path_len":1,"path_latency":20}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            verify_guest_host_route(&missing_local_row_routes, "lumi-g-repro", None).unwrap_err(),
+            HostRouteError::LocalIpPending
         );
     }
 

@@ -10,9 +10,12 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::helpers::{
-    RouteWaitOutcome, bind_host_gate_with_retry, map_component_error, map_guest_gate_error,
-    mark_host_away_fields, merge_players, race_cancel, random_tunnel_identity, restart_tunnel_once,
-    stop_tunnel_logged, wait_for_guest_host_route,
+    DiagnosticLog, HostOpenPrep, RouteWaitOutcome, apply_guest_welcome_fields,
+    bind_host_gate_with_retry, capture_tunnel_logs, connect_guest_gate_with_retry,
+    map_component_error, map_guest_gate_error, mark_host_away_fields, match_guest_instance,
+    merge_players, prepare_host_open_context, push_diagnostic, race_cancel, random_tunnel_identity,
+    reset_diagnostics, restart_tunnel_once, stop_failed_tunnel_with_logs, stop_tunnel_logged,
+    wait_for_guest_host_route,
 };
 use super::types::{
     ComponentChecker, GameLifecycleEvent, GateBackend, GuestGateConnectRequest, GuestGateHandle,
@@ -24,9 +27,8 @@ use crate::code::{RoomCode, RoomSecrets};
 use crate::easytier::args::{EasyTierRole, TunnelMode};
 use crate::easytier::component::InstalledComponent;
 use crate::easytier::status::PeerStatus;
-use crate::gate::guest::{GuestGateError, GuestTerminationReason, WelcomeState};
+use crate::gate::guest::{GuestGateError, GuestTerminationReason};
 use crate::lan::detect_lan_port;
-use crate::manifest::select_best_instance;
 
 /// 构造 [`RoomMachine`] 所需的全部可注入依赖。
 pub struct RoomMachineDeps {
@@ -132,6 +134,7 @@ pub struct RoomMachine {
     snapshot: LinkSnapshot,
     snapshot_tx: watch::Sender<LinkSnapshot>,
     runtime: ActiveRuntime,
+    diagnostics: DiagnosticLog,
 }
 
 impl RoomMachine {
@@ -143,7 +146,13 @@ impl RoomMachine {
             snapshot,
             snapshot_tx,
             runtime: ActiveRuntime::None,
+            diagnostics: Arc::new(std::sync::Mutex::new(Vec::new())),
         }
+    }
+
+    /// 返回线程安全的脱敏联机诊断日志缓冲句柄（无异步锁，可随时只读拷贝）。
+    pub fn diagnostics_buffer(&self) -> Arc<std::sync::Mutex<Vec<String>>> {
+        Arc::clone(&self.diagnostics)
     }
 
     /// 订阅房间状态快照变化（无锁 `watch` 通道，供应用壳推送与前端读取）。
@@ -216,8 +225,15 @@ impl RoomMachine {
             .as_ref()
             .filter(|offer| offer.instance_id == params.instance_id)
             .cloned();
-        let settings = params.settings.normalized();
+        let settings = params.settings.clone().normalized();
         let tunnel_mode = TunnelMode::from_flags(settings.privacy_mode, settings.direct_only);
+        reset_diagnostics(
+            &self.diagnostics,
+            format!(
+                "role=host mode={tunnel_mode:?} custom_nodes={}",
+                settings.custom_nodes.len()
+            ),
+        );
 
         self.publish_transient_stage(
             LinkRole::Host,
@@ -232,68 +248,27 @@ impl RoomMachine {
             Err(err) => return Err(self.fail_to_error(map_component_error(err))),
         };
 
-        let (candidate_lan, lan_manual) = match params.lan_port {
-            Some(port) => (Some(port), params.lan_manual),
-            None => match cached_offer.as_ref() {
-                Some(offer) => (Some(offer.port), offer.manual),
-                None => (None, false),
-            },
-        };
-        let verified_lan = match candidate_lan {
-            Some(port) => {
-                let Some(probe_res) = race_cancel(
-                    cancel,
-                    self.deps
-                        .prober
-                        .probe(port, self.deps.timing.lan_probe_timeout),
-                )
-                .await
-                else {
-                    return Ok(self.reset_cancelled_to_idle());
-                };
-                match probe_res {
-                    Ok(status) => Some((port, status.protocol_version, lan_manual)),
-                    Err(_) if params.lan_port.is_some() && params.lan_manual => {
-                        return Err(self.fail_to_error(LinkError::new(LinkErrorCode::LanNotOpen)));
-                    }
-                    Err(_) => None,
-                }
-            }
-            None => None,
-        };
-
-        let initial_proto = verified_lan.map(|(_, proto, _)| proto);
-        let Some(manifest_res) = race_cancel(
+        let (lan_offer, manifest) = match prepare_host_open_context(
+            &*self.deps.prober,
+            &*self.deps.scanner,
+            &params,
+            cached_offer.as_ref(),
+            self.deps.timing.lan_probe_timeout,
             cancel,
-            self.deps.scanner.build_host_manifest(
-                &params.instance_dir,
-                &params.instance_config,
-                initial_proto,
-            ),
         )
         .await
-        else {
-            return Ok(self.reset_cancelled_to_idle());
-        };
-        let manifest = match manifest_res {
-            Ok(manifest) => manifest,
-            Err(err) => {
-                return Err(self.fail_to_error(LinkError::with_message(
-                    LinkErrorCode::TunnelFailed,
-                    format!("生成房主模组清单失败：{err}"),
-                )));
-            }
+        {
+            HostOpenPrep::Ready {
+                lan_offer,
+                manifest,
+            } => (lan_offer, manifest),
+            HostOpenPrep::Cancelled => return Ok(self.reset_cancelled_to_idle()),
+            HostOpenPrep::Failed(err) => return Err(self.fail_to_error(err)),
         };
 
         if cancel.is_cancelled() {
             return Ok(self.reset_cancelled_to_idle());
         }
-        let lan_offer = verified_lan.map(|(port, proto, manual)| LanOffer {
-            instance_id: params.instance_id.clone(),
-            port,
-            protocol_version: Some(proto),
-            manual,
-        });
         self.publish_transient_stage(LinkRole::Host, LinkPhase::StartingTunnel, lan_offer.clone());
 
         let (room_code, secrets, gate) = match bind_host_gate_with_retry(
@@ -301,7 +276,7 @@ impl RoomMachine {
             self.deps.timing.max_gate_port_retries,
             &params.host_name,
             manifest.clone(),
-            verified_lan.map(|(port, _, _)| port),
+            lan_offer.as_ref().map(|o| o.port),
             settings.max_players.into(),
         )
         .await
@@ -355,6 +330,13 @@ impl RoomMachine {
         } else {
             LinkPhase::WaitingLan
         };
+        tracing::info!(
+            role = "host",
+            mode = ?tunnel_mode,
+            gate_port,
+            ?phase,
+            "房主联机房间已开启"
+        );
 
         self.runtime = ActiveRuntime::Host(Box::new(HostRuntime {
             component,
@@ -506,8 +488,15 @@ impl RoomMachine {
             Ok(code) => code,
             Err(_) => return Err(self.fail_to_error(LinkError::new(LinkErrorCode::CodeInvalid))),
         };
-        let settings = params.settings.normalized();
+        let settings = params.settings.clone().normalized();
         let tunnel_mode = TunnelMode::from_flags(settings.privacy_mode, settings.direct_only);
+        reset_diagnostics(
+            &self.diagnostics,
+            format!(
+                "role=guest mode={tunnel_mode:?} custom_nodes={}",
+                settings.custom_nodes.len()
+            ),
+        );
 
         self.publish_transient_stage(LinkRole::Guest, LinkPhase::CheckingComponent, None);
         let Some(component_res) = race_cancel(cancel, self.deps.components.verify()).await else {
@@ -542,7 +531,7 @@ impl RoomMachine {
             custom_nodes: settings.custom_nodes.clone(),
         };
 
-        let tunnel = match self.deps.tunnel.start_tunnel(request).await {
+        let mut tunnel = match self.deps.tunnel.start_tunnel(request).await {
             Ok(tunnel) => tunnel,
             Err(err) => {
                 return Err(self.fail_to_error(LinkError::with_message(
@@ -557,12 +546,18 @@ impl RoomMachine {
         }
 
         let Some(forward_port) = tunnel.forward_port() else {
-            stop_tunnel_logged(tunnel).await;
+            stop_failed_tunnel_with_logs(tunnel, &self.diagnostics).await;
             return Err(self.fail_to_error(LinkError::new(LinkErrorCode::TunnelFailed)));
         };
 
-        match wait_for_guest_host_route(tunnel.as_ref(), tunnel_mode, &self.deps.timing, cancel)
-            .await
+        match wait_for_guest_host_route(
+            tunnel.as_mut(),
+            tunnel_mode,
+            &self.deps.timing,
+            &self.diagnostics,
+            cancel,
+        )
+        .await
         {
             RouteWaitOutcome::Ready => {}
             RouteWaitOutcome::Cancelled => {
@@ -570,7 +565,7 @@ impl RoomMachine {
                 return Ok(self.reset_cancelled_to_idle());
             }
             RouteWaitOutcome::Failed(err) => {
-                stop_tunnel_logged(tunnel).await;
+                stop_failed_tunnel_with_logs(tunnel, &self.diagnostics).await;
                 return Err(self.fail_to_error(err));
             }
         }
@@ -586,7 +581,15 @@ impl RoomMachine {
             joiner: params.joiner,
             cancel: cancel.clone(),
         };
-        let gate = match self.deps.gate.connect_guest(connect_req).await {
+        let gate = match connect_guest_gate_with_retry(
+            &*self.deps.gate,
+            connect_req,
+            &self.deps.timing,
+            &self.diagnostics,
+            cancel,
+        )
+        .await
+        {
             Ok(gate) => {
                 if cancel.is_cancelled() {
                     gate.leave().await;
@@ -600,30 +603,19 @@ impl RoomMachine {
                 return Ok(self.reset_cancelled_to_idle());
             }
             Err(err) => {
-                stop_tunnel_logged(tunnel).await;
+                stop_failed_tunnel_with_logs(tunnel, &self.diagnostics).await;
                 return Err(self.fail_to_error(map_guest_gate_error(&err)));
             }
         };
 
         let welcome = gate.welcome_state();
-        let host_loader_kind = welcome.manifest.loader.as_ref().map(|l| l.kind);
-        let Some(local_manifests) = race_cancel(
-            cancel,
-            self.deps
-                .scanner
-                .scan_local_manifests(&welcome.manifest.game_version, host_loader_kind),
-        )
-        .await
+        let Some(matched) =
+            match_guest_instance(&*self.deps.scanner, &welcome.manifest, cancel).await
         else {
             gate.leave().await;
             stop_tunnel_logged(tunnel).await;
             return Ok(self.reset_cancelled_to_idle());
         };
-        let candidates: Vec<(String, crate::manifest::PackManifest)> = local_manifests
-            .into_iter()
-            .map(|item| (item.instance_id, item.manifest))
-            .collect();
-        let matched = select_best_instance(&welcome.manifest, &candidates);
         let players = merge_players(&welcome.players, &[], Some(params.account_uuid));
         let local_proxy_port = gate.local_proxy_port();
         let phase = if welcome.host_away {
@@ -818,6 +810,7 @@ impl RoomMachine {
                 changed
             }
             RuntimeTickAction::EnterError(err, end_reason) => {
+                self.capture_active_tunnel_logs();
                 self.teardown_runtime().await;
                 let _recorded = self.fail_to_error_with_end(err, end_reason);
                 true
@@ -1025,7 +1018,8 @@ impl RoomMachine {
                 guest.last_reconnect_at = Some(now);
                 match gate.reconnect(cancel).await {
                     Ok(welcome) => {
-                        changed |= self.apply_guest_welcome(
+                        changed |= apply_guest_welcome_fields(
+                            &mut self.snapshot,
                             &welcome,
                             &[],
                             guest.bound_account_uuid,
@@ -1073,7 +1067,8 @@ impl RoomMachine {
                 None => Vec::new(),
             };
             guest.last_status_poll_at = now;
-            changed |= self.apply_guest_welcome(
+            changed |= apply_guest_welcome_fields(
+                &mut self.snapshot,
                 &welcome,
                 &peers,
                 guest.bound_account_uuid,
@@ -1082,37 +1077,6 @@ impl RoomMachine {
         }
 
         RuntimeTickAction::Continue { changed }
-    }
-
-    fn apply_guest_welcome(
-        &mut self,
-        welcome: &WelcomeState,
-        peers: &[PeerStatus],
-        local_uuid: Uuid,
-        control_alive: bool,
-    ) -> bool {
-        let mut changed = false;
-        let next_phase = if !control_alive {
-            LinkPhase::ConnectingGate
-        } else if welcome.host_away {
-            LinkPhase::HostAway
-        } else {
-            LinkPhase::Ready
-        };
-        if self.snapshot.phase != next_phase {
-            self.snapshot.phase = next_phase;
-            changed = true;
-        }
-        if self.snapshot.manifest.as_ref() != Some(&welcome.manifest) {
-            self.snapshot.manifest = Some(welcome.manifest.clone());
-            changed = true;
-        }
-        let next_players = merge_players(&welcome.players, peers, Some(local_uuid));
-        if self.snapshot.players != next_players {
-            self.snapshot.players = next_players;
-            changed = true;
-        }
-        changed
     }
 
     /// 清除上次房间被动结束的提示标记（界面确认或关闭提示条后调用）。
@@ -1139,6 +1103,17 @@ impl RoomMachine {
         };
         self.commit_snapshot();
         self.snapshot()
+    }
+
+    fn capture_active_tunnel_logs(&self) {
+        let tunnel = match &self.runtime {
+            ActiveRuntime::None => None,
+            ActiveRuntime::Host(host) => host.tunnel.as_deref(),
+            ActiveRuntime::Guest(guest) => guest.tunnel.as_deref(),
+        };
+        if let Some(t) = tunnel {
+            capture_tunnel_logs(&self.diagnostics, t, 20);
+        }
     }
 
     async fn teardown_runtime(&mut self) {
@@ -1172,6 +1147,10 @@ impl RoomMachine {
         error: LinkError,
         end_reason: Option<LinkEndReason>,
     ) -> LinkError {
+        push_diagnostic(
+            &self.diagnostics,
+            format!("error: {} - {}", error.code.as_str(), error.message),
+        );
         self.snapshot = LinkSnapshot {
             role: LinkRole::Idle,
             phase: LinkPhase::Error,

@@ -3821,6 +3821,17 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     instanceId: "preview-migrated",
   }),
   link_status: () => previewLinkSnapshot,
+  link_diagnostics: () => {
+    const snap = previewLinkSnapshot;
+    return [
+      "Lumi Link Diagnostics | v0.10.0 | windows x86_64 | portable=false",
+      `Component: ${snap.component?.state ?? "unknown"} v${snap.component?.version ?? "2.6.4"} | Settings: mode=${snap.tunnelMode} privacy=${settings.link.privacyMode} directOnly=${settings.link.directOnly} maxPlayers=${settings.link.maxPlayers} customNodes=${settings.link.customNodes.length}`,
+      `State: role=${snap.role} phase=${snap.phase} lastEnd=${snap.lastEnd ?? "none"} players=${snap.players.length} rev=${snap.revision}`,
+      ...(snap.error ? [`Error: ${snap.error.code} - ${snap.error.message}`] : []),
+      "Recent events & EasyTier logs:",
+      "  (preview mock)",
+    ].join("\n");
+  },
   link_component_install: () => {
     const prev = previewLinkSnapshot;
     const baseComponent = prev.component ?? PREVIEW_LINK_COMPONENT;

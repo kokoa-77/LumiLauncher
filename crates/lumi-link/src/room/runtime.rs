@@ -206,6 +206,10 @@ impl TunnelHandle for RealTunnelHandle {
         })
     }
 
+    fn recent_logs(&self) -> Vec<String> {
+        self.process.recent_logs()
+    }
+
     fn stop(self: Box<Self>) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async move { self.process.stop().await.map_err(|err| err.to_string()) })
     }
@@ -246,6 +250,12 @@ impl TunnelBackend for RealTunnelBackend {
                 .await
                 .resolve_node_urls(&general_client)
                 .await;
+            let role_label = match role {
+                EasyTierRole::Host { .. } => "host",
+                EasyTierRole::Guest { .. } => "guest",
+            };
+            let custom_nodes_count = request.custom_nodes.len();
+            let community_nodes_count = community_nodes.len();
 
             let launch_cfg = EasyTierLaunchConfig {
                 role,
@@ -259,6 +269,16 @@ impl TunnelBackend for RealTunnelBackend {
                 community_nodes,
             };
             let spec = build_core_args(&launch_cfg).map_err(|err| err.to_string())?;
+            tracing::info!(
+                role = role_label,
+                mode = ?request.mode,
+                hostname = %request.hostname,
+                rpc_port,
+                ?forward_port,
+                custom_nodes = custom_nodes_count,
+                community_nodes = community_nodes_count,
+                "准备启动 EasyTier 联机隧道进程"
+            );
             let process = EasyTierProcess::spawn_easytier(
                 &request.component.core_path,
                 &spec,

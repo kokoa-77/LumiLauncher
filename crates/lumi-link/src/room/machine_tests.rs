@@ -8,8 +8,8 @@ use uuid::Uuid;
 
 use super::test_harness::{
     FakeComponentChecker, FakeGuestGateState, FakePackScanner, FakeTunnelState, Harness,
-    build_default_machine, build_machine, guest_params, host_params, host_route_peer, lock,
-    sample_manifest, sample_welcome,
+    build_default_machine, build_machine, guest_params, host_params, host_route_peer,
+    local_guest_route_peer, lock, sample_manifest, sample_welcome,
 };
 use super::types::{
     ComponentCheckError, ComponentChecker, GameLifecycleEvent, LinkEndReason, LinkErrorCode,
@@ -263,9 +263,9 @@ async fn guest_tunnel_restart_rechecks_component_and_stops_when_corrupt() {
         Arc::new(FakePackScanner::new(Vec::new())),
     );
     let first_tunnel = Arc::new(FakeTunnelState::new());
-    lock(&first_tunnel.routes).push(host_route_peer());
+    lock(&first_tunnel.routes).extend([local_guest_route_peer(), host_route_peer()]);
     let second_tunnel = Arc::new(FakeTunnelState::new());
-    lock(&second_tunnel.routes).push(host_route_peer());
+    lock(&second_tunnel.routes).extend([local_guest_route_peer(), host_route_peer()]);
     h.tunnel.push_state(Arc::clone(&first_tunnel));
     h.tunnel.push_state(Arc::clone(&second_tunnel));
     let g_state = Arc::new(FakeGuestGateState::new(sample_welcome()));
@@ -378,7 +378,7 @@ async fn guest_route_timeout_distinguishes_direct_only_and_standard() {
 
 fn push_host_route(h: &Harness) {
     let t_state = Arc::new(FakeTunnelState::new());
-    lock(&t_state.routes).push(host_route_peer());
+    lock(&t_state.routes).extend([local_guest_route_peer(), host_route_peer()]);
     h.tunnel.push_state(t_state);
 }
 
@@ -600,9 +600,9 @@ async fn idle_log_records_lan_offer_reuses_on_open_and_clears_on_exit() {
 async fn guest_tunnel_restart_updates_gate_route_guard_rpc_port_and_reconnects() {
     let (mut machine, h) = build_default_machine();
     let first_tunnel = Arc::new(FakeTunnelState::new());
-    lock(&first_tunnel.routes).push(host_route_peer());
+    lock(&first_tunnel.routes).extend([local_guest_route_peer(), host_route_peer()]);
     let second_tunnel = Arc::new(FakeTunnelState::new());
-    lock(&second_tunnel.routes).push(host_route_peer());
+    lock(&second_tunnel.routes).extend([local_guest_route_peer(), host_route_peer()]);
     h.tunnel.push_state(Arc::clone(&first_tunnel));
     h.tunnel.push_state(Arc::clone(&second_tunnel));
 
@@ -730,4 +730,148 @@ async fn guest_reconnect_shows_connecting_gate_without_ready_overwrite_and_recor
         machine.snapshot().last_end,
         Some(LinkEndReason::TunnelFailed)
     );
+}
+
+#[tokio::test]
+async fn guest_waits_for_local_dhcp_ip_before_connecting_gate() {
+    let (mut machine, h) = build_default_machine();
+    let t_state = Arc::new(FakeTunnelState::new());
+    // 复现真实竞态：房主 10.126.126.1 已经到路由表，但本机 Local 行 ipv4 仍为空
+    lock(&t_state.routes).extend([
+        PeerStatus {
+            hostname: "lumi-local".to_owned(),
+            ipv4: None,
+            connection: ConnectionKind::Local,
+            latency_ms: None,
+            hops: Some(0),
+            tunnel_proto: None,
+            next_hop_hostname: Some("Local".to_owned()),
+        },
+        host_route_peer(),
+    ]);
+    h.tunnel.push_state(Arc::clone(&t_state));
+
+    let delayed_routes = Arc::clone(&t_state);
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(18)).await;
+        lock(&delayed_routes.routes)[0].ipv4 = Some("10.126.126.2".to_owned());
+    });
+
+    let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
+    let snap = machine
+        .join_guest(guest_params(code, LinkSettings::default()))
+        .await
+        .expect("等待本机 DHCP IP 就绪后首次连接门禁必须一次成功");
+    assert_eq!(snap.role, LinkRole::Guest);
+    assert_eq!(snap.phase, LinkPhase::Ready);
+    assert_eq!(h.gate.guest_connect_calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn guest_retries_transient_gate_unreachable_and_succeeds() {
+    let (mut machine, h) = build_default_machine();
+    push_host_route(&h);
+    h.gate
+        .push_guest_result(Err(GuestGateError::HostUnreachable("eof 1".to_owned())));
+    h.gate
+        .push_guest_result(Err(GuestGateError::HostUnreachable("eof 2".to_owned())));
+    let ready_state = Arc::new(FakeGuestGateState::new(sample_welcome()));
+    h.gate.push_guest_result(Ok(ready_state));
+
+    let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
+    let snap = machine
+        .join_guest(guest_params(code.clone(), LinkSettings::default()))
+        .await
+        .expect("瞬态 EOF 重试第 3 次应入房成功");
+    assert_eq!(snap.role, LinkRole::Guest);
+    assert_eq!(h.gate.guest_connect_calls.load(Ordering::Relaxed), 3);
+    machine.close().await;
+
+    // 确定性拒绝（如满员）绝不能重复重试
+    push_host_route(&h);
+    h.gate.guest_connect_calls.store(0, Ordering::Relaxed);
+    h.gate.set_guest_error(rejected(GateRejectCode::RoomFull));
+    let err = machine
+        .join_guest(guest_params(code, LinkSettings::default()))
+        .await
+        .expect_err("满员拒绝应立即失败");
+    assert_eq!(err.code, LinkErrorCode::RoomFull);
+    assert_eq!(h.gate.guest_connect_calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn guest_fails_fast_when_tunnel_exits_during_route_wait_and_captures_diagnostics() {
+    let (mut machine, h) = build_default_machine();
+    let t_state = Arc::new(FakeTunnelState::new());
+    t_state.alive.store(false, Ordering::Relaxed);
+    lock(&t_state.logs).extend([
+        "easytier core started".to_owned(),
+        "room LUMI-ABCD-EFGH-JKMN-PQRS peer 203.0.113.99 failed".to_owned(),
+    ]);
+    h.tunnel.push_state(Arc::clone(&t_state));
+
+    let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
+    let err = machine
+        .join_guest(guest_params(code, LinkSettings::default()))
+        .await
+        .expect_err("隧道早退应立刻报错");
+    assert_eq!(err.code, LinkErrorCode::TunnelFailed);
+    assert!(t_state.stopped.load(Ordering::Relaxed));
+
+    let diag = lock(&machine.diagnostics_buffer()).join("\n");
+    assert!(diag.contains("tunnel exited prematurely"));
+    assert!(diag.contains("easytier core started"));
+    assert!(!diag.contains("LUMI-ABCD-EFGH-JKMN-PQRS"));
+    assert!(!diag.contains("203.0.113.99"));
+}
+
+#[tokio::test]
+async fn guest_tolerates_brief_self_claimed_host_ip_before_failing() {
+    let (mut machine, h) = build_default_machine();
+    let t_state = Arc::new(FakeTunnelState::new());
+    lock(&t_state.routes).push(PeerStatus {
+        hostname: "lumi-local".to_owned(),
+        ipv4: Some("10.126.126.1".to_owned()),
+        connection: ConnectionKind::Local,
+        latency_ms: None,
+        hops: Some(0),
+        tunnel_proto: None,
+        next_hop_hostname: Some("Local".to_owned()),
+    });
+    h.tunnel.push_state(Arc::clone(&t_state));
+
+    // 1. 超过 self_claimed_grace (10ms) 后应失败并记录诊断
+    let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
+    let err = machine
+        .join_guest(guest_params(code.clone(), LinkSettings::default()))
+        .await
+        .expect_err("持续占用 10.126.126.1 必须拦停");
+    assert_eq!(err.code, LinkErrorCode::HostUnreachable);
+    let diag = lock(&machine.diagnostics_buffer()).join("\n");
+    assert!(diag.contains("self_claimed_host_ip"));
+
+    // 2. 宽限期内恢复为正常分配（10.126.126.2 + 房主 10.126.126.1）则可成功入房
+    let t2 = Arc::new(FakeTunnelState::new());
+    lock(&t2.routes).push(PeerStatus {
+        hostname: "lumi-local".to_owned(),
+        ipv4: Some("10.126.126.1".to_owned()),
+        connection: ConnectionKind::Local,
+        latency_ms: None,
+        hops: Some(0),
+        tunnel_proto: None,
+        next_hop_hostname: Some("Local".to_owned()),
+    });
+    h.tunnel.push_state(Arc::clone(&t2));
+    let updater = Arc::clone(&t2);
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(3)).await;
+        let mut routes = lock(&updater.routes);
+        routes.clear();
+        routes.extend([local_guest_route_peer(), host_route_peer()]);
+    });
+    let snap = machine
+        .join_guest(guest_params(code, LinkSettings::default()))
+        .await
+        .expect("宽限期内 DHCP 重分配后应顺利入房");
+    assert_eq!(snap.role, LinkRole::Guest);
 }

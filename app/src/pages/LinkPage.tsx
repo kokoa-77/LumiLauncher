@@ -1,6 +1,7 @@
-import { Settings } from "lucide-react";
-import { useEffect } from "react";
+import { Copy, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { LumiIcon } from "@/components/art/LumiIcon";
 import { LinkComponentCard } from "@/components/link/LinkComponentCard";
 import { LinkGuestEntryCard } from "@/components/link/LinkGuestEntryCard";
@@ -30,17 +31,44 @@ export function LinkPage() {
   const clearGuestRoomCode = useLinkStore((s) => s.clearGuestRoomCode);
   const refresh = useLinkStore((s) => s.refresh);
   const openSettings = useAppStore((s) => s.openSettings);
+  const [copyingDiagnostics, setCopyingDiagnostics] = useState(false);
 
   useEffect(() => {
     void refresh().catch((error: unknown) => logError(error, "刷新联机状态"));
   }, [refresh]);
 
-  const errorAction =
-    snapshot?.error?.code === "link.directFailed" ? (
-      <Button variant="secondary" size="sm" onClick={() => openSettings("link")}>
-        {t("link.openSettings")}
+  const handleCopyDiagnostics = async () => {
+    if (copyingDiagnostics) return;
+    setCopyingDiagnostics(true);
+    try {
+      const text = await commands.linkDiagnostics();
+      await navigator.clipboard.writeText(text);
+      toast.success(t("link.diagnosticsCopied"));
+    } catch (error: unknown) {
+      reportError(error, "复制联机诊断信息");
+    } finally {
+      setCopyingDiagnostics(false);
+    }
+  };
+
+  const errorAction = snapshot?.error ? (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={copyingDiagnostics}
+        onClick={() => void handleCopyDiagnostics()}
+      >
+        <Copy className="size-4" aria-hidden />
+        {t("link.copyDiagnostics")}
       </Button>
-    ) : undefined;
+      {snapshot.error.code === "link.directFailed" && (
+        <Button variant="secondary" size="sm" onClick={() => openSettings("link")}>
+          {t("link.openSettings")}
+        </Button>
+      )}
+    </>
+  ) : undefined;
 
   return (
     <div className={`${PAGE} flex flex-col gap-6`}>

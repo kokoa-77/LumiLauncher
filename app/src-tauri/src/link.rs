@@ -27,6 +27,7 @@ pub struct LinkService {
     clients: SharedHttpClients,
     machine: Arc<AsyncMutex<RoomMachine>>,
     snapshot_rx: watch::Receiver<LinkSnapshot>,
+    diagnostics: Arc<Mutex<Vec<String>>>,
     component: Arc<Mutex<LinkComponentInfo>>,
     component_rev: Arc<AtomicU32>,
     component_notify: Arc<Notify>,
@@ -133,12 +134,14 @@ impl LinkService {
 
     fn from_parts(data_dir: PathBuf, clients: SharedHttpClients, machine: RoomMachine) -> Self {
         let snapshot_rx = machine.subscribe();
+        let diagnostics = machine.diagnostics_buffer();
         let (ticker_done, _) = watch::channel(false);
         Self {
             data_dir,
             clients,
             machine: Arc::new(AsyncMutex::new(machine)),
             snapshot_rx,
+            diagnostics,
             component: Arc::new(Mutex::new(LinkComponentInfo::for_current_platform())),
             component_rev: Arc::new(AtomicU32::new(0)),
             component_notify: Arc::new(Notify::new()),
@@ -172,6 +175,70 @@ impl LinkService {
     /// 无锁读取当前联机状态快照（合并组件元数据且不等待状态机异步锁）。
     pub fn snapshot(&self) -> LinkSnapshot {
         self.compose_snapshot(&self.snapshot_rx.borrow())
+    }
+
+    /// 无锁导出经过全面脱敏的联机诊断摘要（供异常面板一键复制排查）。
+    pub fn format_diagnostics(
+        &self,
+        app_version: &str,
+        is_portable: bool,
+        settings: &launcher_core::config::LinkSettings,
+    ) -> String {
+        let normalized = settings.clone().normalized();
+        let mode = launcher_core::link::easytier::args::TunnelMode::from_flags(
+            normalized.privacy_mode,
+            normalized.direct_only,
+        );
+        let snap = self.snapshot();
+        let diag_lines = self
+            .diagnostics
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+
+        let mut lines = vec![
+            format!(
+                "Lumi Link Diagnostics | v{app_version} | {} {} | portable={is_portable}",
+                std::env::consts::OS,
+                std::env::consts::ARCH
+            ),
+            format!(
+                "Component: {:?} v{} | Settings: mode={mode:?} privacy={} directOnly={} maxPlayers={} customNodes={}",
+                snap.component.state,
+                snap.component.version,
+                normalized.privacy_mode,
+                normalized.direct_only,
+                normalized.max_players,
+                normalized.custom_nodes.len()
+            ),
+            format!(
+                "State: role={:?} phase={:?} lastEnd={:?} players={} rev={}",
+                snap.role,
+                snap.phase,
+                snap.last_end,
+                snap.players.len(),
+                snap.revision
+            ),
+        ];
+
+        if let Some(ref err) = snap.error {
+            lines.push(format!("Error: {} - {}", err.code.as_str(), err.message));
+        }
+        lines.push("Recent events & EasyTier logs:".to_owned());
+        if diag_lines.is_empty() {
+            lines.push("  (none)".to_owned());
+        } else {
+            let start = diag_lines.len().saturating_sub(35);
+            for entry in &diag_lines[start..] {
+                lines.push(format!("  {entry}"));
+            }
+        }
+
+        let joined = lines.join("\n");
+        launcher_core::redact::sanitize_diagnostic_text(
+            &joined,
+            &launcher_core::redact::SanitizeOptions::default(),
+        )
     }
 
     pub(crate) fn data_dir(&self) -> &Path {
@@ -868,6 +935,20 @@ pub(crate) async fn inspect_component_state(dir: &Path) -> LinkComponentState {
 #[specta::specta]
 pub fn link_status(state: tauri::State<'_, crate::state::AppState>) -> LinkSnapshot {
     state.link.snapshot()
+}
+
+/// 无锁导出经过全面脱敏的联机诊断信息文本（绝不含房间码、密钥、本机用户名路径或公网 IP）。
+#[tauri::command]
+#[specta::specta]
+pub fn link_diagnostics(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::state::AppState>,
+) -> String {
+    let version = app.package_info().version.to_string();
+    let link_settings = state.settings.get().link;
+    state
+        .link
+        .format_diagnostics(&version, state.is_portable, &link_settings)
 }
 
 fn spawn_task(fut: impl std::future::Future<Output = ()> + Send + 'static) {

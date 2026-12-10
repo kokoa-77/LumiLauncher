@@ -561,6 +561,8 @@ export const commands = {
 	labSandboxCloneUpgraded: (instanceId: string, targetGameVersion: string, targetLoader: LoaderRef, cloneName: string | null, includeWorlds: boolean) => typedError<UpgradeStarted, AppError>(__TAURI_INVOKE("lab_sandbox_clone_upgraded", { instanceId, targetGameVersion, targetLoader, cloneName, includeWorlds })),
 	/**  无锁获取当前联机状态快照（供前端挂载及窗口回到前台时对账）。 */
 	linkStatus: () => __TAURI_INVOKE<LinkSnapshot>("link_status"),
+	/**  无锁导出经过全面脱敏的联机诊断信息文本（绝不含房间码、密钥、本机用户名路径或公网 IP）。 */
+	linkDiagnostics: () => __TAURI_INVOKE<string>("link_diagnostics"),
 	/**  一键下载并校验当前平台官方 EasyTier 组件包，通过任务中心推送字节进度。 */
 	linkComponentInstall: () => typedError<string, AppError>(__TAURI_INVOKE("link_component_install")),
 	/**  手动认领用户从 GitHub 下载的官方 EasyTier 压缩包（监听下载目录、手动选包或取消监听）。 */

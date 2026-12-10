@@ -393,6 +393,9 @@ pub struct RoomTimingConfig {
     pub host_away_timeout: Duration,
     pub route_wait_timeout: Duration,
     pub route_poll_interval: Duration,
+    pub self_claimed_grace: Duration,
+    pub guest_gate_connect_retries: u32,
+    pub guest_gate_retry_delay: Duration,
     pub reconnect_cooldown: Duration,
     pub max_gate_port_retries: u16,
     pub max_tunnel_restarts: u32,
@@ -405,8 +408,11 @@ impl Default for RoomTimingConfig {
             lan_probe_timeout: Duration::from_secs(3),
             status_poll_interval: Duration::from_secs(2),
             host_away_timeout: Duration::from_secs(600),
-            route_wait_timeout: Duration::from_secs(15),
+            route_wait_timeout: Duration::from_secs(20),
             route_poll_interval: Duration::from_millis(300),
+            self_claimed_grace: Duration::from_secs(3),
+            guest_gate_connect_retries: 3,
+            guest_gate_retry_delay: Duration::from_millis(800),
             reconnect_cooldown: Duration::from_secs(3),
             max_gate_port_retries: 16,
             max_tunnel_restarts: 1,
@@ -534,6 +540,10 @@ pub trait TunnelHandle: Send + Sync {
     fn poll_alive(&mut self) -> Result<bool, String>;
     fn query_peers<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>>;
     fn query_routes<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>>;
+    /// 返回最近缓冲的脱敏隧道日志行（供故障诊断展示，默认空）。
+    fn recent_logs(&self) -> Vec<String> {
+        Vec::new()
+    }
     fn stop(self: Box<Self>) -> BoxFuture<'static, Result<(), String>>;
 }
 

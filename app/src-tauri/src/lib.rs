@@ -348,6 +348,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             lab::lab_sandbox_simulate,
             lab::lab_sandbox_clone_upgraded,
             link::link_status,
+            link::link_diagnostics,
             link_component::link_component_install,
             link_component::link_component_import,
             link_host::link_host_open,

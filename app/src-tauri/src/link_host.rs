@@ -659,15 +659,28 @@ mod tests {
             }
             fn query_routes<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>> {
                 Box::pin(async {
-                    Ok(vec![PeerStatus {
-                        hostname: "lumi-host".to_owned(),
-                        ipv4: Some("10.126.126.1".to_owned()),
-                        connection: launcher_core::link::easytier::status::ConnectionKind::Direct,
-                        latency_ms: Some(12),
-                        hops: Some(1),
-                        tunnel_proto: Some("tcp".to_owned()),
-                        next_hop_hostname: None,
-                    }])
+                    Ok(vec![
+                        PeerStatus {
+                            hostname: "lumi-local".to_owned(),
+                            ipv4: Some("10.126.126.2".to_owned()),
+                            connection:
+                                launcher_core::link::easytier::status::ConnectionKind::Local,
+                            latency_ms: None,
+                            hops: Some(0),
+                            tunnel_proto: None,
+                            next_hop_hostname: Some("Local".to_owned()),
+                        },
+                        PeerStatus {
+                            hostname: "lumi-host".to_owned(),
+                            ipv4: Some("10.126.126.1".to_owned()),
+                            connection:
+                                launcher_core::link::easytier::status::ConnectionKind::Direct,
+                            latency_ms: Some(12),
+                            hops: Some(1),
+                            tunnel_proto: Some("tcp".to_owned()),
+                            next_hop_hostname: None,
+                        },
+                    ])
                 })
             }
             fn stop(self: Box<Self>) -> BoxFuture<'static, Result<(), String>> {

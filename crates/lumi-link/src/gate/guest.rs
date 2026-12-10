@@ -92,8 +92,17 @@ impl HostRouteGuard for EasyTierRouteGuard {
                     return Err(HostRouteError::HostNotFound);
                 }
             };
-            let host =
-                verify_guest_host_route(&routes, &self.local_hostname, expected_host_hostname)?;
+            let host = match verify_guest_host_route(
+                &routes,
+                &self.local_hostname,
+                expected_host_hostname,
+            ) {
+                Ok(host) => host,
+                Err(err) => {
+                    tracing::warn!(%err, "访客路由安全守卫校验未通过");
+                    return Err(err);
+                }
+            };
             Ok(Some(host))
         })
     }
@@ -612,9 +621,12 @@ async fn perform_full_auth(
     .await?
     .map_err(map_handshake_frame_err)?;
 
+    let challenge_timeout = config
+        .auth_timeout
+        .min(config.connect_timeout.max(Duration::from_secs(6)));
     let challenge: ServerFrame = run_cancellable(
         cancel,
-        read_frame(&mut stream, MAX_CONTROL_FRAME_BYTES, config.auth_timeout),
+        read_frame(&mut stream, MAX_CONTROL_FRAME_BYTES, challenge_timeout),
     )
     .await?
     .map_err(map_handshake_frame_err)?;

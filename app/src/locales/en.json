@@ -3701,6 +3701,8 @@
     "subtitle": "Connect directly to friends' LAN worlds with Microsoft session gate protection.",
     "openSettings": "Multiplayer settings",
     "errorTitle": "Multiplayer Error",
+    "copyDiagnostics": "Copy diagnostics",
+    "diagnosticsCopied": "Redacted multiplayer diagnostics copied to clipboard",
     "firewallNoticeTitle": "Allow Windows Firewall when prompted",
     "firewallNoticeBody": "When launching the multiplayer component for the first time, allow Private and Public network access in Windows Security Alert so friends can connect.",
     "firewallNoticeDismiss": "Got it",

@@ -567,3 +567,37 @@ async fn ticker_refreshes_component_state_when_restart_recheck_fails() {
     assert_ne!(snap.component.state, LinkComponentState::Installed);
     service.shutdown(Duration::from_secs(1)).await;
 }
+
+#[tokio::test]
+async fn format_diagnostics_exports_summary_and_redacts_secrets_and_paths() {
+    let (service, _) = build_test_service();
+    {
+        let mut guard = service
+            .diagnostics
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        guard.push("route_wait: ready in 120ms".to_owned());
+        guard.push(
+            r"leak LUMI-ABCD-EFGH-JKMN-PQRS from 203.0.113.42 in C:\Users\Alice\secret.txt"
+                .to_owned(),
+        );
+    }
+
+    let settings = LinkSettings {
+        privacy_mode: true,
+        direct_only: false,
+        max_players: 6,
+        custom_nodes: vec!["tcp://203.0.113.88:11010".to_owned()],
+    };
+    let report = service.format_diagnostics("0.10.0", false, &settings);
+
+    assert!(report.contains("Lumi Link Diagnostics | v0.10.0"));
+    assert!(report.contains("mode=Privacy"));
+    assert!(report.contains("customNodes=1"));
+    assert!(report.contains("route_wait: ready in 120ms"));
+    assert!(!report.contains("LUMI-ABCD-EFGH-JKMN-PQRS"));
+    assert!(!report.contains("203.0.113.42"));
+    assert!(!report.contains("203.0.113.88"));
+    assert!(!report.contains("Alice"));
+    service.shutdown(Duration::from_secs(1)).await;
+}
