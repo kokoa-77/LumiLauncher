@@ -589,9 +589,9 @@ async fn format_diagnostics_exports_summary_and_redacts_secrets_and_paths() {
         max_players: 6,
         custom_nodes: vec!["tcp://203.0.113.88:11010".to_owned()],
     };
-    let report = service.format_diagnostics("0.10.0", false, &settings);
+    let report = service.format_diagnostics("0.10.1", false, &settings);
 
-    assert!(report.contains("Lumi Link Diagnostics | v0.10.0"));
+    assert!(report.contains("Lumi Link Diagnostics | v0.10.1"));
     assert!(report.contains("mode=Privacy"));
     assert!(report.contains("customNodes=1"));
     assert!(report.contains("route_wait: ready in 120ms"));
