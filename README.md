@@ -158,7 +158,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md#data-locations) for the full list.
 <details>
 <summary><strong>Will there be macOS or Linux versions?</strong></summary>
 
-Lumi currently supports Windows 10 and 11 only. Other platforms may come later.
+Builds are available for Windows 10/11 (x64 & ARM64), macOS (Universal for Apple Silicon & Intel), and Linux (x64 & ARM64 AppImage / DEB / RPM). Only Windows x64 has been fully verified on real hardware so far; macOS, Linux, and Windows ARM64 are experimental builds and welcome feedback.
 </details>
 
 ## Community & Support

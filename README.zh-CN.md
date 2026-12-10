@@ -158,7 +158,7 @@ Windows 安装包暂未进行代码签名，可能触发 SmartScreen 和部分�
 <details>
 <summary><strong>会有 macOS 或 Linux 版本吗？</strong></summary>
 
-目前只支持 Windows 10 和 11，其他平台以后再考虑。
+已提供 Windows 10/11（x64 / ARM64）、macOS（Apple Silicon / Intel 通用版）与 Linux（x64 / ARM64 的 AppImage / DEB / RPM）安装包。目前仅 Windows x64 完成完整真机验证；macOS、Linux 与 Windows ARM64 仍为实验性构建（尚未经过真机实测），欢迎对应平台玩家体验并反馈问题。
 </details>
 
 ## 社区与支持
