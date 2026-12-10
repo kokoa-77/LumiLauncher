@@ -200,15 +200,13 @@ impl LinkService {
 
     /// 重新检查磁盘上的 EasyTier 组件完整性并同步更新快照（已安装时清理认领等待提示）。
     pub(crate) async fn refresh_component_state(&self) -> LinkComponentState {
-        let state = inspect_component_state(&component_dir(&self.data_dir)).await;
-        self.update_component(|info| {
-            info.state = state;
-            if state == LinkComponentState::Installed {
-                info.watching_import = false;
-                info.import_notice = None;
-            }
-        });
-        state
+        refresh_component_parts(
+            &self.data_dir,
+            &self.component,
+            &self.component_rev,
+            &self.component_notify,
+        )
+        .await
     }
 
     /// 替换并返回全新的手动认领目录监听取消令牌，先中止上一轮监听。
@@ -307,6 +305,10 @@ impl LinkService {
         let pending_ops = Arc::clone(&self.pending_ops);
         let shutdown_flag = Arc::clone(&self.shutdown_flag);
         let ticker_done = Arc::clone(&self.ticker_done);
+        let data_dir = self.data_dir.clone();
+        let component = Arc::clone(&self.component);
+        let component_rev = Arc::clone(&self.component_rev);
+        let component_notify = Arc::clone(&self.component_notify);
         spawn_task(async move {
             struct ExitSignal(Arc<watch::Sender<bool>>);
             impl Drop for ExitSignal {
@@ -348,8 +350,28 @@ impl LinkService {
                 if shutdown_flag.load(Ordering::Acquire) {
                     break;
                 }
-                if guard.tick_cancellable(&token).await {
+                let changed = guard.tick_cancellable(&token).await;
+                // 隧道重启前复核组件没通过时，和开房、入房失败一样刷新组件状态，界面才会马上出现重新下载
+                let component_failed = changed
+                    && guard.snapshot().error.as_ref().is_some_and(|err| {
+                        matches!(
+                            err.code,
+                            LinkErrorCode::ComponentMissing | LinkErrorCode::ComponentCorrupt
+                        )
+                    });
+                drop(guard);
+                if changed {
                     tracing::trace!("联机状态机定期轮询已更新快照");
+                }
+                if component_failed {
+                    let refreshed = refresh_component_parts(
+                        &data_dir,
+                        &component,
+                        &component_rev,
+                        &component_notify,
+                    )
+                    .await;
+                    tracing::debug!(?refreshed, "隧道重启前组件复核失败后已同步刷新组件状态");
                 }
             }
         });
@@ -808,6 +830,24 @@ fn apply_component_update(
         component_rev.fetch_add(1, Ordering::AcqRel);
         component_notify.notify_one();
     }
+}
+
+/// 重新检查磁盘上的组件并写回组件状态（已安装时顺带清掉认领等待提示）。
+async fn refresh_component_parts(
+    data_dir: &Path,
+    component: &Mutex<LinkComponentInfo>,
+    component_rev: &AtomicU32,
+    component_notify: &Notify,
+) -> LinkComponentState {
+    let state = inspect_component_state(&component_dir(data_dir)).await;
+    apply_component_update(component, component_rev, component_notify, |info| {
+        info.state = state;
+        if state == LinkComponentState::Installed {
+            info.watching_import = false;
+            info.import_notice = None;
+        }
+    });
+    state
 }
 
 pub(crate) async fn inspect_component_state(dir: &Path) -> LinkComponentState {

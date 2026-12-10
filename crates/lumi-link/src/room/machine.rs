@@ -852,6 +852,7 @@ impl RoomMachine {
                 self.deps.timing.max_tunnel_restarts,
                 req,
                 &*self.deps.tunnel,
+                &*self.deps.components,
             )
             .await
             {
@@ -976,6 +977,7 @@ impl RoomMachine {
                 self.deps.timing.max_tunnel_restarts,
                 req,
                 &*self.deps.tunnel,
+                &*self.deps.components,
             )
             .await
             {

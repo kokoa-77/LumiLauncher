@@ -12,8 +12,8 @@ use super::test_harness::{
     sample_manifest, sample_welcome,
 };
 use super::types::{
-    ComponentCheckError, GameLifecycleEvent, LinkEndReason, LinkErrorCode, LinkPhase, LinkRole,
-    LocalInstanceManifest,
+    ComponentCheckError, ComponentChecker, GameLifecycleEvent, LinkEndReason, LinkErrorCode,
+    LinkPhase, LinkRole, LocalInstanceManifest,
 };
 use crate::code::{GATE_PORT_BASE, RoomCode};
 use crate::easytier::status::{ConnectionKind, PeerStatus};
@@ -224,6 +224,70 @@ async fn tunnel_restarts_once_and_fails_on_second_crash() {
     assert_eq!(
         machine.snapshot().error.as_ref().map(|e| e.code),
         Some(LinkErrorCode::TunnelFailed)
+    );
+}
+
+#[tokio::test]
+async fn host_tunnel_restart_rechecks_component_and_stops_when_corrupt() {
+    let components = Arc::new(FakeComponentChecker::ok());
+    let (mut machine, h) = build_machine(
+        Arc::clone(&components) as Arc<dyn ComponentChecker>,
+        Arc::new(FakePackScanner::new(Vec::new())),
+    );
+    let first = Arc::new(FakeTunnelState::new());
+    let second = Arc::new(FakeTunnelState::new());
+    h.tunnel.push_state(Arc::clone(&first));
+    h.tunnel.push_state(Arc::clone(&second));
+
+    machine.open_host(host_params()).await.expect("开房成功");
+    assert_eq!(h.tunnel.start_count(), 1);
+
+    // 开房以后组件文件被换掉：隧道崩溃时不能拿换掉的文件重启
+    *lock(&components.result) = Err(ComponentCheckError::Corrupt("sha256 mismatch".to_owned()));
+    first.alive.store(false, Ordering::Relaxed);
+    assert!(machine.tick().await);
+
+    assert_eq!(h.tunnel.start_count(), 1);
+    assert_eq!(machine.snapshot().phase, LinkPhase::Error);
+    assert_eq!(
+        machine.snapshot().error.as_ref().map(|e| e.code),
+        Some(LinkErrorCode::ComponentCorrupt)
+    );
+}
+
+#[tokio::test]
+async fn guest_tunnel_restart_rechecks_component_and_stops_when_corrupt() {
+    let components = Arc::new(FakeComponentChecker::ok());
+    let (mut machine, h) = build_machine(
+        Arc::clone(&components) as Arc<dyn ComponentChecker>,
+        Arc::new(FakePackScanner::new(Vec::new())),
+    );
+    let first_tunnel = Arc::new(FakeTunnelState::new());
+    lock(&first_tunnel.routes).push(host_route_peer());
+    let second_tunnel = Arc::new(FakeTunnelState::new());
+    lock(&second_tunnel.routes).push(host_route_peer());
+    h.tunnel.push_state(Arc::clone(&first_tunnel));
+    h.tunnel.push_state(Arc::clone(&second_tunnel));
+    let g_state = Arc::new(FakeGuestGateState::new(sample_welcome()));
+    h.gate.set_guest_state(Arc::clone(&g_state));
+
+    let code = RoomCode::generate(GATE_PORT_BASE).expect("生成码").format();
+    machine
+        .join_guest(guest_params(code, LinkSettings::default()))
+        .await
+        .expect("访客入房成功");
+    assert_eq!(h.tunnel.start_count(), 1);
+
+    *lock(&components.result) = Err(ComponentCheckError::Corrupt("sha256 mismatch".to_owned()));
+    first_tunnel.alive.store(false, Ordering::Relaxed);
+    h.clock.advance(Duration::from_secs(3));
+    assert!(machine.tick().await);
+
+    assert_eq!(h.tunnel.start_count(), 1);
+    assert_eq!(machine.snapshot().phase, LinkPhase::Error);
+    assert_eq!(
+        machine.snapshot().error.as_ref().map(|e| e.code),
+        Some(LinkErrorCode::ComponentCorrupt)
     );
 }
 

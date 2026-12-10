@@ -25,10 +25,16 @@ use uuid::Uuid;
 
 use super::*;
 
-struct TestComponents;
+struct TestComponents {
+    corrupt: Arc<AtomicBool>,
+}
 impl ComponentChecker for TestComponents {
     fn verify<'a>(&'a self) -> BoxFuture<'a, Result<InstalledComponent, ComponentCheckError>> {
-        Box::pin(async {
+        let corrupt = self.corrupt.load(Ordering::Relaxed);
+        Box::pin(async move {
+            if corrupt {
+                return Err(ComponentCheckError::Corrupt("sha256 mismatch".to_owned()));
+            }
             Ok(InstalledComponent {
                 dir: PathBuf::from("fake-et"),
                 core_path: PathBuf::from("fake-et/core"),
@@ -59,6 +65,7 @@ impl LanProber for TestProber {
 
 struct TestTunnelHandle {
     stopped: Arc<AtomicBool>,
+    crashed: Arc<AtomicBool>,
 }
 impl TunnelHandle for TestTunnelHandle {
     fn rpc_port(&self) -> u16 {
@@ -71,7 +78,7 @@ impl TunnelHandle for TestTunnelHandle {
         None
     }
     fn poll_alive(&mut self) -> Result<bool, String> {
-        Ok(true)
+        Ok(!self.crashed.load(Ordering::Relaxed))
     }
     fn query_peers<'a>(&'a self) -> BoxFuture<'a, Result<Vec<PeerStatus>, String>> {
         Box::pin(async { Ok(Vec::new()) })
@@ -89,6 +96,7 @@ impl TunnelHandle for TestTunnelHandle {
 
 struct TestTunnelBackend {
     stopped: Arc<AtomicBool>,
+    crashed: Arc<AtomicBool>,
 }
 impl TunnelBackend for TestTunnelBackend {
     fn start_tunnel<'a>(
@@ -96,7 +104,10 @@ impl TunnelBackend for TestTunnelBackend {
         _req: TunnelStartRequest,
     ) -> BoxFuture<'a, Result<Box<dyn TunnelHandle>, String>> {
         let stopped = Arc::clone(&self.stopped);
-        Box::pin(async move { Ok(Box::new(TestTunnelHandle { stopped }) as Box<dyn TunnelHandle>) })
+        let crashed = Arc::clone(&self.crashed);
+        Box::pin(async move {
+            Ok(Box::new(TestTunnelHandle { stopped, crashed }) as Box<dyn TunnelHandle>)
+        })
     }
 }
 
@@ -189,15 +200,33 @@ impl LocalPackScanner for TestScanner {
 }
 
 fn build_test_service() -> (LinkService, Arc<AtomicBool>) {
+    let faults = build_test_service_with_faults();
+    (faults.service, faults.stopped)
+}
+
+/// 测试用的联机服务，外加三个开关：隧道停过、组件哈希不对、隧道崩溃。
+struct FaultyService {
+    service: LinkService,
+    stopped: Arc<AtomicBool>,
+    corrupt: Arc<AtomicBool>,
+    crashed: Arc<AtomicBool>,
+}
+
+fn build_test_service_with_faults() -> FaultyService {
     let http = build_client().expect("测试 HTTP 客户端初始化");
     let clients = SharedHttpClients::new(http.clone(), http);
     let stopped = Arc::new(AtomicBool::new(false));
+    let corrupt = Arc::new(AtomicBool::new(false));
+    let crashed = Arc::new(AtomicBool::new(false));
     let deps = RoomMachineDeps {
         clock: Arc::new(SystemClock),
-        components: Arc::new(TestComponents),
+        components: Arc::new(TestComponents {
+            corrupt: Arc::clone(&corrupt),
+        }),
         prober: Arc::new(TestProber),
         tunnel: Arc::new(TestTunnelBackend {
             stopped: Arc::clone(&stopped),
+            crashed: Arc::clone(&crashed),
         }),
         gate: Arc::new(TestGateBackend),
         scanner: Arc::new(TestScanner),
@@ -205,7 +234,12 @@ fn build_test_service() -> (LinkService, Arc<AtomicBool>) {
     };
     let _keep_type_import: Option<RoomSecrets> = None;
     let service = LinkService::from_parts(PathBuf::from("data"), clients, RoomMachine::new(deps));
-    (service, stopped)
+    FaultyService {
+        service,
+        stopped,
+        corrupt,
+        crashed,
+    }
 }
 
 async fn open_test_host(service: &LinkService) {
@@ -348,13 +382,16 @@ async fn snapshot_reads_stay_lock_free_and_ops_interrupt_slow_tick_promptly() {
 
     let deps = RoomMachineDeps {
         clock: Arc::new(SystemClock),
-        components: Arc::new(TestComponents),
+        components: Arc::new(TestComponents {
+            corrupt: Arc::new(AtomicBool::new(false)),
+        }),
         prober: Arc::new(SlowProber {
             slow: Arc::clone(&slow),
             entered: Arc::clone(&probe_entered),
         }),
         tunnel: Arc::new(TestTunnelBackend {
             stopped: Arc::clone(&stopped),
+            crashed: Arc::new(AtomicBool::new(false)),
         }),
         gate: Arc::new(TestGateBackend),
         scanner: Arc::new(TestScanner),
@@ -500,5 +537,33 @@ async fn update_component_reads_lock_free_and_advances_revision_while_machine_lo
     assert!(after.revision > before.revision);
 
     drop(locked);
+    service.shutdown(Duration::from_secs(1)).await;
+}
+
+#[tokio::test]
+async fn ticker_refreshes_component_state_when_restart_recheck_fails() {
+    let faults = build_test_service_with_faults();
+    let service = &faults.service;
+    service.update_component(|c| c.state = LinkComponentState::Installed);
+    open_test_host(service).await;
+    service.spawn_ticker();
+
+    // 开房以后组件文件被换掉，隧道又崩了：重启前复核不通过，组件状态要马上刷新，界面才会出现重新下载
+    faults.corrupt.store(true, Ordering::Relaxed);
+    faults.crashed.store(true, Ordering::Relaxed);
+    service.tick_notify.notify_one();
+    for _ in 0..60 {
+        if service.snapshot().component.state != LinkComponentState::Installed {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let snap = service.snapshot();
+    assert_eq!(
+        snap.error.as_ref().map(|e| e.code),
+        Some(LinkErrorCode::ComponentCorrupt)
+    );
+    assert_ne!(snap.component.state, LinkComponentState::Installed);
     service.shutdown(Duration::from_secs(1)).await;
 }

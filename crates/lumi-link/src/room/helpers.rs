@@ -8,9 +8,9 @@ use uuid::Uuid;
 
 use super::machine::HostRuntime;
 use super::types::{
-    ComponentCheckError, GateBackend, HostGateHandle, HostGateStartError, HostGateStartRequest,
-    LinkError, LinkErrorCode, LinkPhase, LinkPlayer, LinkSnapshot, RoomTimingConfig, TunnelBackend,
-    TunnelHandle, TunnelStartRequest,
+    ComponentCheckError, ComponentChecker, GateBackend, HostGateHandle, HostGateStartError,
+    HostGateStartRequest, LinkError, LinkErrorCode, LinkPhase, LinkPlayer, LinkSnapshot,
+    RoomTimingConfig, TunnelBackend, TunnelHandle, TunnelStartRequest,
 };
 use crate::code::{GATE_PORT_BASE, GATE_PORT_COUNT, RoomCode, RoomSecrets};
 use crate::easytier::args::TunnelMode;
@@ -131,6 +131,7 @@ pub(super) async fn restart_tunnel_once(
     max_restarts: u32,
     req: TunnelStartRequest,
     backend: &dyn TunnelBackend,
+    components: &dyn ComponentChecker,
 ) -> Result<bool, LinkError> {
     if let Some(old) = tunnel.take() {
         stop_tunnel_logged(old).await;
@@ -139,6 +140,8 @@ pub(super) async fn restart_tunnel_once(
         return Err(LinkError::new(LinkErrorCode::TunnelFailed));
     }
     *restarts += 1;
+    // 重启前和开房时一样复核组件：文件被换掉或损坏就不再启动，按组件出错收场。
+    components.verify().await.map_err(map_component_error)?;
     match backend.start_tunnel(req).await {
         Ok(next) => {
             *tunnel = Some(next);
