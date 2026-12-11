@@ -1834,13 +1834,13 @@
       "creditsFootnote": "所有游戏资产、模组与账号服务均以官方为准，Lumi 与上述服务均无隶属关系。",
       "thirdPartyGroup": "开源致谢",
       "thirdPartyTitle": "第三方开源组件与许可",
-      "thirdPartyHint": "已登记 {{count}} 项直接使用的开源库、按需下载的组件与设计参考。",
+      "thirdPartyHint": "已登记 {{count}} 项直接使用的开源库、按需下载的组件与构建模板。",
       "thirdPartyAction": "查看清单",
       "thirdPartyDialogTitle": "第三方开源许可",
       "categoryRust": "Rust 核心（{{count}}）",
       "categoryFrontend": "前端界面（{{count}}）",
       "categoryComponent": "按需组件（{{count}}）",
-      "categoryReference": "参考与模板（{{count}}）",
+      "categoryReference": "构建模板（{{count}}）",
       "thirdPartyFootnote": "各组件的完整许可证随其源代码发布，以对应项目的许可证文件为准。"
     },
     "update": {

@@ -1837,13 +1837,13 @@
       "creditsFootnote": "Official sources always remain the authority for game files and authentication. Lumi is not affiliated with any listed service.",
       "thirdPartyGroup": "Open-source notices",
       "thirdPartyTitle": "Third-party libraries & licenses",
-      "thirdPartyHint": "{{count}} direct open-source dependencies, on-demand components, and references documented.",
+      "thirdPartyHint": "{{count}} direct open-source dependencies, on-demand components, and build templates documented.",
       "thirdPartyAction": "View list",
       "thirdPartyDialogTitle": "Third-Party Open-Source Licenses",
       "categoryRust": "Rust core ({{count}})",
       "categoryFrontend": "Frontend ({{count}})",
       "categoryComponent": "On-demand ({{count}})",
-      "categoryReference": "References ({{count}})",
+      "categoryReference": "Templates ({{count}})",
       "thirdPartyFootnote": "Each component's full license text ships with its source code; the project's own license file is authoritative."
     },
     "update": {

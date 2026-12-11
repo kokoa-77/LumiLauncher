@@ -44,7 +44,7 @@ export interface ThirdPartyEntry {
   };
 }
 
-/** 关于页「第三方开源许可」清单：直接使用的开源库、按需下载的独立组件、参考与模板。新增直接依赖时在这里补一条 */
+/** 关于页「第三方开源许可」清单：直接使用的开源库、按需下载的独立组件、构建模板。新增直接依赖时在这里补一条 */
 export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
   // Rust 核心与应用壳
   {
@@ -321,16 +321,7 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
     },
   },
 
-  // 思路参考与安装模板
-  {
-    category: "reference",
-    name: "portablemc (Forge processor reference)",
-    license: "Apache-2.0",
-    usage: {
-      zh: "仅参考 install_profile.json 结构与处理器占位符规则，代码全部独立重写",
-      en: "Reference only for install_profile.json structure and processor placeholders; implemented from scratch",
-    },
-  },
+  // 构建与安装模板
   {
     category: "reference",
     name: "Tauri CLI NSIS template",
@@ -338,15 +329,6 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
     usage: {
       zh: "Windows NSIS 安装脚本衍生自 Tauri CLI 2.12.4 模板（保留 TAURI-LICENSE-MIT.txt）",
       en: "Windows NSIS installer script derived from Tauri CLI 2.12.4 template (preserves TAURI-LICENSE-MIT.txt)",
-    },
-  },
-  {
-    category: "reference",
-    name: "HMCL (-DignoreList note)",
-    license: "—",
-    usage: {
-      zh: "仅参考关于新版引导器按文件名匹配 -DignoreList 的说明注释，未复制任何代码",
-      en: "Concept note only on modern bootstrapper -DignoreList filename matching; no code copied",
     },
   },
 ];
