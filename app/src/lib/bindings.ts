@@ -316,7 +316,7 @@ export const commands = {
 	discoverPlatformTags: (refresh: boolean | null) => typedError<PlatformTags, AppError>(__TAURI_INVOKE("discover_platform_tags", { refresh })),
 	/**  收藏夹里的全部项目，后收藏的在前。不用联网。 */
 	favoritesList: () => __TAURI_INVOKE<Favorite[]>("favorites_list"),
-	/**  中文关键词查中文名表：资源中心拿第一个的英文名去平台搜，其余的给玩家点。不用联网。 */
+	/**  中文关键词查中文名表：综合内置/热更新名表与已识别内容自带的中文名，资源中心拿第一个的英文名去平台搜，其余的给玩家点。不用联网。 */
 	namesMatch: (query: string) => __TAURI_INVOKE<NameMatch[]>("names_match", { query }),
 	/**  收藏 / 取消收藏一个项目，返回之后是不是在收藏夹里。 */
 	favoritesToggle: (kind: FavoriteKind, hit: ProjectHit) => typedError<boolean, AppError>(__TAURI_INVOKE("favorites_toggle", { kind, hit })),

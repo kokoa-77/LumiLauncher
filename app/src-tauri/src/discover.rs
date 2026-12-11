@@ -123,11 +123,11 @@ pub fn favorites_list(state: State<'_, AppState>) -> Vec<Favorite> {
     list
 }
 
-/// 中文关键词查中文名表：资源中心拿第一个的英文名去平台搜，其余的给玩家点。不用联网。
+/// 中文关键词查中文名表：综合内置/热更新名表与已识别内容自带的中文名，资源中心拿第一个的英文名去平台搜，其余的给玩家点。不用联网。
 #[tauri::command]
 #[specta::specta]
-pub fn names_match(query: String) -> Vec<NameMatch> {
-    launcher_core::content::names::table().search(&query, 6)
+pub fn names_match(state: State<'_, AppState>, query: String) -> Vec<NameMatch> {
+    state.learned_names().search_with_table(&query, 6)
 }
 
 const PLATFORM_TAGS_FILE: &str = "platform-tags.json";

@@ -166,9 +166,11 @@ export function DiscoverPage() {
     () => savedView() ?? (effects === "rich" ? "cards" : "list"),
   );
 
-  // 中文搜索：模组的关键词里有汉字时先查中文名表，拿第一个的英文名去平台搜；
+  // 中文搜索：模组、整合包、资源包、光影包的关键词里有汉字时先查中文名表，拿第一个的英文名去平台搜；
   // 结果上方列出其他可能的，点一下换成它，也能按原文搜
-  const wantsNames = kind === "mod" && HAN.test(query);
+  const wantsNames =
+    (kind === "mod" || kind === "modpack" || kind === "resourcePack" || kind === "shader") &&
+    HAN.test(query);
   const [names, setNames] = useState<{ query: string; matches: NameMatch[] } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {

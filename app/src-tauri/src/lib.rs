@@ -511,6 +511,7 @@ pub fn run() {
                 Some(directory) => directory.clone(),
                 None => app.path().app_data_dir()?,
             };
+            launcher_core::content::names::load_local_overlay(&data_dir);
             // 下载历史：关掉再打开还在
             let jobs = JobRegistry::with_history(data_dir.join("jobs-history.json"));
             events::forward_job_events(app.handle().clone(), &jobs);
@@ -726,6 +727,13 @@ pub fn run() {
             // 上次改到一半被关掉的实例：后台退回改之前
             recovery::spawn(app.handle());
             telemetry::spawn_background(app.handle().clone(), telemetry);
+            let names_app = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = names_app.state::<AppState>();
+                let client = state.http_client();
+                let data_dir = state.data_dir.clone();
+                launcher_core::content::names::sync_if_due(&client, &data_dir).await;
+            });
 
             // 活跃下载期间每 1 秒、前台静置或托盘态自动退避至每 5 秒热感知系统代理、计费网络状态与休眠唤醒
             let watch_app = app.handle().clone();

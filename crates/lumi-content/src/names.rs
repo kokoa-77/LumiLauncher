@@ -28,6 +28,10 @@ const MAX_ZH_CHARS: usize = 24;
 /// 一个压缩包最多看几个命名空间的语言文件
 const MAX_NAMESPACES: usize = 12;
 
+#[path = "names_sync.rs"]
+mod sync;
+pub use sync::{active_table, load_local_overlay, sync_if_due};
+
 // ---------- 从模组文件里认 ----------
 
 type Lang = Map<String, Value>;
@@ -399,7 +403,7 @@ pub struct NameFile {
 }
 
 /// 读进内存的中文名表
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct NameTable {
     entries: Vec<NameEntry>,
     by_modrinth: HashMap<String, usize>,
@@ -411,16 +415,20 @@ pub struct NameTable {
 
 const TABLE_JSON: &str = include_str!("../data/zh-names.json");
 
-/// 程序自带的中文名表（第一次用时解析）
-pub fn table() -> &'static NameTable {
-    static TABLE: OnceLock<NameTable> = OnceLock::new();
-    TABLE.get_or_init(|| match NameTable::parse(TABLE_JSON) {
+fn parse_bundled() -> NameTable {
+    match NameTable::parse(TABLE_JSON) {
         Ok(table) => table,
         Err(error) => {
             tracing::error!(%error, "中文名表格式不对，先不显示中文名");
             NameTable::default()
         }
-    })
+    }
+}
+
+/// 程序自带的中文名表（第一次用时解析）
+pub fn table() -> &'static NameTable {
+    static TABLE: OnceLock<NameTable> = OnceLock::new();
+    TABLE.get_or_init(parse_bundled)
 }
 
 /// 中文搜索的一个结果
@@ -502,8 +510,15 @@ impl NameTable {
 
     /// 中文关键词查表：名字完全一样 > 开头一样 > 包含 > 关键词里包含整个名字；同分的下载量高的在前
     pub fn search(&self, query: &str, limit: usize) -> Vec<NameMatch> {
+        self.search_scored(query, limit)
+            .into_iter()
+            .map(|(_, item)| item)
+            .collect()
+    }
+
+    pub(crate) fn search_scored(&self, query: &str, limit: usize) -> Vec<(u8, NameMatch)> {
         let wanted = loose(query);
-        if !has_cjk(&wanted) {
+        if !has_cjk(&wanted) || limit == 0 {
             return Vec::new();
         }
         let mut scored: Vec<(u8, usize)> = self
@@ -521,13 +536,16 @@ impl NameTable {
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         // 同一个模组两个平台各一条（没确认过是同一个）时，英文名一样的合成一个
-        let mut out: Vec<NameMatch> = Vec::new();
-        for entry in scored
+        let mut out: Vec<(u8, NameMatch)> = Vec::new();
+        for (match_score, entry) in scored
             .into_iter()
-            .filter_map(|(_, rank)| self.entries.get(rank))
+            .filter_map(|(s, rank)| self.entries.get(rank).map(|e| (s, e)))
         {
             let cf = entry.cf.map(|n| n.to_string());
-            if let Some(same) = out.iter_mut().find(|m| loose(&m.en) == loose(&entry.en)) {
+            if let Some((_, same)) = out
+                .iter_mut()
+                .find(|(_, m)| loose(&m.en) == loose(&entry.en))
+            {
                 same.modrinth = same.modrinth.take().or_else(|| entry.mr.clone());
                 same.curseforge = same.curseforge.take().or(cf);
                 continue;
@@ -535,12 +553,15 @@ impl NameTable {
             if out.len() == limit {
                 break;
             }
-            out.push(NameMatch {
-                zh: entry.zh.clone(),
-                en: entry.en.clone(),
-                modrinth: entry.mr.clone(),
-                curseforge: cf,
-            });
+            out.push((
+                match_score,
+                NameMatch {
+                    zh: entry.zh.clone(),
+                    en: entry.en.clone(),
+                    modrinth: entry.mr.clone(),
+                    curseforge: cf,
+                },
+            ));
         }
         out
     }
@@ -566,11 +587,12 @@ fn score(name: &str, wanted: &str) -> u8 {
 
 type Key = (ContentSource, String);
 
-/// 装过的文件教会我们的：模组自带的中文名、同一个文件证明的两个平台的关联
+/// 装过的文件教会我们的：模组自带的中文名、英文原标题、同一个文件证明的两个平台的关联
 #[derive(Debug, Default)]
 pub struct Learned {
     zh: HashMap<Key, String>,
     twins: HashMap<Key, String>,
+    en: HashMap<Key, String>,
 }
 
 impl Learned {
@@ -580,7 +602,13 @@ impl Learned {
             let modrinth = (identity.source == IdentitySource::Modrinth)
                 .then(|| identity.project_id.clone())
                 .flatten();
-            let curseforge = cache.curseforge_project(sha1).map(|n| n.to_string());
+            let cf_from_identity = (identity.source == IdentitySource::CurseForge)
+                .then(|| identity.project_id.clone())
+                .flatten();
+            let curseforge = cache
+                .curseforge_project(sha1)
+                .map(|n| n.to_string())
+                .or(cf_from_identity);
             if let (Some(mr), Some(cf)) = (&modrinth, &curseforge) {
                 learned
                     .twins
@@ -588,6 +616,21 @@ impl Learned {
                 learned
                     .twins
                     .insert((ContentSource::CurseForge, cf.clone()), mr.clone());
+            }
+            let title = identity.title.trim();
+            if !title.is_empty() {
+                if let Some(mr) = &modrinth {
+                    learned
+                        .en
+                        .entry((ContentSource::Modrinth, mr.clone()))
+                        .or_insert_with(|| title.to_owned());
+                }
+                if let Some(cf) = &curseforge {
+                    learned
+                        .en
+                        .entry((ContentSource::CurseForge, cf.clone()))
+                        .or_insert_with(|| title.to_owned());
+                }
             }
             if let Some(zh) = cache.zh_name(sha1) {
                 if let Some(mr) = modrinth {
@@ -607,7 +650,7 @@ impl Learned {
 
     /// 另一个平台上的编号：先看表，再看装过的文件
     pub fn twin(&self, source: ContentSource, id: &str) -> Option<String> {
-        table()
+        active_table()
             .twin(source, id)
             .or_else(|| self.twins.get(&(source, id.to_owned())).cloned())
     }
@@ -618,16 +661,104 @@ impl Learned {
             ContentSource::Modrinth => ContentSource::CurseForge,
             ContentSource::CurseForge => ContentSource::Modrinth,
         };
-        let twin = self.twin(source, id);
-        table()
+        let active = active_table();
+        let twin = active
+            .twin(source, id)
+            .or_else(|| self.twins.get(&(source, id.to_owned())).cloned());
+        active
             .zh_for(source, id)
             .or_else(|| {
                 twin.as_deref()
-                    .and_then(|t| table().zh_for(other(source), t))
+                    .and_then(|t| active.zh_for(other(source), t))
             })
             .map(str::to_owned)
             .or_else(|| self.zh.get(&(source, id.to_owned())).cloned())
             .or_else(|| twin.and_then(|t| self.zh.get(&(other(source), t)).cloned()))
+    }
+
+    /// 结合当前生效中文名表与本地缓存学到的中文名一起搜索并按英文原名去重合并。
+    pub fn search_with_table(&self, query: &str, limit: usize) -> Vec<NameMatch> {
+        self.search_with(&active_table(), query, limit)
+    }
+
+    pub(crate) fn search_with(
+        &self,
+        table: &NameTable,
+        query: &str,
+        limit: usize,
+    ) -> Vec<NameMatch> {
+        let wanted = loose(query);
+        if !has_cjk(&wanted) || limit == 0 {
+            return Vec::new();
+        }
+        let other = |s: ContentSource| match s {
+            ContentSource::Modrinth => ContentSource::CurseForge,
+            ContentSource::CurseForge => ContentSource::Modrinth,
+        };
+        // `(得分, 是否来自名表, 名次/标题键, 匹配结果)`；同分时名表条目优先并按下载量序排列
+        let mut candidates: Vec<(u8, bool, usize, NameMatch)> = table
+            .search_scored(query, limit)
+            .into_iter()
+            .enumerate()
+            .map(|(idx, (s, item))| (s, true, idx, item))
+            .collect();
+
+        for ((source, id), zh) in &self.zh {
+            let s = score(&loose(zh), &wanted);
+            if s == 0 {
+                continue;
+            }
+            let twin = table
+                .twin(*source, id)
+                .or_else(|| self.twins.get(&(*source, id.clone())).cloned());
+            let Some(en) = self
+                .en
+                .get(&(*source, id.clone()))
+                .or_else(|| {
+                    twin.as_ref()
+                        .and_then(|t| self.en.get(&(other(*source), t.clone())))
+                })
+                .cloned()
+            else {
+                continue;
+            };
+            let (modrinth, curseforge) = match source {
+                ContentSource::Modrinth => (Some(id.clone()), twin),
+                ContentSource::CurseForge => (twin, Some(id.clone())),
+            };
+            candidates.push((
+                s,
+                false,
+                usize::MAX,
+                NameMatch {
+                    zh: zh.clone(),
+                    en,
+                    modrinth,
+                    curseforge,
+                },
+            ));
+        }
+
+        candidates.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| b.1.cmp(&a.1))
+                .then_with(|| a.2.cmp(&b.2))
+                .then_with(|| a.3.en.cmp(&b.3.en))
+        });
+
+        let mut out: Vec<NameMatch> = Vec::new();
+        for (_, _, _, item) in candidates {
+            if let Some(same) = out.iter_mut().find(|m| loose(&m.en) == loose(&item.en)) {
+                same.modrinth = same.modrinth.take().or(item.modrinth);
+                same.curseforge = same.curseforge.take().or(item.curseforge);
+                continue;
+            }
+            if out.len() == limit {
+                break;
+            }
+            out.push(item);
+        }
+        out
     }
 
     /// 给搜索结果补上中文名、另一个平台上的编号
@@ -1008,5 +1139,56 @@ mod tests {
             format_prefixed_mod_filename("mod.jar", Some("坏/斜:杠*名称"), true),
             "[坏斜杠名称] mod.jar"
         );
+    }
+
+    #[test]
+    fn learned_search_merges_table_and_identity_cache_without_duplicates() {
+        let mut cache = IdentityCache::default();
+        cache.remember(
+            "sha_new".into(),
+            crate::identify::Identity {
+                title: "Quantum Craft".into(),
+                version: Some("1.0.0".into()),
+                icon_url: None,
+                icon_file: None,
+                project_id: Some("qCraft1".into()),
+                version_id: None,
+                source: IdentitySource::Modrinth,
+            },
+        );
+        cache.remember_curseforge_project("sha_new", 777111);
+        cache.remember_zh("sha_new", Some("量子工艺".into()));
+
+        // 同英文名来自 CurseForge 学习记录 + 表中 Modrinth 条目应合并成同一项且补齐双平台 ID
+        cache.remember(
+            "sha_sodium".into(),
+            crate::identify::Identity {
+                title: "Sodium".into(),
+                version: Some("0.6.0".into()),
+                icon_url: None,
+                icon_file: None,
+                project_id: Some("394468".into()),
+                version_id: None,
+                source: IdentitySource::CurseForge,
+            },
+        );
+        cache.remember_zh("sha_sodium", Some("钠".into()));
+
+        let learned = Learned::from_cache(&cache);
+        let base = NameTable::parse(
+            r#"{"format":1,"entries":[{"zh":"钠","en":"Sodium","mr":"AANobbMI","from":"manual"}],"links":[]}"#,
+        )
+        .unwrap();
+
+        let new_hits = learned.search_with(&base, "量子工艺", 6);
+        assert_eq!(new_hits.len(), 1);
+        assert_eq!(new_hits[0].en, "Quantum Craft");
+        assert_eq!(new_hits[0].modrinth.as_deref(), Some("qCraft1"));
+        assert_eq!(new_hits[0].curseforge.as_deref(), Some("777111"));
+
+        let merged_sodium = learned.search_with(&base, "钠", 6);
+        assert_eq!(merged_sodium.len(), 1);
+        assert_eq!(merged_sodium[0].modrinth.as_deref(), Some("AANobbMI"));
+        assert_eq!(merged_sodium[0].curseforge.as_deref(), Some("394468"));
     }
 }
