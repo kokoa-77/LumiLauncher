@@ -14,7 +14,9 @@ use base64::Engine as _;
 use lumi_foundation::fs::{read_json, write_atomic, write_json_atomic};
 
 pub(crate) const CACHE_FILE: &str = "identity.json";
-const CACHE_FORMAT: u32 = 1;
+const CACHE_FORMAT: u32 = 3;
+/// 平台未命中（否定缓存）有效时长：6 小时后自动重查，避免新上传模组长期被误判为「只有本地说明」。
+pub const NEGATIVE_TTL_MS: u64 = 6 * 60 * 60 * 1000;
 /// 图标超过这个大小就不存（界面里图标只有 36 像素，大图没必要）
 const MAX_ICON_BYTES: usize = 256 * 1024;
 
@@ -56,12 +58,12 @@ pub struct IdentityCache {
     /// 「文件夹/文件名|大小|修改时间」→ 哈希
     #[serde(default)]
     file_hashes: BTreeMap<String, String>,
-    /// 问过 Modrinth 但没找到的哈希（别每次都问）
+    /// 问过 Modrinth 但没找到的哈希 → 查询时间戳（超过 [`NEGATIVE_TTL_MS`] 后自动重查）
     #[serde(default)]
-    not_on_modrinth: Vec<String>,
-    /// 问过 CurseForge 但没找到的哈希
+    not_on_modrinth: BTreeMap<String, u64>,
+    /// 问过 CurseForge 但没找到的哈希 → 查询时间戳
     #[serde(default)]
-    not_on_curseforge: Vec<String>,
+    not_on_curseforge: BTreeMap<String, u64>,
     /// 项目作者：「modrinth:编号」「curseforge:编号」→ 作者名（内容页显示用，刷新时补）
     #[serde(default)]
     authors: BTreeMap<String, String>,
@@ -76,10 +78,70 @@ pub struct IdentityCache {
     upstream_file_names: BTreeMap<String, String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum NegativeField {
+    Map(BTreeMap<String, u64>),
+    #[allow(dead_code)]
+    LegacyVec(Vec<String>),
+}
+
+impl Default for NegativeField {
+    fn default() -> Self {
+        Self::Map(BTreeMap::new())
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawIdentityCache {
+    #[serde(default)]
+    format: u32,
+    #[serde(default)]
+    by_hash: BTreeMap<String, Identity>,
+    #[serde(default)]
+    file_hashes: BTreeMap<String, String>,
+    #[serde(default)]
+    not_on_modrinth: NegativeField,
+    #[serde(default)]
+    not_on_curseforge: NegativeField,
+    #[serde(default)]
+    authors: BTreeMap<String, String>,
+    #[serde(default)]
+    curseforge_projects: BTreeMap<String, u32>,
+    #[serde(default)]
+    zh_names: BTreeMap<String, String>,
+    #[serde(default)]
+    upstream_file_names: BTreeMap<String, String>,
+}
+
+fn negative_fresh(map: &BTreeMap<String, u64>, sha1: &str, now_ms: u64) -> bool {
+    map.get(sha1)
+        .is_some_and(|&checked_at| now_ms.saturating_sub(checked_at) < NEGATIVE_TTL_MS)
+}
+
 impl IdentityCache {
     pub fn load(store_root: &Path) -> Self {
-        match read_json::<IdentityCache>(&store_root.join(CACHE_FILE)) {
-            Ok(Some(cache)) if cache.format == CACHE_FORMAT => cache,
+        match read_json::<RawIdentityCache>(&store_root.join(CACHE_FILE)) {
+            Ok(Some(raw)) if matches!(raw.format, 1 | 2 | CACHE_FORMAT) => {
+                let is_current = raw.format == CACHE_FORMAT;
+                let take_map = |field: NegativeField| match field {
+                    NegativeField::Map(map) if is_current => map,
+                    _ => BTreeMap::new(),
+                };
+                Self {
+                    format: CACHE_FORMAT,
+                    by_hash: raw.by_hash,
+                    file_hashes: raw.file_hashes,
+                    // v1/v2 永久否定缓存升级到 v3 时清空，让历史漏识模组自动重查一次
+                    not_on_modrinth: take_map(raw.not_on_modrinth),
+                    not_on_curseforge: take_map(raw.not_on_curseforge),
+                    authors: raw.authors,
+                    curseforge_projects: raw.curseforge_projects,
+                    zh_names: raw.zh_names,
+                    upstream_file_names: raw.upstream_file_names,
+                }
+            }
             Ok(_) => Self::default(),
             Err(error) => {
                 tracing::warn!(%error, "识别缓存损坏，重新开始");
@@ -131,45 +193,99 @@ impl IdentityCache {
     }
 
     pub fn remember(&mut self, sha1: String, identity: Identity) {
-        self.not_on_modrinth.retain(|h| h != &sha1);
+        if identity.source == IdentitySource::Modrinth {
+            self.not_on_modrinth.remove(&sha1);
+        }
         self.by_hash.insert(sha1, identity);
     }
 
     pub fn asked_modrinth(&self, sha1: &str) -> bool {
-        self.not_on_modrinth.iter().any(|h| h == sha1)
-            || self
+        self.asked_modrinth_at(sha1, lumi_foundation::now_millis())
+    }
+
+    pub fn asked_modrinth_at(&self, sha1: &str, now_ms: u64) -> bool {
+        self.by_hash
+            .get(sha1)
+            .is_some_and(|i| i.source == IdentitySource::Modrinth)
+            || negative_fresh(&self.not_on_modrinth, sha1, now_ms)
+    }
+
+    pub fn should_query_modrinth(&self, sha1: &str, force: bool) -> bool {
+        self.should_query_modrinth_at(sha1, force, lumi_foundation::now_millis())
+    }
+
+    pub fn should_query_modrinth_at(&self, sha1: &str, force: bool, now_ms: u64) -> bool {
+        if self
+            .by_hash
+            .get(sha1)
+            .is_some_and(|i| i.source == IdentitySource::Modrinth)
+        {
+            return false;
+        }
+        if force {
+            return self
                 .by_hash
                 .get(sha1)
-                .is_some_and(|i| i.source == IdentitySource::Modrinth)
+                .is_none_or(|i| i.source == IdentitySource::File);
+        }
+        !self.asked_modrinth_at(sha1, now_ms)
     }
 
     pub fn mark_not_on_modrinth(&mut self, sha1: &str) {
-        if !self.not_on_modrinth.iter().any(|h| h == sha1) {
-            self.not_on_modrinth.push(sha1.to_owned());
-        }
+        self.mark_not_on_modrinth_at(sha1, lumi_foundation::now_millis());
     }
 
-    /// 还要不要问 CurseForge：没认出来，或者只是从文件里读到的说明，而且没问过
+    pub fn mark_not_on_modrinth_at(&mut self, sha1: &str, now_ms: u64) {
+        self.not_on_modrinth.insert(sha1.to_owned(), now_ms);
+    }
+
+    /// 还要不要问 CurseForge：没认出来，或者只是从文件里读到的说明，而且否定缓存已过期/未问过
     pub fn should_ask_curseforge(&self, sha1: &str) -> bool {
+        self.should_ask_curseforge_at(sha1, lumi_foundation::now_millis())
+    }
+
+    pub fn should_ask_curseforge_at(&self, sha1: &str, now_ms: u64) -> bool {
         let identified = self
             .by_hash
             .get(sha1)
             .is_some_and(|i| i.source != IdentitySource::File);
-        !identified && !self.not_on_curseforge.iter().any(|h| h == sha1)
+        !identified && !negative_fresh(&self.not_on_curseforge, sha1, now_ms)
+    }
+
+    pub fn should_query_curseforge(&self, sha1: &str, force: bool) -> bool {
+        self.should_query_curseforge_at(sha1, force, lumi_foundation::now_millis())
+    }
+
+    pub fn should_query_curseforge_at(&self, sha1: &str, force: bool, now_ms: u64) -> bool {
+        let identified = self
+            .by_hash
+            .get(sha1)
+            .is_some_and(|i| i.source != IdentitySource::File);
+        if identified {
+            return false;
+        }
+        if force {
+            return true;
+        }
+        !negative_fresh(&self.not_on_curseforge, sha1, now_ms)
     }
 
     pub fn curseforge_project(&self, sha1: &str) -> Option<u32> {
         self.curseforge_projects.get(sha1).copied()
     }
 
-    /// 问过 CurseForge 这个文件（找到了或者确认没有）
+    /// 问过 CurseForge 这个文件（找到了或者确认在有效期内的否定缓存中）
     pub fn knows_curseforge(&self, sha1: &str) -> bool {
+        self.knows_curseforge_at(sha1, lumi_foundation::now_millis())
+    }
+
+    pub fn knows_curseforge_at(&self, sha1: &str, now_ms: u64) -> bool {
         self.curseforge_projects.contains_key(sha1)
-            || self.not_on_curseforge.iter().any(|h| h == sha1)
+            || negative_fresh(&self.not_on_curseforge, sha1, now_ms)
     }
 
     pub fn remember_curseforge_project(&mut self, sha1: &str, project: u32) {
-        self.not_on_curseforge.retain(|h| h != sha1);
+        self.not_on_curseforge.remove(sha1);
         self.curseforge_projects.insert(sha1.to_owned(), project);
     }
 
@@ -197,9 +313,11 @@ impl IdentityCache {
     }
 
     pub fn mark_not_on_curseforge(&mut self, sha1: &str) {
-        if !self.not_on_curseforge.iter().any(|h| h == sha1) {
-            self.not_on_curseforge.push(sha1.to_owned());
-        }
+        self.mark_not_on_curseforge_at(sha1, lumi_foundation::now_millis());
+    }
+
+    pub fn mark_not_on_curseforge_at(&mut self, sha1: &str, now_ms: u64) {
+        self.not_on_curseforge.insert(sha1.to_owned(), now_ms);
     }
 
     /// 读取哈希对应的平台原工件名（兼容历史大小写哈希键）
@@ -555,5 +673,115 @@ logoFile="/logo.png"
         let meta = read_local_meta(file.path());
         assert_eq!(meta.title.as_deref(), Some("Legacy Craft"));
         assert_eq!(meta.version.as_deref(), Some("1.7.10-1.0"));
+    }
+
+    #[test]
+    fn migrates_legacy_cache_and_clears_permanent_negatives() {
+        let dir = tempfile::tempdir().unwrap();
+        let known = "1".repeat(40);
+        let neg_mr = "2".repeat(40);
+        let neg_cf = "3".repeat(40);
+
+        for legacy_format in [1u32, 2u32] {
+            let legacy = serde_json::json!({
+                "format": legacy_format,
+                "byHash": {
+                    &known: {
+                        "title": "Sodium",
+                        "version": "0.6.0",
+                        "iconUrl": null,
+                        "iconFile": null,
+                        "projectId": "AANobbMI",
+                        "versionId": "v1",
+                        "source": "modrinth"
+                    }
+                },
+                "fileHashes": {
+                    "mods/sodium.jar|100|200": &known
+                },
+                "notOnModrinth": [&neg_mr],
+                "notOnCurseforge": [&neg_cf],
+                "authors": { "modrinth:AANobbMI": "jellysquid3" },
+                "curseforgeProjects": { &known: 394468u32 },
+                "zhNames": { &known: "钠" },
+                "upstreamFileNames": { &known: "sodium-0.6.0.jar" }
+            });
+            std::fs::write(
+                dir.path().join(CACHE_FILE),
+                serde_json::to_vec(&legacy).unwrap(),
+            )
+            .unwrap();
+
+            let loaded = IdentityCache::load(dir.path());
+            assert_eq!(
+                loaded.identity(&known).map(|i| i.title.as_str()),
+                Some("Sodium"),
+                "format={legacy_format} 迁移应保留 by_hash"
+            );
+            assert_eq!(
+                loaded
+                    .hash_of("mods/sodium.jar|100|200")
+                    .map(String::as_str),
+                Some(known.as_str())
+            );
+            assert_eq!(loaded.curseforge_project(&known), Some(394_468));
+            assert_eq!(loaded.zh_name(&known), Some("钠"));
+            assert_eq!(
+                loaded.author("modrinth:AANobbMI").map(String::as_str),
+                Some("jellysquid3")
+            );
+            assert_eq!(loaded.upstream_file_name(&known), Some("sodium-0.6.0.jar"));
+            assert!(
+                !loaded.asked_modrinth(&neg_mr),
+                "迁移应清空旧版永久 Modrinth 否定缓存"
+            );
+            assert!(
+                loaded.should_ask_curseforge(&neg_cf),
+                "迁移应清空旧版永久 CurseForge 否定缓存"
+            );
+        }
+    }
+
+    #[test]
+    fn negative_cache_expires_after_ttl_and_force_bypasses_file_identity() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cache = IdentityCache::default();
+        let fresh_unknown = "a".repeat(40);
+        let file_only = "b".repeat(40);
+        let on_mr = "c".repeat(40);
+        let t0 = 1_700_000_000_000u64;
+
+        cache.remember(on_mr.clone(), identity(IdentitySource::Modrinth));
+        cache.remember(file_only.clone(), identity(IdentitySource::File));
+        cache.mark_not_on_modrinth_at(&fresh_unknown, t0);
+        cache.mark_not_on_curseforge_at(&fresh_unknown, t0);
+        cache.mark_not_on_modrinth_at(&file_only, t0);
+        cache.mark_not_on_curseforge_at(&file_only, t0);
+
+        // TTL 内：非强制刷新跳过，强制刷新只跳过未过期否定缓存并重查 File/未命中项
+        let before_expiry = t0 + NEGATIVE_TTL_MS - 1;
+        assert!(cache.asked_modrinth_at(&fresh_unknown, before_expiry));
+        assert!(!cache.should_query_modrinth_at(&fresh_unknown, false, before_expiry));
+        assert!(cache.should_query_modrinth_at(&fresh_unknown, true, before_expiry));
+        assert!(!cache.should_query_modrinth_at(&file_only, false, before_expiry));
+        assert!(cache.should_query_modrinth_at(&file_only, true, before_expiry));
+        assert!(!cache.should_query_modrinth_at(&on_mr, true, before_expiry));
+
+        assert!(!cache.should_query_curseforge_at(&fresh_unknown, false, before_expiry));
+        assert!(cache.should_query_curseforge_at(&fresh_unknown, true, before_expiry));
+        assert!(!cache.should_query_curseforge_at(&file_only, false, before_expiry));
+        assert!(cache.should_query_curseforge_at(&file_only, true, before_expiry));
+
+        // 超过 6 小时 TTL：自动过期，非强制也会重新询问
+        let after_expiry = t0 + NEGATIVE_TTL_MS;
+        assert!(!cache.asked_modrinth_at(&fresh_unknown, after_expiry));
+        assert!(cache.should_query_modrinth_at(&fresh_unknown, false, after_expiry));
+        assert!(cache.should_query_curseforge_at(&fresh_unknown, false, after_expiry));
+
+        // 落盘 v3 再读取应保留否定缓存时间戳
+        cache.save(dir.path()).unwrap();
+        let reloaded = IdentityCache::load(dir.path());
+        assert!(reloaded.asked_modrinth_at(&fresh_unknown, before_expiry));
+        assert!(!reloaded.asked_modrinth_at(&fresh_unknown, after_expiry));
     }
 }

@@ -165,28 +165,31 @@ export function ContentTab({
   const checking = checkingUpdates || refreshingLocal;
 
   // 先用缓存秒出列表，再在后台认出还不认识的文件、补作者；随后刷新离线依赖图
-  const load = useCallback(async () => {
-    const current = ++loadId.current;
-    try {
-      const quick = unwrap(await commands.contentList(id, kind));
-      if (current !== loadId.current) return quick;
-      setItems(quick);
-      const refreshed = unwrap(await commands.contentRefresh(id, kind));
-      if (current === loadId.current) {
-        setItems(refreshed);
-        void refreshDeps();
+  const load = useCallback(
+    async (force = false) => {
+      const current = ++loadId.current;
+      try {
+        const quick = unwrap(await commands.contentList(id, kind));
+        if (current !== loadId.current) return quick;
+        setItems(quick);
+        const refreshed = unwrap(await commands.contentRefresh(id, kind, force));
+        if (current === loadId.current) {
+          setItems(refreshed);
+          void refreshDeps();
+        }
+        return refreshed;
+      } catch (error) {
+        if (current !== loadId.current) return null;
+        setItems((old) => old ?? []);
+        reportError(error, "读取实例内容");
+        return null;
       }
-      return refreshed;
-    } catch (error) {
-      if (current !== loadId.current) return null;
-      setItems((old) => old ?? []);
-      reportError(error, "读取实例内容");
-      return null;
-    }
-  }, [id, kind, refreshDeps]);
+    },
+    [id, kind, refreshDeps],
+  );
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load, contentVersion]);
 
   // 进入实例内容页或切换类型后自动静默检查更新（与首页共享会话缓存；纯原版模组页或空列表静默跳过）
@@ -314,11 +317,11 @@ export function ContentTab({
     await toggleDirect(item, enabled);
   };
 
-  /** 手动点「刷新」：重新扫描本地文件夹 + 强制绕过缓存重查远端更新 */
+  /** 手动点「刷新」：重新扫描本地文件夹 + 强制绕过缓存重查远端身份与更新 */
   const refreshAll = async () => {
     setRefreshingLocal(true);
     try {
-      const refreshed = await load();
+      const refreshed = await load(true);
       if (!refreshed || refreshed.length === 0) return;
       if (kind === "mod" && instance.loader === null) return;
       const result = await runCheckUpdates(id, kind, { force: true });
@@ -754,13 +757,12 @@ export function ContentTab({
                   onSwitchVersion={() => setSwitchingItem(item)}
                   onInspectDeps={() => {
                     const info = modDeps[item.fileName];
-                    if (info) {
+                    if (info)
                       setInspectingDeps({
                         fileName: item.fileName,
                         title: item.titleZh ?? item.title,
                         info,
                       });
-                    }
                   }}
                   onUpdate={() => {
                     const update = updates[item.fileName];

@@ -647,16 +647,23 @@ fn ensure_not_running(state: &AppState, instance_id: &str) -> Result<(), AppErro
     Ok(())
 }
 
-/// 认出还不认识的文件（联网问 Modrinth，问不到就读文件自带的说明），返回最新列表。
+/// 认出还不认识的文件（联网问 Modrinth/CurseForge，问不到就读文件自带的说明），返回最新列表。
+/// `force = Some(true)` 时绕过否定缓存重查此前只有本地说明的条目。
 #[tauri::command]
 #[specta::specta]
 pub async fn content_refresh(
     state: State<'_, AppState>,
     instance_id: String,
     kind: ContentKind,
+    force: Option<bool>,
 ) -> Result<Vec<ContentItem>, AppError> {
     Ok(content_of(&state, &instance_id)?
-        .refresh(&state.http_client(), &state.curseforge, kind)
+        .refresh_with_force(
+            &state.http_client(),
+            &state.curseforge,
+            kind,
+            force.unwrap_or(false),
+        )
         .await?)
 }
 

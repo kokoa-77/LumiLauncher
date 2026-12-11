@@ -423,6 +423,18 @@ impl InstanceContent {
         curseforge: &curseforge::CurseForge,
         kind: ContentKind,
     ) -> Result<Vec<ContentItem>, ContentError> {
+        self.refresh_with_force(client, curseforge, kind, false)
+            .await
+    }
+
+    /// 按需带 `force` 标记刷新识别缓存：`force = true` 时跳过否定缓存并重查仅有本地说明的条目。
+    pub async fn refresh_with_force(
+        &self,
+        client: &Client,
+        curseforge: &curseforge::CurseForge,
+        kind: ContentKind,
+        force: bool,
+    ) -> Result<Vec<ContentItem>, ContentError> {
         let records = self.load_records();
         let mut cache = IdentityCache::load(self.store.root());
         let hashed = self.hash_files(kind, &mut cache).await?;
@@ -430,7 +442,7 @@ impl InstanceContent {
             .iter()
             .filter(|(s, sha1)| {
                 !records.contains_key(&record_key(kind, &s.file_name))
-                    && !cache.asked_modrinth(sha1)
+                    && cache.should_query_modrinth(sha1, force)
             })
             .collect();
 
@@ -473,17 +485,20 @@ impl InstanceContent {
                 .iter()
                 .filter(|(s, sha1)| {
                     !records.contains_key(&record_key(kind, &s.file_name))
-                        && cache.asked_modrinth(sha1)
-                        && cache.should_ask_curseforge(sha1)
+                        && (force || cache.asked_modrinth(sha1))
+                        && cache.should_query_curseforge(sha1, force)
                 })
                 .collect();
             self.identify_on_curseforge(curseforge, kind, &ask, &mut cache)
                 .await;
         }
 
-        // 两个平台上都没有（或者没联网）的，读文件自带的说明
+        // 两个平台上都没有（或者没联网）的，读文件自带的说明（保留已命中的远端身份不被覆盖）
         for (scanned, sha1) in &unknown {
-            if cache.identity(sha1).is_some() {
+            if cache
+                .identity(sha1)
+                .is_some_and(|id| !force || id.source != IdentitySource::File)
+            {
                 continue;
             }
             let path = self.folder(kind).join(&scanned.disk_name);

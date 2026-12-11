@@ -185,8 +185,11 @@ export const commands = {
 	contentInstall: (instanceId: string, plan: PlanItem[]) => typedError<string, AppError>(__TAURI_INVOKE("content_install", { instanceId, plan })),
 	contentList: (instanceId: string, kind: ContentKind) => typedError<ContentItem[], AppError>(__TAURI_INVOKE("content_list", { instanceId, kind })),
 	contentSetEnabled: (instanceId: string, kind: ContentKind, fileName: string, enabled: boolean) => typedError<null, AppError>(__TAURI_INVOKE("content_set_enabled", { instanceId, kind, fileName, enabled })),
-	/**  认出还不认识的文件（联网问 Modrinth，问不到就读文件自带的说明），返回最新列表。 */
-	contentRefresh: (instanceId: string, kind: ContentKind) => typedError<ContentItem[], AppError>(__TAURI_INVOKE("content_refresh", { instanceId, kind })),
+	/**
+	 *  认出还不认识的文件（联网问 Modrinth/CurseForge，问不到就读文件自带的说明），返回最新列表。
+	 *  `force = Some(true)` 时绕过否定缓存重查此前只有本地说明的条目。
+	 */
+	contentRefresh: (instanceId: string, kind: ContentKind, force: boolean | null) => typedError<ContentItem[], AppError>(__TAURI_INVOKE("content_refresh", { instanceId, kind, force })),
 	/**  检查这一类内容的更新（同时支持 Modrinth 与 CurseForge，跳过已锁定项），并报告实际检查了多少项。 */
 	contentCheckUpdates: (instanceId: string, kind: ContentKind) => typedError<UpdateCheckResult, AppError>(__TAURI_INVOKE("content_check_updates", { instanceId, kind })),
 	/**  更新（后台任务，支持 Modrinth 与 CurseForge 含受限补件），返回任务 ID。旧文件进内容仓库，可在「改动历史」里撤销。 */
