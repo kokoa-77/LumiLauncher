@@ -144,11 +144,25 @@ pub async fn lab_packs_audit(
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<PackAuditReport, AppError> {
-    let (dir, config) = resolve_instance_config(&state, &instance_id)?;
-    tauri::async_runtime::spawn_blocking(move || pack_audit::audit_packs(&dir, &config))
-        .await
-        .map_err(|e| AppError::new("lab.packs.failed", "扫描资源包与光影失败").with_detail(e))?
-        .map_err(|e| AppError::new("lab.packs.failed", "分析资源包或光影失败").with_detail(e))
+    let (instance, dir) = load_lab_instance(&state, &instance_id)?;
+    let files = instance.files(&state.game());
+    let config = instance.config.clone();
+    let client_jar = files
+        .version_jar(&config.game_version)
+        .ok()
+        .filter(|p| p.is_file())
+        .or_else(|| {
+            files
+                .version_jar(&instance.version_id())
+                .ok()
+                .filter(|p| p.is_file())
+        });
+    tauri::async_runtime::spawn_blocking(move || {
+        pack_audit::audit_packs_with_client_jar(&dir, &config, client_jar.as_deref())
+    })
+    .await
+    .map_err(|e| AppError::new("lab.packs.failed", "扫描资源包与光影失败").with_detail(e))?
+    .map_err(|e| AppError::new("lab.packs.failed", "分析资源包或光影失败").with_detail(e))
 }
 
 /// 比对两个实例的 `mods/` 差异，定位缺失、多出与版本不一致的模组。

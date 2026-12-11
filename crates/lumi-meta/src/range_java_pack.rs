@@ -413,7 +413,40 @@ fn parse_pack_bound(val: &serde_json::Value, is_upper: bool) -> Option<PackForma
     None
 }
 
-/// 精确映射 Minecraft Java 版对应的期望资源包 `pack_format` 版本（使用结构化元组避免前缀误判 `1.21.11`）。
+fn parse_u32_field(val: &serde_json::Value) -> Option<u32> {
+    val.as_u64().and_then(|n| u32::try_from(n).ok())
+}
+
+/// 从客户端 JAR 内嵌的 `version.json` 字节流中读取资源包兼容格式版本（支持单值、数组、对象与 `resource_major`/`resource_minor` 形态）。
+pub fn parse_resource_pack_format_from_version_json(bytes: &[u8]) -> Option<PackFormatVersion> {
+    let clean = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    let root: serde_json::Value = serde_json::from_slice(clean).ok()?;
+    let pv = root.get("pack_version")?;
+    if let Some(major) = pv.get("resource_major").and_then(parse_u32_field) {
+        let minor = pv
+            .get("resource_minor")
+            .and_then(parse_u32_field)
+            .unwrap_or(0);
+        return Some(PackFormatVersion(major, minor));
+    }
+    let res = pv.get("resource")?;
+    if let Some(major) = parse_u32_field(res) {
+        return Some(PackFormatVersion(major, 0));
+    }
+    if let Some(arr) = res.as_array()
+        && let Some(major) = arr.first().and_then(parse_u32_field)
+    {
+        let minor = arr.get(1).and_then(parse_u32_field).unwrap_or(0);
+        return Some(PackFormatVersion(major, minor));
+    }
+    if let Some(major) = res.get("major").and_then(parse_u32_field) {
+        let minor = res.get("minor").and_then(parse_u32_field).unwrap_or(0);
+        return Some(PackFormatVersion(major, minor));
+    }
+    None
+}
+
+/// 精确映射已知 Minecraft Java 版的资源包 `pack_format` 基准（供无客户端 JAR 时的离线回退；未知未来版本返回 `None`）。
 pub fn expected_resource_pack_format(game_version: &str) -> Option<PackFormatVersion> {
     let base = game_version
         .trim()
@@ -421,8 +454,15 @@ pub fn expected_resource_pack_format(game_version: &str) -> Option<PackFormatVer
         .next()
         .unwrap_or(game_version.trim());
     let (major, minor, patch) = parse_release_version(base)?;
-    if major >= 26 {
-        return Some(PackFormatVersion(75, 0));
+    if major == 26 {
+        let fmt_major = match minor {
+            1 => 84,
+            2 => 88,
+            3 => 97,
+            4 => 104,
+            _ => return None,
+        };
+        return Some(PackFormatVersion(fmt_major, 0));
     }
     if major != 1 {
         return None;

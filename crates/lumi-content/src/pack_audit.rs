@@ -11,7 +11,10 @@ use std::path::Path;
 
 use lumi_foundation::zip_name::decode_entry_name;
 use lumi_instance::InstanceConfig;
-use lumi_meta::range::{PackFormatSpec, expected_resource_pack_format as meta_pack_format};
+use lumi_meta::range::{
+    PackFormatSpec, PackFormatVersion, expected_resource_pack_format as meta_pack_format,
+    parse_resource_pack_format_from_version_json,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -65,9 +68,19 @@ pub struct PackAuditReport {
     pub shader_advice: Vec<ShaderChainAdvice>,
 }
 
-/// 常见 MC Java 版对应的资源包主 `pack_format` 基准值（含 1.21.9–1.21.11 与 26.x）。
+/// 常见 MC Java 版对应的资源包主 `pack_format` 基准值（仅离线回退用，优先从客户端 JAR 读取）。
 pub fn expected_resource_pack_format(game_version: &str) -> Option<u32> {
     meta_pack_format(game_version).map(|v| v.0)
+}
+
+/// 从原版客户端 JAR 内的 `version.json` 动态解析资源包 `pack_format`（不依赖硬编码版本号映射表）。
+pub fn read_resource_pack_format_from_client_jar(jar_path: &Path) -> Option<PackFormatVersion> {
+    let file = File::open(jar_path).ok()?;
+    let mut zip = zip::ZipArchive::new(file).ok()?;
+    let entry = zip.by_name("version.json").ok()?;
+    let mut buf = Vec::new();
+    entry.take(1024 * 1024).read_to_end(&mut buf).ok()?;
+    parse_resource_pack_format_from_version_json(&buf)
 }
 
 fn parse_enabled_resource_packs(instance_dir: &Path) -> Vec<String> {
@@ -113,8 +126,8 @@ fn parse_mcmeta(bytes: &[u8]) -> (Option<u32>, Option<PackFormatSpec>, Option<St
     (fmt, spec, desc)
 }
 
-fn format_status(game_version: Option<&str>, spec: Option<&PackFormatSpec>) -> String {
-    let Some(expected) = game_version.and_then(meta_pack_format) else {
+fn format_status(expected: Option<PackFormatVersion>, spec: Option<&PackFormatSpec>) -> String {
+    let Some(expected) = expected else {
         return "unknown".to_owned();
     };
     let Some(spec) = spec else {
@@ -285,8 +298,20 @@ pub fn audit_packs(
     instance_dir: &Path,
     config: &InstanceConfig,
 ) -> Result<PackAuditReport, io::Error> {
+    audit_packs_with_client_jar(instance_dir, config, None)
+}
+
+/// 离线透视实例的资源包版本匹配度：优先读取 `client_jar!/version.json`，读不到再回退静态表（未知版本返回 `"unknown"`）。
+pub fn audit_packs_with_client_jar(
+    instance_dir: &Path,
+    config: &InstanceConfig,
+    client_jar: Option<&Path>,
+) -> Result<PackAuditReport, io::Error> {
     let game_version = Some(config.game_version.as_str());
-    let expected = game_version.and_then(expected_resource_pack_format);
+    let expected_ver = client_jar
+        .and_then(read_resource_pack_format_from_client_jar)
+        .or_else(|| game_version.and_then(meta_pack_format));
+    let expected = expected_ver.map(|v| v.0);
     let enabled_order = parse_enabled_resource_packs(instance_dir);
     let enabled_set: HashSet<&str> = enabled_order.iter().map(String::as_str).collect();
 
@@ -311,7 +336,7 @@ pub fn audit_packs(
                 kind: "resourcepack".to_owned(),
                 enabled,
                 pack_format: fmt,
-                format_status: format_status(game_version, spec.as_ref()),
+                format_status: format_status(expected_ver, spec.as_ref()),
                 description: desc,
                 asset_count: count,
             });
@@ -466,5 +491,63 @@ mod tests {
         let report = audit_packs(dir.path(), &InstanceConfig::new("t", "1.21.11", None)).unwrap();
         assert_eq!(report.expected_pack_format, Some(75));
         assert_eq!(report.resource_packs[0].format_status, "compatible");
+    }
+
+    #[test]
+    fn audit_packs_with_client_jar_reads_version_json_and_handles_unknown() {
+        let dir = TempDir::new().unwrap();
+        let rp = dir.path().join("resourcepacks");
+        fs::create_dir_all(&rp).unwrap();
+        make_pack_zip(&rp.join("p104.zip"), 104, &[]);
+        make_pack_zip(&rp.join("p150.zip"), 150, &[]);
+
+        let make_client_jar = |name: &str, version_json: &[u8]| {
+            let p = dir.path().join(name);
+            let f = File::create(&p).unwrap();
+            let mut z = zip::ZipWriter::new(f);
+            let opts = zip::write::SimpleFileOptions::default();
+            z.start_file("version.json", opts).unwrap();
+            z.write_all(version_json).unwrap();
+            z.finish().unwrap();
+            p
+        };
+
+        let jar_26_4 = make_client_jar(
+            "26.4.jar",
+            br#"{"id":"26.4","pack_version":{"resource":104,"data":110}}"#,
+        );
+        let r1 = audit_packs_with_client_jar(
+            dir.path(),
+            &InstanceConfig::new("t", "26.4", None),
+            Some(&jar_26_4),
+        )
+        .unwrap();
+        assert_eq!(r1.expected_pack_format, Some(104));
+        assert_eq!(r1.resource_packs[0].format_status, "compatible");
+        assert_eq!(r1.resource_packs[1].format_status, "mismatch");
+
+        let jar_future = make_client_jar(
+            "27.1.jar",
+            br#"{"id":"27.1","pack_version":{"resource_major":150,"resource_minor":0}}"#,
+        );
+        let r2 = audit_packs_with_client_jar(
+            dir.path(),
+            &InstanceConfig::new("t", "27.1", None),
+            Some(&jar_future),
+        )
+        .unwrap();
+        assert_eq!(r2.expected_pack_format, Some(150));
+        assert_eq!(r2.resource_packs[1].format_status, "compatible");
+
+        let r_unknown =
+            audit_packs_with_client_jar(dir.path(), &InstanceConfig::new("t", "27.1", None), None)
+                .unwrap();
+        assert_eq!(r_unknown.expected_pack_format, None);
+        assert!(
+            r_unknown
+                .resource_packs
+                .iter()
+                .all(|p| p.format_status == "unknown")
+        );
     }
 }

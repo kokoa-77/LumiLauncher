@@ -11,7 +11,7 @@ use std::fmt;
 
 pub use java_pack::{
     JavaVersionSet, PackFormatSpec, PackFormatVersion, expected_resource_pack_format,
-    parse_java_major,
+    parse_java_major, parse_resource_pack_format_from_version_json,
 };
 
 use crate::maven::compare_version;

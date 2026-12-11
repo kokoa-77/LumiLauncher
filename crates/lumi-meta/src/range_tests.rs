@@ -93,3 +93,40 @@ fn pack_format_spec_handles_1_21_11_and_two_dimensional_min_max_format() {
     assert!(!spec.matches(PackFormatVersion(55, 0)));
     assert!(!spec.matches(PackFormatVersion(75, 1)));
 }
+
+#[test]
+fn parses_version_json_pack_format_variants_and_rejects_unknown_future_static() {
+    assert_eq!(
+        parse_resource_pack_format_from_version_json(
+            br#"{"id":"26.4","pack_version":{"resource":104,"data":110}}"#
+        ),
+        Some(PackFormatVersion(104, 0))
+    );
+    assert_eq!(
+        parse_resource_pack_format_from_version_json(
+            br#"{"id":"27.1","pack_version":{"resource_major":150,"resource_minor":2}}"#
+        ),
+        Some(PackFormatVersion(150, 2))
+    );
+    assert_eq!(
+        parse_resource_pack_format_from_version_json(br#"{"pack_version":{"resource":[104,3]}}"#),
+        Some(PackFormatVersion(104, 3))
+    );
+    assert_eq!(
+        parse_resource_pack_format_from_version_json(
+            br#"{"pack_version":{"resource":{"major":108,"minor":1}}}"#
+        ),
+        Some(PackFormatVersion(108, 1))
+    );
+    assert_eq!(parse_resource_pack_format_from_version_json(b"{}"), None);
+    assert_eq!(
+        parse_resource_pack_format_from_version_json(b"not-json"),
+        None
+    );
+
+    assert_eq!(
+        expected_resource_pack_format("26.4"),
+        Some(PackFormatVersion(104, 0))
+    );
+    assert_eq!(expected_resource_pack_format("27.1"), None);
+}
