@@ -54,6 +54,7 @@ import {
   toEntry,
 } from "@/lib/discover";
 import { PAGE, PAGE_X } from "@/lib/layout";
+import { parseLoaderLabel } from "@/lib/loaders";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
@@ -256,7 +257,7 @@ export function ProjectPage() {
   const targetSupportsVersion = Boolean(
     detail && instance && detail.gameVersions.includes(instance.gameVersion),
   );
-  const targetLoaderSlug = instance?.loader?.split(" ")[0]?.toLowerCase() ?? null;
+  const targetLoaderSlug = parseLoaderLabel(instance?.loader)?.kind ?? null;
   const SideIcon = hit.side ? SIDE_ICON[hit.side] : null;
 
   return (

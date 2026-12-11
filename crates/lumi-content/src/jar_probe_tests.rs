@@ -271,3 +271,71 @@ version="1.0.0"
         Some(25)
     );
 }
+
+#[test]
+fn parses_bom_and_non_strict_neoforge_mods_toml() {
+    // 1. 带 UTF-8 BOM 的 26.4 NeoForge 清单
+    let mut bom_toml = b"\xEF\xBB\xBF".to_vec();
+    bom_toml.extend_from_slice(
+        br#"modLoader="javafml"
+[[mods]]
+modId="ice_age"
+version="1.2.0"
+displayName="Ice Age Mod"
+[[dependencies.ice_age]]
+modId="minecraft"
+type="required"
+versionRange="[26.4,26.5)"
+"#,
+    );
+    let zip_bom = build_zip(&[("META-INF/neoforge.mods.toml", &bom_toml)]);
+    let probe_bom = probe_jar_bytes(&zip_bom).unwrap();
+    assert_eq!(probe_bom.loader.as_deref(), Some("neoforge"));
+    assert_eq!(probe_bom.mod_id.as_deref(), Some("ice_age"));
+    assert_eq!(probe_bom.minecraft_range.as_deref(), Some("[26.4,26.5)"));
+
+    // 2. 非严格 TOML（例如重复 displayName 键会导致严格 TOML 解析器报错）
+    let broken_toml = br#"modLoader="javafml"
+[[mods]]
+modId="deepfreeze"
+displayName="Deep Freeze"
+displayName="Deep Freeze Duplicate"
+version="${file.jarVersion}"
+[[dependencies.deepfreeze]]
+modId="minecraft"
+type="required"
+versionRange="[26.4,)"
+"#;
+    let zip_broken = build_zip(&[
+        (
+            "META-INF/MANIFEST.MF",
+            b"Manifest-Version: 1.0\r\nImplementation-Version: 26.4.1\r\n",
+        ),
+        ("META-INF/neoforge.mods.toml", broken_toml),
+    ]);
+    let probe_broken = probe_jar_bytes(&zip_broken).unwrap();
+    assert_eq!(probe_broken.loader.as_deref(), Some("neoforge"));
+    assert!(probe_broken.loader_ids.iter().any(|l| l == "neoforge"));
+    assert_eq!(probe_broken.mod_id.as_deref(), Some("deepfreeze"));
+    assert_eq!(probe_broken.name.as_deref(), Some("Deep Freeze"));
+    assert_eq!(probe_broken.version.as_deref(), Some("26.4.1"));
+    assert_eq!(
+        probe_broken.minecraft_range_for(Some("neoforge"), false, false),
+        Some(("[26.4,)", true))
+    );
+}
+
+#[test]
+fn mcmod_info_java_range_attaches_to_forge_legacy_not_quilt() {
+    let mcmod = br#"[{"modid":"oldmod","name":"Old Mod","version":"1.0","mcversion":"1.12.2","requiredMods":["java@8"]}]"#;
+    let zip = build_zip(&[("mcmod.info", mcmod)]);
+    let probe = probe_jar_bytes(&zip).unwrap();
+    assert!(probe.loader_java_ranges.contains_key("forge_legacy"));
+    assert!(!probe.loader_java_ranges.contains_key("quilt"));
+    assert_eq!(
+        probe
+            .java_range_for(Some("forge"))
+            .and_then(|s| s.min_major()),
+        Some(8)
+    );
+}

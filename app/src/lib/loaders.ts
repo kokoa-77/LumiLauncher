@@ -1,4 +1,4 @@
-import type { LoaderKind } from "./bindings";
+import type { LoaderKind, LoaderRef } from "./bindings";
 
 export const LOADER_LABELS: Record<LoaderKind, string> = {
   neoforge: "NeoForge",
@@ -69,4 +69,30 @@ export function fallbackLoaderChoice(
 ): "vanilla" | LoaderKind {
   if (current === "vanilla" || isLoaderCompatible(current, mc)) return current;
   return "vanilla";
+}
+
+/** 将实例上的加载器展示标签（如 `NeoForge 26.4.0.12`、`Legacy Fabric 0.16.10`）解析为 `{ kind, version }`。 */
+export function parseLoaderLabel(label: string | null | undefined): LoaderRef | null {
+  if (!label) return null;
+  const trimmed = label.trim();
+  if (/^legacy(?:\s|-)?fabric\s+/i.test(trimmed)) {
+    const version = trimmed.replace(/^legacy(?:\s|-)?fabric\s+/i, "").trim();
+    return version ? { kind: "legacyfabric", version } : null;
+  }
+  const match = /^([a-z]+)\s+(.+)$/i.exec(trimmed);
+  if (!match) return null;
+  const rawKind = match[1]?.toLowerCase();
+  const version = match[2]?.trim();
+  if (!rawKind || !version) return null;
+  if (
+    rawKind === "neoforge" ||
+    rawKind === "fabric" ||
+    rawKind === "forge" ||
+    rawKind === "quilt" ||
+    rawKind === "legacyfabric" ||
+    rawKind === "babric"
+  ) {
+    return { kind: rawKind, version };
+  }
+  return null;
 }

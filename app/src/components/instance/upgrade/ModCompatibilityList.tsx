@@ -13,31 +13,11 @@ import {
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { LoaderRef, ModUpgradeAction, ModUpgradeItem, ModUpgradeStatus } from "@/lib/bindings";
-import { LOADER_LABELS } from "@/lib/loaders";
+import { LOADER_LABELS, parseLoaderLabel } from "@/lib/loaders";
 import { HoverHint, Truncated } from "../../ui/HoverCard";
 
 export function parseCurrentLoader(label: string | null): LoaderRef | null {
-  if (!label) return null;
-  const trimmed = label.trim();
-  if (/^legacy\s+fabric\s+/i.test(trimmed)) {
-    const version = trimmed.replace(/^legacy\s+fabric\s+/i, "").trim();
-    return version ? { kind: "legacyfabric", version } : null;
-  }
-  const parts = trimmed.split(/\s+/);
-  const rawKind = parts[0]?.toLowerCase();
-  const version = parts.slice(1).join(" ");
-  if (!version) return null;
-  if (
-    rawKind === "neoforge" ||
-    rawKind === "fabric" ||
-    rawKind === "forge" ||
-    rawKind === "quilt" ||
-    rawKind === "legacyfabric" ||
-    rawKind === "babric"
-  ) {
-    return { kind: rawKind, version };
-  }
-  return null;
+  return parseLoaderLabel(label);
 }
 
 export function formatLoader(loader: LoaderRef | null, vanillaLabel: string): string {

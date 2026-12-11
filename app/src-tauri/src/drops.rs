@@ -16,7 +16,9 @@ use launcher_core::content::bundle::{self, BundleError};
 use launcher_core::content::dropped::{self, DropKind, DropProblem, Dropped, ModFit};
 use launcher_core::content::maps;
 use launcher_core::content::store::STORE_DIR;
-use launcher_core::content::{ContentKind, InstanceContent, LocalAdd, LocalOutcome, modrinth};
+use launcher_core::content::{
+    ContentKind, InstanceContent, LocalAdd, LocalOutcome, fingerprint, modrinth,
+};
 use launcher_core::fs::safe_join;
 use launcher_core::jobs::ProgressUnit;
 use launcher_core::net::sha1_file;
@@ -481,10 +483,40 @@ pub async fn drops_check(
     let compat = match modrinth::compat_by_sha1(&state.http_client(), &wanted).await {
         Ok(found) => found,
         Err(error) => {
-            // 没联网也能装：只看 jar 里写的加载器
+            // 没联网也能装：继续走 CurseForge / 本地 jar 版本范围兜底
             tracing::warn!(%error, "去 Modrinth 查模组支持的版本失败");
             HashMap::new()
         }
+    };
+
+    // Modrinth 没收录时再问 CurseForge Murmur2 指纹（没配 Key 或连不上则继续本地 JAR 校验）
+    let mut cf_fps = HashMap::new();
+    let cf_compat = if state.curseforge.usable() {
+        for (token, file) in &files {
+            if file.kind != DropKind::Mod {
+                continue;
+            }
+            let in_modrinth = hashes
+                .get(token)
+                .is_some_and(|h| compat.contains_key(&h.to_ascii_lowercase()));
+            if !in_modrinth && let Ok(fp) = fingerprint::fingerprint_file_async(&file.path).await {
+                cf_fps.insert(token.clone(), fp);
+            }
+        }
+        let fp_list: Vec<u32> = cf_fps.values().copied().collect();
+        if fp_list.is_empty() {
+            HashMap::new()
+        } else {
+            match state.curseforge.identify(&fp_list).await {
+                Ok(found) => found,
+                Err(error) => {
+                    tracing::warn!(%error, "按 CurseForge 指纹查模组支持的版本失败");
+                    HashMap::new()
+                }
+            }
+        }
+    } else {
+        HashMap::new()
     };
 
     // 实例里装了 Sinytra Connector（或者这一批里就有它）：Fabric 模组也能用
@@ -508,7 +540,18 @@ pub async fn drops_check(
                         &r.game_versions,
                         bridge,
                     ),
-                    None => dropped::mod_fit(&game_version, loader, &file.loaders, &[], bridge),
+                    None => match cf_fps.get(&token).and_then(|fp| cf_compat.get(fp)) {
+                        Some(cf_file) => {
+                            let (cf_loaders, cf_versions) = cf_file.compat_tags();
+                            let loaders = if cf_loaders.is_empty() {
+                                &file.loaders
+                            } else {
+                                &cf_loaders
+                            };
+                            dropped::mod_fit(&game_version, loader, loaders, &cf_versions, bridge)
+                        }
+                        None => dropped::mod_fit_local(&game_version, loader, &file, bridge),
+                    },
                 }
             } else {
                 ModFit::Fits

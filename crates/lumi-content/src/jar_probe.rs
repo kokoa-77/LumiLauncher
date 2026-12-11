@@ -192,6 +192,7 @@ impl JarProbe {
             Some("forge") => self
                 .loader_java_ranges
                 .get("forge")
+                .or_else(|| self.loader_java_ranges.get("forge_legacy"))
                 .or_else(fallback_unscoped),
             Some("neoforge") => self
                 .loader_java_ranges

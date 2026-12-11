@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fallbackLoaderChoice, isLoaderCompatible } from "./loaders";
+import { fallbackLoaderChoice, isLoaderCompatible, parseLoaderLabel } from "./loaders";
 
 describe("loaders compatibility matrix", () => {
   it("matches backend compatibility for modern, snapshot, legacy, and beta versions", () => {
@@ -33,5 +33,22 @@ describe("loaders compatibility matrix", () => {
     expect(fallbackLoaderChoice("neoforge", "b1.7.3")).toBe("vanilla");
     expect(fallbackLoaderChoice("babric", "b1.7.3")).toBe("babric");
     expect(fallbackLoaderChoice("forge", "1.7.10")).toBe("forge");
+  });
+
+  it("parses instance loader labels into exact loader slugs", () => {
+    expect(parseLoaderLabel("NeoForge 26.4.0.12")).toEqual({
+      kind: "neoforge",
+      version: "26.4.0.12",
+    });
+    expect(parseLoaderLabel("Fabric 0.20.1")).toEqual({
+      kind: "fabric",
+      version: "0.20.1",
+    });
+    expect(parseLoaderLabel("Legacy Fabric 0.16.10")).toEqual({
+      kind: "legacyfabric",
+      version: "0.16.10",
+    });
+    expect(parseLoaderLabel(null)).toBeNull();
+    expect(parseLoaderLabel("")).toBeNull();
   });
 });

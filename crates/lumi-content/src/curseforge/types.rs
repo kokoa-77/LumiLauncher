@@ -387,6 +387,31 @@ impl File {
     pub fn is_release(&self) -> bool {
         self.release_type == 1
     }
+
+    /// 从 CurseForge 文件标签提取（加载器列表、游戏版本列表），保留预发布/快照并去重。
+    pub fn compat_tags(&self) -> (Vec<String>, Vec<String>) {
+        let mut loaders = Vec::new();
+        let mut game_versions = Vec::new();
+        for tag in &self.game_versions {
+            let trimmed = tag.trim();
+            match trimmed.to_ascii_lowercase().as_str() {
+                "neoforge" | "forge" | "fabric" | "quilt" => {
+                    let lower = trimmed.to_ascii_lowercase();
+                    if !loaders.contains(&lower) {
+                        loaders.push(lower);
+                    }
+                }
+                _ if crate::detail::is_game_version_tag(trimmed) => {
+                    let owned = trimmed.to_owned();
+                    if !game_versions.contains(&owned) {
+                        game_versions.push(owned);
+                    }
+                }
+                _ => {}
+            }
+        }
+        (loaders, game_versions)
+    }
 }
 
 /// 下载地址是不是 CurseForge 自己的 CDN

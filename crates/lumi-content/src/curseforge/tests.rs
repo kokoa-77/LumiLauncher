@@ -54,6 +54,17 @@ fn download_page_points_at_the_exact_file() {
 }
 
 #[test]
+fn file_compat_tags_extracts_loaders_and_versions() {
+    let json = r#"{"id":999,"gameId":432,"modId":123,"displayName":"demo.jar","fileName":"demo.jar",
+        "releaseType":1,"hashes":[],"fileLength":100,"gameVersions":["NeoForge","Fabric","26.4","26.4-pre-1","Client"],
+        "dependencies":[],"fileFingerprint":1}"#;
+    let file: File = serde_json::from_str(json).unwrap();
+    let (loaders, versions) = file.compat_tags();
+    assert_eq!(loaders, ["neoforge", "fabric"]);
+    assert_eq!(versions, ["26.4", "26.4-pre-1"]);
+}
+
+#[test]
 fn host_header_constants_never_include_neoforge_cdn() {
     assert!(!KEY_HOSTS.contains(&"neoforged.forgecdn.net"));
     assert!(!DOWNLOAD_HOSTS.contains(&"neoforged.forgecdn.net"));

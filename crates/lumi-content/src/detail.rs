@@ -132,6 +132,42 @@ pub(crate) fn version_key(version: &str) -> Option<Vec<u32>> {
     (parts.len() >= 2).then_some(parts)
 }
 
+/// 识别平台文件标签中的游戏版本号（涵盖正式版、`-pre`/`-rc`/`-snapshot`、周快照及远古 Beta/Alpha，排除加载器与环境名）。
+pub(crate) fn is_game_version_tag(version: &str) -> bool {
+    let trimmed = version.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let (base, suffix) = match trimmed.split_once('-') {
+        Some((b, s)) => (b, Some(s)),
+        None => (trimmed, None),
+    };
+    if version_key(base).is_some() {
+        return suffix.is_none_or(|s| {
+            !s.is_empty()
+                && s.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+        });
+    }
+    // 周快照格式：24w14a / 24w14potato
+    let bytes = trimmed.as_bytes();
+    if bytes.len() >= 6
+        && bytes[0].is_ascii_digit()
+        && bytes[1].is_ascii_digit()
+        && bytes[2].eq_ignore_ascii_case(&b'w')
+        && bytes[3].is_ascii_digit()
+        && bytes[4].is_ascii_digit()
+        && trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return true;
+    }
+    // 远古前缀版本：b1.7.3 / a1.2.6 / c0.30
+    matches!(bytes.first(), Some(b'a' | b'b' | b'c'))
+        && version_key(trimmed[1..].split(['-', '_']).next().unwrap_or("")).is_some()
+}
+
 /// 支持的游戏版本：去掉快照和预发布、去重，按版本号从新到旧排
 pub fn release_versions(versions: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut out: Vec<(Vec<u32>, String)> = versions

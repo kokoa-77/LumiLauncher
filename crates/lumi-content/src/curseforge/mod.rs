@@ -571,24 +571,7 @@ impl CurseForge {
                 let page_url = (delivery == Delivery::Manual)
                     .then(|| download_page(website.as_deref(), f.id))
                     .flatten();
-                let mut loaders = Vec::new();
-                let mut game_versions = Vec::new();
-                for tag in &f.game_versions {
-                    match tag.to_ascii_lowercase().as_str() {
-                        "neoforge" | "forge" | "fabric" | "quilt" => {
-                            let lower = tag.to_ascii_lowercase();
-                            if !loaders.contains(&lower) {
-                                loaders.push(lower);
-                            }
-                        }
-                        _ if super::detail::version_key(tag).is_some()
-                            && !game_versions.contains(tag) =>
-                        {
-                            game_versions.push(tag.clone());
-                        }
-                        _ => {}
-                    }
-                }
+                let (loaders, game_versions) = f.compat_tags();
                 let release_type = match f.release_type {
                     2 => ReleaseType::Beta,
                     3 => ReleaseType::Alpha,

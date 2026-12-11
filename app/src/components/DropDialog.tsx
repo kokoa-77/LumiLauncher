@@ -24,6 +24,7 @@ import {
   type WorldView,
 } from "@/lib/bindings";
 import { formatSize } from "@/lib/format";
+import { LOADER_LABELS, parseLoaderLabel } from "@/lib/loaders";
 import { logError, reportError } from "@/lib/report";
 import { useDropStore } from "@/stores/drops";
 import { useFolderStore } from "@/stores/folders";
@@ -74,15 +75,7 @@ const byKind = (a: DropItem, b: DropItem) =>
   KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind);
 
 /** 加载器的名字（给人看） */
-const LOADER_NAME: Record<string, string> = {
-  neoforge: "NeoForge",
-  forge: "Forge",
-  fabric: "Fabric",
-  quilt: "Quilt",
-  legacyfabric: "Legacy Fabric",
-  babric: "Babric",
-};
-const loaderName = (id: string) => LOADER_NAME[id] ?? id;
+const loaderName = (id: string) => LOADER_LABELS[id as keyof typeof LOADER_LABELS] ?? id;
 
 /** 列表里的一行：一个文件，或者「装不了的 N 个」这种小标题 */
 type ListRow = { type: "item"; item: DropItem } | { type: "label"; text: string };
@@ -252,7 +245,7 @@ export function DropDialog() {
   const toInstall = list.filter(installable);
   const needsWorld = toInstall.some((i) => i.kind === "dataPack");
   const instance = instances.find((i) => i.id === target);
-  const loader = instance?.loader ? "neoforge" : null;
+  const loader = parseLoaderLabel(instance?.loader)?.kind ?? null;
 
   // 打开时用默认的实例
   useEffect(() => {

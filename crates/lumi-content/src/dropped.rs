@@ -87,6 +87,16 @@ pub struct Dropped {
     pub mod_id: Option<String>,
     /// jar 里写的加载器（`neoforge`、`forge`、`fabric`、`quilt`）
     pub loaders: Vec<String>,
+    /// 主要元数据声明的加载器（`neoforge` / `forge` / `fabric` / `quilt` / `liteloader` / `optifine` / `library`）
+    pub loader_primary: Option<String>,
+    /// 通用兜底 `minecraft` 依赖版本范围
+    pub minecraft_range: Option<String>,
+    /// 各加载器清单声明的 `minecraft` 版本范围
+    pub loader_minecraft_ranges: BTreeMap<String, String>,
+    /// 是否包含旧版 `mcmod.info`
+    pub has_mcmod_info: bool,
+    /// 是否为语言提供器 / 纯运行库（`FMLModType` 或 `modmenu: library`）
+    pub is_library: bool,
     pub title: Option<String>,
     pub version: Option<String>,
     pub icon: Option<Vec<u8>>,
@@ -107,6 +117,11 @@ impl Dropped {
             problem: None,
             mod_id: None,
             loaders: Vec::new(),
+            loader_primary: None,
+            minecraft_range: None,
+            loader_minecraft_ranges: BTreeMap::new(),
+            has_mcmod_info: false,
+            is_library: false,
             title: None,
             version: None,
             icon: None,
@@ -263,6 +278,11 @@ fn inspect_archive(mut found: Dropped, mut archive: zip::ZipArchive<File>) -> Dr
             .filter(|id| *id != "optifine")
             .cloned()
             .collect();
+        found.loader_primary = probe.loader.clone();
+        found.minecraft_range = probe.minecraft_range.clone();
+        found.loader_minecraft_ranges = probe.loader_minecraft_ranges.clone();
+        found.has_mcmod_info = probe.has_mcmod_info;
+        found.is_library = probe.is_language_provider_or_library || probe.fml_mod_type.is_some();
         found.mod_id = if probe
             .embedded_ids
             .iter()
@@ -375,9 +395,10 @@ pub fn mod_fit(
     let Some(loader) = instance_loader else {
         return ModFit::NoLoader;
     };
-    // NeoForge 1.20.1 是从 Forge 分出来的，能直接用 Forge 1.20.1 的模组
+    // NeoForge 1.20.1 是从 Forge 分出来的，能直接用 Forge 1.20.1 的模组；
+    // Quilt 原生兼容绝大多数 Fabric 模组；NeoForge 装了 Sinytra Connector 也能跑 Fabric 模组。
     let forge_ok = loader == "neoforge" && instance_game == "1.20.1";
-    let fabric_ok = loader == "neoforge" && bridge;
+    let fabric_ok = loader == "quilt" || (loader == "neoforge" && bridge);
     let loader_ok = loaders.is_empty()
         || loaders.iter().any(|l| l == loader)
         || (fabric_ok && loaders.iter().any(|l| l == "fabric"))
@@ -388,16 +409,107 @@ pub fn mod_fit(
         };
     }
     if !game_versions.is_empty() && !game_versions.iter().any(|v| v == instance_game) {
-        let supports = game_versions
+        let mut supports: Vec<String> = game_versions
             .iter()
             .rev()
             .filter(|v| v.chars().all(|c| c.is_ascii_digit() || c == '.'))
             .take(3)
             .cloned()
             .collect();
+        if supports.is_empty() {
+            supports = game_versions.iter().rev().take(3).cloned().collect();
+        }
         return ModFit::WrongGame { supports };
     }
     ModFit::Fits
+}
+
+impl Dropped {
+    fn minecraft_range_for(
+        &self,
+        instance_loader: Option<&str>,
+        bridge: bool,
+    ) -> Option<(&str, bool)> {
+        let pick_valid = |key: &str| -> Option<&str> {
+            self.loader_minecraft_ranges
+                .get(key)
+                .map(String::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && !s.contains("${"))
+        };
+
+        if self.loader_primary.as_deref() == Some("liteloader") {
+            return pick_valid("liteloader").map(|r| (r, false));
+        }
+
+        match instance_loader {
+            Some("forge") => pick_valid("forge").map(|r| (r, true)).or_else(|| {
+                pick_valid("forge_legacy").map(|r| (r, r.contains('[') || r.contains('(')))
+            }),
+            Some("neoforge") => pick_valid("neoforge")
+                .map(|r| (r, true))
+                .or_else(|| pick_valid("forge").map(|r| (r, true)))
+                .or_else(|| {
+                    bridge
+                        .then(|| pick_valid("fabric"))
+                        .flatten()
+                        .map(|r| (r, false))
+                }),
+            Some("fabric" | "legacyfabric" | "babric") => pick_valid("fabric").map(|r| (r, false)),
+            Some("quilt") => pick_valid("quilt")
+                .or_else(|| pick_valid("fabric"))
+                .map(|r| (r, false)),
+            _ => None,
+        }
+        .or_else(|| {
+            self.minecraft_range
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && !s.contains("${"))
+                .map(|r| {
+                    let is_maven =
+                        matches!(self.loader_primary.as_deref(), Some("forge" | "neoforge"))
+                            && !self.has_mcmod_info;
+                    (r, is_maven)
+                })
+        })
+    }
+}
+
+/// 远端数据库均未收录时的本地三级兜底校验：按加载器与 JAR 内声明的 `minecraft` 版本范围区间判断。
+pub fn mod_fit_local(
+    instance_game: &str,
+    instance_loader: Option<&str>,
+    file: &Dropped,
+    bridge: bool,
+) -> ModFit {
+    let loader_fit = mod_fit(instance_game, instance_loader, &file.loaders, &[], bridge);
+    if !matches!(loader_fit, ModFit::Fits) {
+        return loader_fit;
+    }
+    let Some((range_raw, is_maven)) = file.minecraft_range_for(instance_loader, bridge) else {
+        return ModFit::Fits;
+    };
+    let parsed = if is_maven {
+        lumi_meta::range::VersionSet::parse_maven(range_raw)
+    } else {
+        lumi_meta::range::VersionSet::parse_fabric(range_raw)
+    };
+    let Some(set) = parsed.filter(|s| !s.is_empty()) else {
+        // 开发者写了非标准语法导致无法解析时不误拒新版本
+        return ModFit::Fits;
+    };
+    if set.contains(instance_game) {
+        ModFit::Fits
+    } else {
+        let human = set.format_human();
+        let supports = if human.is_empty() {
+            vec![range_raw.to_owned()]
+        } else {
+            vec![human]
+        };
+        ModFit::WrongGame { supports }
+    }
 }
 
 /// 把数据包复制进一个世界的 `datapacks/`，返回放进去的文件名（重名时加「 (2)」）。
@@ -832,6 +944,86 @@ mod tests {
         assert_eq!(
             found.get("sodium").map(|f| f.0.as_str()),
             Some("1.8.9/sodium-0.5.jar")
+        );
+    }
+
+    #[test]
+    fn mod_fit_handles_quilt_fabric_compat_and_prerelease_supports() {
+        let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            mod_fit("26.4", Some("quilt"), &s(&["fabric"]), &s(&["26.4"]), false),
+            ModFit::Fits,
+            "Quilt 实例应当兼容 Fabric 模组"
+        );
+        assert_eq!(
+            mod_fit(
+                "1.21.1",
+                Some("fabric"),
+                &s(&["fabric"]),
+                &s(&["26.4-pre-1", "26.4-rc-1"]),
+                false
+            ),
+            ModFit::WrongGame {
+                supports: s(&["26.4-rc-1", "26.4-pre-1"])
+            },
+            "没有纯数字正式版时保留预发布版本号供用户参考"
+        );
+    }
+
+    #[test]
+    fn mod_fit_local_checks_26_4_jar_ranges_and_libraries() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+
+        let neo_jar = zip_file(
+            d,
+            "neo-26.4.jar",
+            &[(
+                "META-INF/neoforge.mods.toml",
+                "modLoader=\"javafml\"\n[[mods]]\nmodId=\"neo264\"\nversion=\"1.0\"\n[[dependencies.neo264]]\nmodId=\"minecraft\"\ntype=\"required\"\nversionRange=\"[26.4,26.5)\"\n",
+            )],
+        );
+        let neo = inspect(&neo_jar);
+        assert_eq!(
+            mod_fit_local("26.4", Some("neoforge"), &neo, false),
+            ModFit::Fits
+        );
+        assert!(matches!(
+            mod_fit_local("1.21.1", Some("neoforge"), &neo, false),
+            ModFit::WrongGame { .. }
+        ));
+
+        let fabric_jar = zip_file(
+            d,
+            "fabric-26.4.jar",
+            &[(
+                "fabric.mod.json",
+                r#"{"schemaVersion":1,"id":"fab264","version":"1.0","depends":{"minecraft":"~26.4"}}"#,
+            )],
+        );
+        let fab = inspect(&fabric_jar);
+        assert_eq!(
+            mod_fit_local("26.4", Some("fabric"), &fab, false),
+            ModFit::Fits
+        );
+        assert_eq!(
+            mod_fit_local("26.4.1", Some("quilt"), &fab, false),
+            ModFit::Fits
+        );
+        assert!(matches!(
+            mod_fit_local("1.21.11", Some("fabric"), &fab, false),
+            ModFit::WrongGame { .. }
+        ));
+
+        let lang_jar = zip_file(
+            d,
+            "langprovider.jar",
+            &[("META-INF/MANIFEST.MF", "FMLModType: LANGPROVIDER\n")],
+        );
+        let lib = inspect(&lang_jar);
+        assert_eq!(
+            mod_fit_local("26.4", Some("neoforge"), &lib, false),
+            ModFit::Fits
         );
     }
 }
