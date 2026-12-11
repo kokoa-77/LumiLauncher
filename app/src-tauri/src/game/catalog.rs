@@ -31,30 +31,26 @@ async fn populate_game_catalog(
     if let Some(latest) = versions.iter().position(|v| v == &manifest.latest.release) {
         versions[..=latest].rotate_right(1);
     }
-    *state
-        .catalog
-        .game_versions
-        .lock()
-        .unwrap_or_else(|e| e.into_inner()) = Some(versions.clone());
-    *state
-        .catalog
-        .game_version_entries
-        .lock()
-        .unwrap_or_else(|e| e.into_inner()) = Some(entries.clone());
+    state.catalog.game_versions.set(versions.clone());
+    state.catalog.game_version_entries.set(entries.clone());
     Ok((versions, entries))
+}
+
+/// 清空游戏版本/加载器目录、资源中心搜索与项目详情缓存，使下一次查询强制从上游获取最新数据。
+#[tauri::command]
+#[specta::specta]
+pub fn catalog_refresh(state: State<'_, AppState>) -> Result<(), AppError> {
+    state.catalog.clear();
+    state.search_cache.clear();
+    state.detail_cache.clear();
+    Ok(())
 }
 
 /// 正式版列表（新的在前）
 #[tauri::command]
 #[specta::specta]
 pub async fn catalog_game_versions(state: State<'_, AppState>) -> Result<Vec<String>, AppError> {
-    if let Some(cached) = state
-        .catalog
-        .game_versions
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-    {
+    if let Some(cached) = state.catalog.game_versions.get() {
         return Ok(cached);
     }
     let (versions, _) = populate_game_catalog(&state).await?;
@@ -67,13 +63,7 @@ pub async fn catalog_game_versions(state: State<'_, AppState>) -> Result<Vec<Str
 pub async fn catalog_game_version_entries(
     state: State<'_, AppState>,
 ) -> Result<Vec<GameVersionEntry>, AppError> {
-    if let Some(cached) = state
-        .catalog
-        .game_version_entries
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-    {
+    if let Some(cached) = state.catalog.game_version_entries.get() {
         return Ok(cached);
     }
     let (_, entries) = populate_game_catalog(&state).await?;
@@ -85,12 +75,7 @@ async fn fetch_neoforge_versions(
     state: &AppState,
     game_version: &str,
 ) -> Result<Vec<NeoForgeVersion>, AppError> {
-    let cached = state
-        .catalog
-        .neoforge
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
+    let cached = state.catalog.neoforge.get();
     let all = match cached {
         Some(all) => all,
         None => {
@@ -105,11 +90,7 @@ async fn fetch_neoforge_versions(
                     }
                     Err(err) => return Err(err.into()),
                 };
-            *state
-                .catalog
-                .neoforge
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = Some(all.clone());
+            state.catalog.neoforge.set(all.clone());
             all
         }
     };
@@ -150,4 +131,26 @@ pub async fn catalog_loader_versions(
         Err(err) => return Err(err.into()),
     };
     Ok(Some(versions))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use crate::state::{CATALOG_TTL, FreshSlot};
+
+    #[test]
+    fn catalog_ttl_and_fresh_slot_expire_and_clear() {
+        assert_eq!(CATALOG_TTL, Duration::from_secs(15 * 60));
+        let slot = FreshSlot::default();
+        assert!(slot.get_within(CATALOG_TTL).is_none());
+        slot.set(vec!["26.4".to_owned()]);
+        assert_eq!(
+            slot.get_within(Duration::from_secs(60)),
+            Some(vec!["26.4".to_owned()])
+        );
+        assert_eq!(slot.get_within(Duration::ZERO), None);
+        slot.clear();
+        assert_eq!(slot.get_within(CATALOG_TTL), None);
+    }
 }

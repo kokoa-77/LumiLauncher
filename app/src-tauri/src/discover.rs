@@ -5,9 +5,10 @@ use launcher_core::content::detail::{ContentVersion, ProjectDetail};
 use launcher_core::content::favorites::{Favorite, FavoriteKind};
 use launcher_core::content::maps::{self, MapInstall};
 use launcher_core::content::modrinth::SearchPage;
-use launcher_core::content::modrinth::{self, ProjectHit};
+use launcher_core::content::modrinth::{self, PlatformTags, ProjectHit};
 use launcher_core::content::names::NameMatch;
 use launcher_core::content::{ContentSource, SearchSort};
+use launcher_core::fs::{read_json, write_json_atomic};
 use launcher_core::instance::Instance;
 use launcher_core::jobs::ProgressUnit;
 use launcher_core::net::status::{self, ServerStatus};
@@ -127,6 +128,48 @@ pub fn favorites_list(state: State<'_, AppState>) -> Vec<Favorite> {
 #[specta::specta]
 pub fn names_match(query: String) -> Vec<NameMatch> {
     launcher_core::content::names::table().search(&query, 6)
+}
+
+const PLATFORM_TAGS_FILE: &str = "platform-tags.json";
+const PLATFORM_TAGS_TTL_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
+
+/// 同步 Modrinth 平台的游戏版本与加载器标签（24 小时本地磁盘缓存，`refresh = true` 时强制重拉）。
+#[tauri::command]
+#[specta::specta]
+pub async fn discover_platform_tags(
+    state: State<'_, AppState>,
+    refresh: Option<bool>,
+) -> Result<PlatformTags, AppError> {
+    let cache_path = state.data_dir.join(PLATFORM_TAGS_FILE);
+    let stale = read_json::<PlatformTags>(&cache_path).ok().flatten();
+    if !refresh.unwrap_or(false)
+        && let Some(cached) = &stale
+        && (now_ms() - cached.fetched_at_ms) < PLATFORM_TAGS_TTL_MS
+    {
+        return Ok(cached.clone());
+    }
+    let fetched = match modrinth::fetch_platform_tags(&state.http_client()).await {
+        Ok(tags) => Ok(tags),
+        Err(_) if state.refresh_proxy_if_changed().is_some() => {
+            modrinth::fetch_platform_tags(&state.http_client()).await
+        }
+        Err(err) => Err(err),
+    };
+    match fetched {
+        Ok(tags) => {
+            if let Err(err) = write_json_atomic(&cache_path, &tags) {
+                tracing::warn!(%err, "保存平台标签缓存失败");
+            }
+            Ok(tags)
+        }
+        Err(err) => {
+            if let Some(cached) = stale {
+                tracing::warn!(%err, "同步平台标签失败，先沿用本地缓存");
+                return Ok(cached);
+            }
+            Err(err.into())
+        }
+    }
 }
 
 /// 收藏 / 取消收藏一个项目，返回之后是不是在收藏夹里。

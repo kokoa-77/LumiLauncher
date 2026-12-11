@@ -33,6 +33,8 @@ use crate::window::Backdrop;
 
 /// 资源中心缓存的有效期：同样的搜索、同一个项目的详情 10 分钟内直接用上次的结果
 pub const DISCOVER_CACHE_TTL: Duration = Duration::from_secs(600);
+/// Mojang 游戏版本与 NeoForge 版本目录的自动刷新有效期（15 分钟）
+pub const CATALOG_TTL: Duration = Duration::from_secs(15 * 60);
 
 /// 失败回执缓存条目：部分失败文件列表、根因诊断和重试计数
 pub type FailureReceiptEntry = (PartialFailureReceipt, Option<FailureDiagnosis>, u32);
@@ -362,11 +364,58 @@ impl AppState {
     }
 }
 
+pub struct FreshSlot<T> {
+    inner: Mutex<Option<(std::time::Instant, T)>>,
+}
+
+impl<T> Default for FreshSlot<T> {
+    fn default() -> Self {
+        Self {
+            inner: Mutex::new(None),
+        }
+    }
+}
+
+impl<T: Clone> FreshSlot<T> {
+    pub fn get(&self) -> Option<T> {
+        self.get_within(CATALOG_TTL)
+    }
+
+    pub fn get_within(&self, ttl: Duration) -> Option<T> {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        match guard.as_ref() {
+            Some((at, value)) if at.elapsed() < ttl => Some(value.clone()),
+            Some(_) => {
+                *guard = None;
+                None
+            }
+            None => None,
+        }
+    }
+
+    pub fn set(&self, value: T) {
+        *self.inner.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((std::time::Instant::now(), value));
+    }
+
+    pub fn clear(&self) {
+        *self.inner.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
 #[derive(Default)]
 pub struct Catalog {
-    pub game_versions: Mutex<Option<Vec<String>>>,
-    pub game_version_entries: Mutex<Option<Vec<GameVersionEntry>>>,
-    pub neoforge: Mutex<Option<Vec<NeoForgeVersion>>>,
+    pub game_versions: FreshSlot<Vec<String>>,
+    pub game_version_entries: FreshSlot<Vec<GameVersionEntry>>,
+    pub neoforge: FreshSlot<Vec<NeoForgeVersion>>,
+}
+
+impl Catalog {
+    pub fn clear(&self) {
+        self.game_versions.clear();
+        self.game_version_entries.clear();
+        self.neoforge.clear();
+    }
 }
 
 /// 缓存在后端的待确认导出计划，避免导出时重复扫描与重复联网查外链。

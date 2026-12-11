@@ -262,7 +262,7 @@ impl Mod {
             (LinkKind::Wiki, self.links.wiki_url.clone()),
         ]);
         let published = self.date_created.clone();
-        let game_versions = release_versions(
+        let game_versions = supported_versions(
             self.latest_files_indexes
                 .iter()
                 .map(|f| f.game_version.clone()),

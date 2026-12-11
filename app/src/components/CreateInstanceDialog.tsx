@@ -9,6 +9,7 @@ import {
   type LoaderKind,
   type LoaderVersion,
 } from "@/lib/bindings";
+import { getGameVersionEntries } from "@/lib/catalogCache";
 import { fallbackLoaderChoice, isLoaderCompatible, LOADER_LABELS } from "@/lib/loaders";
 import { reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
@@ -80,11 +81,9 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open || entries.length > 0) return;
+    if (!open) return;
     let current = true;
-    commands
-      .catalogGameVersionEntries()
-      .then(unwrap)
+    getGameVersionEntries()
       .then((list) => {
         if (current) setEntries(list);
       })
@@ -94,7 +93,7 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
     return () => {
       current = false;
     };
-  }, [open, entries.length]);
+  }, [open]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<GameVersionCategory, number> = {

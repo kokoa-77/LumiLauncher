@@ -4,6 +4,8 @@ import { categoryFor, categoryGroups, findCategory, onlyOn } from "./categories"
 import {
   addPages,
   type Cursor,
+  cachedResults,
+  clearDiscoverCache,
   type Entry,
   findInstalled,
   freshCursors,
@@ -11,7 +13,9 @@ import {
   hasMoreIn,
   interleave,
   merge,
+  mergeModrinthLoaders,
   projectKey,
+  rememberResults,
   supportOf,
   toEntry,
   wantedSources,
@@ -451,5 +455,98 @@ describe("已经装了吗", () => {
     expect(findInstalled(entry("modrinth", "mr-jade", "Jade", null), other)).toBeUndefined();
     const local = [item({ source: "file" })];
     expect(findInstalled(entry("modrinth", "mr-jade", "Jade", null), local)).toBe(local[0]);
+  });
+});
+
+describe("动态适配：缺少字段排序、预发布与动态加载器合并", () => {
+  const hit = (
+    source: ProjectHit["source"],
+    title: string,
+    extra: Partial<ProjectHit> = {},
+  ): ProjectHit => ({
+    projectId: `${source}-${title}`,
+    slug: title.toLowerCase(),
+    title,
+    description: "",
+    author: "作者",
+    iconUrl: null,
+    downloads: 0,
+    displayCategories: [],
+    source,
+    side: null,
+    pageUrl: null,
+    galleryUrl: null,
+    authorUrl: null,
+    updated: null,
+    published: null,
+    server: null,
+    manualOnly: false,
+    titleZh: null,
+    twinId: null,
+    ...extra,
+  });
+
+  it("开放游标里的条目缺发布时间时不能把另一平台所有结果卡死丢掉", () => {
+    const cursors = freshCursors();
+    cursors.modrinth.offset = 1;
+    cursors.modrinth.total = 1;
+    cursors.curseForge.offset = 1;
+    cursors.curseForge.total = 40;
+    const list = addPages(
+      [],
+      cursors,
+      {
+        modrinth: [hit("modrinth", "Mod264", { published: "2026-12-01T00:00:00Z" })],
+        curseForge: [hit("curseForge", "UndatedCf", { published: null })],
+      },
+      ["modrinth", "curseForge"],
+      "newest",
+    );
+    expect(list.map((e) => e.hit.title)).toEqual(["Mod264", "UndatedCf"]);
+  });
+
+  it("预发布版可按主次版本归组且单独预发布保留完整标识", () => {
+    expect(groupVersions(["26.4", "26.4-rc-1", "26.4-pre-1", "26.3-pre-2"])).toEqual({
+      shown: ["26.4.x", "26.3-pre-2"],
+      hidden: [],
+    });
+    expect(
+      supportOf(["26.4-pre-1"], ["fabric"], "mod", {
+        gameVersion: "26.4-pre-1",
+        loader: "Quilt 0.29.0",
+      }),
+    ).toBe("yes");
+  });
+
+  it("动态合并 Modrinth 平台加载器标签并在无数据时回退默认列表", () => {
+    expect(mergeModrinthLoaders([], "mod").map((o) => o.kind)).toEqual([
+      "neoforge",
+      "fabric",
+      "forge",
+      "quilt",
+    ]);
+    const dynamic = mergeModrinthLoaders(
+      [
+        { name: "fabric", supportedProjectTypes: ["mod", "modpack"] },
+        { name: "neoforge", supportedProjectTypes: ["mod", "modpack"] },
+        { name: "legacy-fabric", supportedProjectTypes: ["mod"] },
+        { name: "iris", supportedProjectTypes: ["shader"] },
+      ],
+      "mod",
+    );
+    expect(dynamic.map((o) => o.kind)).toEqual(["neoforge", "fabric", "legacyfabric"]);
+  });
+
+  it("clearDiscoverCache 会立即清空搜索结果缓存", () => {
+    rememberResults("k", {
+      entries: [],
+      cursors: freshCursors(),
+      hasMore: false,
+      cfNotice: null,
+      scrollTop: 0,
+    });
+    expect(cachedResults("k")).toBeDefined();
+    clearDiscoverCache();
+    expect(cachedResults("k")).toBeUndefined();
   });
 });

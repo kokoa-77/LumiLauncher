@@ -271,3 +271,33 @@ fn quilt_mod_loader_includes_fabric_fallback() {
         vec!["fabric"]
     );
 }
+
+#[test]
+fn modpack_search_quilt_facets_and_pack_versions_url_support_unfiltered_and_vanilla() {
+    // 未选加载器搜整合包不强加 PACK_LOADERS 过滤（防止过滤掉 26.4 / Vanilla / 自定义加载器整合包）
+    assert_eq!(
+        modpack_search_facets(None, None),
+        vec![vec!["project_type:modpack".to_owned()]]
+    );
+    assert_eq!(
+        modpack_search_facets(Some("26.4"), Some("neoforge")),
+        vec![
+            vec!["project_type:modpack".to_owned()],
+            vec!["versions:26.4".to_owned()],
+            vec!["categories:neoforge".to_owned()],
+        ]
+    );
+
+    // 搜 Quilt 模组时同步并入 Fabric 模组
+    let quilt_facets = mod_search_facets(ContentKind::Mod, None, Some("quilt"), false);
+    assert!(quilt_facets.iter().any(|group| group
+        == &vec![
+            "categories:quilt".to_owned(),
+            "categories:fabric".to_owned()
+        ]));
+
+    // pack_versions 允许原版数据包/纯数据包整合包 ("minecraft")
+    assert!(PACK_LOADERS.contains(&"minecraft"));
+    let url = pack_versions_url("test-pack").unwrap();
+    assert!(url.contains("minecraft"));
+}

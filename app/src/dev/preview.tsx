@@ -2348,6 +2348,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
         return [];
     }
   },
+  catalog_refresh: () => null,
   instances_create: (args) => {
     const name = String(args.name);
     const gameVersion = String(args.gameVersion);
@@ -2976,6 +2977,26 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       ],
     };
   },
+  discover_platform_tags: () => ({
+    gameVersions: [
+      { version: "26.4", versionType: "release", date: "2026-12-01T00:00:00Z", major: true },
+      {
+        version: "26.4-pre-1",
+        versionType: "snapshot",
+        date: "2026-11-28T00:00:00Z",
+        major: false,
+      },
+      { version: "26.3", versionType: "release", date: "2026-10-01T00:00:00Z", major: true },
+      { version: "1.21.1", versionType: "release", date: "2024-08-08T00:00:00Z", major: true },
+    ],
+    loaders: [
+      { name: "neoforge", icon: null, supportedProjectTypes: ["mod", "modpack"] },
+      { name: "fabric", icon: null, supportedProjectTypes: ["mod", "modpack"] },
+      { name: "forge", icon: null, supportedProjectTypes: ["mod", "modpack"] },
+      { name: "quilt", icon: null, supportedProjectTypes: ["mod", "modpack"] },
+    ],
+    fetchedAtMs: now,
+  }),
   favorites_list: () => favoriteItems,
   names_match: (args) => {
     const query = String(args.query ?? "").trim();

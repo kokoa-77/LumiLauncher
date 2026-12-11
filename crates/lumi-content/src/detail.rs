@@ -179,6 +179,18 @@ pub fn release_versions(versions: impl IntoIterator<Item = String>) -> Vec<Strin
     out.into_iter().map(|(_, v)| v).collect()
 }
 
+/// 支持的游戏版本（详情页/版本匹配用）：保留预发布与快照（`-pre`/`-rc`/周快照），排除加载器与环境标签，从新到旧去重排列。
+pub fn supported_versions(versions: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut out: Vec<String> = versions
+        .into_iter()
+        .map(|v| v.trim().to_owned())
+        .filter(|v| is_game_version_tag(v))
+        .collect();
+    out.sort_by(|a, b| lumi_meta::maven::compare_version(b, a).then_with(|| b.cmp(a)));
+    out.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    out
+}
+
 /// 只留 `https://` 开头的地址：界面会把它放进图片或交给系统浏览器，别的协议一律不要。
 pub fn https_only(url: String) -> Option<String> {
     url.starts_with("https://").then_some(url)
@@ -218,6 +230,24 @@ mod tests {
             .map(String::from),
         );
         assert_eq!(versions, ["26.3", "1.21.1", "1.21", "1.20.1", "1.9.4"]);
+    }
+
+    #[test]
+    fn supported_versions_keeps_prereleases_and_excludes_non_versions() {
+        let versions = supported_versions(
+            [
+                "1.20.1",
+                "Client",
+                "26.4-pre-1",
+                "NeoForge",
+                "26.4-rc-1",
+                "26.4",
+                "26.4-pre-1",
+                "Java 25",
+            ]
+            .map(String::from),
+        );
+        assert_eq!(versions, ["26.4", "26.4-rc-1", "26.4-pre-1", "1.20.1"]);
     }
 
     #[test]

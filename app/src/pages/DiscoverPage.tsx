@@ -1,4 +1,3 @@
-import { LayoutGrid, List, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
@@ -9,18 +8,14 @@ import {
   DiscoverEmptyState,
   DiscoverPageHeader,
   DiscoverSkeleton,
+  DiscoverToolbar,
   KIND_ICON,
   NameChoices,
   savedDiscoverView as savedView,
   useDiscoverColumns as useColumns,
   type DiscoverView as View,
 } from "@/components/discover/DiscoverExtras";
-import {
-  availableOn,
-  DEFAULT_FILTER,
-  FilterPanel,
-  type FilterValue,
-} from "@/components/discover/FilterPanel";
+import { availableOn, DEFAULT_FILTER, type FilterValue } from "@/components/discover/FilterPanel";
 import { InstallTray } from "@/components/discover/InstallTray";
 import { ResultCard, ResultRow } from "@/components/discover/ResultItem";
 import {
@@ -30,7 +25,6 @@ import {
 } from "@/components/discover/useInstall";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Notice } from "@/components/ui/Notice";
-import { Segmented } from "@/components/ui/Segmented";
 import { Tabs } from "@/components/ui/Tabs";
 import { VirtualList } from "@/components/VirtualList";
 import { CommandError, unwrap } from "@/lib/api";
@@ -43,10 +37,12 @@ import {
   type ProjectHit,
   type SearchPage,
 } from "@/lib/bindings";
+import { getPlatformTags, invalidateCatalogCache } from "@/lib/catalogCache";
 import { categoryFor, findCategory, isSort } from "@/lib/categories";
 import {
   addPages,
   cachedResults,
+  clearDiscoverCache,
   type DiscoverKind,
   type Entry,
   entryKey,
@@ -66,6 +62,7 @@ import {
   wantedSources,
 } from "@/lib/discover";
 import { PAGE_X } from "@/lib/layout";
+import { LOADER_LABELS } from "@/lib/loaders";
 import { logError, reportError, userMessage } from "@/lib/report";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
 import { useFavorites } from "@/stores/favorites";
@@ -122,14 +119,10 @@ export function DiscoverPage() {
   const hideInstalled = params.get("hide") === "1";
   const gvParam = params.get("gv");
   const customGameVersion = gvParam?.trim() ? gvParam.trim() : null;
+  const includeSnapshots = params.get("snap") === "1";
   const loaderParam = params.get("loader");
   const customLoader: LoaderKind | null =
-    loaderParam === "neoforge" ||
-    loaderParam === "fabric" ||
-    loaderParam === "forge" ||
-    loaderParam === "quilt"
-      ? loaderParam
-      : null;
+    loaderParam && loaderParam in LOADER_LABELS ? (loaderParam as LoaderKind) : null;
   const clientOnly =
     params.get("client") === "1" && kind === "mod" && sourceFilter !== "curseForge";
   const instanceId = pickTarget(instances, params.get("instance"));
@@ -226,6 +219,8 @@ export function DiscoverPage() {
   const [entries, setEntries] = useState<Entry[] | null>(cached?.entries ?? null);
   const [hasMore, setHasMore] = useState(cached?.hasMore ?? false);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [cfNotice, setCfNotice] = useState<string | null>(cached?.cfNotice ?? null);
   const requestId = useRef(0);
   const cursors = useRef(cached?.cursors ?? freshCursors());
@@ -265,6 +260,7 @@ export function DiscoverPage() {
       cat: next.category,
       hide: next.hideInstalled ? "1" : null,
       gv: next.gameVersion,
+      snap: next.includeSnapshots ? "1" : null,
       loader: next.loader,
       client: next.clientOnly ? "1" : null,
     });
@@ -424,6 +420,23 @@ export function DiscoverPage() {
     });
   };
 
+  const refreshAll = async () => {
+    if (refreshing || kind === "favorites") return;
+    setRefreshing(true);
+    try {
+      unwrap(await commands.catalogRefresh());
+      invalidateCatalogCache();
+      clearDiscoverCache();
+      await getPlatformTags(true);
+      setRefreshTick((n) => n + 1);
+      await search(true);
+    } catch (error) {
+      reportError(error, "刷新列表与版本目录");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   // 分类、平台、实例、关键词变了：有缓存就直接显示，没有就搜
   // key 已经包含了所有搜索条件
   useEffect(() => {
@@ -552,6 +565,7 @@ export function DiscoverPage() {
     category: category?.key ?? null,
     hideInstalled,
     gameVersion: effectiveGameVersion,
+    includeSnapshots,
     loader: effectiveLoader,
     clientOnly,
   };
@@ -603,64 +617,28 @@ export function DiscoverPage() {
             />
           </div>
 
-          <div className="flex min-h-9 flex-wrap items-center gap-2.5">
-            {fixedSource(kind) === null && (
-              <Segmented
-                label={t("discover.source")}
-                size="md"
-                value={sourceFilter}
-                onChange={(value) => setParam("source", value)}
-                options={SOURCES.map((s) => ({ value: s, label: t(`discover.sourceName.${s}`) }))}
-              />
-            )}
-            <div className="relative min-w-52 flex-1">
-              <Search
-                className="pointer-events-none absolute inset-y-0 left-3.5 my-auto size-4 text-fg-muted"
-                aria-hidden
-              />
-              <input
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                placeholder={placeholder}
-                aria-label={placeholder}
-                className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
-              />
-            </div>
-            {kind !== "favorites" && (
-              <FilterPanel
-                kind={kind}
-                source={sourceFilter}
-                value={filterValue}
-                canHide={canHide}
-                lockedInstance={
-                  searchTarget && instance
-                    ? { gameVersion: instance.gameVersion, loader: instance.loader }
-                    : null
-                }
-                onUnlockInstance={() => setParam("unlock", "1")}
-                onChange={changeFilter}
-              />
-            )}
-            <Segmented<View>
-              label={t("discover.view")}
-              size="md"
-              iconOnly
-              value={view}
-              onChange={changeView}
-              options={[
-                {
-                  value: "cards",
-                  label: t("discover.cards"),
-                  icon: <LayoutGrid className="size-4" aria-hidden />,
-                },
-                {
-                  value: "list",
-                  label: t("discover.list"),
-                  icon: <List className="size-4" aria-hidden />,
-                },
-              ]}
-            />
-          </div>
+          <DiscoverToolbar
+            kind={kind}
+            sourceFilter={sourceFilter}
+            text={text}
+            placeholder={placeholder}
+            filterValue={filterValue}
+            canHide={canHide}
+            lockedInstance={
+              searchTarget && instance
+                ? { gameVersion: instance.gameVersion, loader: instance.loader }
+                : null
+            }
+            refreshTick={refreshTick}
+            refreshing={refreshing}
+            view={view}
+            onSourceChange={(value) => setParam("source", value)}
+            onTextChange={setText}
+            onUnlockInstance={() => setParam("unlock", "1")}
+            onFilterChange={changeFilter}
+            onRefresh={() => void refreshAll()}
+            onViewChange={changeView}
+          />
 
           <DiscoverActiveChips
             kind={kind}

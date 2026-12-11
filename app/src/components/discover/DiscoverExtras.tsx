@@ -4,11 +4,15 @@ import {
   Compass,
   Heart,
   Layers,
+  LayoutGrid,
+  List,
   Lock,
   LockOpen,
   Map as MapIcon,
   Package,
   Palette,
+  RefreshCw,
+  Search,
   Server,
   Sparkles,
 } from "lucide-react";
@@ -16,15 +20,24 @@ import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoaderBadgeIcon } from "@/components/art/LoaderBadgeIcon";
+import { FilterPanel, type FilterValue } from "@/components/discover/FilterPanel";
 import { InstanceThumb, TargetPicker } from "@/components/discover/TargetPicker";
 import { ActionChip } from "@/components/ui/ActionChip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HoverHint } from "@/components/ui/HoverCard";
+import { IconButton } from "@/components/ui/IconButton";
+import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
 import { Tooltip } from "@/components/ui/Tooltip";
 import type { InstanceSummary, LoaderKind, NameMatch, SearchSort, WorldView } from "@/lib/bindings";
 import type { Category } from "@/lib/categories";
-import { type DiscoverKind, isContentKind } from "@/lib/discover";
+import {
+  type DiscoverKind,
+  fixedSource,
+  isContentKind,
+  SOURCES,
+  type SourceFilter,
+} from "@/lib/discover";
 import { instanceSubtitle } from "@/lib/format";
 import { PAGE_CONTENT_MAX, PAGE_X } from "@/lib/layout";
 import { LOADER_LABELS } from "@/lib/loaders";
@@ -481,6 +494,112 @@ export function DiscoverDatapackWorldBar({
       ) : (
         <span className="text-warning">{t("datapacks.noWorldsInInstance")}</span>
       )}
+    </div>
+  );
+}
+
+/** 发现页吸顶搜索与筛选工具条（来源切换 + 搜索框 + 筛选面板 + 轻量刷新 + 视图切换） */
+export function DiscoverToolbar({
+  kind,
+  sourceFilter,
+  text,
+  placeholder,
+  filterValue,
+  canHide,
+  lockedInstance,
+  refreshTick,
+  refreshing,
+  view,
+  onSourceChange,
+  onTextChange,
+  onUnlockInstance,
+  onFilterChange,
+  onRefresh,
+  onViewChange,
+}: {
+  kind: DiscoverKind;
+  sourceFilter: SourceFilter;
+  text: string;
+  placeholder: string;
+  filterValue: FilterValue;
+  canHide: boolean;
+  lockedInstance: { gameVersion: string; loader: string | null } | null;
+  refreshTick: number;
+  refreshing: boolean;
+  view: DiscoverView;
+  onSourceChange: (next: SourceFilter) => void;
+  onTextChange: (next: string) => void;
+  onUnlockInstance: () => void;
+  onFilterChange: (next: FilterValue) => void;
+  onRefresh: () => void;
+  onViewChange: (next: DiscoverView) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-2.5">
+      {fixedSource(kind) === null && (
+        <Segmented
+          label={t("discover.source")}
+          size="md"
+          value={sourceFilter}
+          onChange={onSourceChange}
+          options={SOURCES.map((s) => ({ value: s, label: t(`discover.sourceName.${s}`) }))}
+        />
+      )}
+      <div className="relative min-w-52 flex-1">
+        <Search
+          className="pointer-events-none absolute inset-y-0 left-3.5 my-auto size-4 text-fg-muted"
+          aria-hidden
+        />
+        <input
+          value={text}
+          onChange={(event) => onTextChange(event.target.value)}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+        />
+      </div>
+      {kind !== "favorites" && (
+        <FilterPanel
+          kind={kind}
+          source={sourceFilter}
+          value={filterValue}
+          canHide={canHide}
+          lockedInstance={lockedInstance}
+          refreshTick={refreshTick}
+          onUnlockInstance={onUnlockInstance}
+          onChange={onFilterChange}
+        />
+      )}
+      <IconButton
+        label={t("discover.refresh")}
+        variant="secondary"
+        size="md"
+        disabled={refreshing || kind === "favorites"}
+        onClick={onRefresh}
+      >
+        <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden />
+      </IconButton>
+      <Segmented<DiscoverView>
+        label={t("discover.view")}
+        size="md"
+        iconOnly
+        value={view}
+        onChange={onViewChange}
+        options={[
+          {
+            value: "cards",
+            label: t("discover.cards"),
+            icon: <LayoutGrid className="size-4" aria-hidden />,
+          },
+          {
+            value: "list",
+            label: t("discover.list"),
+            icon: <List className="size-4" aria-hidden />,
+          },
+        ]}
+      />
     </div>
   );
 }

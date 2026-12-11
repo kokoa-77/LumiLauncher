@@ -7,12 +7,18 @@ import { LoaderBadgeIcon } from "@/components/art/LoaderBadgeIcon";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
-import { unwrap } from "@/lib/api";
-import { commands, type LoaderKind, type SearchSort } from "@/lib/bindings";
+import type { GameVersionEntry, LoaderKind, PlatformTags, SearchSort } from "@/lib/bindings";
+import { getGameVersionEntries, getPlatformTags, mergeVersionOptions } from "@/lib/catalogCache";
 import { type Category, categoryFor, categoryGroups, onlyOn, SORTS } from "@/lib/categories";
-import type { DiscoverKind, SourceFilter } from "@/lib/discover";
-import { fixedSource, isContentKind } from "@/lib/discover";
+import {
+  type DiscoverKind,
+  fixedSource,
+  isContentKind,
+  mergeModrinthLoaders,
+  type SourceFilter,
+} from "@/lib/discover";
 import { duration, ease, spring } from "@/lib/motion";
+import { logError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { ActionChip } from "../ui/ActionChip";
 
@@ -23,6 +29,8 @@ export interface FilterValue {
   hideInstalled: boolean;
   /** 手动指定的 Minecraft 版本（整合包页签或解锁实例筛选时生效） */
   gameVersion: string | null;
+  /** 是否在版本下拉框中包含快照、预发布与候选版本 */
+  includeSnapshots: boolean;
   /** 手动指定的加载器（整合包/模组页签且未锁实例时生效） */
   loader: LoaderKind | null;
   /** 仅显示客户端模组（仅模组页签生效） */
@@ -34,18 +42,10 @@ export const DEFAULT_FILTER: FilterValue = {
   category: null,
   hideInstalled: false,
   gameVersion: null,
+  includeSnapshots: false,
   loader: null,
   clientOnly: false,
 };
-
-const LOADER_OPTIONS: { kind: LoaderKind; label: string }[] = [
-  { kind: "neoforge", label: "NeoForge" },
-  { kind: "fabric", label: "Fabric" },
-  { kind: "forge", label: "Forge" },
-  { kind: "quilt", label: "Quilt" },
-];
-
-let cachedGameVersions: string[] | null = null;
 
 /** 生效了几个条件（按钮上显示） */
 export const activeCount = (value: FilterValue) =>
@@ -53,6 +53,7 @@ export const activeCount = (value: FilterValue) =>
   Number(value.category !== null) +
   Number(value.hideInstalled) +
   Number(value.gameVersion !== null) +
+  Number(value.includeSnapshots) +
   Number(value.loader !== null) +
   Number(value.clientOnly);
 
@@ -72,6 +73,7 @@ export function FilterPanel({
   value,
   canHide,
   lockedInstance,
+  refreshTick = 0,
   onUnlockInstance,
   onChange,
 }: {
@@ -82,12 +84,15 @@ export function FilterPanel({
   canHide: boolean;
   /** 已锁定到目标实例时展示跟随状态，点「自定义」解锁后可手动选版本和加载器 */
   lockedInstance: { gameVersion: string; loader: string | null } | null;
+  /** 外部手动刷新触发版本与平台标签重拉 */
+  refreshTick?: number;
   onUnlockInstance?: () => void;
   onChange: (next: FilterValue) => void;
 }) {
   const { t } = useTranslation();
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [gameVersions, setGameVersions] = useState<string[] | null>(cachedGameVersions);
+  const [entries, setEntries] = useState<GameVersionEntry[] | null>(null);
+  const [platformTags, setPlatformTags] = useState<PlatformTags | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const open = anchor !== null;
@@ -101,27 +106,34 @@ export function FilterPanel({
     ...value,
     hideInstalled: value.hideInstalled && canHide,
     gameVersion: showManualVersion ? value.gameVersion : null,
+    includeSnapshots: showManualVersion && value.includeSnapshots,
     loader: showManualVersion && supportsLoader ? value.loader : null,
     clientOnly: supportsClientOnly && value.clientOnly,
   });
 
   useEffect(() => {
-    if (!open || !showManualVersion || cachedGameVersions !== null) return;
+    if (!open || (!showManualVersion && !supportsLoader)) return;
     let live = true;
-    commands
-      .catalogGameVersions()
-      .then(unwrap)
-      .then((list) => {
-        cachedGameVersions = list;
-        if (live) setGameVersions(list);
+    const loadVersions = showManualVersion ? getGameVersionEntries() : Promise.resolve([]);
+    Promise.all([loadVersions, getPlatformTags()])
+      .then(([list, tags]) => {
+        if (!live) return;
+        if (showManualVersion) setEntries(list);
+        if (tags) setPlatformTags(tags);
       })
-      .catch(() => {
-        if (live) setGameVersions([]);
+      .catch((error: unknown) => {
+        logError(error, "读取筛选版本与平台标签");
+        if (live && showManualVersion) setEntries([]);
       });
     return () => {
       live = false;
     };
-  }, [open, showManualVersion]);
+  }, [open, showManualVersion, supportsLoader, refreshTick]);
+
+  const gameVersions = entries
+    ? mergeVersionOptions(entries, platformTags, value.includeSnapshots)
+    : null;
+  const loaderOptions = mergeModrinthLoaders(platformTags?.loaders ?? [], kind);
 
   useEffect(() => {
     if (!open) return;
@@ -288,6 +300,19 @@ export function FilterPanel({
                           })),
                         ]}
                       />
+                      <label className="flex items-center justify-between gap-3 pt-1 text-sm">
+                        <span className="min-w-0">
+                          <span className="block">{t("discover.filter.includeSnapshots")}</span>
+                          <span className="block text-fg-muted text-xs">
+                            {t("discover.filter.includeSnapshotsHint")}
+                          </span>
+                        </span>
+                        <Switch
+                          label={t("discover.filter.includeSnapshots")}
+                          checked={value.includeSnapshots}
+                          onChange={(includeSnapshots) => set({ includeSnapshots })}
+                        />
+                      </label>
                     </div>
 
                     {supportsLoader && (
@@ -309,7 +334,7 @@ export function FilterPanel({
                               set({ loader: null });
                             }}
                           />
-                          {LOADER_OPTIONS.map((opt) => {
+                          {loaderOptions.map((opt) => {
                             const active = value.loader === opt.kind;
                             return (
                               <ActionChip

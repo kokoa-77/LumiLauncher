@@ -6,9 +6,11 @@ import type {
   ContentSource,
   FavoriteKind,
   InstanceSummary,
+  LoaderKind,
   ProjectHit,
   SearchSort,
 } from "./bindings";
+import { LOADER_LABELS, parseLoaderLabel } from "./loaders";
 
 /**
  * 「装到」哪个实例：地址里给了就用它；否则是首页那个世界所在的实例（最近玩的）。
@@ -323,15 +325,25 @@ export function addPages(
   for (const s of sources) {
     const cursor = cursors[s];
     for (const hit of pages[s] ?? []) {
-      cursor.floor = rankValue(hit, sort) ?? cursor.floor;
-      cursor.held.push({ hit, value: cursor.floor });
+      const value = rankValue(hit, sort);
+      if (value !== null) {
+        cursor.floor = value;
+        cursor.held.push({ hit, value });
+      } else {
+        // 缺少日期/下载量时不把 +Infinity 写入 held 或 limit，防止把另一平台所有结果卡死
+        cursor.held.push({
+          hit,
+          value: Number.isFinite(cursor.floor) ? cursor.floor : 0,
+        });
+      }
     }
   }
   const opened = sources.filter((s) => open(cursors[s]));
+  const finiteFloors = opened.map((s) => cursors[s].floor).filter(Number.isFinite);
   const limit =
-    opened.length === 0
+    opened.length === 0 || finiteFloors.length === 0
       ? Number.NEGATIVE_INFINITY
-      : Math.max(...opened.map((s) => cursors[s].floor));
+      : Math.max(...finiteFloors);
   const emitted: ProjectHit[] = [];
   for (;;) {
     let best: Cursor | null = null;
@@ -509,17 +521,70 @@ export function rememberScroll(key: string, scrollTop: number): void {
   if (hit) hit.scrollTop = scrollTop;
 }
 
+/** 清空发现页内存搜索结果缓存（手动刷新或上游目录更新后调用）。 */
+export function clearDiscoverCache(): void {
+  results.clear();
+}
+
+export interface DiscoverLoaderOption {
+  kind: LoaderKind;
+  label: string;
+}
+
+const DEFAULT_DISCOVER_LOADERS: readonly LoaderKind[] = ["neoforge", "fabric", "forge", "quilt"];
+
+const MODRINTH_LOADER_MAP: Record<string, LoaderKind> = {
+  neoforge: "neoforge",
+  fabric: "fabric",
+  forge: "forge",
+  quilt: "quilt",
+  legacyfabric: "legacyfabric",
+  "legacy-fabric": "legacyfabric",
+  babric: "babric",
+};
+
+/** 合并 Modrinth 平台动态返回的加载器标签与默认列表（离线/无标签时回退默认四项）。 */
+export function mergeModrinthLoaders(
+  tags: readonly { name: string; supportedProjectTypes?: readonly string[] }[],
+  kind: DiscoverKind,
+): DiscoverLoaderOption[] {
+  const toOption = (loader: LoaderKind): DiscoverLoaderOption => ({
+    kind: loader,
+    label: LOADER_LABELS[loader],
+  });
+  const fallback = DEFAULT_DISCOVER_LOADERS.map(toOption);
+  if (tags.length === 0) return fallback;
+  const projectType = kind === "modpack" ? "modpack" : "mod";
+  const found = new Set<LoaderKind>();
+  for (const tag of tags) {
+    const types = tag.supportedProjectTypes ?? [];
+    if (types.length > 0 && !types.includes(projectType)) {
+      continue;
+    }
+    const mapped = MODRINTH_LOADER_MAP[tag.name.trim().toLowerCase()];
+    if (mapped) found.add(mapped);
+  }
+  if (found.size === 0) return fallback;
+  const ordered: LoaderKind[] = [
+    ...DEFAULT_DISCOVER_LOADERS.filter((l) => found.has(l)),
+    ...[...found].filter((l) => !DEFAULT_DISCOVER_LOADERS.includes(l)),
+  ];
+  return ordered.map(toOption);
+}
+
 // ---------- 详情页的兼容性 ----------
 
 /**
- * 支持的游戏版本（已经从新到旧）压缩成几组：同一个「主.次」版本只有一个就原样显示（26.3），
- * 有好几个就合成「1.21.x」。最多显示 `max` 组，多的放进 `hidden`（界面上收成「+N」，悬停能看）。
+ * 支持的游戏版本（已经从新到旧）压缩成几组：同一个「主.次」版本（含预发布 `-pre`/`-rc`）
+ * 只有一个就原样显示（26.3 / 26.3-pre-2），有好几个就合成「1.21.x」。最多显示 `max` 组。
  */
 export function groupVersions(versions: string[], max = 10): { shown: string[]; hidden: string[] } {
   const order: string[] = [];
   const members = new Map<string, string[]>();
   for (const version of versions) {
-    const key = version.split(".").slice(0, 2).join(".");
+    const base = version.split("-")[0] ?? version;
+    const parts = base.split(".");
+    const key = parts.length >= 2 ? parts.slice(0, 2).join(".") : version;
     const list = members.get(key);
     if (list) list.push(version);
     else {
@@ -549,9 +614,13 @@ export function supportOf(
   if (versions.length === 0) return null;
   if (!versions.includes(instance.gameVersion)) return "noVersion";
   if (kind === "mod" && loaders.length > 0) {
-    // 实例的加载器写成「NeoForge 21.1.265」，取第一个词比
-    const mine = instance.loader?.split(" ")[0]?.toLowerCase();
-    if (!mine || !loaders.includes(mine)) return "noLoader";
+    const mine = parseLoaderLabel(instance.loader)?.kind ?? null;
+    if (!mine) return "noLoader";
+    const compatible =
+      loaders.includes(mine) ||
+      (mine === "quilt" && loaders.includes("fabric")) ||
+      (mine === "neoforge" && instance.gameVersion === "1.20.1" && loaders.includes("forge"));
+    if (!compatible) return "noLoader";
   }
   return "yes";
 }

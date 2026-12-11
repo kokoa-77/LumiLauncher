@@ -1047,6 +1047,7 @@
   },
   "discover": {
     "title": "发现内容",
+    "refresh": "刷新列表与版本目录",
     "explore": "探索{{kind}}",
     "target": "装到哪个实例",
     "noInstance": "请先新建实例",
@@ -1407,6 +1408,8 @@
       "followingInstance": "已跟随实例：{{spec}}",
       "customize": "自定义",
       "gameVersion": "游戏版本",
+      "includeSnapshots": "包含快照与预发布",
+      "includeSnapshotsHint": "版本筛选中列出快照版、预发布版与候选版",
       "allVersions": "全部版本",
       "loader": "加载器",
       "allLoaders": "全部",

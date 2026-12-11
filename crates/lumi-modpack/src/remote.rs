@@ -82,6 +82,7 @@ fn to_pack_versions(versions: &[Version]) -> Vec<PackVersion> {
 
 fn normalize_loaders(raw: &[String]) -> Vec<String> {
     let mut out = Vec::new();
+    let mut has_vanilla = false;
     for item in raw {
         let label = match item.to_ascii_lowercase().as_str() {
             "neoforge" => "NeoForge",
@@ -90,11 +91,18 @@ fn normalize_loaders(raw: &[String]) -> Vec<String> {
             "quilt" => "Quilt",
             "legacyfabric" | "legacy-fabric" => "Legacy Fabric",
             "babric" => "Babric",
+            "minecraft" | "vanilla" => {
+                has_vanilla = true;
+                continue;
+            }
             _ => continue,
         };
         if !out.iter().any(|existing| existing == label) {
             out.push(label.to_owned());
         }
+    }
+    if out.is_empty() && has_vanilla {
+        out.push("Vanilla".to_owned());
     }
     out
 }
@@ -105,6 +113,7 @@ fn is_supported(version: &Version) -> bool {
             .game_versions
             .iter()
             .any(|mc| LoaderKind::Forge.installable_for(mc)),
+        "minecraft" | "vanilla" | "legacyfabric" | "legacy-fabric" | "babric" => true,
         other => PACK_LOADERS.contains(&other),
     })
 }

@@ -155,6 +155,8 @@ export const commands = {
 	catalogGameVersionEntries: () => typedError<GameVersionEntry[], AppError>(__TAURI_INVOKE("catalog_game_version_entries")),
 	/**  当前游戏版本可选的加载器版本。None 表示 Lumi 尚未支持这个组合的安装。 */
 	catalogLoaderVersions: (gameVersion: string, kind: LoaderKind) => typedError<LoaderVersion[] | null, AppError>(__TAURI_INVOKE("catalog_loader_versions", { gameVersion, kind })),
+	/**  清空游戏版本/加载器目录、资源中心搜索与项目详情缓存，使下一次查询强制从上游获取最新数据。 */
+	catalogRefresh: () => typedError<null, AppError>(__TAURI_INVOKE("catalog_refresh")),
 	/**
 	 *  启动实例。`world` 是要直接进入的存档文件夹名，`server` 是要直接进入的服务器地址（两个都给时进存档）。
 	 *  `memory_mb` 是「这次给多少内存」（启动前检查发现内存不够、用户选了这次少给一点时传），平时为空。
@@ -310,6 +312,8 @@ export const commands = {
 	discoverVersions: (source: ContentSource, projectId: string, gameVersion: string | null, loader: string | null) => typedError<ContentVersion[], AppError>(__TAURI_INVOKE("discover_versions", { source, projectId, gameVersion, loader })),
 	/**  懒加载 CurseForge 单个版本的更新日志（HTML 原文，前端清洗后展示）。 */
 	discoverVersionChangelog: (source: ContentSource, projectId: string, versionId: string) => typedError<string, AppError>(__TAURI_INVOKE("discover_version_changelog", { source, projectId, versionId })),
+	/**  同步 Modrinth 平台的游戏版本与加载器标签（24 小时本地磁盘缓存，`refresh = true` 时强制重拉）。 */
+	discoverPlatformTags: (refresh: boolean | null) => typedError<PlatformTags, AppError>(__TAURI_INVOKE("discover_platform_tags", { refresh })),
 	/**  收藏夹里的全部项目，后收藏的在前。不用联网。 */
 	favoritesList: () => __TAURI_INVOKE<Favorite[]>("favorites_list"),
 	/**  中文关键词查中文名表：资源中心拿第一个的英文名去平台搜，其余的给玩家点。不用联网。 */
@@ -1469,6 +1473,14 @@ export type GameVersionEntry = {
 	isLatestSnapshot: boolean,
 };
 
+/**  Modrinth 平台返回的游戏版本标签（含正式版、快照与预发布）。 */
+export type GameVersionTag = {
+	version: string,
+	versionType: string,
+	date?: string | null,
+	major?: boolean,
+};
+
 /**  垃圾回收预设。用户自己在 JVM 参数里写了垃圾回收器时，预设不加（两个会冲突，Java 直接起不来）。 */
 export type GcPreset = 
 /**  G1，参数和官方启动器一样（所有 Java 版本都能用） */
@@ -1993,6 +2005,13 @@ export type LoaderKind = "neoforge" | "fabric" | "forge" | "quilt" | "legacyfabr
 export type LoaderRef = {
 	kind: LoaderKind,
 	version: string,
+};
+
+/**  Modrinth 平台返回的加载器标签。 */
+export type LoaderTag = {
+	icon?: string | null,
+	name: string,
+	supportedProjectTypes?: string[],
 };
 
 export type LoaderVersion = {
@@ -2553,6 +2572,13 @@ export type PlanReason =
 
 /**  内容平台（「首选平台」）。和 `content::ContentSource` 的写法一样 */
 export type Platform = "modrinth" | "curseForge";
+
+/**  从 Modrinth `/v2/tag/*` 实时同步的平台游戏版本与加载器标签。 */
+export type PlatformTags = {
+	gameVersions: GameVersionTag[],
+	loaders: LoaderTag[],
+	fetchedAtMs: number | null,
+};
 
 export type PlayEntityStat = {
 	name: string,

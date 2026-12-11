@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::detail::{
     BodyFormat, ContentVersion, GalleryImage, LinkKind, ProjectDetail, ProjectMember, ReleaseType,
-    https_only, links_of, release_versions,
+    https_only, links_of, supported_versions,
 };
 use super::modrinth::{self, PlanItem, PlanReason, ProjectHit, SearchPage};
 use super::{ContentError, ContentKind, ContentSource, Delivery, SearchSort};

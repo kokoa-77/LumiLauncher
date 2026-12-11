@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::detail::{
     BodyFormat, ContentVersion, GalleryImage, LinkKind, ProjectDetail, ProjectMember, ReleaseType,
-    https_only, release_versions,
+    https_only, supported_versions,
 };
 
 use super::{ContentError, ContentKind, ContentSource, Delivery, SearchSort, modrinth_category};
@@ -237,17 +237,29 @@ pub struct SearchQuery<'a> {
     pub limit: u32,
 }
 
-pub async fn search(client: &Client, query: &SearchQuery<'_>) -> Result<SearchPage, ContentError> {
-    let mut facets: Vec<Vec<String>> =
-        vec![vec![format!("project_type:{}", query.kind.project_type())]];
-    if let Some(version) = query.game_version {
+pub(crate) fn mod_search_facets(
+    kind: ContentKind,
+    game_version: Option<&str>,
+    loader: Option<&str>,
+    client_only: bool,
+) -> Vec<Vec<String>> {
+    let mut facets: Vec<Vec<String>> = vec![vec![format!("project_type:{}", kind.project_type())]];
+    if let Some(version) = game_version.filter(|v| !v.trim().is_empty()) {
         facets.push(vec![format!("versions:{version}")]);
     }
-    if query.kind == ContentKind::Mod {
-        if let Some(loader) = query.loader {
-            facets.push(vec![format!("categories:{loader}")]);
+    if kind == ContentKind::Mod {
+        if let Some(loader) = loader.map(str::trim).filter(|l| !l.is_empty()) {
+            let group = if loader == "quilt" {
+                vec![
+                    "categories:quilt".to_owned(),
+                    "categories:fabric".to_owned(),
+                ]
+            } else {
+                vec![format!("categories:{loader}")]
+            };
+            facets.push(group);
         }
-        if query.client_only {
+        if client_only {
             facets.push(vec![
                 "client_side:required".to_owned(),
                 "client_side:optional".to_owned(),
@@ -255,6 +267,16 @@ pub async fn search(client: &Client, query: &SearchQuery<'_>) -> Result<SearchPa
             facets.push(vec!["server_side:unsupported".to_owned()]);
         }
     }
+    facets
+}
+
+pub async fn search(client: &Client, query: &SearchQuery<'_>) -> Result<SearchPage, ContentError> {
+    let mut facets = mod_search_facets(
+        query.kind,
+        query.game_version,
+        query.loader,
+        query.client_only,
+    );
     push_category(&mut facets, query.category);
     let url = search_url(
         &format!("{API}/search"),
@@ -274,13 +296,41 @@ fn push_category(facets: &mut Vec<Vec<String>>, category: Option<&str>) {
     }
 }
 
-/// 目前能导入的整合包加载器。
-pub const PACK_LOADERS: &[&str] = &["neoforge", "fabric", "forge", "quilt"];
+/// 目前能导入的整合包加载器（含原版数据包包与 Legacy Fabric / Babric）。
+pub const PACK_LOADERS: &[&str] = &[
+    "neoforge",
+    "fabric",
+    "forge",
+    "quilt",
+    "legacy-fabric",
+    "babric",
+    "minecraft",
+];
 
-/// 搜索整合包：只列能装的加载器。
-///
-/// 注意：搜索的筛选只保证「某个版本用了这个加载器」，不保证最新版也是，
-/// 所以真正装的版本还要用 [`pack_versions`] 再按加载器挑一次。
+pub(crate) fn modpack_search_facets(
+    game_version: Option<&str>,
+    loader: Option<&str>,
+) -> Vec<Vec<String>> {
+    let mut facets = vec![vec!["project_type:modpack".to_owned()]];
+    if let Some(version) = game_version.filter(|v| !v.trim().is_empty()) {
+        facets.push(vec![format!("versions:{version}")]);
+    }
+    if let Some(loader) = loader.map(str::trim).filter(|l| !l.is_empty()) {
+        let group = if loader == "quilt" {
+            vec![
+                "categories:quilt".to_owned(),
+                "categories:fabric".to_owned(),
+            ]
+        } else {
+            vec![format!("categories:{loader}")]
+        };
+        facets.push(group);
+    }
+    facets
+}
+
+/// 搜索整合包。未指定加载器时不限制具体加载器分类，避免过滤掉新版/原版或小众加载器整合包；
+/// 真正安装的版本仍由 [`pack_versions`] 进一步过滤。
 #[allow(clippy::too_many_arguments)]
 pub async fn search_modpacks(
     client: &Client,
@@ -292,20 +342,7 @@ pub async fn search_modpacks(
     offset: u32,
     limit: u32,
 ) -> Result<SearchPage, ContentError> {
-    let mut facets = vec![vec!["project_type:modpack".to_owned()]];
-    if let Some(version) = game_version.filter(|v| !v.trim().is_empty()) {
-        facets.push(vec![format!("versions:{version}")]);
-    }
-    if let Some(loader) = loader.filter(|l| PACK_LOADERS.contains(l)) {
-        facets.push(vec![format!("categories:{loader}")]);
-    } else {
-        facets.push(
-            PACK_LOADERS
-                .iter()
-                .map(|l| format!("categories:{l}"))
-                .collect(),
-        );
-    }
+    let mut facets = modpack_search_facets(game_version, loader);
     push_category(&mut facets, category);
     let url = search_url(&format!("{API}/search"), &facets, text, sort, offset, limit)?;
     fetch_page(client, url).await
@@ -584,7 +621,7 @@ impl RawProject {
             license: license_name(self.license),
             published: self.published,
             followers: self.followers,
-            game_versions: release_versions(self.game_versions),
+            game_versions: supported_versions(self.game_versions),
             loaders: self.loaders,
             members,
         }
@@ -731,7 +768,7 @@ impl RawServerHit {
                 address,
                 players_online: ping.as_ref().and_then(|p| p.players_online),
                 players_max: ping.as_ref().and_then(|p| p.players_max),
-                game_versions: release_versions(self.game_versions),
+                game_versions: supported_versions(self.game_versions),
                 modpack_version,
                 modpack_project,
             }),
@@ -773,19 +810,110 @@ pub async fn search_servers(
     })
 }
 
-/// 整合包里能装的版本（加载器在 [`PACK_LOADERS`] 里），新的在前。
+pub(crate) fn pack_versions_url(project_id: &str) -> Result<String, ContentError> {
+    let loaders =
+        serde_json::to_string(PACK_LOADERS).map_err(|e| ContentError::Api(e.to_string()))?;
+    Ok(format!(
+        "{API}/project/{}/version?loaders={}",
+        encode(project_id),
+        encode(&loaders)
+    ))
+}
+
+/// 整合包里能装的版本（加载器在 [`PACK_LOADERS`] 里，含原版 `"minecraft"`），新的在前。
 pub async fn pack_versions(
     client: &Client,
     project_id: &str,
 ) -> Result<Vec<Version>, ContentError> {
-    let loaders =
-        serde_json::to_string(PACK_LOADERS).map_err(|e| ContentError::Api(e.to_string()))?;
-    let url = format!(
-        "{API}/project/{}/version?loaders={}",
-        encode(project_id),
-        encode(&loaders)
-    );
+    let url = pack_versions_url(project_id)?;
     get_json(client, &[url]).await
+}
+
+/// Modrinth 平台返回的游戏版本标签（含正式版、快照与预发布）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct GameVersionTag {
+    pub version: String,
+    pub version_type: String,
+    #[serde(default)]
+    pub date: Option<String>,
+    #[serde(default)]
+    pub major: bool,
+}
+
+/// Modrinth 平台返回的加载器标签。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct LoaderTag {
+    #[serde(default)]
+    pub icon: Option<String>,
+    pub name: String,
+    #[serde(default)]
+    pub supported_project_types: Vec<String>,
+}
+
+/// 从 Modrinth `/v2/tag/*` 实时同步的平台游戏版本与加载器标签。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformTags {
+    pub game_versions: Vec<GameVersionTag>,
+    pub loaders: Vec<LoaderTag>,
+    pub fetched_at_ms: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawGameVersionTag {
+    version: String,
+    #[serde(default)]
+    version_type: String,
+    #[serde(default)]
+    date: Option<String>,
+    #[serde(default)]
+    major: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawLoaderTag {
+    #[serde(default)]
+    icon: Option<String>,
+    name: String,
+    #[serde(default)]
+    supported_project_types: Vec<String>,
+}
+
+/// 从 Modrinth `/tag/game_version` 与 `/tag/loader` 拉取最新的平台支持版本与加载器标签。
+pub async fn fetch_platform_tags(client: &Client) -> Result<PlatformTags, ContentError> {
+    let gv_urls = [format!("{API}/tag/game_version")];
+    let loader_urls = [format!("{API}/tag/loader")];
+    let (raw_gvs, raw_loaders) = tokio::join!(
+        get_json::<Vec<RawGameVersionTag>>(client, &gv_urls),
+        get_json::<Vec<RawLoaderTag>>(client, &loader_urls),
+    );
+    let game_versions = raw_gvs?
+        .into_iter()
+        .map(|g| GameVersionTag {
+            version: g.version,
+            version_type: g.version_type,
+            date: g.date,
+            major: g.major,
+        })
+        .collect();
+    let loaders = raw_loaders?
+        .into_iter()
+        .map(|l| LoaderTag {
+            icon: l.icon,
+            name: l.name,
+            supported_project_types: l.supported_project_types,
+        })
+        .collect();
+    Ok(PlatformTags {
+        game_versions,
+        loaders,
+        fetched_at_ms: lumi_foundation::now_millis() as f64,
+    })
 }
 
 mod resolve;

@@ -8,6 +8,7 @@ import {
   type LoaderRef,
   type LoaderVersion,
 } from "@/lib/bindings";
+import { getGameVersionEntries } from "@/lib/catalogCache";
 import { fallbackLoaderChoice } from "@/lib/loaders";
 import { reportError } from "@/lib/report";
 
@@ -52,11 +53,9 @@ export function useVersionLoaderPicker({
   }, []);
 
   useEffect(() => {
-    if (!open || versionEntries.length > 0) return;
+    if (!open) return;
     let active = true;
-    commands
-      .catalogGameVersionEntries()
-      .then(unwrap)
+    getGameVersionEntries()
       .then((list) => {
         if (!active) return;
         setVersionEntries(list);
@@ -69,7 +68,7 @@ export function useVersionLoaderPicker({
     return () => {
       active = false;
     };
-  }, [open, versionEntries.length, initialGameVersion]);
+  }, [open, initialGameVersion]);
 
   const versions = useMemo(
     () => versionEntries.filter((e) => e.category === category).map((e) => e.id),
