@@ -339,7 +339,12 @@ pub fn preferred_java_major(majors: &[u32]) -> Option<u32> {
             return Some(preferred);
         }
     }
-    majors.iter().copied().max()
+    majors
+        .iter()
+        .copied()
+        .filter(|&m| crate::range::is_java_lts(m))
+        .max()
+        .or_else(|| majors.iter().copied().max())
 }
 
 /// 解析单个 `patches/*.json` 字节流并立即做安全校验。

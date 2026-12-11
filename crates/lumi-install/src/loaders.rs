@@ -60,7 +60,8 @@ pub fn validate(mc: &str, loader: &LoaderRef) -> Result<(), InstallError> {
         )));
     }
     if kind == LoaderKind::NeoForge
-        && neoforge::game_version_of(&loader.version).as_deref() != Some(mc)
+        && !neoforge::game_version_of(&loader.version)
+            .is_some_and(|gv| neoforge::matches_game_version(&gv, mc))
     {
         return Err(InstallError::Installer(format!(
             "NeoForge {} 与 Minecraft {mc} 不兼容",
@@ -83,7 +84,7 @@ pub async fn fetch_versions(
         LoaderKind::NeoForge => Ok(neoforge::fetch_versions(client)
             .await?
             .into_iter()
-            .filter(|v| v.game_version == mc)
+            .filter(|v| neoforge::matches_game_version(&v.game_version, mc))
             .map(|v| LoaderVersion {
                 version: v.version,
                 stable: v.stable,

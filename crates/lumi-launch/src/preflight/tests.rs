@@ -861,3 +861,45 @@ versionRange="[17,)"
         Some(21)
     );
 }
+
+#[test]
+fn modern_26_4_java_25_flags_next_lts_and_preserves_17_ceiling() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = GameDir::new(dir.path());
+    let config_26 = lumi_instance::InstanceConfig::new("Vanilla 26.4", "26.4", None);
+    let inst_26 = lumi_instance::register(&game, "vanilla-26-4", &config_26).unwrap();
+    let ver_26 = inst_26.version_id();
+    let ver_dir_26 = game.version_dir(&ver_26).unwrap();
+    std::fs::create_dir_all(&ver_dir_26).unwrap();
+    std::fs::write(
+        ver_dir_26.join(format!("{ver_26}.json")),
+        format!(r#"{{"id":"{ver_26}","type":"release","javaVersion":{{"majorVersion":25}}}}"#),
+    )
+    .unwrap();
+
+    assert!(check(&game, &inst_26, Some(28)).issues.is_empty());
+    let issue_29 = check(&game, &inst_26, Some(29))
+        .issues
+        .into_iter()
+        .find(|i| i.kind == PreflightIssueKind::JavaIncompatible)
+        .expect("Java 25 基准使用 Java 29 应提示上限为 Java 25–28");
+    assert_eq!(issue_29.target, "Java 25–28");
+
+    let config_20 = lumi_instance::InstanceConfig::new("Vanilla 1.20.4", "1.20.4", None);
+    let inst_20 = lumi_instance::register(&game, "vanilla-1204", &config_20).unwrap();
+    let ver_20 = inst_20.version_id();
+    let ver_dir_20 = game.version_dir(&ver_20).unwrap();
+    std::fs::create_dir_all(&ver_dir_20).unwrap();
+    std::fs::write(
+        ver_dir_20.join(format!("{ver_20}.json")),
+        format!(r#"{{"id":"{ver_20}","type":"release","javaVersion":{{"majorVersion":17}}}}"#),
+    )
+    .unwrap();
+    assert!(check(&game, &inst_20, Some(21)).issues.is_empty());
+    let issue_22 = check(&game, &inst_20, Some(22))
+        .issues
+        .into_iter()
+        .find(|i| i.kind == PreflightIssueKind::JavaIncompatible)
+        .expect("Java 17 基准使用 Java 22 应保留 Java 17–21 上限");
+    assert_eq!(issue_22.target, "Java 17–21");
+}

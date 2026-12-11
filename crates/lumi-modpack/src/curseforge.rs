@@ -155,6 +155,14 @@ fn inspect_archive(archive: &mut Archive, pack_path: &Path) -> Result<CfPack, Mo
 }
 
 /// 有多个加载器时用标了 `primary` 的那个。
+/// 按首个数字段边界拆分 CurseForge 加载器 ID（兼顾 `legacy-fabric-0.16.10` 与 `neoforge-21.1.0-beta`）。
+fn split_loader_id(id: &str) -> Option<(&str, &str)> {
+    id.match_indices('-')
+        .find(|&(idx, _)| id.as_bytes().get(idx + 1).is_some_and(u8::is_ascii_digit))
+        .map(|(idx, _)| (&id[..idx], &id[idx + 1..]))
+        .or_else(|| id.split_once('-'))
+}
+
 fn loader_of(mc: &str, loaders: &[ModLoader]) -> Result<Option<LoaderRef>, ModpackError> {
     let Some(loader) = loaders
         .iter()
@@ -163,9 +171,7 @@ fn loader_of(mc: &str, loaders: &[ModLoader]) -> Result<Option<LoaderRef>, Modpa
     else {
         return Ok(None);
     };
-    let (kind, version) = loader
-        .id
-        .split_once('-')
+    let (kind, version) = split_loader_id(&loader.id)
         .ok_or_else(|| ModpackError::Invalid(format!("认不出加载器：{}", loader.id)))?;
     let kind = match kind {
         "neoforge" => LoaderKind::NeoForge,
@@ -536,6 +542,18 @@ mod tests {
             ("1.21.1", "forge-52.1.20", LoaderKind::Forge, "52.1.20"),
             ("1.21.1", "fabric-0.16.9", LoaderKind::Fabric, "0.16.9"),
             ("1.21.1", "quilt-0.24.0", LoaderKind::Quilt, "0.24.0"),
+            (
+                "1.8.9",
+                "legacy-fabric-0.16.10",
+                LoaderKind::LegacyFabric,
+                "0.16.10",
+            ),
+            (
+                "1.21.1",
+                "neoforge-21.1.0-beta",
+                LoaderKind::NeoForge,
+                "21.1.0-beta",
+            ),
             (
                 "1.12.2",
                 "forge-14.23.5.2860",

@@ -339,7 +339,7 @@ pub fn select(installs: &[JavaInstall], required: u32) -> Option<&JavaInstall> {
     {
         return Some(exact);
     }
-    if required > 17 && !matches!(required, 21 | 25) {
+    if required > 17 && !lumi_meta::range::is_java_lts(required) {
         let lowest_newer = installs
             .iter()
             .filter(|j| j.major > required)
@@ -880,5 +880,18 @@ mod tests {
         assert_eq!(found.home, dir.path());
         assert_eq!(found.major, 8);
         assert_eq!(found.arch, JavaArch::Arm64);
+    }
+
+    #[test]
+    fn respects_future_java_lts_cadence_and_non_lts_fallback() {
+        let only_29 = [java("29.0.1", true)];
+        assert!(
+            select(&only_29, 25).is_none(),
+            "Java 25 为 LTS，不应自动越级选到 Java 29"
+        );
+        assert_eq!(select(&only_29, 29).unwrap().major, 29);
+
+        let newer_non_lts = [java("30.0.1", true), java("28.0.1", true)];
+        assert_eq!(select(&newer_non_lts, 27).unwrap().major, 28);
     }
 }

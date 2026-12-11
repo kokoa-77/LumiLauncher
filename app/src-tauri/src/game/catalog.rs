@@ -96,7 +96,7 @@ async fn fetch_neoforge_versions(
     };
     Ok(all
         .into_iter()
-        .filter(|v| v.game_version == game_version)
+        .filter(|v| neoforge::matches_game_version(&v.game_version, game_version))
         .collect())
 }
 

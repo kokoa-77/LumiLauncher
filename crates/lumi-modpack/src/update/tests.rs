@@ -568,3 +568,19 @@ async fn skipped_manual_file_is_not_written_into_pack_origin() {
     assert!(!saved_origin.files.contains_key("mods/restricted.jar"));
     assert!(saved_origin.files.contains_key("mods/opt.jar"));
 }
+
+#[test]
+fn normalizes_mod_stems_with_26_x_mc_suffixes() {
+    assert_eq!(
+        normalize_mod_stem("mods/sodium-mc26.4-0.7.0.jar").as_deref(),
+        Some("sodium")
+    );
+    assert_eq!(
+        normalize_mod_stem("mods/foo_mc26.4.1-beta.jar.disabled").as_deref(),
+        Some("foo")
+    );
+    assert_eq!(
+        normalize_mod_stem("mods/bar+MC26.4-1.0.jar").as_deref(),
+        Some("bar")
+    );
+}

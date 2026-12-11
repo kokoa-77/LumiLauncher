@@ -330,10 +330,13 @@ pub(super) fn normalize_mod_stem(rel_path: &str) -> Option<String> {
         if matches!(bytes[i], b'-' | b'_' | b'+') {
             let next = bytes[i + 1];
             let next2 = bytes.get(i + 2).copied();
+            let rest = &bytes[i + 1..];
+            let looks_like_mc = rest.len() >= 3
+                && rest[..2].eq_ignore_ascii_case(b"mc")
+                && rest[2].is_ascii_digit();
             let looks_like_ver = next.is_ascii_digit()
                 || (matches!(next, b'v' | b'V') && next2.is_some_and(|b| b.is_ascii_digit()))
-                || stem[i..].to_ascii_lowercase().starts_with("-mc1.")
-                || stem[i..].to_ascii_lowercase().starts_with("_mc1.");
+                || looks_like_mc;
             if looks_like_ver {
                 cut = i;
                 break;

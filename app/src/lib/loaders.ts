@@ -33,7 +33,8 @@ function isModernSnapshotForFabric(mc: string): boolean {
 /** 与后端 `LoaderKind::installable_for` 保持一致的版本兼容矩阵。 */
 export function isLoaderCompatible(kind: LoaderKind, mc: string): boolean {
   if (!mc) return false;
-  const rel = parseReleaseVersion(mc);
+  const baseMc = mc.split(/[-_+]/)[0] ?? mc;
+  const rel = parseReleaseVersion(baseMc);
   switch (kind) {
     case "neoforge":
       return (

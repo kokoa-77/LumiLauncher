@@ -226,16 +226,20 @@ fn check_java_compatibility(
     {
         let base_java = ver.required_java();
         let max_mod_req = mod_major.as_ref().map(|(m, _)| *m).unwrap_or(0);
-        let recommended_cap = match base_java {
-            17 if actual_major >= 22 && max_mod_req < actual_major => Some("Java 17–21"),
-            21 if actual_major >= 25 && max_mod_req < actual_major => Some("Java 21–24"),
-            _ => None,
+        let recommended_cap = if base_java == 17 {
+            (actual_major >= 22 && max_mod_req < actual_major).then(|| "Java 17–21".to_owned())
+        } else if base_java >= 21 && lumi_meta::range::is_java_lts(base_java) {
+            let next_lts = lumi_meta::range::next_java_lts(base_java);
+            (actual_major >= next_lts && max_mod_req < actual_major)
+                .then(|| format!("Java {base_java}–{}", next_lts - 1))
+        } else {
+            None
         };
         if let Some(target_range) = recommended_cap {
             issues.push(PreflightIssue {
                 kind: PreflightIssueKind::JavaIncompatible,
                 mod_name: None,
-                target: target_range.to_owned(),
+                target: target_range,
                 detail: format!(
                     "Java {actual_major}（当前版本推荐 Java {base_java}，过高版本可能导致加载器 ASM 或模组字节码不兼容）"
                 ),

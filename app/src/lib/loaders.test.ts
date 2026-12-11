@@ -7,9 +7,14 @@ describe("loaders compatibility matrix", () => {
     expect(isLoaderCompatible("neoforge", "1.20.1")).toBe(true);
     expect(isLoaderCompatible("neoforge", "26.1")).toBe(true);
     expect(isLoaderCompatible("neoforge", "1.19.2")).toBe(false);
-    expect(isLoaderCompatible("neoforge", "26.4-pre-1")).toBe(false);
+    expect(isLoaderCompatible("neoforge", "26.4-pre-1")).toBe(true);
+    expect(isLoaderCompatible("neoforge", "26.1-snapshot-1")).toBe(true);
+    expect(isLoaderCompatible("neoforge", "25w04a")).toBe(false);
 
     expect(isLoaderCompatible("forge", "1.21.1")).toBe(true);
+    expect(isLoaderCompatible("forge", "26.4-pre-1")).toBe(true);
+    expect(isLoaderCompatible("forge", "25w04a")).toBe(false);
+    expect(isLoaderCompatible("fabric", "25w04a")).toBe(true);
     expect(isLoaderCompatible("forge", "1.12.2")).toBe(true);
     expect(isLoaderCompatible("forge", "1.7.10")).toBe(true);
     expect(isLoaderCompatible("forge", "1.5.2")).toBe(true);

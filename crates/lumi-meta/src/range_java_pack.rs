@@ -304,6 +304,24 @@ fn parse_java_maven_spec(spec: &str) -> Option<JavaVersionSet> {
     had.then_some(out)
 }
 
+/// 判断某个 Java 主版本是否为 LTS（8 / 11 / 17 起每 4 个大版本一个 LTS：17、21、25、29……）。
+pub fn is_java_lts(major: u32) -> bool {
+    matches!(major, 8 | 11) || (major >= 17 && (major - 17).is_multiple_of(4))
+}
+
+/// 返回严格大于 `major` 的下一个 Java LTS 主版本。
+pub fn next_java_lts(major: u32) -> u32 {
+    if major < 8 {
+        8
+    } else if major < 11 {
+        11
+    } else if major < 17 {
+        17
+    } else {
+        major + (4 - (major - 17) % 4)
+    }
+}
+
 /// 二维资源包格式版本 `(major, minor)`（支持 MC 1.21.9–1.21.11 的 `[major, minor]`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PackFormatVersion(pub u32, pub u32);

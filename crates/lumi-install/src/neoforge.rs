@@ -169,12 +169,27 @@ pub fn parse_metadata(xml: &str) -> Vec<NeoForgeVersion> {
     versions
 }
 
+/// 对比 NeoForge 解析出的游戏版本与 Mojang 清单版本（将 `+` / `-` 视为等价且大小写不敏感）。
+pub fn matches_game_version(neoforge_game_ver: &str, target_mc: &str) -> bool {
+    let norm = |b: u8| match b {
+        b'+' => b'-',
+        other => other.to_ascii_lowercase(),
+    };
+    neoforge_game_ver.len() == target_mc.len()
+        && neoforge_game_ver
+            .bytes()
+            .map(norm)
+            .eq(target_mc.bytes().map(norm))
+}
+
 /// 某个 Minecraft 版本可用的最新 NeoForge（优先正式版）。
 pub fn latest_for<'a>(
     versions: &'a [NeoForgeVersion],
     game_version: &str,
 ) -> Option<&'a NeoForgeVersion> {
-    let mut candidates = versions.iter().filter(|v| v.game_version == game_version);
+    let mut candidates = versions
+        .iter()
+        .filter(|v| matches_game_version(&v.game_version, game_version));
     let first = candidates.clone().next();
     candidates.find(|v| v.stable).or(first)
 }
@@ -330,5 +345,21 @@ mod tests {
     fn recognises_neoforge_version_ids() {
         assert_eq!(loader_version_of("neoforge-21.1.265"), Some("21.1.265"));
         assert_eq!(loader_version_of("1.21.1"), None);
+    }
+
+    #[test]
+    fn matches_game_versions_across_plus_dash_and_snapshots() {
+        assert!(matches_game_version("26.1+snapshot-1", "26.1-snapshot-1"));
+        assert!(matches_game_version("26.4+pre-1", "26.4-Pre-1"));
+        assert!(!matches_game_version("26.4", "26.4.1"));
+
+        let xml = "<metadata><versioning><versions>\
+            <version>26.1.0.0-alpha.1+snapshot-1</version>\
+            </versions></versioning></metadata>";
+        let versions = parse_metadata(xml);
+        assert_eq!(
+            latest_for(&versions, "26.1-snapshot-1").map(|v| v.version.as_str()),
+            Some("26.1.0.0-alpha.1+snapshot-1")
+        );
     }
 }

@@ -130,3 +130,34 @@ fn parses_version_json_pack_format_variants_and_rejects_unknown_future_static() 
     );
     assert_eq!(expected_resource_pack_format("27.1"), None);
 }
+
+#[test]
+fn java_lts_cadence_and_preferred_major_avoid_hardcoded_upper_bounds() {
+    for lts in [8, 11, 17, 21, 25, 29, 33] {
+        assert!(is_java_lts(lts), "Java {lts} 应判定为 LTS");
+    }
+    for non_lts in [7, 9, 16, 18, 20, 22, 24, 26, 28, 30] {
+        assert!(!is_java_lts(non_lts), "Java {non_lts} 不应判定为 LTS");
+    }
+    assert_eq!(next_java_lts(8), 11);
+    assert_eq!(next_java_lts(11), 17);
+    assert_eq!(next_java_lts(17), 21);
+    assert_eq!(next_java_lts(21), 25);
+    assert_eq!(next_java_lts(24), 25);
+    assert_eq!(next_java_lts(25), 29);
+    assert_eq!(next_java_lts(29), 33);
+
+    assert_eq!(
+        crate::patches::preferred_java_major(&[17, 21, 25]),
+        Some(21)
+    );
+    assert_eq!(
+        crate::patches::preferred_java_major(&[24, 25, 26]),
+        Some(25)
+    );
+    assert_eq!(
+        crate::patches::preferred_java_major(&[28, 29, 30]),
+        Some(29)
+    );
+    assert_eq!(crate::patches::preferred_java_major(&[22, 23]), Some(23));
+}

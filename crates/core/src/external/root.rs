@@ -165,7 +165,7 @@ pub fn scan(root: &Path) -> std::io::Result<ScannedRoot> {
             Ok((raw, version)) => {
                 let args = plain_game_args(&version);
                 let loader = detect_loader(&version, &args);
-                let game_version = detect_game_version(&raw, &version, &args, &folder);
+                let game_version = detect_game_version(&files, &raw, &version, &args, &folder);
                 let game_dir = game_dir_for(root, &folder, launcher, &version, loader.as_ref());
                 versions.push(FoundVersion {
                     folder,
@@ -318,8 +318,9 @@ fn library_artifact_version(version: &VersionJson, artifact: &str) -> Option<Str
 }
 
 /// 认游戏版本：PCL、HMCL 写的 `clientVersion` → 加载器参数里的 → HMCL 的 `patches` →
-/// 继承的原版 → 依赖库里带的 → 文件夹名
+/// 继承的原版 → 依赖库里带的 → 客户端 jar 内的 `version.json` → 文件夹名
 fn detect_game_version(
+    files: &GameDir,
     raw: &serde_json::Value,
     version: &VersionJson,
     args: &[String],
@@ -364,7 +365,58 @@ fn detect_game_version(
             return v.split('-').next().unwrap_or(&v).to_owned();
         }
     }
+    if let Some(id) = version_id_from_client_jar(files, version, folder) {
+        return id;
+    }
     folder.to_owned()
+}
+
+/// 对去混淆等缺少 `intermediary` 依赖的外部实例，尝试从客户端 jar 内置 `version.json` 读取游戏版本。
+fn version_id_from_client_jar(
+    files: &GameDir,
+    version: &VersionJson,
+    folder: &str,
+) -> Option<String> {
+    const MAX_JAR_VERSION_JSON: u64 = 256 * 1024;
+    let mut candidates = Vec::with_capacity(2);
+    if let Some(jar) = version.jar.as_deref() {
+        candidates.push(jar);
+    }
+    if !candidates.contains(&folder) {
+        candidates.push(folder);
+    }
+    for jar_id in candidates {
+        let Ok(jar_path) = files.version_jar(jar_id) else {
+            continue;
+        };
+        let Ok(file) = std::fs::File::open(&jar_path) else {
+            continue;
+        };
+        let Ok(mut archive) = zip::ZipArchive::new(file) else {
+            continue;
+        };
+        let Ok(entry) = archive.by_name("version.json") else {
+            continue;
+        };
+        let mut buf = Vec::new();
+        if std::io::Read::read_to_end(
+            &mut std::io::Read::take(entry, MAX_JAR_VERSION_JSON),
+            &mut buf,
+        )
+        .is_err()
+        {
+            continue;
+        }
+        if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&buf)
+            && let Some(id) = val.get("id").and_then(serde_json::Value::as_str)
+        {
+            let trimmed = id.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_owned());
+            }
+        }
+    }
+    None
 }
 
 /// 版本文件夹里有没有游戏内容（模组、存档……）：有就是开了版本隔离在玩
@@ -899,6 +951,36 @@ mod tests {
         );
         assert_eq!(strip_game_version("1.12.2-14.23.5.2860"), "14.23.5.2860");
         assert_eq!(strip_game_version("47.2.0"), "47.2.0");
+    }
+
+    #[test]
+    fn detects_unobfuscated_fabric_game_version_from_client_jar() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join(".minecraft");
+        let dir = add_version(
+            &root,
+            "26.4-Fabric",
+            r#"{"id":"26.4-Fabric","mainClass":"net.fabricmc.loader.impl.launch.knot.KnotClient",
+                "libraries":[{"name":"net.fabricmc:fabric-loader:0.18.0"}]}"#,
+            None,
+        );
+        let jar_path = dir.join("26.4-Fabric.jar");
+        let file = std::fs::File::create(&jar_path).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        zip.start_file("version.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        std::io::Write::write_all(&mut zip, br#"{"id":"26.4","name":"26.4"}"#).unwrap();
+        zip.finish().unwrap();
+
+        let found = &scan(&root).unwrap().versions[0];
+        assert_eq!(found.game_version, "26.4");
+        assert_eq!(
+            found.loader,
+            Some(LoaderRef {
+                kind: LoaderKind::Fabric,
+                version: "0.18.0".into(),
+            })
+        );
     }
 
     #[test]
