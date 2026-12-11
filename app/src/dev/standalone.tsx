@@ -99,7 +99,7 @@ const settings: Settings = {
 };
 useAppStore.setState({
   info: {
-    version: "0.10.1（展示页）",
+    version: "0.10.2（展示页）",
     backdrop: "solid",
     memoryMb: 32768,
     gpuRenderer: null,

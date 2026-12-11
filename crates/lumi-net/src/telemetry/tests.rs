@@ -14,7 +14,7 @@ fn sample_heartbeat() -> HeartbeatEvent {
     let mut loader_counts = BTreeMap::new();
     loader_counts.insert("fabric".to_owned(), 2);
     HeartbeatEvent {
-        app_version: "0.10.1".to_owned(),
+        app_version: "0.10.2".to_owned(),
         channel: "release".to_owned(),
         portable: false,
         os_name: "Windows".to_owned(),
@@ -160,7 +160,7 @@ fn enforces_daily_limits_queue_caps_panic_sync_and_disable_wipe() {
     let cfg = TelemetryConfig {
         data_dir: dir.path().to_path_buf(),
         endpoint: None,
-        app_version: "0.10.1".to_owned(),
+        app_version: "0.10.2".to_owned(),
         enabled: true,
         allow_http_for_test: false,
     };
@@ -202,7 +202,7 @@ fn enforces_daily_limits_queue_caps_panic_sync_and_disable_wipe() {
     TelemetryClient::record_panic_sync(
         dir.path(),
         &flag,
-        "0.10.1",
+        "0.10.2",
         "panicked with LUMI-ABCD-EFGH-1234",
     );
     let loaded = load_queue(dir.path(), now_millis());
@@ -219,7 +219,7 @@ fn enforces_daily_limits_queue_caps_panic_sync_and_disable_wipe() {
 
     // 验证关闭标志位时不会写 panic 记录
     flag.store(false, Ordering::Relaxed);
-    TelemetryClient::record_panic_sync(dir.path(), &flag, "0.10.1", "ignored panic");
+    TelemetryClient::record_panic_sync(dir.path(), &flag, "0.10.2", "ignored panic");
     assert!(!dir.path().join(QUEUE_FILE).exists());
 }
 
@@ -237,7 +237,7 @@ async fn flushes_batches_with_idempotent_batch_id_across_retries() {
             let n = sock.read(&mut buf).await.unwrap();
             let req = String::from_utf8_lossy(&buf[..n]).to_string();
             assert!(req.contains("POST /v1/batch "), "{req}");
-            assert!(req.contains("LumiLauncher/0.10.1"), "{req}");
+            assert!(req.contains("LumiLauncher/0.10.2"), "{req}");
             let body = req.split("\r\n\r\n").nth(1).unwrap();
             let parsed: BatchPayload = serde_json::from_str(body).unwrap();
             seen_batches.push((parsed.batch_id, parsed.events.len()));
@@ -255,7 +255,7 @@ async fn flushes_batches_with_idempotent_batch_id_across_retries() {
     let cfg = TelemetryConfig {
         data_dir: dir.path().to_path_buf(),
         endpoint: Some(format!("http://{addr}")),
-        app_version: "0.10.1".to_owned(),
+        app_version: "0.10.2".to_owned(),
         enabled: true,
         allow_http_for_test: true,
     };
