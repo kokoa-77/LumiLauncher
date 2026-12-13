@@ -930,8 +930,68 @@ internal sealed class SetupWindow
         catch (IOException) { return ""; }
     }
 
+    private static void WaitForTargetLauncherExit(string installDir)
+    {
+        if (String.IsNullOrWhiteSpace(installDir))
+            return;
+
+        string normalizedDir;
+        try
+        {
+            normalizedDir = Path.GetFullPath(installDir)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+        }
+        catch (Exception)
+        {
+            return;
+        }
+
+        int currentPid;
+        using (var current = Process.GetCurrentProcess())
+            currentPid = current.Id;
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            var running = false;
+            Process[] processes;
+            try { processes = Process.GetProcessesByName("Lumi"); }
+            catch (Exception) { return; }
+
+            foreach (var proc in processes)
+            {
+                using (proc)
+                {
+                    try
+                    {
+                        if (proc.Id == currentPid || proc.HasExited)
+                            continue;
+                        var exe = proc.MainModule != null ? proc.MainModule.FileName : null;
+                        if (!String.IsNullOrEmpty(exe) &&
+                            Path.GetFullPath(exe).StartsWith(normalizedDir, StringComparison.OrdinalIgnoreCase))
+                        {
+                            running = true;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // 进程正在退出或无权限读取 MainModule 时安全跳过
+                    }
+                }
+            }
+
+            if (!running)
+                return;
+            System.Threading.Thread.Sleep(200);
+        }
+    }
+
     private int RunInstaller(string request)
     {
+        if (updating)
+            WaitForTargetLauncherExit(selectedInstall);
+
         var worker = engine;
         if (uninstall)
         {
