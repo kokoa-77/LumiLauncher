@@ -1871,6 +1871,8 @@
       "installError": "Couldn't install the update. {{message}}",
       "portable": "To update the portable version, download the new EXE or ZIP from the releases page. Quit Lumi before replacing it.",
       "releases": "View releases",
+      "websiteDownload": "Download from website",
+      "manualDownload": "Download manually from website",
       "disabled": "Updates are disabled in this build."
     },
     "restartOnboarding": "Run initial setup again",

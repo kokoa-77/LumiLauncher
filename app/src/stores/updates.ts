@@ -65,7 +65,7 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
 
     set({ status: { kind: "checking" } });
     const mode = await get().loadMode();
-    if (mode !== "installed") {
+    if (mode === "disabled" || mode === null || (startup && mode !== "installed")) {
       if (mode !== null) set({ status: { kind: "idle" } });
       return null;
     }

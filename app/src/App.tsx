@@ -401,12 +401,9 @@ export function App() {
             }, 2500);
           })
           .catch((error: unknown) => reportError(error, "显示窗口"));
-        cancelDetails = scheduleIdle(
-          () => {
-            void loadAppDetails().catch((error: unknown) => logError(error, "读取应用环境信息"));
-          },
-          1200,
-        );
+        cancelDetails = scheduleIdle(() => {
+          void loadAppDetails().catch((error: unknown) => logError(error, "读取应用环境信息"));
+        }, 1200);
       });
     });
     return () => {

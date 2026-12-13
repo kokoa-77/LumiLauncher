@@ -47,6 +47,18 @@ describe("启动器更新", () => {
     expect(commands.updatesCheck).not.toHaveBeenCalled();
   });
 
+  it("便携版支持用户手动只读检查更新且不会触发安装", async () => {
+    vi.mocked(commands.updatesMode).mockResolvedValue("portable");
+    vi.mocked(commands.updatesCheck).mockResolvedValue({ status: "ok", data: offer });
+
+    await useUpdateStore.getState().check();
+
+    expect(commands.updatesCheck).toHaveBeenCalledTimes(1);
+    expect(useUpdateStore.getState().status).toEqual({ kind: "available", offer });
+    await useUpdateStore.getState().install();
+    expect(commands.updatesInstall).not.toHaveBeenCalled();
+  });
+
   it("用户选择安装后订阅下载进度，完成时交给安装程序", async () => {
     vi.mocked(commands.updatesMode).mockResolvedValue("installed");
     vi.mocked(commands.updatesCheck).mockResolvedValue({ status: "ok", data: offer });

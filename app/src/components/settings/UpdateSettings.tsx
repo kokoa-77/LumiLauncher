@@ -14,7 +14,12 @@ import { ProgressBar } from "../ui/ProgressBar";
 import { Switch } from "../ui/Switch";
 import { Group, Row } from "./parts";
 
+const WEBSITE_URL = "https://lumilauncher.org";
 const RELEASES_URL = "https://github.com/kokoa-77/LumiLauncher/releases";
+
+function openExternalLink(url: string, label: string) {
+  openUrl(url).catch((error: unknown) => reportError(error, label));
+}
 
 export function UpdateSettings() {
   const { t } = useTranslation();
@@ -30,6 +35,16 @@ export function UpdateSettings() {
   useEffect(() => {
     void loadMode();
   }, [loadMode]);
+
+  const notes = "offer" in status ? status.offer.notes : null;
+  const notesPanel = notes?.trim() ? (
+    <div className="px-4 py-3">
+      <h3 className="font-medium text-sm">{t("settings.update.notes")}</h3>
+      <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted text-xs">
+        {notes}
+      </p>
+    </div>
+  ) : null;
 
   const autoCheckRow = settings ? (
     <Row
@@ -48,24 +63,63 @@ export function UpdateSettings() {
   ) : null;
 
   if (mode === "portable") {
-    return (
-      <Group>
-        <Row
-          label={label}
-          hint={t("settings.update.portable")}
-          control={
-            <Button
-              variant="outline"
-              onClick={() =>
-                openUrl(RELEASES_URL).catch((error: unknown) => reportError(error, "打开发行页"))
-              }
-            >
+    let portableHint = t("settings.update.portable");
+    let portableControl: ReactNode;
+    switch (status.kind) {
+      case "checking":
+        portableHint = t("settings.update.checking");
+        portableControl = <LightSpinner className="size-4" />;
+        break;
+      case "available":
+        portableHint = t("settings.update.available", { version: status.offer.version });
+        portableControl = (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" onClick={() => openExternalLink(WEBSITE_URL, "打开官网下载")}>
+              <ExternalLink className="size-4" aria-hidden />
+              {t("settings.update.websiteDownload")}
+            </Button>
+            <Button variant="outline" onClick={() => openExternalLink(RELEASES_URL, "打开发行页")}>
+              {t("settings.update.releases")}
+            </Button>
+          </div>
+        );
+        break;
+      default:
+        if (status.kind === "current") {
+          portableHint = t("settings.update.current");
+        }
+        portableControl = (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => void check()}>
+              {t("settings.update.check")}
+            </Button>
+            <Button variant="outline" onClick={() => openExternalLink(RELEASES_URL, "打开发行页")}>
               <ExternalLink className="size-4" aria-hidden />
               {t("settings.update.releases")}
             </Button>
-          }
-        />
-        {autoCheckRow}
+          </div>
+        );
+        break;
+    }
+
+    return (
+      <Group>
+        <Row label={label} hint={portableHint} control={portableControl} />
+        {status.kind === "checkError" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <p role="alert" className="text-danger text-xs">
+              {t("settings.update.checkError", { message: status.message })}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => openExternalLink(WEBSITE_URL, "打开官网手动下载")}
+            >
+              <ExternalLink className="size-4" aria-hidden />
+              {t("settings.update.manualDownload")}
+            </Button>
+          </div>
+        )}
+        {notesPanel}
       </Group>
     );
   }
@@ -132,7 +186,6 @@ export function UpdateSettings() {
       break;
   }
 
-  const notes = "offer" in status ? status.offer.notes : null;
   return (
     <Group>
       <Row label={label} hint={hint} control={control} />
@@ -165,25 +218,27 @@ export function UpdateSettings() {
         )}
       </AnimatePresence>
       {"message" in status && (
-        <p role="alert" className="px-4 py-3 text-danger text-xs">
-          {t(
-            status.kind === "checkError"
-              ? "settings.update.checkError"
-              : "settings.update.installError",
-            {
-              message: status.message,
-            },
-          )}
-        </p>
-      )}
-      {notes?.trim() && (
-        <div className="px-4 py-3">
-          <h3 className="font-medium text-sm">{t("settings.update.notes")}</h3>
-          <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted text-xs">
-            {notes}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <p role="alert" className="text-danger text-xs">
+            {t(
+              status.kind === "checkError"
+                ? "settings.update.checkError"
+                : "settings.update.installError",
+              {
+                message: status.message,
+              },
+            )}
           </p>
+          <Button
+            variant="outline"
+            onClick={() => openExternalLink(WEBSITE_URL, "打开官网手动下载")}
+          >
+            <ExternalLink className="size-4" aria-hidden />
+            {t("settings.update.manualDownload")}
+          </Button>
         </div>
       )}
+      {notesPanel}
     </Group>
   );
 }
