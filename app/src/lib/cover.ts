@@ -5,6 +5,7 @@ import { resolveDefaultCover } from "@/components/art/coverPresets";
 import { useAppStore } from "@/stores/app";
 import type { InstanceSummary, Settings, WorldView } from "./bindings";
 import { type AccentColor, pickAccent } from "./color";
+import { scheduleIdle } from "./idle";
 import { logError } from "./report";
 import { applyAccent, DEFAULT_ACCENT } from "./themeEngine";
 
@@ -197,7 +198,7 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
       }
     };
     img.onload = () => {
-      if (idle) requestIdleCallback(readPixels);
+      if (idle) scheduleIdle(readPixels);
       else readPixels();
     };
     img.onerror = () => resolve(EMPTY);

@@ -12,6 +12,7 @@ import { unwrap } from "./lib/api";
 import { commands } from "./lib/bindings";
 import { applyEffects, isLowEnd, rememberLowEnd, resolveGpuTier } from "./lib/effects";
 import { installIconStroke } from "./lib/iconStroke";
+import { scheduleIdle } from "./lib/idle";
 import { logError, reportError } from "./lib/report";
 import { installFeatureTracker } from "./lib/telemetry";
 import {
@@ -374,7 +375,7 @@ export function App() {
   useEffect(() => {
     if (!booted) return;
     let second = 0;
-    let details = 0;
+    let cancelDetails: () => void = () => {};
     let updateTimer = 0;
     let cancelled = false;
     const first = requestAnimationFrame(() => {
@@ -400,11 +401,11 @@ export function App() {
             }, 2500);
           })
           .catch((error: unknown) => reportError(error, "显示窗口"));
-        details = requestIdleCallback(
+        cancelDetails = scheduleIdle(
           () => {
             void loadAppDetails().catch((error: unknown) => logError(error, "读取应用环境信息"));
           },
-          { timeout: 1200 },
+          1200,
         );
       });
     });
@@ -413,7 +414,7 @@ export function App() {
       window.clearTimeout(updateTimer);
       cancelAnimationFrame(first);
       cancelAnimationFrame(second);
-      cancelIdleCallback(details);
+      cancelDetails();
     };
   }, [booted, loadAppDetails, t]);
 
