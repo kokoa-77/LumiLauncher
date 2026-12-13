@@ -44,9 +44,7 @@ pub use metrics::{
     TransferMetricsHub, TransportProtocol,
 };
 pub use profile::{HostPerfProfile, NetworkProfileStore, compute_network_signature};
-pub use proxy_watch::{
-    ProxyWatcher, RedactedProxySummary, SystemProxySnapshot, summarize_proxy,
-};
+pub use proxy_watch::{ProxyWatcher, RedactedProxySummary, SystemProxySnapshot, summarize_proxy};
 pub use segmented::{clean_orphan_part_files, has_resumable_artifacts, scan_orphan_part_files};
 pub use throttle::{DiskMediaDetector, DiskMediaKind, TokenBucket, is_metered_network};
 

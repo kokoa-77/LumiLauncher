@@ -409,10 +409,7 @@ async fn check_installed_feeds(
                 candidate.timeout = Some(DOWNLOAD_TIMEOUT);
             }
             let offer = UpdateOffer {
-                version: best
-                    .first()
-                    .map(|u| u.version.clone())
-                    .unwrap_or_default(),
+                version: best.first().map(|u| u.version.clone()).unwrap_or_default(),
                 notes: best
                     .iter()
                     .find_map(|u| u.body.as_ref().filter(|b| !b.trim().is_empty()))
@@ -512,10 +509,7 @@ async fn check_portable_feeds(
     match select_best_version_candidates(outcomes, |m| m.version.as_str()) {
         Ok(Some(best)) => {
             let offer = UpdateOffer {
-                version: best
-                    .first()
-                    .map(|m| m.version.clone())
-                    .unwrap_or_default(),
+                version: best.first().map(|m| m.version.clone()).unwrap_or_default(),
                 notes: best
                     .iter()
                     .find_map(|m| m.notes.as_ref().filter(|b| !b.trim().is_empty()))
@@ -927,21 +921,49 @@ mod tests {
                 })),
             ),
         ];
-        let picked = select_best_version_candidates(stale_and_fresh, |c| c.ver).unwrap().unwrap();
-        assert_eq!(picked, vec![Candidate { feed: 2, ver: "0.10.3" }]);
+        let picked = select_best_version_candidates(stale_and_fresh, |c| c.ver)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            picked,
+            vec![Candidate {
+                feed: 2,
+                ver: "0.10.3"
+            }]
+        );
 
         // 2) 多源均返回同一最高版本，按原始端点优先级升序排列供下载回退
         let tied: Vec<(usize, std::result::Result<Option<Candidate>, &str>)> = vec![
-            (2, Ok(Some(Candidate { feed: 2, ver: "0.10.3" }))),
+            (
+                2,
+                Ok(Some(Candidate {
+                    feed: 2,
+                    ver: "0.10.3",
+                })),
+            ),
             (1, Err("timeout")),
-            (0, Ok(Some(Candidate { feed: 0, ver: "0.10.3" }))),
+            (
+                0,
+                Ok(Some(Candidate {
+                    feed: 0,
+                    ver: "0.10.3",
+                })),
+            ),
         ];
-        let ordered = select_best_version_candidates(tied, |c| c.ver).unwrap().unwrap();
+        let ordered = select_best_version_candidates(tied, |c| c.ver)
+            .unwrap()
+            .unwrap();
         assert_eq!(
             ordered,
             vec![
-                Candidate { feed: 0, ver: "0.10.3" },
-                Candidate { feed: 2, ver: "0.10.3" },
+                Candidate {
+                    feed: 0,
+                    ver: "0.10.3"
+                },
+                Candidate {
+                    feed: 2,
+                    ver: "0.10.3"
+                },
             ]
         );
 
@@ -970,16 +992,23 @@ mod tests {
             announced: "0.10.3".to_owned(),
         };
         assert!(is_signature_error(&sig_err));
-        assert_eq!(classify_updater_error_code(&sig_err), "updates.signature_invalid");
+        assert_eq!(
+            classify_updater_error_code(&sig_err),
+            "updates.signature_invalid"
+        );
 
         let net_err = Error::Network("unexpected status 502".to_owned());
         assert!(!is_signature_error(&net_err));
         assert_eq!(classify_updater_error_code(&net_err), "updates.network");
 
-        let json_err: serde_json::Error = serde_json::from_str::<serde_json::Value>("<html>").unwrap_err();
+        let json_err: serde_json::Error =
+            serde_json::from_str::<serde_json::Value>("<html>").unwrap_err();
         let deser_err = Error::Serialization(json_err);
         assert!(!is_signature_error(&deser_err));
-        assert_eq!(classify_updater_error_code(&deser_err), "updates.bad_manifest");
+        assert_eq!(
+            classify_updater_error_code(&deser_err),
+            "updates.bad_manifest"
+        );
     }
 
     #[test]

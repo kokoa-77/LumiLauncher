@@ -886,15 +886,13 @@ mod tests {
             mode: ProxyMode::Direct,
             ..ProxySettings::default()
         };
-        let direct_client = apply_transport_policy(
-            reqwest::Client::builder(),
-            doh.clone(),
-            &direct_proxy,
-            None,
-        )
-        .build()
-        .unwrap();
-        let body = get_bytes(&direct_client, &[format!("{base}/ok")]).await.unwrap();
+        let direct_client =
+            apply_transport_policy(reqwest::Client::builder(), doh.clone(), &direct_proxy, None)
+                .build()
+                .unwrap();
+        let body = get_bytes(&direct_client, &[format!("{base}/ok")])
+            .await
+            .unwrap();
         assert_eq!(body, b"hello");
         assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
 

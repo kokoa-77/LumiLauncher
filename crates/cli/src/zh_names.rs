@@ -512,7 +512,8 @@ pub async fn build(
     );
 
     if let Some(report) = report {
-        let mut text = String::from("名次\t类型\t总下载量\t英文名\t中文名\t来源\tModrinth\tCurseForge\n");
+        let mut text =
+            String::from("名次\t类型\t总下载量\t英文名\t中文名\t来源\tModrinth\tCurseForge\n");
         let named: HashMap<(Option<&str>, Option<u32>), &NameEntry> = entries
             .iter()
             .map(|e| ((e.mr.as_deref(), e.cf), e))
