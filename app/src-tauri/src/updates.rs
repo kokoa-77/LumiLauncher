@@ -77,7 +77,7 @@ impl Updates {
                 .0
                 .get("updater")
                 .and_then(|value| serde_json::from_value::<Config>(value.clone()).ok())
-                .filter(|config| permitted(&config, &app.config().identifier))
+                .filter(|config| permitted(config, &app.config().identifier))
         {
             (UpdateMode::Installed, config.endpoints)
         } else {
