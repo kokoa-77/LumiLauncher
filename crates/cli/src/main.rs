@@ -265,9 +265,9 @@ enum Command {
         /// 放模组的文件夹（会往下找子文件夹）
         dir: PathBuf,
     },
-    /// 从两个平台下载量最高的模组生成中文名表（要 CurseForge 的 Key）
+    /// 从两个平台下载量最高的资源生成中文名表（支持多类型；跨平台关联时需 CurseForge 的 Key）
     ZhNamesBuild {
-        /// 每个平台取前多少个
+        /// 每个平台、每种类型取前多少个
         #[arg(long, default_value_t = 1000)]
         top: u32,
         /// 名表写到哪（已有的「我们翻的」会保留）
@@ -276,6 +276,12 @@ enum Command {
         /// 核对用的表格（制表符分隔）
         #[arg(long)]
         report: Option<PathBuf>,
+        /// 要采集的资源类型（逗号分隔）：mod, modpack, resourcepack, shader, datapack
+        #[arg(long, default_value = "mod")]
+        kinds: String,
+        /// 仅从 Modrinth 官方接口拉取（无需 CurseForge Key）
+        #[arg(long)]
+        modrinth_only: bool,
     },
 }
 
@@ -821,8 +827,15 @@ async fn main() -> Result<()> {
             }
         }
         Command::ZhScan { dir } => zh_names::scan(&dir)?,
-        Command::ZhNamesBuild { top, out, report } => {
-            zh_names::build(top, &out, report.as_deref()).await?
+        Command::ZhNamesBuild {
+            top,
+            out,
+            report,
+            kinds,
+            modrinth_only,
+        } => {
+            let parsed_kinds = zh_names::parse_kinds(&kinds)?;
+            zh_names::build(top, &out, report.as_deref(), &parsed_kinds, modrinth_only).await?
         }
         Command::ServerStatus { address } => {
             use launcher_core::net::status::{self, ServerStatus};
