@@ -32,8 +32,9 @@ pub use download::{
     PartialFailureReceipt, sha1_file, sha256_file, sha512_file,
 };
 pub use http::{
-    ClientBundle, HttpError, build_auth_client, build_client, expand_official_fallbacks, get_bytes,
-    get_bytes_cancellable, get_bytes_with_doh, get_json, official_fallback_urls,
+    ClientBundle, HttpError, apply_transport_policy, build_auth_client, build_client,
+    expand_official_fallbacks, get_bytes, get_bytes_cancellable, get_bytes_with_doh, get_json,
+    official_fallback_urls,
 };
 pub use lumi_foundation::hex::to_hex;
 pub use lumi_foundation::hydrator::{HydrateRequest, Hydrator, NoopHydrator};
@@ -43,7 +44,9 @@ pub use metrics::{
     TransferMetricsHub, TransportProtocol,
 };
 pub use profile::{HostPerfProfile, NetworkProfileStore, compute_network_signature};
-pub use proxy_watch::{ProxyWatcher, RedactedProxySummary, summarize_proxy};
+pub use proxy_watch::{
+    ProxyWatcher, RedactedProxySummary, SystemProxySnapshot, summarize_proxy,
+};
 pub use segmented::{clean_orphan_part_files, has_resumable_artifacts, scan_orphan_part_files};
 pub use throttle::{DiskMediaDetector, DiskMediaKind, TokenBucket, is_metered_network};
 

@@ -181,14 +181,35 @@ pub fn read_system_proxy() -> SystemProxySnapshot {
     }
 }
 
-/// 将 `ProxySettings` 与系统代理快照统一应用到 `reqwest::ClientBuilder`（客户端池与 DoH 客户端共用）。
-pub fn apply_proxy_settings(
-    builder: reqwest::ClientBuilder,
+enum PreparedProxy {
+    NoProxy,
+    PassthroughSystem,
+    Proxies(Vec<reqwest::Proxy>),
+}
+
+impl PreparedProxy {
+    fn apply(self, mut builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+        match self {
+            Self::NoProxy => builder.no_proxy(),
+            Self::PassthroughSystem => builder,
+            Self::Proxies(proxies) => {
+                // 先清理默认 sysproxy / 环境变量残留，再挂载精确代理避免覆盖与串味
+                builder = builder.no_proxy();
+                for proxy in proxies {
+                    builder = builder.proxy(proxy);
+                }
+                builder
+            }
+        }
+    }
+}
+
+fn prepare_proxy(
     proxy: &ProxySettings,
     sys_snap: Option<&SystemProxySnapshot>,
-) -> Result<reqwest::ClientBuilder, HttpError> {
+) -> Result<PreparedProxy, HttpError> {
     match proxy.mode {
-        ProxyMode::Direct => Ok(builder.no_proxy()),
+        ProxyMode::Direct => Ok(PreparedProxy::NoProxy),
         ProxyMode::Custom => {
             let Some(url) = proxy.custom_url() else {
                 return Err(HttpError::InvalidProxy(format!(
@@ -197,7 +218,7 @@ pub fn apply_proxy_settings(
                 )));
             };
             let parsed = reqwest::Proxy::all(&url).map_err(HttpError::Build)?;
-            Ok(builder.proxy(parsed))
+            Ok(PreparedProxy::Proxies(vec![parsed]))
         }
         ProxyMode::System => {
             let owned;
@@ -208,51 +229,75 @@ pub fn apply_proxy_settings(
                     &owned
                 }
             };
-            apply_system_snapshot(builder, snap)
+            prepare_system_snapshot(snap)
         }
     }
 }
 
-fn apply_system_snapshot(
-    mut builder: reqwest::ClientBuilder,
-    snap: &SystemProxySnapshot,
+/// 将 `ProxySettings` 与系统代理快照统一应用到 `reqwest::ClientBuilder`（客户端池与 DoH 客户端共用）。
+pub fn apply_proxy_settings(
+    builder: reqwest::ClientBuilder,
+    proxy: &ProxySettings,
+    sys_snap: Option<&SystemProxySnapshot>,
 ) -> Result<reqwest::ClientBuilder, HttpError> {
+    Ok(prepare_proxy(proxy, sys_snap)?.apply(builder))
+}
+
+/// 将 `ProxySettings` 与系统代理快照应用到 `reqwest::ClientBuilder`；
+/// 当自定义代理无效导致构建失败时回退到显式直连，保留 `builder` 上已有的超时/请求头。
+pub(crate) fn apply_proxy_settings_or_direct(
+    builder: reqwest::ClientBuilder,
+    proxy: &ProxySettings,
+    sys_snap: Option<&SystemProxySnapshot>,
+) -> reqwest::ClientBuilder {
+    match prepare_proxy(proxy, sys_snap) {
+        Ok(prepared) => prepared.apply(builder),
+        Err(err) => {
+            tracing::warn!("代理配置无效，相关请求已回退直连：{err}");
+            builder.no_proxy()
+        }
+    }
+}
+
+fn prepare_system_snapshot(snap: &SystemProxySnapshot) -> Result<PreparedProxy, HttpError> {
     if !snap.enabled {
         // 未启用静态系统代理时显式禁代理避免环境变量残留；PAC 暂不支持，外层会如实标注直连提示
-        return Ok(builder.no_proxy());
+        return Ok(PreparedProxy::NoProxy);
     }
 
     let has_explicit =
         snap.http_proxy.is_some() || snap.https_proxy.is_some() || snap.all_proxy.is_some();
     if !has_explicit {
-        return Ok(builder);
+        return Ok(PreparedProxy::PassthroughSystem);
     }
 
     let no_proxy = snap
         .no_proxy
         .as_deref()
         .and_then(reqwest::NoProxy::from_string);
-    // 先清理默认 sysproxy，再挂载精确多协议代理避免重复覆盖
-    builder = builder.no_proxy();
+    let mut proxies = Vec::new();
     if let Some(url) = &snap.http_proxy {
-        let p = reqwest::Proxy::http(url)
-            .map_err(HttpError::Build)?
-            .no_proxy(no_proxy.clone());
-        builder = builder.proxy(p);
+        proxies.push(
+            reqwest::Proxy::http(url)
+                .map_err(HttpError::Build)?
+                .no_proxy(no_proxy.clone()),
+        );
     }
     if let Some(url) = &snap.https_proxy {
-        let p = reqwest::Proxy::https(url)
-            .map_err(HttpError::Build)?
-            .no_proxy(no_proxy.clone());
-        builder = builder.proxy(p);
+        proxies.push(
+            reqwest::Proxy::https(url)
+                .map_err(HttpError::Build)?
+                .no_proxy(no_proxy.clone()),
+        );
     }
     if let Some(url) = &snap.all_proxy {
-        let p = reqwest::Proxy::all(url)
-            .map_err(HttpError::Build)?
-            .no_proxy(no_proxy);
-        builder = builder.proxy(p);
+        proxies.push(
+            reqwest::Proxy::all(url)
+                .map_err(HttpError::Build)?
+                .no_proxy(no_proxy),
+        );
     }
-    Ok(builder)
+    Ok(PreparedProxy::Proxies(proxies))
 }
 
 #[derive(Debug)]

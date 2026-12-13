@@ -85,27 +85,7 @@ impl ClientBundle {
             )
         };
 
-        let safe_redirect = reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= MAX_REDIRECTS {
-                return attempt.error(std::io::Error::other("重定向次数过多"));
-            }
-            if let Some(prev) = attempt.previous().last() {
-                if let Err(msg) = validate_redirect_target(prev, attempt.url()) {
-                    return attempt.error(std::io::Error::new(
-                        std::io::ErrorKind::PermissionDenied,
-                        msg,
-                    ));
-                }
-                // 严防 CurseForge REST API 跨源跳转（含多跳链路）泄露 `x-api-key`
-                if !is_curseforge_redirect_allowed(attempt.previous(), attempt.url()) {
-                    return attempt.error(std::io::Error::new(
-                        std::io::ErrorKind::PermissionDenied,
-                        "拒绝 CurseForge 接口跨源重定向",
-                    ));
-                }
-            }
-            attempt.follow()
-        });
+        let safe_redirect = safe_redirect_policy();
 
         let build_h2_pool = |redirect: reqwest::redirect::Policy| -> Result<Client, HttpError> {
             apply(
@@ -406,6 +386,47 @@ pub fn build_auth_client(
     )?
     .build()
     .map_err(HttpError::Build)
+}
+
+/// 应用启动器统一传输策略（DoH + 代理模式 + 安全重定向 + 连接/读超时），供自动更新器配置外部传入的 `reqwest::ClientBuilder`。
+/// 若用户配置了无效的自定义代理，则温和回退为直连，不丢失外层已设定的请求头与超时。
+pub fn apply_transport_policy(
+    builder: reqwest::ClientBuilder,
+    doh: Arc<Doh>,
+    proxy: &ProxySettings,
+    sys_snap: Option<&SystemProxySnapshot>,
+) -> reqwest::ClientBuilder {
+    let builder = builder
+        .user_agent(USER_AGENT)
+        .dns_resolver(DohResolver(doh))
+        .connect_timeout(DOWNLOAD_CONNECT_TIMEOUT)
+        .read_timeout(Duration::from_secs(30))
+        .redirect(safe_redirect_policy());
+    super::proxy_watch::apply_proxy_settings_or_direct(builder, proxy, sys_snap)
+}
+
+fn safe_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            return attempt.error(std::io::Error::other("重定向次数过多"));
+        }
+        if let Some(prev) = attempt.previous().last() {
+            if let Err(msg) = validate_redirect_target(prev, attempt.url()) {
+                return attempt.error(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    msg,
+                ));
+            }
+            // 严防 CurseForge REST API 跨源跳转（含多跳链路）泄露 `x-api-key`
+            if !is_curseforge_redirect_allowed(attempt.previous(), attempt.url()) {
+                return attempt.error(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "拒绝 CurseForge 接口跨源重定向",
+                ));
+            }
+        }
+        attempt.follow()
+    })
 }
 
 /// 两种客户端共用的基础设置
@@ -852,5 +873,56 @@ mod tests {
 
     fn public_url() -> reqwest::Url {
         reqwest::Url::parse("https://api.modrinth.com/v2/project/a").unwrap()
+    }
+
+    #[tokio::test]
+    async fn transport_policy_respects_direct_custom_and_invalid_proxy_fallback() {
+        use lumi_foundation::config::{ProxyMode, ProxyScheme};
+
+        let (base, hits) = flaky_server(0, "200 OK").await;
+        let doh = Arc::new(Doh::new(false).unwrap());
+
+        let direct_proxy = ProxySettings {
+            mode: ProxyMode::Direct,
+            ..ProxySettings::default()
+        };
+        let direct_client = apply_transport_policy(
+            reqwest::Client::builder(),
+            doh.clone(),
+            &direct_proxy,
+            None,
+        )
+        .build()
+        .unwrap();
+        let body = get_bytes(&direct_client, &[format!("{base}/ok")]).await.unwrap();
+        assert_eq!(body, b"hello");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        let valid_custom = ProxySettings {
+            mode: ProxyMode::Custom,
+            scheme: ProxyScheme::Http,
+            host: "127.0.0.1".to_owned(),
+            port: 7890,
+        };
+        assert!(
+            apply_transport_policy(reqwest::Client::builder(), doh.clone(), &valid_custom, None)
+                .build()
+                .is_ok()
+        );
+
+        let invalid_custom = ProxySettings {
+            mode: ProxyMode::Custom,
+            scheme: ProxyScheme::Http,
+            host: String::new(),
+            port: 0,
+        };
+        let fallback_client =
+            apply_transport_policy(reqwest::Client::builder(), doh, &invalid_custom, None)
+                .build()
+                .unwrap();
+        let fallback_body = get_bytes(&fallback_client, &[format!("{base}/fallback")])
+            .await
+            .unwrap();
+        assert_eq!(fallback_body, b"hello");
     }
 }
