@@ -383,45 +383,47 @@ pub fn parse_ip_response(msg: &[u8], qname: &str, qtype: u16) -> DnsWireOutcome 
 }
 
 #[cfg(test)]
+fn encode_labels(name: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    for label in name.trim_end_matches('.').split('.') {
+        out.push(u8::try_from(label.len()).unwrap());
+        out.extend_from_slice(label.as_bytes());
+    }
+    out.push(0);
+    out
+}
+
+#[cfg(test)]
+pub(crate) fn build_test_response(
+    qname: &str,
+    qtype: u16,
+    flags: u16,
+    answers: Vec<(&str, u16, u32, Vec<u8>)>,
+) -> Vec<u8> {
+    let mut msg = Vec::new();
+    msg.extend_from_slice(&0u16.to_be_bytes());
+    msg.extend_from_slice(&flags.to_be_bytes());
+    msg.extend_from_slice(&1u16.to_be_bytes()); // QDCOUNT=1
+    msg.extend_from_slice(&u16::try_from(answers.len()).unwrap().to_be_bytes());
+    msg.extend_from_slice(&0u16.to_be_bytes());
+    msg.extend_from_slice(&0u16.to_be_bytes());
+    msg.extend_from_slice(&encode_labels(qname));
+    msg.extend_from_slice(&qtype.to_be_bytes());
+    msg.extend_from_slice(&CLASS_IN.to_be_bytes());
+    for (owner, rtype, ttl, rdata) in answers {
+        msg.extend_from_slice(&encode_labels(owner));
+        msg.extend_from_slice(&rtype.to_be_bytes());
+        msg.extend_from_slice(&CLASS_IN.to_be_bytes());
+        msg.extend_from_slice(&ttl.to_be_bytes());
+        msg.extend_from_slice(&u16::try_from(rdata.len()).unwrap().to_be_bytes());
+        msg.extend_from_slice(&rdata);
+    }
+    msg
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
-
-    fn encode_labels(name: &str) -> Vec<u8> {
-        let mut out = Vec::new();
-        for label in name.trim_end_matches('.').split('.') {
-            out.push(u8::try_from(label.len()).unwrap());
-            out.extend_from_slice(label.as_bytes());
-        }
-        out.push(0);
-        out
-    }
-
-    fn build_test_response(
-        qname: &str,
-        qtype: u16,
-        flags: u16,
-        answers: Vec<(&str, u16, u32, Vec<u8>)>,
-    ) -> Vec<u8> {
-        let mut msg = Vec::new();
-        msg.extend_from_slice(&0u16.to_be_bytes());
-        msg.extend_from_slice(&flags.to_be_bytes());
-        msg.extend_from_slice(&1u16.to_be_bytes()); // QDCOUNT=1
-        msg.extend_from_slice(&u16::try_from(answers.len()).unwrap().to_be_bytes());
-        msg.extend_from_slice(&0u16.to_be_bytes());
-        msg.extend_from_slice(&0u16.to_be_bytes());
-        msg.extend_from_slice(&encode_labels(qname));
-        msg.extend_from_slice(&qtype.to_be_bytes());
-        msg.extend_from_slice(&CLASS_IN.to_be_bytes());
-        for (owner, rtype, ttl, rdata) in answers {
-            msg.extend_from_slice(&encode_labels(owner));
-            msg.extend_from_slice(&rtype.to_be_bytes());
-            msg.extend_from_slice(&CLASS_IN.to_be_bytes());
-            msg.extend_from_slice(&ttl.to_be_bytes());
-            msg.extend_from_slice(&u16::try_from(rdata.len()).unwrap().to_be_bytes());
-            msg.extend_from_slice(&rdata);
-        }
-        msg
-    }
 
     #[test]
     fn follows_cname_chain_and_ignores_out_of_chain_records() {

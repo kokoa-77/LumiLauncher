@@ -362,13 +362,13 @@ async function captureLocale(cdp, lang, outDir, { skinPath, skinModel } = {}) {
 }
 
 /**
- * 截取 1200×800 (2x) 英文深色首页，使用深邃星光光学风模板在无头 Edge 中渲染 1280×640 封面图。
+ * 截取 1200×800 (2x) 英文深色首页，按真实 3:2 窗口比例合成至 social-preview.png 右侧
+ * （保留左侧品牌 Logo、字标与蓝白波点底纹不动，重绘精准 3:2 窗口白边与柔和投影）。
  */
 async function updateSocialPreview(cdp, websiteDir, { skinPath, skinModel } = {}) {
   const socialPath = path.join(DOCS_SHOTS, "social-preview.png");
-  const iconPath = path.join(REPO_ROOT, "app", "src-tauri", "icons", "icon.png");
-  if (!fs.existsSync(iconPath)) {
-    throw new Error(`缺少应用图标：${iconPath}`);
+  if (!fs.existsSync(socialPath)) {
+    throw new Error(`缺少封面底图：${socialPath}`);
   }
 
   // 严格匹配启动器默认 1200×800（3:2）窗口比例
@@ -389,202 +389,51 @@ async function updateSocialPreview(cdp, websiteDir, { skinPath, skinModel } = {}
 
   await cdp.send("Page.bringToFront").catch(() => undefined);
   const { data: heroB64 } = await cdp.send("Page.captureScreenshot", { format: "png" }, 45_000);
-  const iconB64 = fs.readFileSync(iconPath).toString("base64");
+  const baseB64 = fs.readFileSync(socialPath).toString("base64");
 
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 1280,
-    height: 640,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-  await cdp.send("Page.navigate", { url: "about:blank" });
+  const composedB64 = await cdp.evaluate(`(async () => {
+    const loadImg = (src) => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Image load failed"));
+      img.src = src;
+    });
+    const [base, hero] = await Promise.all([
+      loadImg("data:image/png;base64,${baseB64}"),
+      loadImg("data:image/png;base64,${heroB64}"),
+    ]);
+    const canvas = document.createElement("canvas");
+    canvas.width = base.width;
+    canvas.height = base.height;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(base, 0, 0);
 
-  const coverHtml = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<style>
-  *, *::before, *::after { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 1280px;
-    height: 640px;
-    overflow: hidden;
-    font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    background: #060b16;
-  }
-  .canvas {
-    position: relative;
-    width: 1280px;
-    height: 640px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 52px 0 64px;
-    background:
-      radial-gradient(660px 520px at 18% 28%, rgba(75, 140, 245, 0.26), transparent 66%),
-      radial-gradient(720px 540px at 84% 80%, rgba(245, 184, 81, 0.20), transparent 64%),
-      linear-gradient(140deg, #060b16 0%, #0b1326 52%, #0e1830 100%);
-    color: #f8fafc;
-  }
-  .grid {
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
-    background-size: 26px 26px;
-    mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
-    -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
-    pointer-events: none;
-  }
-  .brand-col {
-    position: relative;
-    z-index: 2;
-    width: 460px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .brand-row {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-  }
-  .icon-badge {
-    width: 76px;
-    height: 76px;
-    border-radius: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(145deg, rgba(24, 48, 96, 0.92), rgba(10, 20, 44, 0.96));
-    border: 1px solid rgba(147, 197, 253, 0.30);
-    box-shadow:
-      0 14px 36px rgba(37, 99, 235, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    flex-shrink: 0;
-  }
-  .icon-badge img {
-    width: 58px;
-    height: 58px;
-    display: block;
-  }
-  .wordmark {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .title {
-    margin: 0;
-    font-size: 66px;
-    font-weight: 800;
-    line-height: 0.95;
-    letter-spacing: -0.03em;
-    background: linear-gradient(110deg, #ffffff 10%, #dbeafe 60%, #93c5fd 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .subtitle-tag {
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.30em;
-    color: #7dd3fc;
-    padding-left: 3px;
-  }
-  .tagline {
-    margin: 24px 0 0;
-    font-size: 22px;
-    font-weight: 500;
-    line-height: 1.45;
-    color: #cbd5e1;
-  }
-  .pills {
-    margin-top: 26px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    height: 32px;
-    padding: 0 14px;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.68);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    font-size: 13px;
-    font-weight: 600;
-    color: #e2e8f0;
-    letter-spacing: 0.01em;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  }
-  .stage-col {
-    position: relative;
-    z-index: 2;
-    flex-shrink: 0;
-  }
-  .window-frame {
-    width: 672px;
-    height: 448px;
-    border-radius: 14px;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow:
-      0 28px 72px rgba(2, 6, 23, 0.80),
-      0 10px 24px rgba(2, 6, 23, 0.55);
-    background: #0b101d;
-  }
-  .window-frame img {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-</style>
-</head>
-<body>
-  <div class="canvas">
-    <div class="grid"></div>
-    <div class="brand-col">
-      <div class="brand-row">
-        <div class="icon-badge">
-          <img src="data:image/png;base64,${iconB64}" alt="" />
-        </div>
-        <div class="wordmark">
-          <h1 class="title">Lumi</h1>
-          <div class="subtitle-tag">LAUNCHER</div>
-        </div>
-      </div>
-      <p class="tagline">Jump straight back into your world.</p>
-      <div class="pills">
-        <span class="pill">Windows · macOS · Linux</span>
-        <span class="pill">Open Source</span>
-      </div>
-    </div>
-    <div class="stage-col">
-      <div class="window-frame">
-        <img src="data:image/png;base64,${heroB64}" alt="" />
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
+    // 精确 3:2（1200×800 × 0.555 = 666×444），居中覆盖旧窗口并重绘 3px 浅白外框与柔和投影
+    const x = 577, y = 98, w = 666, h = 444, r = 10, border = 3;
+    ctx.save();
+    ctx.shadowColor = "rgba(18, 48, 88, 0.24)";
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = "#ececed";
+    ctx.beginPath();
+    ctx.roundRect(x - border, y - border, w + border * 2, h + border * 2, r + border);
+    ctx.fill();
+    ctx.restore();
 
-  const { frameTree } = await cdp.send("Page.getFrameTree");
-  await cdp.send("Page.setDocumentContent", { frameId: frameTree.frame.id, html: coverHtml });
-  await cdp.evaluate(`(async () => {
-    await Promise.all(Array.from(document.images).map((img) =>
-      img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })
-    ));
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.clip();
+    ctx.drawImage(hero, x, y, w, h);
+    ctx.restore();
+
+    return canvas.toDataURL("image/png").split(",")[1];
   })()`);
-  await settle(cdp, 400);
 
-  await cdp.send("Page.bringToFront").catch(() => undefined);
-  const { data: coverB64 } = await cdp.send("Page.captureScreenshot", { format: "png" }, 45_000);
-  const outBuf = Buffer.from(coverB64, "base64");
-  fs.mkdirSync(path.dirname(socialPath), { recursive: true });
+  const outBuf = Buffer.from(composedB64, "base64");
   fs.writeFileSync(socialPath, outBuf);
   console.log(`  [OK] ${path.relative(REPO_ROOT, socialPath)} (${Math.round(outBuf.length / 1024)} KiB)`);
 

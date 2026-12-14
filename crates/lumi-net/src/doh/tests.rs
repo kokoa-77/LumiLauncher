@@ -434,6 +434,9 @@ async fn single_fake_ip_failure_with_dead_tun_still_enters_bypass() {
 
 #[tokio::test]
 async fn all_bad_doh_ips_fall_back_to_fresh_system_ip() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
     let host = "cdn.modrinth.com";
     let bad_ip: IpAddr = "146.75.45.242".parse().unwrap();
     let fresh_ip: IpAddr = "151.101.65.10".parse().unwrap();
@@ -442,19 +445,53 @@ async fn all_bad_doh_ips_fall_back_to_fresh_system_ip() {
             .insert(host.to_owned(), vec![SocketAddr::new(fresh_ip, 0)]);
     });
 
-    let doh = Arc::new(Doh::new(true).unwrap());
-    doh.remember(host, &[bad_ip], "cf_secondary", 120);
+    let wire = dns_wire::build_test_response(
+        host,
+        TYPE_A,
+        0x8180,
+        vec![(host, TYPE_A, 120, vec![146, 75, 45, 242])],
+    );
+    let doh_hits = Arc::new(AtomicUsize::new(0));
+    let doh_hits_srv = doh_hits.clone();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mock_addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut sock, _)) = listener.accept().await {
+            doh_hits_srv.fetch_add(1, Ordering::AcqRel);
+            let mut buf = [0u8; 2048];
+            let _ = sock.read(&mut buf).await;
+            let header = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/dns-message\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                wire.len()
+            );
+            let _ = sock.write_all(header.as_bytes()).await;
+            let _ = sock.write_all(&wire).await;
+            let _ = sock.shutdown().await;
+        }
+    });
+
+    let doh = Arc::new(
+        Doh::with_servers(true, vec![format!("http://{mock_addr}/dns-query")]).unwrap(),
+    );
+    doh.remember(host, &[bad_ip], "custom", 120);
     doh.last_served.lock().unwrap().insert(
         host.to_owned(),
         ServedRecord {
             ip: bad_ip,
-            provider_id: Some("cf_secondary"),
+            provider_id: Some("custom"),
         },
     );
     let _ = doh.report_connect_failure_kind(host, ConnectFailureKind::TimeoutOrUnreachable);
 
+    // 首次解析：缓存已被清掉，经本地 DoH 模拟服务拿到全部拉黑的 IP 后应立刻回退到系统 DNS 新 IP
     let addrs = doh.clone().lookup(host.to_owned()).await.unwrap();
     assert_eq!(addrs[0].ip(), fresh_ip);
+    assert_eq!(doh_hits.load(Ordering::Acquire), 1);
+
+    // 二次解析：命中本地缓存里同一批全拉黑 IP，仍应直接回退到系统 DNS 而不重打 DoH
+    let addrs_cached = doh.clone().lookup(host.to_owned()).await.unwrap();
+    assert_eq!(addrs_cached[0].ip(), fresh_ip);
+    assert_eq!(doh_hits.load(Ordering::Acquire), 1);
 }
 
 #[tokio::test]
