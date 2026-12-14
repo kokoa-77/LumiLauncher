@@ -121,13 +121,19 @@ const TARGETS: &[Target] = &[
         id: "modrinth",
         host: "api.modrinth.com",
         url: "https://api.modrinth.com/v2/tag/loader",
-        use_get: false,
+        use_get: true,
     },
     Target {
         id: "curseforge",
         host: "api.curseforge.com",
         url: "https://api.curseforge.com/v1/games",
-        use_get: false,
+        use_get: true,
+    },
+    Target {
+        id: "modrinthCdn",
+        host: "cdn.modrinth.com",
+        url: "https://cdn.modrinth.com/",
+        use_get: true,
     },
     Target {
         id: "neoforgeMain",
@@ -140,6 +146,12 @@ const TARGETS: &[Target] = &[
         host: "neoforged.forgecdn.net",
         url: "https://neoforged.forgecdn.net/releases/net/neoforged/neoforge/maven-metadata.xml",
         use_get: false,
+    },
+    Target {
+        id: "lumiUpdater",
+        host: "lumilauncher.org",
+        url: "https://lumilauncher.org/download/latest.json",
+        use_get: true,
     },
 ];
 
@@ -165,8 +177,8 @@ async fn probe_one(
         client.head(url)
     };
     let response = match req.timeout(PROBE_TIMEOUT).send().await {
-        Ok(resp) if !use_get && resp.status().as_u16() == 405 => {
-            // 部分边缘节点不支持 HEAD，自动回退一次轻 GET 复核
+        Ok(resp) if !use_get && matches!(resp.status().as_u16(), 404 | 405) => {
+            // 部分边缘节点不支持 HEAD 或返回 404，自动回退一次轻 GET 复核
             client.get(url).timeout(PROBE_TIMEOUT).send().await
         }
         other => other,
@@ -182,10 +194,11 @@ async fn probe_one(
                 Version::HTTP_11 => "HTTP/1.1".to_owned(),
                 _ => format!("{:?}", resp.version()),
             });
-            // CurseForge 无 Key 访问返回 403 但代表网络层完全通畅
+            // CurseForge 无 Key 访问返回 403、cdn.modrinth.com 根路径无首页返回 404，但均代表 TLS/H2 连通正常
             let ok = resp.status().is_success()
                 || resp.status().is_redirection()
-                || (id == "curseforge" && code == 403);
+                || (id == "curseforge" && code == 403)
+                || (id == "modrinthCdn" && code == 404);
             EndpointProbe {
                 id: id.to_owned(),
                 host: host.to_owned(),
@@ -279,5 +292,64 @@ mod tests {
         assert_eq!(result.http_status, Some(200));
         assert_eq!(result.http_version.as_deref(), Some("HTTP/1.1"));
         assert!(result.latency_ms.is_some());
+    }
+
+    #[tokio::test]
+    async fn handles_head_404_fallback_and_modrinth_cdn_404_as_ok() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let mut req_buf = Vec::with_capacity(512);
+                let mut chunk = [0u8; 512];
+                while req_buf.len() < 4096 {
+                    match socket.read(&mut chunk).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            req_buf.extend_from_slice(&chunk[..n]);
+                            if req_buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                                break;
+                            }
+                        }
+                    }
+                }
+                let req = String::from_utf8_lossy(&req_buf);
+                let reply = if req.starts_with("HEAD ") || req.contains("/cdn-root") {
+                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                } else {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+                };
+                let _ = socket.write_all(reply.as_bytes()).await;
+                let _ = socket.flush().await;
+                let _ = socket.shutdown().await;
+            }
+        });
+
+        let client = client_builder().no_proxy().build().unwrap();
+        let head_404 = probe_one(
+            &client,
+            "modrinth",
+            "127.0.0.1",
+            &format!("http://{addr}/api"),
+            false,
+        )
+        .await;
+        assert_eq!(head_404.status, EndpointStatus::Ok, "{head_404:?}");
+        assert_eq!(head_404.http_status, Some(200));
+
+        let cdn_404 = probe_one(
+            &client,
+            "modrinthCdn",
+            "127.0.0.1",
+            &format!("http://{addr}/cdn-root"),
+            true,
+        )
+        .await;
+        server.abort();
+        assert_eq!(cdn_404.status, EndpointStatus::Ok, "{cdn_404:?}");
+        assert_eq!(cdn_404.http_status, Some(404));
     }
 }

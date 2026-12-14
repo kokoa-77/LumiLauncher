@@ -2004,8 +2004,10 @@
       "mojang": "Minecraft official",
       "modrinth": "Modrinth",
       "curseforge": "CurseForge",
+      "modrinthCdn": "Modrinth CDN",
       "neoforgeMain": "NeoForge Main",
-      "neoforgeCdn": "NeoForge CDN"
+      "neoforgeCdn": "NeoForge CDN",
+      "lumiUpdater": "Lumi Updater"
     },
     "storage": {
       "dirGroup": "Lumi data directory",

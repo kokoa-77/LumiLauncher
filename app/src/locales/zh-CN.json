@@ -2001,8 +2001,10 @@
       "mojang": "Minecraft 官方",
       "modrinth": "Modrinth",
       "curseforge": "CurseForge",
+      "modrinthCdn": "Modrinth CDN",
       "neoforgeMain": "NeoForge 主站",
-      "neoforgeCdn": "NeoForge CDN"
+      "neoforgeCdn": "NeoForge CDN",
+      "lumiUpdater": "Lumi 更新源"
     },
     "storage": {
       "dirGroup": "Lumi 数据目录",
