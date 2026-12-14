@@ -22,6 +22,10 @@ const MAX_SLIME_RADIUS: u32 = 16;
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WorldAtlasInfo {
+    /// 存档内部显示名称（来自 `Data.LevelName`）。
+    pub world_name: Option<String>,
+    /// 存档记录的游戏版本名（来自 `Data.Version.Name`）。
+    pub version_name: Option<String>,
     /// 64 位整数种子转为十进制字符串，避免 JS `Number` 超过 2^53 丢精度。
     pub seed: Option<String>,
     pub spawn_x: Option<i32>,
@@ -31,6 +35,66 @@ pub struct WorldAtlasInfo {
     pub player_y: Option<f64>,
     pub player_z: Option<f64>,
     pub player_dimension: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum PortalDimension {
+    Overworld,
+    Nether,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PortalPoint {
+    pub id: String,
+    pub label: String,
+    pub dimension: PortalDimension,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PortalLinkStatus {
+    pub source_id: String,
+    pub ideal_x: i32,
+    pub ideal_y: i32,
+    pub ideal_z: i32,
+    pub target_id: Option<String>,
+    pub target_label: Option<String>,
+    pub distance_blocks: Option<f64>,
+    pub cross_linked: bool,
+    pub reciprocal: bool,
+    /// `"paired"` | `"cross_linked"` | `"one_way"` | `"unlinked"`
+    pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PortalCandidateAdvice {
+    pub ideal_target_dimension: PortalDimension,
+    pub ideal_x: i32,
+    pub ideal_y: i32,
+    pub ideal_z: i32,
+    pub horizontal_conflicts: Vec<String>,
+    pub recommended_overworld: (i32, i32, i32),
+    pub recommended_nether: (i32, i32, i32),
+    pub safe: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PortalNetworkReport {
+    pub links: Vec<PortalLinkStatus>,
+    pub has_cross_link: bool,
+    pub candidate: Option<PortalCandidateAdvice>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -302,7 +366,23 @@ pub fn inspect_world_atlas(
         None => (None, None, None, None),
     };
 
+    let world_name = data
+        .get("LevelName")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned);
+    let version_name = data
+        .get("Version")
+        .and_then(|v| v.get("Name"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned);
+
     Ok(WorldAtlasInfo {
+        world_name,
+        version_name,
         seed: seed_i64.map(|s| s.to_string()),
         spawn_x,
         spawn_y,
@@ -312,6 +392,206 @@ pub fn inspect_world_atlas(
         player_z,
         player_dimension,
     })
+}
+
+fn portal_search_radius(target_dim: PortalDimension) -> i64 {
+    match target_dim {
+        PortalDimension::Nether => 16,
+        PortalDimension::Overworld => 128,
+    }
+}
+
+fn ideal_portal_target(point: &PortalPoint) -> (PortalDimension, i32, i32, i32) {
+    match point.dimension {
+        PortalDimension::Overworld => (
+            PortalDimension::Nether,
+            (f64::from(point.x) / 8.0).floor() as i32,
+            point.y.clamp(1, 120),
+            (f64::from(point.z) / 8.0).floor() as i32,
+        ),
+        PortalDimension::Nether => (
+            PortalDimension::Overworld,
+            point.x.saturating_mul(8),
+            point.y.clamp(-60, 315),
+            point.z.saturating_mul(8),
+        ),
+    }
+}
+
+fn find_nearest_target<'a>(
+    source: &PortalPoint,
+    portals: &'a [PortalPoint],
+) -> (
+    PortalDimension,
+    i32,
+    i32,
+    i32,
+    Option<(&'a PortalPoint, f64)>,
+) {
+    let (target_dim, ideal_x, ideal_y, ideal_z) = ideal_portal_target(source);
+    let radius = portal_search_radius(target_dim);
+    let mut best: Option<(&PortalPoint, i64)> = None;
+
+    for candidate in portals {
+        if candidate.dimension != target_dim || candidate.id == source.id {
+            continue;
+        }
+        let dx = i64::from(candidate.x) - i64::from(ideal_x);
+        let dz = i64::from(candidate.z) - i64::from(ideal_z);
+        if dx.abs() > radius || dz.abs() > radius {
+            continue;
+        }
+        let dy = i64::from(candidate.y) - i64::from(source.y);
+        let dist_sq = dx
+            .saturating_mul(dx)
+            .saturating_add(dy.saturating_mul(dy))
+            .saturating_add(dz.saturating_mul(dz));
+        let replace = match best {
+            None => true,
+            Some((_, cur_sq)) => dist_sq < cur_sq,
+        };
+        if replace {
+            best = Some((candidate, dist_sq));
+        }
+    }
+
+    (
+        target_dim,
+        ideal_x,
+        ideal_y,
+        ideal_z,
+        best.map(|(p, sq)| (p, (sq as f64).sqrt())),
+    )
+}
+
+/// 按 Minecraft Java 版下界传送门搜索规则（主世界→下界 16 格 / 下界→主世界 128 格、3D 欧氏距离）
+/// 检测现有传送门网络是否串门或单向连接，并为拟建位置提供防串门选址建议。
+pub fn analyze_portal_network(
+    portals: &[PortalPoint],
+    candidate: Option<&PortalPoint>,
+) -> PortalNetworkReport {
+    let mut resolved: Vec<Option<(usize, f64)>> = Vec::with_capacity(portals.len());
+    let mut ideals: Vec<(i32, i32, i32)> = Vec::with_capacity(portals.len());
+    let mut inbound_counts = vec![0usize; portals.len()];
+
+    for portal in portals {
+        let (_, ix, iy, iz, found) = find_nearest_target(portal, portals);
+        ideals.push((ix, iy, iz));
+        let target_idx = found.and_then(|(target, dist)| {
+            portals
+                .iter()
+                .position(|p| p.id == target.id)
+                .map(|idx| (idx, dist))
+        });
+        if let Some((idx, _)) = target_idx {
+            inbound_counts[idx] += 1;
+        }
+        resolved.push(target_idx);
+    }
+
+    let mut links = Vec::with_capacity(portals.len());
+    let mut has_cross_link = false;
+
+    for (idx, portal) in portals.iter().enumerate() {
+        let (ideal_x, ideal_y, ideal_z) = ideals[idx];
+        match resolved[idx] {
+            None => {
+                links.push(PortalLinkStatus {
+                    source_id: portal.id.clone(),
+                    ideal_x,
+                    ideal_y,
+                    ideal_z,
+                    target_id: None,
+                    target_label: None,
+                    distance_blocks: None,
+                    cross_linked: false,
+                    reciprocal: false,
+                    status: "unlinked".to_owned(),
+                });
+            }
+            Some((target_idx, dist)) => {
+                let target = &portals[target_idx];
+                let target_reverse = resolved[target_idx].map(|(back_idx, _)| back_idx);
+                let reciprocal = target_reverse == Some(idx);
+                let stolen_by_other = target_reverse.is_some_and(|back_idx| back_idx != idx);
+                let shared_target = inbound_counts[target_idx] > 1;
+                let cross_linked = shared_target || stolen_by_other;
+                if cross_linked {
+                    has_cross_link = true;
+                }
+                let status = if cross_linked {
+                    "cross_linked"
+                } else if reciprocal {
+                    "paired"
+                } else {
+                    "one_way"
+                };
+                links.push(PortalLinkStatus {
+                    source_id: portal.id.clone(),
+                    ideal_x,
+                    ideal_y,
+                    ideal_z,
+                    target_id: Some(target.id.clone()),
+                    target_label: Some(target.label.clone()),
+                    distance_blocks: Some((dist * 10.0).round() / 10.0),
+                    cross_linked,
+                    reciprocal,
+                    status: status.to_owned(),
+                });
+            }
+        }
+    }
+
+    let candidate_advice = candidate.map(|cand| {
+        let (target_dim, ideal_x, ideal_y, ideal_z) = ideal_portal_target(cand);
+        let radius = portal_search_radius(target_dim);
+        let mut horizontal_conflicts = Vec::new();
+
+        for existing in portals {
+            if existing.dimension == target_dim {
+                let dx = (i64::from(existing.x) - i64::from(ideal_x)).abs();
+                let dz = (i64::from(existing.z) - i64::from(ideal_z)).abs();
+                if dx <= radius && dz <= radius {
+                    horizontal_conflicts.push(existing.label.clone());
+                }
+            } else {
+                let (_, ex_ix, _, ex_iz) = ideal_portal_target(existing);
+                let dx = (i64::from(ex_ix) - i64::from(ideal_x)).abs();
+                let dz = (i64::from(ex_iz) - i64::from(ideal_z)).abs();
+                if dx <= radius && dz <= radius {
+                    horizontal_conflicts.push(existing.label.clone());
+                }
+            }
+        }
+
+        let (recommended_overworld, recommended_nether) = match cand.dimension {
+            PortalDimension::Overworld => (
+                (cand.x, cand.y.clamp(-60, 315), cand.z),
+                (ideal_x, ideal_y, ideal_z),
+            ),
+            PortalDimension::Nether => (
+                (ideal_x, ideal_y, ideal_z),
+                (cand.x, cand.y.clamp(1, 120), cand.z),
+            ),
+        };
+
+        PortalCandidateAdvice {
+            ideal_target_dimension: target_dim,
+            ideal_x,
+            ideal_y,
+            ideal_z,
+            safe: horizontal_conflicts.is_empty(),
+            horizontal_conflicts,
+            recommended_overworld,
+            recommended_nether,
+        }
+    });
+
+    PortalNetworkReport {
+        links,
+        has_cross_link,
+        candidate: candidate_advice,
+    }
 }
 
 #[cfg(test)]
@@ -436,5 +716,93 @@ mod tests {
         assert_eq!(info2.spawn_x, Some(320));
         assert_eq!(info2.spawn_y, Some(64));
         assert_eq!(info2.spawn_z, Some(-512));
+    }
+
+    #[test]
+    fn portal_network_detects_cross_links_and_clean_pairs() {
+        let portals = vec![
+            PortalPoint {
+                id: "ow-home".into(),
+                label: "主城传送门".into(),
+                dimension: PortalDimension::Overworld,
+                x: 800,
+                y: 64,
+                z: 800,
+            },
+            PortalPoint {
+                id: "ne-home".into(),
+                label: "下界交通枢纽".into(),
+                dimension: PortalDimension::Nether,
+                x: 100,
+                y: 64,
+                z: 100,
+            },
+            PortalPoint {
+                id: "ow-farm".into(),
+                label: "刷怪塔旁门".into(),
+                dimension: PortalDimension::Overworld,
+                x: 880,
+                y: 70,
+                z: 800,
+            },
+        ];
+
+        // ow-home -> ideal (100, 100), ow-farm -> ideal (110, 100); 两者都落在 ne-home 16 格半径内形成串门
+        let report = analyze_portal_network(&portals, None);
+        assert!(report.has_cross_link);
+        assert_eq!(report.links[0].status, "cross_linked");
+        assert_eq!(report.links[2].status, "cross_linked");
+
+        // 在 (110, 70, 100) 补建下界门后：各归各门、双向闭环
+        let mut fixed = portals;
+        fixed.push(PortalPoint {
+            id: "ne-farm".into(),
+            label: "刷怪塔下界门".into(),
+            dimension: PortalDimension::Nether,
+            x: 110,
+            y: 70,
+            z: 100,
+        });
+        let report_fixed = analyze_portal_network(&fixed, None);
+        assert!(!report_fixed.has_cross_link);
+        assert!(report_fixed.links.iter().all(|l| l.status == "paired"));
+
+        // 拟建主城外 1000 格新基地应安全无冲突，且在 2000 格远处的矿洞门无干扰
+        let candidate = PortalPoint {
+            id: "cand".into(),
+            label: "远方前哨".into(),
+            dimension: PortalDimension::Overworld,
+            x: 2400,
+            y: -20,
+            z: -1600,
+        };
+        let advice_report = analyze_portal_network(&fixed, Some(&candidate));
+        let advice = advice_report.candidate.unwrap();
+        assert!(advice.safe);
+        assert_eq!(advice.recommended_nether, (300, 1, -200));
+        assert_eq!(advice.recommended_overworld, (2400, -20, -1600));
+    }
+
+    #[test]
+    fn inspect_world_atlas_reads_world_name_and_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let save = dir.path().join("saves").join("meta-world");
+        std::fs::create_dir_all(&save).unwrap();
+        let mut version = std::collections::BTreeMap::new();
+        version.insert("Name".to_owned(), Value::String("1.21.4".to_owned()));
+        let mut data = std::collections::BTreeMap::new();
+        data.insert("LevelName".to_owned(), Value::String("微光屿".to_owned()));
+        data.insert("Version".to_owned(), Value::Compound(version));
+        data.insert("RandomSeed".to_owned(), Value::Long(-1234567890123));
+        let root = Value::Compound(std::collections::BTreeMap::from([(
+            "Data".to_owned(),
+            Value::Compound(data),
+        )]));
+        std::fs::write(save.join("level.dat"), nbt::write_gzip_nbt(&root).unwrap()).unwrap();
+
+        let info = inspect_world_atlas(dir.path(), "meta-world").unwrap();
+        assert_eq!(info.world_name.as_deref(), Some("微光屿"));
+        assert_eq!(info.version_name.as_deref(), Some("1.21.4"));
+        assert_eq!(info.seed.as_deref(), Some("-1234567890123"));
     }
 }

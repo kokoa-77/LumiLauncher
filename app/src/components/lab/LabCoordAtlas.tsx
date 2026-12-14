@@ -1,6 +1,8 @@
-import { ArrowLeftRight, Compass, Crosshair, Grid3x3 } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { ArrowLeftRight, Compass, Copy, Crosshair, ExternalLink, Grid3x3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/Field";
@@ -18,12 +20,16 @@ import {
   type WorldAtlasInfo,
   type WorldView,
 } from "@/lib/bindings";
-import { reportError } from "@/lib/report";
+import { logError, reportError } from "@/lib/report";
+import { buildSeedMapUrl } from "@/lib/seedMapUrl";
+import { PortalPlannerPanel } from "./PortalPlannerPanel";
 
 type AtlasTab = "slime" | "stronghold" | "portal";
 
 export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }) {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const requestedWorld = searchParams.get("world");
   const [tab, setTab] = useState<AtlasTab>("slime");
 
   // 存档自动载入
@@ -46,27 +52,45 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
   const [yaw2, setYaw2] = useState("45");
   const [stronghold, setStronghold] = useState<StrongholdResult | null>(null);
 
-  // 传送门配对换算状态
-  const [portalMode, setPortalMode] = useState<"overworld" | "nether">("overworld");
-  const [portalX, setPortalX] = useState("0");
-  const [portalZ, setPortalZ] = useState("0");
-
   useEffect(() => {
     setWorlds([]);
     setSelectedWorld("");
     setAtlasInfo(null);
     if (!instance) return;
+    let cancelled = false;
     void commands
       .worldsList(instance.id)
       .then(unwrap)
       .then((list) => {
+        if (cancelled) return;
         setWorlds(list.worlds);
-        if (list.worlds[0]) {
-          setSelectedWorld(list.worlds[0].folder);
+        const matched =
+          requestedWorld && list.worlds.find((w) => w.folder === requestedWorld)?.folder;
+        const targetFolder = matched || list.worlds[0]?.folder || "";
+        if (targetFolder) {
+          setSelectedWorld(targetFolder);
+          if (matched) {
+            void commands
+              .labAtlasInspect(instance.id, matched)
+              .then(unwrap)
+              .then((info) => {
+                if (cancelled) return;
+                setAtlasInfo(info);
+                if (info.seed) setSeedInput(info.seed);
+                const px = info.playerX ?? info.spawnX ?? 0;
+                const pz = info.playerZ ?? info.spawnZ ?? 0;
+                setCenterX(String(Math.floor(px / 16)));
+                setCenterZ(String(Math.floor(pz / 16)));
+              })
+              .catch((err: unknown) => logError(err, t("lab.atlas.loadWorldBtn")));
+          }
         }
       })
-      .catch(() => undefined);
-  }, [instance]);
+      .catch((err: unknown) => logError(err, t("lab.atlas.pickWorldLabel")));
+    return () => {
+      cancelled = true;
+    };
+  }, [instance, requestedWorld, t]);
 
   const handleLoadWorld = async () => {
     if (!instance || !selectedWorld) return;
@@ -78,8 +102,6 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
       const pz = info.playerZ ?? info.spawnZ ?? 0;
       setCenterX(String(Math.floor(px / 16)));
       setCenterZ(String(Math.floor(pz / 16)));
-      setPortalX(String(Math.round(px)));
-      setPortalZ(String(Math.round(pz)));
       toast.success(t("lab.atlas.worldLoadedToast"));
     } catch (error) {
       reportError(error, t("lab.atlas.loadWorldBtn"));
@@ -116,23 +138,30 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
     }
   };
 
-  const portalConverted = useMemo(() => {
-    const x = Number.parseFloat(portalX);
-    const z = Number.parseFloat(portalZ);
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
-    if (portalMode === "overworld") {
-      return {
-        targetLabel: t("lab.atlas.netherCoord"),
-        x: Math.round(x / 8),
-        z: Math.round(z / 8),
-      };
-    }
-    return {
-      targetLabel: t("lab.atlas.overworldCoord"),
-      x: Math.round(x * 8),
-      z: Math.round(z * 8),
-    };
-  }, [portalMode, portalX, portalZ, t]);
+  const activeSeed = atlasInfo?.seed ?? seedInput.trim();
+  const activeVersion = atlasInfo?.versionName ?? instance?.gameVersion ?? null;
+
+  const handleCopySeed = () => {
+    if (!activeSeed) return;
+    navigator.clipboard
+      .writeText(activeSeed)
+      .then(() => toast.success(t("lab.atlas.seedCopiedToast")))
+      .catch((error: unknown) => reportError(error, t("lab.atlas.copySeedBtn")));
+  };
+
+  const handleOpenSeedMap = () => {
+    if (!activeSeed) return;
+    const x = atlasInfo?.playerX ?? atlasInfo?.spawnX ?? 0;
+    const z = atlasInfo?.playerZ ?? atlasInfo?.spawnZ ?? 0;
+    const url = buildSeedMapUrl({
+      seed: activeSeed,
+      gameVersion: activeVersion,
+      x,
+      z,
+      dimension: atlasInfo?.playerDimension,
+    });
+    openUrl(url).catch((error: unknown) => reportError(error, t("lab.atlas.openSeedMapBtn")));
+  };
 
   const worldOptions = useMemo(
     () => worlds.map((w) => ({ value: w.folder, label: w.name })),
@@ -164,6 +193,10 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
 
           {atlasInfo && (
             <div className="flex flex-wrap items-center gap-2">
+              {atlasInfo.worldName && <Tag tone="neutral">{atlasInfo.worldName}</Tag>}
+              {activeVersion && (
+                <Tag tone="neutral">{t("lab.atlas.versionTag", { version: activeVersion })}</Tag>
+              )}
               {atlasInfo.seed && (
                 <Tag tone="accent">{t("lab.atlas.seedTag", { seed: atlasInfo.seed })}</Tag>
               )}
@@ -174,8 +207,46 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
               )}
             </div>
           )}
+
+          {activeSeed && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={handleCopySeed}>
+                <Copy className="size-4" aria-hidden />
+                {t("lab.atlas.copySeedBtn")}
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleOpenSeedMap}>
+                <ExternalLink className="size-4" aria-hidden />
+                {t("lab.atlas.openSeedMapBtn")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
+
+      {(!instance || worldOptions.length === 0) && activeSeed && (
+        <div className="lumi-mat-card flex flex-wrap items-center justify-between gap-3 rounded-panel p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {activeVersion && (
+              <Tag tone="neutral">{t("lab.atlas.versionTag", { version: activeVersion })}</Tag>
+            )}
+            <Tag tone="accent">{t("lab.atlas.seedTag", { seed: activeSeed })}</Tag>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={handleCopySeed}>
+              <Copy className="size-4" aria-hidden />
+              {t("lab.atlas.copySeedBtn")}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleOpenSeedMap}>
+              <ExternalLink className="size-4" aria-hidden />
+              {t("lab.atlas.openSeedMapBtn")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <Notice tone="info" title={t("lab.atlas.seedMapNoticeTitle")}>
+        {t("lab.atlas.seedMapNoticeBody")}
+      </Notice>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented
@@ -353,41 +424,19 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
       )}
 
       {tab === "portal" && (
-        <section className="lumi-mat-card flex flex-col gap-4 rounded-panel p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <SectionTitle title={t("lab.atlas.portalTitle")} />
-            <Segmented
-              value={portalMode}
-              onChange={setPortalMode}
-              label={t("lab.atlas.portalTitle")}
-              size="sm"
-              options={[
-                { value: "overworld", label: t("lab.atlas.fromOverworld") },
-                { value: "nether", label: t("lab.atlas.fromNether") },
-              ]}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <span className="text-fg-muted text-xs">X</span>
-              <TextInput value={portalX} onChange={(e) => setPortalX(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-fg-muted text-xs">Z</span>
-              <TextInput value={portalZ} onChange={(e) => setPortalZ(e.target.value)} />
-            </div>
-          </div>
-
-          {portalConverted && (
-            <div className="lumi-mat-well flex flex-wrap items-center justify-between gap-3 rounded-panel-inner p-4">
-              <span className="text-fg-muted text-sm">{portalConverted.targetLabel}</span>
-              <span className="font-mono font-semibold text-lg text-accent-text">
-                X: {portalConverted.x} , Z: {portalConverted.z}
-              </span>
-            </div>
-          )}
-        </section>
+        <PortalPlannerPanel
+          scopeKey={`${instance?.id ?? "manual"}:${selectedWorld || "manual"}`}
+          playerCoord={
+            atlasInfo
+              ? {
+                  x: atlasInfo.playerX ?? atlasInfo.spawnX ?? 0,
+                  y: atlasInfo.playerY ?? atlasInfo.spawnY ?? 64,
+                  z: atlasInfo.playerZ ?? atlasInfo.spawnZ ?? 0,
+                  dimension: atlasInfo.playerDimension,
+                }
+              : null
+          }
+        />
       )}
     </div>
   );

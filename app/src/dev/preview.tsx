@@ -3517,6 +3517,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     removedFiles: 1,
   }),
   lab_atlas_inspect: () => ({
+    worldName: "微光生存档",
+    versionName: "1.21.4",
     seed: "3257840388504953787",
     spawnX: 128,
     spawnY: 72,
@@ -3526,6 +3528,56 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     playerZ: -112.2,
     playerDimension: "minecraft:overworld",
   }),
+  lab_atlas_check_portals: (args) => {
+    const portals =
+      (args.portals as
+        | { id: string; label: string; dimension: string; x: number; y: number; z: number }[]
+        | undefined) ?? [];
+    const cand =
+      (args.candidate as
+        | { dimension: string; x: number; y: number; z: number }
+        | null
+        | undefined) ?? null;
+    const links = portals.map((p) => {
+      const ix = p.dimension === "overworld" ? Math.floor(p.x / 8) : p.x * 8;
+      const iz = p.dimension === "overworld" ? Math.floor(p.z / 8) : p.z * 8;
+      return {
+        sourceId: p.id,
+        idealX: ix,
+        idealY: p.y,
+        idealZ: iz,
+        targetId: null,
+        targetLabel: null,
+        distanceBlocks: null,
+        crossLinked: false,
+        reciprocal: false,
+        status: "unlinked",
+      };
+    });
+    const candidate = cand
+      ? (() => {
+          const isOw = cand.dimension === "overworld";
+          const nx = isOw ? Math.floor(cand.x / 8) : cand.x;
+          const nz = isOw ? Math.floor(cand.z / 8) : cand.z;
+          const ny = Math.max(1, Math.min(120, cand.y));
+          return {
+            idealTargetDimension: isOw ? "nether" : "overworld",
+            idealX: isOw ? nx : cand.x * 8,
+            idealY: ny,
+            idealZ: isOw ? nz : cand.z * 8,
+            horizontalConflicts: [],
+            recommendedOverworld: [
+              isOw ? cand.x : cand.x * 8,
+              cand.y,
+              isOw ? cand.z : cand.z * 8,
+            ] as [number, number, number],
+            recommendedNether: [nx, ny, nz] as [number, number, number],
+            safe: true,
+          };
+        })()
+      : null;
+    return { links, hasCrossLink: false, candidate };
+  },
   lab_atlas_slime_grid: (args) => {
     const cx = Number(args.centerChunkX ?? 0);
     const cz = Number(args.centerChunkZ ?? 0);

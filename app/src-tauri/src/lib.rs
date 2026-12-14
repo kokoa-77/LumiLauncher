@@ -324,6 +324,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             lab::lab_atlas_inspect,
             lab::lab_atlas_slime_grid,
             lab::lab_atlas_triangulate,
+            lab::lab_atlas_check_portals,
             lab::lab_keybinds_scan,
             lab::lab_keybinds_set,
             lab::lab_packs_audit,

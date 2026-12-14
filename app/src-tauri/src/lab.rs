@@ -15,7 +15,8 @@ use launcher_core::install::loaders;
 use launcher_core::instance::{Instance, LoaderRef};
 use launcher_core::launch::bisect::{self, BisectOutcome, BisectSessionView};
 use launcher_core::saves::atlas::{
-    self, SlimeGridResult, StrongholdRay, StrongholdResult, WorldAtlasInfo,
+    self, PortalNetworkReport, PortalPoint, SlimeGridResult, StrongholdRay, StrongholdResult,
+    WorldAtlasInfo,
 };
 use launcher_core::saves::repair::{self, RepairOutcome, WorldHealthReport};
 use launcher_core::saves::schematic::{self, InstanceSchematicEntry, SchematicSummary};
@@ -102,6 +103,15 @@ pub fn lab_atlas_triangulate(
     b: StrongholdRay,
 ) -> Result<StrongholdResult, AppError> {
     atlas::triangulate_stronghold(a, b).map_err(|msg| AppError::new("lab.atlas.triangulate", msg))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn lab_atlas_check_portals(
+    portals: Vec<PortalPoint>,
+    candidate: Option<PortalPoint>,
+) -> Result<PortalNetworkReport, AppError> {
+    Ok(atlas::analyze_portal_network(&portals, candidate.as_ref()))
 }
 
 /// 离线扫描实例 `options.txt` 与模组语言文件，输出键位热图与冲突簇。

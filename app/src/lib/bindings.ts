@@ -516,6 +516,7 @@ export const commands = {
 	labAtlasSlimeGrid: (seedInput: string, centerChunkX: number, centerChunkZ: number, radius: number) => typedError<SlimeGridResult, AppError>(__TAURI_INVOKE("lab_atlas_slime_grid", { seedInput, centerChunkX, centerChunkZ, radius })),
 	/**  通过两次末影之眼观测点 `(x, z, yaw°)` 交叉解算要塞主世界与下界坐标。 */
 	labAtlasTriangulate: (a: StrongholdRay, b: StrongholdRay) => typedError<StrongholdResult, AppError>(__TAURI_INVOKE("lab_atlas_triangulate", { a, b })),
+	labAtlasCheckPortals: (portals: PortalPoint[], candidate: PortalPoint | null) => typedError<PortalNetworkReport, AppError>(__TAURI_INVOKE("lab_atlas_check_portals", { portals, candidate })),
 	/**  离线扫描实例 `options.txt` 与模组语言文件，输出键位热图与冲突簇。 */
 	labKeybindsScan: (instanceId: string) => typedError<KeybindReport, AppError>(__TAURI_INVOKE("lab_keybinds_scan", { instanceId })),
 	/**  原子改写实例 `options.txt` 中的指定键位绑定并返回刷新后的冲突报告。 */
@@ -2617,6 +2618,48 @@ export type PlayRequest = {
 	world: string | null,
 };
 
+export type PortalCandidateAdvice = {
+	idealTargetDimension: PortalDimension,
+	idealX: number,
+	idealY: number,
+	idealZ: number,
+	horizontalConflicts: string[],
+	recommendedOverworld: [number, number, number],
+	recommendedNether: [number, number, number],
+	safe: boolean,
+};
+
+export type PortalDimension = "overworld" | "nether";
+
+export type PortalLinkStatus = {
+	sourceId: string,
+	idealX: number,
+	idealY: number,
+	idealZ: number,
+	targetId: string | null,
+	targetLabel: string | null,
+	distanceBlocks: number | null,
+	crossLinked: boolean,
+	reciprocal: boolean,
+	/**  `"paired"` | `"cross_linked"` | `"one_way"` | `"unlinked"` */
+	status: string,
+};
+
+export type PortalNetworkReport = {
+	links: PortalLinkStatus[],
+	hasCrossLink: boolean,
+	candidate: PortalCandidateAdvice | null,
+};
+
+export type PortalPoint = {
+	id: string,
+	label: string,
+	dimension: PortalDimension,
+	x: number,
+	y: number,
+	z: number,
+};
+
 export type PreflightIssue = {
 	kind: PreflightIssueKind,
 	/**  出问题的模组名称（版本整体 Java 检查时为空） */
@@ -3538,6 +3581,10 @@ export type WindowSettings = {
 };
 
 export type WorldAtlasInfo = {
+	/**  存档内部显示名称（来自 `Data.LevelName`）。 */
+	worldName: string | null,
+	/**  存档记录的游戏版本名（来自 `Data.Version.Name`）。 */
+	versionName: string | null,
 	/**  64 位整数种子转为十进制字符串，避免 JS `Number` 超过 2^53 丢精度。 */
 	seed: string | null,
 	spawnX: number | null,
