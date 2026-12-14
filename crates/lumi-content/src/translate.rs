@@ -2,11 +2,10 @@
 //!
 //! - 保留 Markdown 代码块、行内代码、链接/图片地址与 HTML 标签结构，仅提取可见文本分块翻译；
 //! - 复用启动器全局 `reqwest::Client`（自动继承系统/自定义代理与 DoH）；
-//! - 支持自动模式（Microsoft Edge Bing 优先，失败自动回退 Google 翻译）或指定单引擎；
+//! - 支持自动模式（哔哩哔哩 Index → Microsoft Edge `translatetext` → Google 依次回退）或指定单引擎；
 //! - 严格限定输入字符上限与单次请求超时，不落地明文隐私日志。
 
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use lumi_foundation::config::{TranslationProvider, TranslationTarget};
 use lumi_net::url_encode;
@@ -21,12 +20,11 @@ const MAX_BODY_CHARS: usize = 24_000;
 const MAX_CHUNK_CHARS: usize = 2_400;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const BILIBILI_TIMEOUT: Duration = Duration::from_secs(20);
-const BING_TOKEN_TTL: Duration = Duration::from_secs(8 * 60);
 
 const BILIBILI_INDEX_URL: &str = "https://index-translate.bilibili.com/v1/chat/completions";
 const BILIBILI_INDEX_MODEL: &str = "Index-Translate-35B-A3B";
-const BING_AUTH_URL: &str = "https://edge.microsoft.com/translate/auth";
-const BING_TRANSLATE_URL: &str = "https://api-edge.cognitive.microsofttranslator.com/translate";
+/// Microsoft Edge 内置翻译的免令牌直调接口（旧 `/translate/auth` 令牌接口已下线返回 404）。
+const BING_TRANSLATE_URL: &str = "https://edge.microsoft.com/translate/translatetext";
 const GOOGLE_TRANSLATE_URL: &str = "https://translate.googleapis.com/translate_a/single";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,17 +44,6 @@ pub enum TranslateError {
     ProviderFailed(String),
     #[error("没有可翻译的文本内容")]
     EmptyContent,
-}
-
-struct CachedBingToken {
-    token: String,
-    fetched_at: Instant,
-}
-
-static BING_TOKEN_CACHE: OnceLock<Mutex<Option<CachedBingToken>>> = OnceLock::new();
-
-fn bing_token_lock() -> &'static Mutex<Option<CachedBingToken>> {
-    BING_TOKEN_CACHE.get_or_init(|| Mutex::new(None))
 }
 
 /// 解析目标语言代码（`zh-CN` / `zh-TW` / `en`）。
@@ -451,82 +438,36 @@ pub(crate) fn parse_bilibili_response(raw: &str) -> Result<String, String> {
     Ok(trimmed)
 }
 
-async fn fetch_bing_token(client: &Client, force_refresh: bool) -> Result<String, String> {
-    if !force_refresh {
-        let guard = bing_token_lock()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(cached) = guard.as_ref()
-            && cached.fetched_at.elapsed() < BING_TOKEN_TTL
-        {
-            return Ok(cached.token.clone());
-        }
-    }
+async fn translate_bing(client: &Client, text: &str, target_lang: &str) -> Result<String, String> {
+    translate_bing_to_url(client, BING_TRANSLATE_URL, text, target_lang).await
+}
 
+/// Edge `translatetext` 免令牌直调：请求体为 JSON 字符串数组 `["..."]`。
+async fn translate_bing_to_url(
+    client: &Client,
+    endpoint: &str,
+    text: &str,
+    target_lang: &str,
+) -> Result<String, String> {
+    let to = EngineKind::bing_lang(target_lang);
+    let url = format!("{endpoint}?from=&to={to}");
+    let payload = serde_json::to_vec(&[text]).map_err(|e| format!("序列化翻译请求失败：{e}"))?;
     let resp = client
-        .get(BING_AUTH_URL)
+        .post(&url)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(payload)
         .timeout(REQUEST_TIMEOUT)
         .send()
         .await
-        .map_err(|e| format!("无法连接微软翻译服务：{e}"))?;
+        .map_err(|e| format!("请求微软翻译失败：{e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("微软翻译鉴权返回状态 {}", resp.status()));
+        return Err(format!("微软翻译服务返回状态 {}", resp.status()));
     }
-    let token = resp
+    let body = resp
         .text()
         .await
-        .map_err(|e| format!("读取微软翻译令牌失败：{e}"))?;
-    let trimmed = token.trim().to_owned();
-    if trimmed.is_empty() {
-        return Err("微软翻译返回了空令牌".to_owned());
-    }
-    let mut guard = bing_token_lock()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    *guard = Some(CachedBingToken {
-        token: trimmed.clone(),
-        fetched_at: Instant::now(),
-    });
-    Ok(trimmed)
-}
-
-#[derive(Serialize)]
-struct BingInput<'a> {
-    #[serde(rename = "Text")]
-    text: &'a str,
-}
-
-async fn translate_bing(client: &Client, text: &str, target_lang: &str) -> Result<String, String> {
-    let to = EngineKind::bing_lang(target_lang);
-    let url =
-        format!("{BING_TRANSLATE_URL}?from=&to={to}&api-version=3.0&includeSentenceLength=false");
-    for attempt in 0..2 {
-        let token = fetch_bing_token(client, attempt > 0).await?;
-        let payload = serde_json::to_vec(&[BingInput { text }])
-            .map_err(|e| format!("序列化翻译请求失败：{e}"))?;
-        let resp = client
-            .post(&url)
-            .bearer_auth(&token)
-            .header(reqwest::header::CONTENT_TYPE, "application/json")
-            .body(payload)
-            .timeout(REQUEST_TIMEOUT)
-            .send()
-            .await
-            .map_err(|e| format!("请求微软翻译失败：{e}"))?;
-
-        if resp.status() == reqwest::StatusCode::UNAUTHORIZED && attempt == 0 {
-            continue;
-        }
-        if !resp.status().is_success() {
-            return Err(format!("微软翻译服务返回状态 {}", resp.status()));
-        }
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| format!("读取微软翻译结果失败：{e}"))?;
-        return parse_bing_response(&body);
-    }
-    Err("微软翻译令牌刷新后仍鉴权失败".to_owned())
+        .map_err(|e| format!("读取微软翻译结果失败：{e}"))?;
+    parse_bing_response(&body)
 }
 
 async fn translate_google(
@@ -1005,6 +946,69 @@ mod tests {
         assert_eq!(
             split.iter().map(|s| s.trim()).collect::<Vec<_>>(),
             vec!["First", "Second", "Third"]
+        );
+    }
+
+    #[tokio::test]
+    async fn bing_translatetext_sends_json_string_array_without_auth_token() {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut buf = Vec::with_capacity(2048);
+            let mut chunk = [0u8; 1024];
+            loop {
+                let n = socket.read(&mut chunk).unwrap();
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                let text = String::from_utf8_lossy(&buf);
+                if let Some(head_end) = text.find("\r\n\r\n") {
+                    let len = text[..head_end]
+                        .lines()
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse::<usize>().unwrap_or(0))
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= head_end + 4 + len {
+                        break;
+                    }
+                }
+            }
+            let reply_body = r#"[{"translations":[{"text":"查看物品和食谱","to":"zh-Hans"}]}]"#;
+            let reply = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply_body}",
+                reply_body.len()
+            );
+            socket.write_all(reply.as_bytes()).unwrap();
+            let _ = socket.shutdown(std::net::Shutdown::Both);
+            String::from_utf8_lossy(&buf).into_owned()
+        });
+
+        let client = Client::builder().no_proxy().build().unwrap();
+        let endpoint = format!("http://{addr}/translate/translatetext");
+        let out = translate_bing_to_url(&client, &endpoint, "View Items and Recipes", "zh-CN")
+            .await
+            .unwrap();
+        assert_eq!(out, "查看物品和食谱");
+
+        let request = server.join().unwrap();
+        assert!(
+            request.starts_with("POST /translate/translatetext?from=&to=zh-Hans "),
+            "{request}"
+        );
+        assert!(
+            request.ends_with(r#"["View Items and Recipes"]"#),
+            "{request}"
+        );
+        assert!(
+            !request.to_ascii_lowercase().contains("authorization:"),
+            "{request}"
         );
     }
 }
