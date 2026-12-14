@@ -228,6 +228,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             discover::names_table_status,
             discover::names_table_sync,
             discover::discover_translate_project,
+            discover::discover_translation_cache_status,
+            discover::discover_clear_translation_cache,
             discover::favorites_toggle,
             discover::maps_search,
             discover::maps_install,
@@ -708,7 +710,10 @@ pub fn run() {
                 drops: Mutex::default(),
                 search_cache: TtlCache::new(state::DISCOVER_CACHE_TTL, 64),
                 detail_cache: TtlCache::new(state::DISCOVER_CACHE_TTL, 32),
-                translation_cache: TtlCache::new(std::time::Duration::from_secs(1800), 64),
+                translation_cache:
+                    launcher_core::content::translate_cache::TranslationDiskCache::open(
+                        data_dir.join("translation-cache.json"),
+                    ),
                 favorites: Favorites::open(data_dir.join("favorites.json")),
                 java_prefs: JavaPrefsStore::open(data_dir.join("java.json")),
                 gpu_ledger: data_dir.join("gpu-preferences.json"),

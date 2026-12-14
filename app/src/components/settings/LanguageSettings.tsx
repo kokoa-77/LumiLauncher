@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -8,13 +8,13 @@ import {
   type GameLanguage,
   type NamesTableStatus,
   type Settings,
+  type TranslationCacheStatus,
   type TranslationProvider,
   type TranslationTarget,
 } from "@/lib/bindings";
 import { logError, reportError } from "@/lib/report";
 import { Button } from "../ui/Button";
 import { LightSpinner } from "../ui/LightSpinner";
-import { Segmented } from "../ui/Segmented";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
@@ -30,6 +30,7 @@ const GAME_LANGUAGES: GameLanguage[] = [
   "jaJp",
 ];
 
+const TRANSLATION_PROVIDERS: TranslationProvider[] = ["auto", "bilibili", "bing", "google"];
 const TRANSLATION_TARGETS: TranslationTarget[] = ["followLauncher", "zhCn", "zhTw", "enUs"];
 
 /**
@@ -48,6 +49,8 @@ export function LanguageSettings({
   const { t, i18n } = useTranslation();
   const [tableStatus, setTableStatus] = useState<NamesTableStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [cacheStatus, setCacheStatus] = useState<TranslationCacheStatus | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,10 +60,37 @@ export function LanguageSettings({
         if (!cancelled) setTableStatus(status);
       })
       .catch((error: unknown) => logError(error, "读取中文词库状态"));
+    commands
+      .discoverTranslationCacheStatus()
+      .then((status) => {
+        if (!cancelled) setCacheStatus(status);
+      })
+      .catch((error: unknown) => logError(error, "读取翻译缓存状态"));
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const handleClearCache = async () => {
+    if (clearingCache) return;
+    setClearingCache(true);
+    try {
+      const removed = await commands.discoverClearTranslationCache();
+      setCacheStatus((prev) => ({
+        entries: 0,
+        ttlDays: prev?.ttlDays ?? 7,
+      }));
+      toast.success(
+        removed > 0
+          ? t("settings.languagePage.cacheClearedToast", { count: removed })
+          : t("settings.languagePage.cacheAlreadyEmptyToast"),
+      );
+    } catch (error: unknown) {
+      reportError(error, t("settings.languagePage.clearCacheBtn"));
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   const handleSyncNow = async () => {
     if (syncing) return;
@@ -154,21 +184,25 @@ export function LanguageSettings({
             label={t("settings.languagePage.provider")}
             hint={t("settings.languagePage.providerHint")}
             control={
-              <Segmented<TranslationProvider>
-                label={t("settings.languagePage.provider")}
-                value={settings.language.translationProvider}
-                options={[
-                  { value: "auto", label: t("settings.languagePage.providerOption.auto") },
-                  { value: "bing", label: t("settings.languagePage.providerOption.bing") },
-                  { value: "google", label: t("settings.languagePage.providerOption.google") },
-                ]}
-                onChange={(translationProvider) =>
-                  update((s) => ({
-                    ...s,
-                    language: { ...s.language, translationProvider },
-                  }))
-                }
-              />
+              <div className="w-60">
+                <Select
+                  label={t("settings.languagePage.provider")}
+                  value={settings.language.translationProvider}
+                  onChange={(value) =>
+                    update((s) => ({
+                      ...s,
+                      language: {
+                        ...s.language,
+                        translationProvider: value as TranslationProvider,
+                      },
+                    }))
+                  }
+                  options={TRANSLATION_PROVIDERS.map((value) => ({
+                    value,
+                    label: t(`settings.languagePage.providerOption.${value}`),
+                  }))}
+                />
+              </div>
             }
           />
         </div>
@@ -196,6 +230,33 @@ export function LanguageSettings({
                   }))}
                 />
               </div>
+            }
+          />
+        </div>
+        <div id="setting-row-translationCache">
+          <Row
+            label={t("settings.languagePage.cacheTitle")}
+            hint={
+              cacheStatus && cacheStatus.entries > 0
+                ? t("settings.languagePage.cacheHintWithCount", { count: cacheStatus.entries })
+                : t("settings.languagePage.cacheHint")
+            }
+            control={
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={clearingCache}
+                onClick={() => void handleClearCache()}
+              >
+                {clearingCache ? (
+                  <LightSpinner className="size-4" />
+                ) : (
+                  <Trash2 className="size-4" aria-hidden />
+                )}
+                {clearingCache
+                  ? t("settings.languagePage.clearingCache")
+                  : t("settings.languagePage.clearCacheBtn")}
+              </Button>
             }
           />
         </div>

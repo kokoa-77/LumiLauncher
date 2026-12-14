@@ -20,8 +20,11 @@ const MAX_DESC_CHARS: usize = 2_000;
 const MAX_BODY_CHARS: usize = 24_000;
 const MAX_CHUNK_CHARS: usize = 2_400;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
+const BILIBILI_TIMEOUT: Duration = Duration::from_secs(20);
 const BING_TOKEN_TTL: Duration = Duration::from_secs(8 * 60);
 
+const BILIBILI_INDEX_URL: &str = "https://index-translate.bilibili.com/v1/chat/completions";
+const BILIBILI_INDEX_MODEL: &str = "Index-Translate-35B-A3B";
 const BING_AUTH_URL: &str = "https://edge.microsoft.com/translate/auth";
 const BING_TRANSLATE_URL: &str = "https://api-edge.cognitive.microsofttranslator.com/translate";
 const GOOGLE_TRANSLATE_URL: &str = "https://translate.googleapis.com/translate_a/single";
@@ -102,7 +105,8 @@ pub async fn translate_project(
 
     let target_lang = resolve_target_lang(target, ui_language);
     let order: &[EngineKind] = match provider {
-        TranslationProvider::Auto => &[EngineKind::Bing, EngineKind::Google],
+        TranslationProvider::Auto => &[EngineKind::Bilibili, EngineKind::Bing, EngineKind::Google],
+        TranslationProvider::Bilibili => &[EngineKind::Bilibili],
         TranslationProvider::Bing => &[EngineKind::Bing],
         TranslationProvider::Google => &[EngineKind::Google],
     };
@@ -142,6 +146,7 @@ pub async fn translate_project(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum EngineKind {
+    Bilibili,
     Bing,
     Google,
 }
@@ -149,8 +154,17 @@ enum EngineKind {
 impl EngineKind {
     const fn as_str(self) -> &'static str {
         match self {
+            Self::Bilibili => "bilibili",
             Self::Bing => "bing",
             Self::Google => "google",
+        }
+    }
+
+    fn bilibili_lang_desc(target_lang: &str) -> &'static str {
+        match target_lang {
+            "zh-TW" => "Traditional Chinese (繁體中文)",
+            "en" => "English",
+            _ => "Simplified Chinese (简体中文)",
         }
     }
 
@@ -345,9 +359,96 @@ async fn translate_single(
     target_lang: &str,
 ) -> Result<String, String> {
     match engine {
+        EngineKind::Bilibili => translate_bilibili(client, text, target_lang).await,
         EngineKind::Bing => translate_bing(client, text, target_lang).await,
         EngineKind::Google => translate_google(client, text, target_lang).await,
     }
+}
+
+#[derive(Serialize)]
+struct BilibiliMessage<'a> {
+    role: &'static str,
+    content: &'a str,
+}
+
+#[derive(Serialize)]
+struct BilibiliChatRequest<'a> {
+    model: &'static str,
+    temperature: f32,
+    messages: [BilibiliMessage<'a>; 2],
+}
+
+async fn translate_bilibili(
+    client: &Client,
+    text: &str,
+    target_lang: &str,
+) -> Result<String, String> {
+    let lang_desc = EngineKind::bilibili_lang_desc(target_lang);
+    let system_prompt = format!(
+        "You are a professional Minecraft resource translator. Translate the user's text faithfully into {lang_desc}. Preserve all placeholders like [[LUMI_PH_0]] or [[LUMI_SEG_0]], Markdown formatting, and line breaks verbatim. Output ONLY the translated text with no explanation."
+    );
+    let payload = serde_json::to_vec(&BilibiliChatRequest {
+        model: BILIBILI_INDEX_MODEL,
+        temperature: 0.1,
+        messages: [
+            BilibiliMessage {
+                role: "system",
+                content: &system_prompt,
+            },
+            BilibiliMessage {
+                role: "user",
+                content: text,
+            },
+        ],
+    })
+    .map_err(|e| format!("序列化哔哩哔哩翻译请求失败：{e}"))?;
+
+    let resp = client
+        .post(BILIBILI_INDEX_URL)
+        .bearer_auth("no-key-required")
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(payload)
+        .timeout(BILIBILI_TIMEOUT)
+        .send()
+        .await
+        .map_err(|e| format!("无法连接哔哩哔哩 Index 翻译：{e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("哔哩哔哩 Index 翻译返回状态 {}", resp.status()));
+    }
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| format!("读取哔哩哔哩翻译结果失败：{e}"))?;
+    parse_bilibili_response(&body)
+}
+
+pub(crate) fn parse_bilibili_response(raw: &str) -> Result<String, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(raw).map_err(|e| format!("解析哔哩哔哩翻译响应失败：{e}"))?;
+    let content = value
+        .get("choices")
+        .and_then(|c| c.as_array())
+        .and_then(|arr| arr.first())
+        .and_then(|item| item.get("message"))
+        .and_then(|msg| msg.get("content"))
+        .and_then(|s| s.as_str())
+        .ok_or_else(|| "哔哩哔哩 Index 翻译响应缺少译文内容".to_owned())?;
+
+    let stripped = match (content.find("<think>"), content.find("</think>")) {
+        (Some(start), Some(end)) if end >= start => {
+            format!(
+                "{}{}",
+                &content[..start],
+                &content[end + "</think>".len()..]
+            )
+        }
+        _ => content.to_owned(),
+    };
+    let trimmed = stripped.trim().to_owned();
+    if trimmed.is_empty() {
+        return Err("哔哩哔哩 Index 翻译返回了空译文".to_owned());
+    }
+    Ok(trimmed)
 }
 
 async fn fetch_bing_token(client: &Client, force_refresh: bool) -> Result<String, String> {
@@ -888,6 +989,13 @@ mod tests {
 
         assert!(parse_bing_response(r#"[{"translations":[]}]"#).is_err());
         assert!(parse_google_response(r#"[[]]"#).is_err());
+
+        let bili_json = r#"{"choices":[{"message":{"content":"<think>reasoning</think>\n优化渲染性能的模组"}}]}"#;
+        assert_eq!(
+            parse_bilibili_response(bili_json).unwrap(),
+            "优化渲染性能的模组"
+        );
+        assert!(parse_bilibili_response(r#"{"choices":[]}"#).is_err());
     }
 
     #[test]

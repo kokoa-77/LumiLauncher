@@ -1353,13 +1353,14 @@
       "online": "在线",
       "serverNeedsPack": "进这个服务器要先装它的整合包（会装成一个新实例）。",
       "serverVanilla": "不用装整合包，加进实例的多人游戏列表就能进。",
-      "translateAction": "一键机翻",
+      "translateAction": "翻译",
       "translating": "正在翻译…",
       "translatedView": "译文",
       "originalView": "原文",
       "translateToggleLabel": "切换译文与原文",
       "retranslate": "重新翻译",
       "translateProvider": {
+        "bilibili": "哔哩哔哩 Index 翻译",
         "bing": "必应机翻",
         "google": "Google 机翻"
       }
@@ -1568,10 +1569,11 @@
       "machineTranslate": "启用资源详情一键机翻",
       "machineTranslateHint": "在 Modrinth 与 CurseForge 项目详情页提供一键机翻简介与正文，保留代码块与链接。",
       "provider": "翻译引擎",
-      "providerHint": "自动模式优先使用微软必应翻译，失败时自动切换至 Google 翻译。",
+      "providerHint": "自动模式优先使用哔哩哔哩 Index 翻译，失败时自动回退至微软必应与 Google 翻译。",
       "providerOption": {
-        "auto": "自动（必应优先）",
-        "bing": "微软必应",
+        "auto": "自动（哔哩哔哩 Index 优先）",
+        "bilibili": "哔哩哔哩 Index 翻译",
+        "bing": "微软必应翻译",
         "google": "Google 翻译"
       },
       "target": "默认译文语言",
@@ -1582,6 +1584,13 @@
         "zhTw": "繁體中文",
         "enUs": "English"
       },
+      "cacheTitle": "翻译缓存",
+      "cacheHint": "成功的翻译会缓存七天，以减少请求次数。",
+      "cacheHintWithCount": "成功的翻译会缓存七天，以减少请求次数（当前已缓存 {{count}} 条）。",
+      "clearCacheBtn": "清除翻译缓存",
+      "clearingCache": "正在清除…",
+      "cacheClearedToast": "已清除 {{count}} 条翻译缓存",
+      "cacheAlreadyEmptyToast": "当前没有已保存的翻译缓存",
       "namingAndDictGroup": "中文资源词库与命名",
       "zhNamesTitle": "中文资源词库热更新",
       "zhNamesLoading": "正在读取词库状态…",

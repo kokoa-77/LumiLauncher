@@ -324,6 +324,10 @@ export const commands = {
 	namesTableSync: () => typedError<NamesTableStatus, AppError>(__TAURI_INVOKE("names_table_sync")),
 	/**  一键机翻资源详情页的简介与详情正文（保留 Markdown/HTML 结构与代码链接）。 */
 	discoverTranslateProject: (source: ContentSource, projectId: string, description: string, body: string, bodyFormat: BodyFormat, force: boolean | null) => typedError<TranslatedProjectContent, AppError>(__TAURI_INVOKE("discover_translate_project", { source, projectId, description, body, bodyFormat, force })),
+	/**  查询当前已保存的 7 天翻译缓存条数与保留天数。 */
+	discoverTranslationCacheStatus: () => __TAURI_INVOKE<TranslationCacheStatus>("discover_translation_cache_status"),
+	/**  清除全部本地翻译缓存，返回清除的条目数。 */
+	discoverClearTranslationCache: () => __TAURI_INVOKE<number>("discover_clear_translation_cache"),
 	/**  收藏 / 取消收藏一个项目，返回之后是不是在收藏夹里。 */
 	favoritesToggle: (kind: FavoriteKind, hit: ProjectHit) => typedError<boolean, AppError>(__TAURI_INVOKE("favorites_toggle", { kind, hit })),
 	/**
@@ -3390,8 +3394,13 @@ export type TranslatedProjectContent = {
 	cached: boolean,
 };
 
+export type TranslationCacheStatus = {
+	entries: number,
+	ttlDays: number,
+};
+
 /**  跨进程/前端语言与资源翻译偏好。 */
-export type TranslationProvider = "auto" | "bing" | "google";
+export type TranslationProvider = "auto" | "bilibili" | "bing" | "google";
 
 /**  资源详情一键机翻目标语言。 */
 export type TranslationTarget = "followLauncher" | "zhCn" | "zhTw" | "enUs";

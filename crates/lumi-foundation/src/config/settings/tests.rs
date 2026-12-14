@@ -885,4 +885,16 @@ fn language_settings_defaults_patch_and_portable_roundtrip() {
     let exported = patched.current.settings.export_portable().unwrap();
     let imported = Settings::default().import_portable(&exported).unwrap();
     assert_eq!(imported.language, patched.current.settings.language);
+
+    let bili = store
+        .patch(&serde_json::json!({
+            "language": {
+                "translationProvider": "bilibili"
+            }
+        }))
+        .unwrap();
+    assert_eq!(
+        bili.current.settings.language.translation_provider,
+        TranslationProvider::Bilibili
+    );
 }

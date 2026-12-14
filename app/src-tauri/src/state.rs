@@ -11,7 +11,7 @@ use launcher_core::content::curseforge::CurseForge;
 use launcher_core::content::detail::ProjectDetail;
 use launcher_core::content::favorites::Favorites;
 use launcher_core::content::modrinth::SearchPage;
-use launcher_core::content::translate::TranslatedProjectContent;
+use launcher_core::content::translate_cache::TranslationDiskCache;
 use launcher_core::install::neoforge::NeoForgeVersion;
 use launcher_core::java::{JavaLocator, JavaPrefsStore};
 use launcher_core::jobs::{JobHandle, JobRegistry};
@@ -99,8 +99,8 @@ pub struct AppState {
     pub search_cache: TtlCache<SearchPage>,
     /// 项目详情
     pub detail_cache: TtlCache<ProjectDetail>,
-    /// 项目详情机翻结果缓存（按内容哈希与目标语言/引擎缓存 30 分钟）
-    pub translation_cache: TtlCache<TranslatedProjectContent>,
+    /// 项目详情机翻结果持久化缓存（7 天过期，退出保留）
+    pub translation_cache: TranslationDiskCache,
     /// 收藏夹（存在应用数据目录的 favorites.json）
     pub favorites: Favorites,
     /// 用户对 Java 的选择：手动添加的、每个大版本的默认（应用数据目录的 java.json）

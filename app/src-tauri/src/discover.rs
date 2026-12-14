@@ -8,6 +8,7 @@ use launcher_core::content::modrinth::SearchPage;
 use launcher_core::content::modrinth::{self, PlatformTags, ProjectHit};
 use launcher_core::content::names::{NameMatch, NamesTableStatus};
 use launcher_core::content::translate::{self, TranslatedProjectContent};
+use launcher_core::content::translate_cache::TranslationCacheStatus;
 use launcher_core::content::{ContentSource, SearchSort};
 use launcher_core::fs::{read_json, write_json_atomic};
 use launcher_core::instance::Instance;
@@ -200,6 +201,20 @@ pub async fn discover_translate_project(
     .map_err(|err| AppError::new("discover.translate_failed", err.to_string()))?;
     state.translation_cache.insert(cache_k, translated.clone());
     Ok(translated)
+}
+
+/// 查询当前已保存的 7 天翻译缓存条数与保留天数。
+#[tauri::command]
+#[specta::specta]
+pub fn discover_translation_cache_status(state: State<'_, AppState>) -> TranslationCacheStatus {
+    state.translation_cache.status()
+}
+
+/// 清除全部本地翻译缓存，返回清除的条目数。
+#[tauri::command]
+#[specta::specta]
+pub fn discover_clear_translation_cache(state: State<'_, AppState>) -> u32 {
+    state.translation_cache.clear()
 }
 
 const PLATFORM_TAGS_FILE: &str = "platform-tags.json";

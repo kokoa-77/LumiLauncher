@@ -1362,6 +1362,7 @@
       "translateToggleLabel": "Switch translated and original text",
       "retranslate": "Retranslate",
       "translateProvider": {
+        "bilibili": "Bilibili Index Translate",
         "bing": "Bing Translate",
         "google": "Google Translate"
       }
@@ -1570,9 +1571,10 @@
       "machineTranslate": "Enable one-click project translation",
       "machineTranslateHint": "Show a one-click Translate button on Modrinth and CurseForge project pages while keeping code blocks and links intact.",
       "provider": "Translation engine",
-      "providerHint": "Automatic tries Microsoft Bing first and falls back to Google Translate if needed.",
+      "providerHint": "Automatic tries Bilibili Index first, then falls back to Microsoft Bing and Google Translate.",
       "providerOption": {
-        "auto": "Auto (Bing first)",
+        "auto": "Auto (Bilibili Index first)",
+        "bilibili": "Bilibili Index Translate",
         "bing": "Microsoft Bing",
         "google": "Google Translate"
       },
@@ -1584,6 +1586,13 @@
         "zhTw": "Traditional Chinese",
         "enUs": "English"
       },
+      "cacheTitle": "Translation cache",
+      "cacheHint": "Successful translations are cached locally for 7 days to reduce repeated requests.",
+      "cacheHintWithCount": "Successful translations are cached locally for 7 days ({{count}} cached).",
+      "clearCacheBtn": "Clear translation cache",
+      "clearingCache": "Clearing…",
+      "cacheClearedToast": "Cleared {{count}} cached translation(s)",
+      "cacheAlreadyEmptyToast": "Translation cache is already empty",
       "namingAndDictGroup": "Chinese resource catalog & naming",
       "zhNamesTitle": "Chinese resource name catalog",
       "zhNamesLoading": "Reading catalog status…",

@@ -470,6 +470,7 @@ impl Default for GameSettings {
 pub enum TranslationProvider {
     #[default]
     Auto,
+    Bilibili,
     Bing,
     Google,
 }

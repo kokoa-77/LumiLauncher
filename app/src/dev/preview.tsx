@@ -3030,21 +3030,33 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
           : isEnPreview
             ? "en"
             : "zh-CN";
-    const provider = settings.language.translationProvider === "google" ? "google" : "bing";
+    const provider =
+      settings.language.translationProvider === "google"
+        ? "google"
+        : settings.language.translationProvider === "bing"
+          ? "bing"
+          : "bilibili";
+    const providerLabel =
+      provider === "google" ? "Google" : provider === "bing" ? "微软必应" : "哔哩哔哩 Index";
     const rawDesc = String(args.description ?? "").trim();
     const rawBody = String(args.body ?? "").trim();
     return {
-      description: rawDesc ? `[${provider === "google" ? "Google" : "Bing"} 译文] ${rawDesc}` : "",
+      description: rawDesc ? `[${providerLabel}] ${rawDesc}` : "",
       body: rawBody
         ? targetLang === "en"
           ? `<h3>Translated Preview (${provider})</h3>\n${rawBody}`
-          : `<h3>机翻预览（${provider === "google" ? "Google" : "微软必应"}）</h3>\n${rawBody}`
+          : `<h3>机翻预览（${providerLabel}）</h3>\n${rawBody}`
         : "",
       provider,
       targetLang,
       cached: false,
     };
   },
+  discover_translation_cache_status: () => ({
+    entries: 4,
+    ttlDays: 7,
+  }),
+  discover_clear_translation_cache: () => 4,
   favorites_toggle: (args) => {
     const hit = args.hit as { source: string; projectId: string };
     const exists = favoriteItems.some(
