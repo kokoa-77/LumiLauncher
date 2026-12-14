@@ -43,7 +43,7 @@ const PANEL_RADIUS = 26;
 const CAPSULE_RADIUS = 16;
 
 const CHALLENGE_COUNT = 12;
-const NEWS_ROTATE_MS = 8000;
+const NEWS_ROTATE_MS = 5000;
 const EMPTY_WEEKLY_REPORT: WeeklyReport = {
   totalSeconds: 0,
   sessionCount: 0,
@@ -173,8 +173,13 @@ export function LumiHomeDeck({
     };
   }, []);
 
-  const headlines = news.slice(0, 3);
+  const headlines = news.slice(0, 5);
+  const visibleNews = news.slice(0, 12);
   const unread = unreadCount(news, seenId);
+
+  useEffect(() => {
+    if (!collapsed) setHovered(false);
+  }, [collapsed]);
 
   // 打开「资讯」就算看过了
   const newestId = news[0]?.id ?? null;
@@ -208,6 +213,27 @@ export function LumiHomeDeck({
   }, [collapsed, toggleCollapsed]);
   const activeSlideIndex = headlines.length > 0 ? newsIndex % headlines.length : 0;
   const activeNews = headlines[activeSlideIndex] ?? null;
+  const activeNewsLink = activeNews?.link?.startsWith("https://") ? activeNews.link : null;
+  const coverVisual =
+    activeNews?.imageUrl && !failedImages[activeNews.imageUrl] ? (
+      <>
+        <img
+          src={activeNews.imageUrl}
+          alt=""
+          onError={() => {
+            if (activeNews.imageUrl) markImageFailed(activeNews.imageUrl);
+          }}
+          className="size-full object-cover transition-transform duration-(--motion-press) group-hover:scale-[1.03]"
+        />
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={SCRIM_BG_STYLE} />
+      </>
+    ) : (
+      <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
+        <div className="grid size-10 place-items-center rounded-row lumi-mat-card">
+          <Newspaper className="size-5 text-accent" aria-hidden />
+        </div>
+      </div>
+    );
 
   useEffect(() => {
     if (collapsed || tab !== "news" || headlines.length < 2 || hovered) return;
@@ -332,40 +358,42 @@ export function LumiHomeDeck({
             exit={DECK_EXIT}
             style={{ borderRadius: PANEL_RADIUS }}
             aria-label={t("home.deck.label")}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            className="lumi-mat-float absolute bottom-0 left-0 z-(--z-hud) flex h-[112px] w-[min(440px,100%)] overflow-hidden rounded-panel text-on-hero"
+            className="lumi-mat-float absolute bottom-0 left-0 z-(--z-hud) flex h-[128px] w-[min(440px,100%)] overflow-hidden rounded-panel text-on-hero"
           >
             <DeckPanelBody>
               {/* 左侧视觉区 */}
-              <div className="relative w-[144px] shrink-0 overflow-hidden bg-mat-well">
+              <div
+                onMouseEnter={() => setHovered(true)}
+                onMouseLeave={() => setHovered(false)}
+                className="relative w-[144px] shrink-0 overflow-hidden bg-mat-well"
+              >
                 {tab === "news" && (
                   <>
-                    {activeNews?.imageUrl && !failedImages[activeNews.imageUrl] ? (
-                      <>
-                        <img
-                          src={activeNews.imageUrl}
-                          alt=""
-                          onError={() => {
-                            if (activeNews.imageUrl) markImageFailed(activeNews.imageUrl);
-                          }}
-                          className="size-full object-cover"
-                        />
-                        <div
-                          aria-hidden
-                          className="pointer-events-none absolute inset-0"
-                          style={SCRIM_BG_STYLE}
-                        />
-                      </>
-                    ) : (
-                      <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
-                        <div className="grid size-10 place-items-center rounded-row lumi-mat-card">
-                          <Newspaper className="size-5 text-accent" aria-hidden />
-                        </div>
-                      </div>
-                    )}
+                    <AnimatePresence mode="wait" initial={false}>
+                      <m.div
+                        key={activeNews?.id ?? "empty"}
+                        initial={{ opacity: 0, x: 10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -10 }}
+                        transition={{ duration: duration.enter, ease: ease.out }}
+                        className="size-full"
+                      >
+                        {activeNewsLink ? (
+                          <button
+                            type="button"
+                            aria-label={activeNews?.title ?? t("home.deck.tabs.news")}
+                            onClick={() => void openUrl(activeNewsLink)}
+                            className="group relative block size-full cursor-pointer text-left"
+                          >
+                            {coverVisual}
+                          </button>
+                        ) : (
+                          coverVisual
+                        )}
+                      </m.div>
+                    </AnimatePresence>
                     {headlines.length >= 2 && (
-                      <div className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1.5">
+                      <div className="absolute inset-x-0 bottom-2 z-10 flex items-center justify-center gap-1.5">
                         {headlines.map((entry, idx) => {
                           const active = idx === activeSlideIndex;
                           return (
@@ -453,7 +481,7 @@ export function LumiHomeDeck({
                   </HoverHint>
                 </div>
 
-                <div className="mt-1.5 flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
+                <div className="mt-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">
                   {tab === "news" && (
                     <>
                       {newsLoading && headlines.length === 0 ? (
@@ -462,24 +490,31 @@ export function LumiHomeDeck({
                           <span className="h-4 w-5/6 lumi-skeleton rounded-badge bg-placeholder" />
                           <span className="h-4 w-2/3 lumi-skeleton rounded-badge bg-placeholder" />
                         </div>
-                      ) : headlines.length === 0 ? (
+                      ) : visibleNews.length === 0 ? (
                         <p className="my-auto text-on-hero-muted text-xs">
                           {t("home.deck.newsEmpty")}
                         </p>
                       ) : (
-                        <div className="flex flex-col gap-0.5">
-                          {headlines.map((entry, idx) => {
-                            const active = idx === activeSlideIndex;
+                        <div
+                          onMouseEnter={() => setHovered(true)}
+                          onMouseLeave={() => setHovered(false)}
+                          className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-0.5"
+                        >
+                          {visibleNews.map((entry, idx) => {
+                            const active = idx < headlines.length && idx === activeSlideIndex;
                             const safeLink = entry.link?.startsWith("https://") ? entry.link : null;
                             return (
                               <button
                                 key={entry.id}
                                 type="button"
                                 disabled={!safeLink}
+                                onMouseEnter={() => {
+                                  if (idx < headlines.length) setNewsIndex(idx);
+                                }}
                                 onClick={() => {
                                   if (safeLink) void openUrl(safeLink);
                                 }}
-                                className={`flex w-full items-center justify-between gap-2 rounded-badge px-1.5 py-0.5 text-left transition-colors duration-(--motion-press) ${
+                                className={`flex w-full shrink-0 items-center justify-between gap-2 rounded-badge px-1.5 py-0.5 text-left transition-colors duration-(--motion-press) ${
                                   safeLink
                                     ? "cursor-pointer hover:bg-surface-hover"
                                     : "cursor-default"
@@ -510,7 +545,7 @@ export function LumiHomeDeck({
                   )}
 
                   {tab === "spark" && (
-                    <>
+                    <div className="flex min-h-0 flex-1 flex-col justify-between">
                       <Truncated
                         as="p"
                         text={challengeText}
@@ -531,7 +566,7 @@ export function LumiHomeDeck({
                           </button>
                         )}
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               </div>
