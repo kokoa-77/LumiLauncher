@@ -118,6 +118,17 @@ impl Doh {
         picked
     }
 
+    pub(super) fn all_ips_bad(&self, host: &str, ips: &[IpAddr]) -> bool {
+        if ips.is_empty() {
+            return false;
+        }
+        let key = normalize_host(host);
+        let now = Instant::now();
+        let mut bad = self.bad_ips.lock().unwrap_or_else(|e| e.into_inner());
+        bad.retain(|_, until| now < *until);
+        ips.iter().all(|ip| bad.contains_key(&(key.clone(), *ip)))
+    }
+
     pub(super) fn candidate_providers(&self, host: &str) -> Vec<ProviderSpec> {
         if let Some(custom) = &self.custom_servers {
             // 测试用自定义端点
@@ -505,6 +516,17 @@ impl Doh {
         }
 
         if let Some((ips, provider_id)) = self.cached(&host) {
+            if provider_id != "system"
+                && tun_action != 2
+                && self.all_ips_bad(&host, &ips)
+                && let Ok(addrs) = self.system_lookup_prioritized(&host).await
+                && !addrs.is_empty()
+            {
+                let sys_ips: Vec<IpAddr> = addrs.iter().map(SocketAddr::ip).collect();
+                if !self.all_ips_bad(&host, &sys_ips) {
+                    return Ok(addrs);
+                }
+            }
             let primary = self.select_primary_ip(&host, &ips, Some(provider_id));
             return filter_rebinding_addrs(
                 &host,
@@ -543,6 +565,17 @@ impl Doh {
         if let Ok((ips, provider_id)) = self.resolve_with_singleflight(&host).await
             && !ips.is_empty()
         {
+            if provider_id != "system"
+                && tun_action != 2
+                && self.all_ips_bad(&host, &ips)
+                && let Ok(addrs) = self.system_lookup_prioritized(&host).await
+                && !addrs.is_empty()
+            {
+                let sys_ips: Vec<IpAddr> = addrs.iter().map(SocketAddr::ip).collect();
+                if !self.all_ips_bad(&host, &sys_ips) {
+                    return Ok(addrs);
+                }
+            }
             let provider = (provider_id != "system").then_some(provider_id);
             let primary = self.select_primary_ip(&host, &ips, provider);
             return filter_rebinding_addrs(
@@ -575,13 +608,21 @@ impl Doh {
         };
         addrs = filter_rebinding_addrs(host, addrs, !in_bypass)
             .map_err(Box::<dyn std::error::Error + Send + Sync>::from)?;
+        let key = normalize_host(host);
         let suppress_v6 = self.ipv6_suppressed(now);
         if suppress_v6 && addrs.iter().any(SocketAddr::is_ipv4) {
             addrs.retain(SocketAddr::is_ipv4);
-        } else {
-            // 重排为 IPv4 在前，消除 Windows RFC 6724 偏好坏 IPv6 的 10s 黑洞长尾
-            addrs.sort_by_key(|a| u8::from(a.is_ipv6()));
         }
+        let mut bad = self.bad_ips.lock().unwrap_or_else(|e| e.into_inner());
+        bad.retain(|_, until| now < *until);
+        // 优先使用未拉黑的可用 IP，再重排为 IPv4 在前，消除坏节点与坏 IPv6 长尾
+        addrs.sort_by_key(|a| {
+            (
+                u8::from(bad.contains_key(&(key.clone(), a.ip()))),
+                u8::from(a.is_ipv6()),
+            )
+        });
+        drop(bad);
         if let Some(first) = addrs.first() {
             self.last_served
                 .lock()

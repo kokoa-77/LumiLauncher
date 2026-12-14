@@ -131,6 +131,18 @@ pub fn classify_reqwest_error(
     }
 
     if err.is_connect() {
+        if doh.is_some_and(Doh::is_enabled) {
+            return FailureDiagnosis {
+                cause: RootCauseKind::TimeoutOrReset,
+                host: host_owned,
+                summary: "目标下载节点连接失败或超时".to_owned(),
+                explanation: format!(
+                    "DoH 解析已启用，但直连下载节点仍失败（{err}），多为当前网络下目标 CDN 节点丢包或受限；可降低并发重试，或运行网络诊断检查连通性。"
+                ),
+                primary_fix: QuickFixAction::LowerConcurrencyAndRetry,
+                secondary_fix: Some(QuickFixAction::OpenDiagnostics),
+            };
+        }
         return FailureDiagnosis {
             cause: RootCauseKind::DnsPoisoned,
             host: host_owned,
@@ -263,5 +275,33 @@ mod tests {
                 "{mode:?} 下主次按钮不能一样"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn connect_failure_does_not_suggest_enabling_doh_when_doh_is_already_enabled() {
+        let err = refused_error().await;
+        let doh_on = Doh::new(true).unwrap();
+        let diag_on = classify_reqwest_error(
+            &err,
+            Some("cdn.modrinth.com"),
+            Some(&doh_on),
+            ProxyMode::Direct,
+        );
+        assert_eq!(diag_on.cause, RootCauseKind::TimeoutOrReset);
+        assert_ne!(diag_on.primary_fix, QuickFixAction::EnableDohAndRetry);
+        assert_eq!(
+            diag_on.primary_fix,
+            QuickFixAction::LowerConcurrencyAndRetry
+        );
+
+        let doh_off = Doh::new(false).unwrap();
+        let diag_off = classify_reqwest_error(
+            &err,
+            Some("cdn.modrinth.com"),
+            Some(&doh_off),
+            ProxyMode::Direct,
+        );
+        assert_eq!(diag_off.cause, RootCauseKind::DnsPoisoned);
+        assert_eq!(diag_off.primary_fix, QuickFixAction::EnableDohAndRetry);
     }
 }

@@ -431,3 +431,51 @@ async fn single_fake_ip_failure_with_dead_tun_still_enters_bypass() {
         TunLeaseState::FakeIpBypass { .. }
     ));
 }
+
+#[tokio::test]
+async fn all_bad_doh_ips_fall_back_to_fresh_system_ip() {
+    let host = "cdn.modrinth.com";
+    let bad_ip: IpAddr = "146.75.45.242".parse().unwrap();
+    let fresh_ip: IpAddr = "151.101.65.10".parse().unwrap();
+    probe::SYSTEM_DNS_STUB.with(|stub| {
+        stub.borrow_mut()
+            .insert(host.to_owned(), vec![SocketAddr::new(fresh_ip, 0)]);
+    });
+
+    let doh = Arc::new(Doh::new(true).unwrap());
+    doh.remember(host, &[bad_ip], "cf_secondary", 120);
+    doh.last_served.lock().unwrap().insert(
+        host.to_owned(),
+        ServedRecord {
+            ip: bad_ip,
+            provider_id: Some("cf_secondary"),
+        },
+    );
+    let _ = doh.report_connect_failure_kind(host, ConnectFailureKind::TimeoutOrUnreachable);
+
+    let addrs = doh.clone().lookup(host.to_owned()).await.unwrap();
+    assert_eq!(addrs[0].ip(), fresh_ip);
+}
+
+#[tokio::test]
+async fn system_lookup_prioritized_puts_fresh_ips_before_bad_ips() {
+    let host = "cdn.modrinth.com";
+    let bad_ip: IpAddr = "146.75.45.242".parse().unwrap();
+    let fresh_ip: IpAddr = "151.101.65.10".parse().unwrap();
+    probe::SYSTEM_DNS_STUB.with(|stub| {
+        stub.borrow_mut().insert(
+            host.to_owned(),
+            vec![SocketAddr::new(bad_ip, 0), SocketAddr::new(fresh_ip, 0)],
+        );
+    });
+
+    let doh = Doh::new(true).unwrap();
+    doh.bad_ips
+        .lock()
+        .unwrap()
+        .insert((host.to_owned(), bad_ip), Instant::now() + Duration::from_secs(60));
+
+    let addrs = doh.system_lookup_prioritized(host).await.unwrap();
+    assert_eq!(addrs[0].ip(), fresh_ip);
+    assert_eq!(addrs[1].ip(), bad_ip);
+}
