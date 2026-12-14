@@ -11,12 +11,13 @@ import {
   Search,
   Sparkles,
   Star,
+  Terminal,
   TestTube2,
   Wrench,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TextInput } from "@/components/ui/Field";
@@ -58,6 +59,9 @@ const LabMigrationSandbox = lazy(async () => ({
 }));
 const LabSchematicStudio = lazy(async () => ({
   default: (await import("@/components/lab/LabSchematicStudio")).LabSchematicStudio,
+}));
+const LabCommandWorkshop = lazy(async () => ({
+  default: (await import("@/components/lab/LabCommandWorkshop")).LabCommandWorkshop,
 }));
 
 type LabCategory = "all" | "diagnose" | "server" | "world" | "visual" | "starred";
@@ -134,6 +138,13 @@ const LAB_TOOLS: LabToolDef[] = [
     ready: true,
     requiresInstance: true,
   },
+  {
+    id: "command-workshop",
+    category: "world",
+    icon: Terminal,
+    ready: true,
+    requiresInstance: false,
+  },
 ];
 
 const FAVORITES_KEY = "lumi.lab.favorites";
@@ -162,11 +173,21 @@ export function LabPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { toolId } = useParams<{ toolId?: string }>();
+  const [searchParams] = useSearchParams();
   const instances = useGameStore((s) => s.instances);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>(readSavedInstanceId);
   const [category, setCategory] = useState<LabCategory>("all");
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState<string[]>(readFavorites);
+
+  // 支持从世界卡片等入口携带 ?instance= 指定上下文实例
+  const requestedInstanceId = searchParams.get("instance");
+  useEffect(() => {
+    if (!requestedInstanceId) return;
+    if (instances.some((item) => item.id === requestedInstanceId)) {
+      setSelectedInstanceId(requestedInstanceId);
+    }
+  }, [instances, requestedInstanceId]);
 
   // 自动回退到可用实例
   useEffect(() => {
@@ -341,6 +362,9 @@ export function LabPage() {
               )}
               {activeTool.id === "schematic" && activeInstance && (
                 <LabSchematicStudio instance={activeInstance} />
+              )}
+              {activeTool.id === "command-workshop" && (
+                <LabCommandWorkshop instance={activeInstance} />
               )}
             </Suspense>
           )

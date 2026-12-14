@@ -3217,6 +3217,10 @@
       "schematic": {
         "title": "投影工坊",
         "desc": "安全限流解析 .litematic / .schem / 原版 .nbt 蓝图，生成精确材料清单与 2D 俯视网格。"
+      },
+      "command-workshop": {
+        "title": "指令工坊",
+        "desc": "纯离线命令生成器：支持版本矩阵切换、分类与 OP 0–4 权限筛选、目标选择器标签与本地预设。"
       }
     },
     "bisect": {
@@ -3478,6 +3482,51 @@
       },
       "copyBtn": "复制材料清单",
       "copiedToast": "材料清单已复制到剪贴板"
+    },
+    "commands": {
+      "versionLabel": "目标游戏版本",
+      "searchLabel": "搜索指令",
+      "searchPlaceholder": "输入 /指令名 或中文关键词…",
+      "portalWikiBtn": "中文 Wiki 命令总览",
+      "wikiBtn": "查看本条 Wiki",
+      "categoryFilterLabel": "按指令功能分类筛选",
+      "opFilterLabel": "按 OP 权限等级筛选",
+      "opAll": "全部权限",
+      "opDesc": {
+        "0": "OP 0 · 所有玩家",
+        "1": "OP 1 · 基础管理",
+        "2": "OP 2 · 命令方块 / 常用作弊",
+        "3": "OP 3 · 多人运维",
+        "4": "OP 4 · 服主控制台"
+      },
+      "categories": {
+        "all": "全部",
+        "items": "物品",
+        "world": "世界",
+        "blocks": "方块",
+        "entities": "实体",
+        "admin": "服管",
+        "utility": "实用"
+      },
+      "catalogTitle": "原版常用指令",
+      "emptyTitle": "没有匹配的指令",
+      "emptyHint": "试试清空关键词，或放宽分类与 OP 权限筛选。",
+      "selectorsTitle": "目标选择器快捷标签",
+      "noParamsHint": "该指令无需额外参数，可直接复制执行。",
+      "outputTitle": "生成结果",
+      "includeSlash": "带 / 前缀",
+      "resetBtn": "重置参数",
+      "copyBtn": "复制指令",
+      "copiedBtn": "已复制",
+      "copiedToast": "指令已复制到剪贴板",
+      "presetNamePlaceholder": "输入预设备注名称（留空自动命名）…",
+      "savePresetBtn": "保存为预设",
+      "presetSavedToast": "指令预设已保存到本机",
+      "presetLoadedToast": "已载入预设「{{name}}」",
+      "presetsTitle": "我的指令预设",
+      "presetsEmpty": "还没有保存任何预设；调好常用参数后点上方「保存为预设」即可随取随用。",
+      "loadPresetBtn": "载入",
+      "deletePresetBtn": "删除预设"
     }
   },
   "link": {

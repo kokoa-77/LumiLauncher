@@ -3482,6 +3482,10 @@
       "schematic": {
         "title": "Schematic Workshop",
         "desc": "Parse .litematic, .schem, and vanilla .nbt builds natively with 2D preview and material checklists."
+      },
+      "command-workshop": {
+        "title": "Command Workshop",
+        "desc": "Offline command builder with version syntax matrix, OP 0–4 permission filter, target selectors, and presets."
       }
     },
     "bisect": {
@@ -3743,6 +3747,51 @@
       },
       "copyBtn": "Copy Checklist",
       "copiedToast": "Material checklist copied to clipboard"
+    },
+    "commands": {
+      "versionLabel": "Target Minecraft Version",
+      "searchLabel": "Search commands",
+      "searchPlaceholder": "Filter by /command or keyword…",
+      "portalWikiBtn": "Wiki Commands Portal",
+      "wikiBtn": "Command Wiki",
+      "categoryFilterLabel": "Filter commands by category",
+      "opFilterLabel": "Filter commands by OP permission level",
+      "opAll": "All Levels",
+      "opDesc": {
+        "0": "OP 0 · Everyone",
+        "1": "OP 1 · Moderator",
+        "2": "OP 2 · Command Block / Gamemaster",
+        "3": "OP 3 · Admin",
+        "4": "OP 4 · Owner / Console"
+      },
+      "categories": {
+        "all": "All",
+        "items": "Items",
+        "world": "World",
+        "blocks": "Blocks",
+        "entities": "Entities",
+        "admin": "Admin",
+        "utility": "Utility"
+      },
+      "catalogTitle": "Vanilla Command Catalog",
+      "emptyTitle": "No matching commands",
+      "emptyHint": "Clear the search query or relax category and OP filters.",
+      "selectorsTitle": "Target Selector Quick Chips",
+      "noParamsHint": "This command requires no arguments and is ready to copy.",
+      "outputTitle": "Generated Command",
+      "includeSlash": "Include / prefix",
+      "resetBtn": "Reset Params",
+      "copyBtn": "Copy Command",
+      "copiedBtn": "Copied",
+      "copiedToast": "Command copied to clipboard",
+      "presetNamePlaceholder": "Optional preset label…",
+      "savePresetBtn": "Save Preset",
+      "presetSavedToast": "Saved command preset locally",
+      "presetLoadedToast": "Loaded preset \"{{name}}\"",
+      "presetsTitle": "Saved Presets",
+      "presetsEmpty": "No saved presets yet. Configure parameters above and click Save Preset.",
+      "loadPresetBtn": "Load",
+      "deletePresetBtn": "Delete preset"
     }
   },
   "link": {
