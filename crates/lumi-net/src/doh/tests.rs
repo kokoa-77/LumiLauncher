@@ -470,10 +470,10 @@ async fn system_lookup_prioritized_puts_fresh_ips_before_bad_ips() {
     });
 
     let doh = Doh::new(true).unwrap();
-    doh.bad_ips
-        .lock()
-        .unwrap()
-        .insert((host.to_owned(), bad_ip), Instant::now() + Duration::from_secs(60));
+    doh.bad_ips.lock().unwrap().insert(
+        (host.to_owned(), bad_ip),
+        Instant::now() + Duration::from_secs(60),
+    );
 
     let addrs = doh.system_lookup_prioritized(host).await.unwrap();
     assert_eq!(addrs[0].ip(), fresh_ip);
