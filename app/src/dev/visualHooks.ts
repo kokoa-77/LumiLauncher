@@ -2,7 +2,7 @@
 // 只在开发版里挂到 window.__lumiVisual 上（main.tsx 里用 import.meta.env.DEV 包着，正式包没有这个文件）。
 // 只改内存里的状态，不写设置文件：切主题、切画面档位、打开设置 / 皮肤工坊、收起所有浮层。
 import { toast } from "sonner";
-import type { Settings } from "@/lib/bindings";
+import type { Settings, SkinModel } from "@/lib/bindings";
 import type { GpuTier } from "@/lib/effects";
 import { applyAccent } from "@/lib/themeEngine";
 import { useAccountStore } from "@/stores/accounts";
@@ -78,6 +78,22 @@ const api = {
   async setAccent(hue: number, chroma: number): Promise<void> {
     patchAppearance({ accentFollowWorld: false, accentHue: hue, accentChroma: chroma });
     applyAccent(hue, chroma);
+    await settleFrames();
+  },
+
+  /** 注入预览账号皮肤与臂宽模型（仅开发预览截图用，不写入磁盘） */
+  async setSkin(dataUrl: string, model: SkinModel = "slim"): Promise<void> {
+    useAccountStore.setState((state) => {
+      const targetId = state.selected ?? state.accounts[0]?.id ?? null;
+      if (!targetId) return {};
+      const hash = `visual-override-${Date.now()}`;
+      return {
+        accounts: state.accounts.map((a) =>
+          a.id === targetId ? { ...a, hasSkin: true, skinModel: model, skinHash: hash } : a,
+        ),
+        skins: { ...state.skins, [hash]: dataUrl },
+      };
+    });
     await settleFrames();
   },
 
