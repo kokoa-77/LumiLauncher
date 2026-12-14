@@ -470,9 +470,8 @@ async fn all_bad_doh_ips_fall_back_to_fresh_system_ip() {
         }
     });
 
-    let doh = Arc::new(
-        Doh::with_servers(true, vec![format!("http://{mock_addr}/dns-query")]).unwrap(),
-    );
+    let doh =
+        Arc::new(Doh::with_servers(true, vec![format!("http://{mock_addr}/dns-query")]).unwrap());
     doh.remember(host, &[bad_ip], "custom", 120);
     doh.last_served.lock().unwrap().insert(
         host.to_owned(),
