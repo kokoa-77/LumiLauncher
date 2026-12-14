@@ -14,8 +14,10 @@ use crate::error::AppError;
 use crate::events::emit;
 use crate::state::AppState;
 use crate::updates_telemetry::{
-    DownloadWatchdog, SelfUpdateTransferReport, WatchdogTrip, record_feed_check_counts,
-    record_self_update_transfer, record_speed_sample,
+    CandidateDownloadOutcome, SelfUpdateTransferReport, classify_http_error_code,
+    classify_updater_error_code, download_with_watchdog, feed_host_label,
+    format_feed_error_summary, is_signature_error, record_feed_check_counts,
+    record_self_update_transfer, record_speed_sample, track_update_feature, updater_root_cause,
 };
 
 /// 检查更新依次读这三份清单：官网、同一份网站在 pages.dev 上的地址、GitHub。
@@ -619,6 +621,8 @@ pub async fn updates_install(
         let attempt_started = Instant::now();
         let downloaded_atomic = Arc::new(AtomicU64::new(0));
         let downloaded_cb = downloaded_atomic.clone();
+        let total_atomic = Arc::new(AtomicU64::new(0));
+        let total_cb = total_atomic.clone();
         let last_emit = Mutex::new(None::<Instant>);
         let speed_window = Mutex::new(VecDeque::<(Instant, u64)>::from([(attempt_started, 0u64)]));
         let host_for_emit = host.clone();
@@ -626,12 +630,17 @@ pub async fn updates_install(
         let outcome = download_with_watchdog(
             &candidate,
             has_fallback,
+            DOWNLOAD_TIMEOUT,
             attempt_started,
             &downloaded_atomic,
+            &total_atomic,
             |chunk, total| {
                 let next = downloaded_cb
                     .fetch_add(chunk as u64, AtomicOrdering::Relaxed)
                     .saturating_add(chunk as u64);
+                if let Some(size) = total {
+                    total_cb.store(size, AtomicOrdering::Relaxed);
+                }
                 let now = Instant::now();
                 let bps = record_speed_sample(
                     &mut speed_window.lock().unwrap_or_else(|e| e.into_inner()),
@@ -820,128 +829,6 @@ fn download_error(error: Error) -> AppError {
     } else {
         AppError::new("updates.download_failed", "下载更新失败，请稍后重试")
     }
-}
-
-enum CandidateDownloadOutcome {
-    Finished(tauri_plugin_updater::Result<Vec<u8>>),
-    Tripped(WatchdogTrip),
-}
-
-async fn download_with_watchdog<F>(
-    candidate: &Update,
-    has_fallback: bool,
-    started_at: Instant,
-    downloaded_atomic: &AtomicU64,
-    on_chunk: F,
-) -> CandidateDownloadOutcome
-where
-    F: FnMut(usize, Option<u64>),
-{
-    let mut watchdog = DownloadWatchdog::new(started_at, has_fallback);
-    let mut ticker = tokio::time::interval(Duration::from_secs(1));
-    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    ticker.tick().await;
-
-    let download_fut = candidate.download(on_chunk, || {});
-    tokio::pin!(download_fut);
-
-    loop {
-        tokio::select! {
-            res = &mut download_fut => return CandidateDownloadOutcome::Finished(res),
-            _ = ticker.tick() => {
-                let bytes = downloaded_atomic.load(AtomicOrdering::Relaxed);
-                if let Some(trip) = watchdog.observe(Instant::now(), bytes) {
-                    return CandidateDownloadOutcome::Tripped(trip);
-                }
-            }
-        }
-    }
-}
-
-fn updater_root_cause(error: &Error) -> &'static str {
-    if is_signature_error(error) {
-        return "SignatureInvalid";
-    }
-    match error {
-        Error::Reqwest(e) if e.is_timeout() => "Timeout",
-        Error::Reqwest(e) if e.is_connect() => "ConnectFailed",
-        Error::Reqwest(e) if e.status().is_some() => "HttpStatus",
-        Error::Reqwest(_) | Error::Network(_) => "Network",
-        Error::Io(_) => "Io",
-        _ => "Other",
-    }
-}
-
-fn is_signature_error(error: &Error) -> bool {
-    matches!(
-        error,
-        Error::Minisign(_)
-            | Error::Base64(_)
-            | Error::SignatureUtf8(_)
-            | Error::MissingSignedVersion
-            | Error::SignedVersionMismatch { .. }
-    )
-}
-
-fn classify_updater_error_code(error: &Error) -> &'static str {
-    if is_signature_error(error) {
-        return "updates.signature_invalid";
-    }
-    match error {
-        Error::Reqwest(e) => {
-            if e.is_timeout() {
-                "updates.timeout"
-            } else if e.is_connect() {
-                "updates.connect_failed"
-            } else if e.status().is_some() {
-                "updates.http_status"
-            } else {
-                "updates.network"
-            }
-        }
-        Error::Serialization(_) => "updates.bad_manifest",
-        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => "updates.target_missing",
-        Error::Network(_) => "updates.network",
-        Error::Io(_) => "updates.io",
-        _ => "updates.other",
-    }
-}
-
-fn classify_http_error_code(error: &launcher_core::net::HttpError) -> &'static str {
-    use launcher_core::net::HttpError;
-    match error {
-        HttpError::Request { source, .. } => {
-            if source.is_timeout() {
-                "updates.timeout"
-            } else if source.is_connect() {
-                "updates.connect_failed"
-            } else {
-                "updates.network"
-            }
-        }
-        HttpError::Status { .. } => "updates.http_status",
-        HttpError::Decode { .. } => "updates.bad_manifest",
-        HttpError::InvalidProxy(_) | HttpError::Build(_) => "updates.proxy_invalid",
-        HttpError::AllSourcesFailed { .. } => "updates.network",
-        HttpError::Cancelled => "updates.cancelled",
-    }
-}
-
-fn feed_host_label(url: &str) -> String {
-    launcher_core::net::url_host(url).unwrap_or_else(|| "unknown".to_owned())
-}
-
-fn format_feed_error_summary(errors: &[(usize, (String, &'static str))]) -> String {
-    errors
-        .iter()
-        .map(|(_, (host, code))| format!("{host}:{code}"))
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-fn track_update_feature(state: &AppState, key: &str) {
-    let counts = std::collections::BTreeMap::from([(key.to_owned(), 1u32)]);
-    state.telemetry.track_features(&counts);
 }
 
 #[cfg(test)]
