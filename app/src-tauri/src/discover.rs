@@ -1,12 +1,13 @@
 //! 资源中心：项目详情、收藏夹。搜索命令在 `game.rs`（三个搜索都走 [`AppState::search_cache`]）。
 
 use launcher_core::content::curseforge as cf;
-use launcher_core::content::detail::{ContentVersion, ProjectDetail};
+use launcher_core::content::detail::{BodyFormat, ContentVersion, ProjectDetail};
 use launcher_core::content::favorites::{Favorite, FavoriteKind};
 use launcher_core::content::maps::{self, MapInstall};
 use launcher_core::content::modrinth::SearchPage;
 use launcher_core::content::modrinth::{self, PlatformTags, ProjectHit};
-use launcher_core::content::names::NameMatch;
+use launcher_core::content::names::{NameMatch, NamesTableStatus};
+use launcher_core::content::translate::{self, TranslatedProjectContent};
 use launcher_core::content::{ContentSource, SearchSort};
 use launcher_core::fs::{read_json, write_json_atomic};
 use launcher_core::instance::Instance;
@@ -128,6 +129,77 @@ pub fn favorites_list(state: State<'_, AppState>) -> Vec<Favorite> {
 #[specta::specta]
 pub fn names_match(state: State<'_, AppState>, query: String) -> Vec<NameMatch> {
     state.learned_names().search_with_table(&query, 6)
+}
+
+/// 查询当前中文资源词库的条目数与热更新同步状态。
+#[tauri::command]
+#[specta::specta]
+pub fn names_table_status(state: State<'_, AppState>) -> NamesTableStatus {
+    launcher_core::content::names::table_status(&state.data_dir)
+}
+
+/// 手动立即检查并刷新远端中文资源词库热更新表。
+#[tauri::command]
+#[specta::specta]
+pub async fn names_table_sync(state: State<'_, AppState>) -> Result<NamesTableStatus, AppError> {
+    let client = state.http_client();
+    let data_dir = state.data_dir.clone();
+    launcher_core::content::names::sync_now(&client, &data_dir)
+        .await
+        .map_err(|msg| AppError::new("names.sync_failed", msg))
+}
+
+/// 一键机翻资源详情页的简介与详情正文（保留 Markdown/HTML 结构与代码链接）。
+#[tauri::command]
+#[specta::specta]
+pub async fn discover_translate_project(
+    state: State<'_, AppState>,
+    source: ContentSource,
+    project_id: String,
+    description: String,
+    body: String,
+    body_format: BodyFormat,
+    force: Option<bool>,
+) -> Result<TranslatedProjectContent, AppError> {
+    let lang_cfg = state.settings.get().language;
+    if !lang_cfg.machine_translate_enabled {
+        return Err(AppError::new(
+            "discover.translate_disabled",
+            "已在「设置 → 语言与翻译」中关闭资源详情一键机翻",
+        ));
+    }
+    let ui_lang = state.ui_language();
+    let target_lang = translate::resolve_target_lang(lang_cfg.translation_target, &ui_lang);
+    let source_key = format!("{source:?}|{project_id}");
+    let cache_k = translate::cache_key(
+        &source_key,
+        target_lang,
+        lang_cfg.translation_provider,
+        body_format,
+        &description,
+        &body,
+    );
+    if !force.unwrap_or(false)
+        && let Some(mut hit) = state.translation_cache.get(&cache_k)
+    {
+        hit.cached = true;
+        return Ok(hit);
+    }
+
+    let client = state.http_client();
+    let translated = translate::translate_project(
+        &client,
+        &description,
+        &body,
+        body_format,
+        lang_cfg.translation_provider,
+        lang_cfg.translation_target,
+        &ui_lang,
+    )
+    .await
+    .map_err(|err| AppError::new("discover.translate_failed", err.to_string()))?;
+    state.translation_cache.insert(cache_k, translated.clone());
+    Ok(translated)
 }
 
 const PLATFORM_TAGS_FILE: &str = "platform-tags.json";

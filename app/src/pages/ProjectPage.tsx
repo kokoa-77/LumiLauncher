@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useParams, useSearchParams } from "react-router";
 import { FavoriteButton } from "@/components/discover/FavoriteButton";
 import { InstallButton } from "@/components/discover/InstallButton";
+import { ProjectTranslateBar } from "@/components/discover/ProjectTranslateBar";
 import {
   AuthorLink,
   open,
@@ -40,7 +41,12 @@ import { Menu } from "@/components/ui/Menu";
 import { Tabs } from "@/components/ui/Tabs";
 import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
-import { type ContentSource, commands, type ProjectDetail } from "@/lib/bindings";
+import {
+  type ContentSource,
+  commands,
+  type ProjectDetail,
+  type TranslatedProjectContent,
+} from "@/lib/bindings";
 import { useSoftCover } from "@/lib/cover";
 import {
   type Entry,
@@ -56,6 +62,7 @@ import {
 import { PAGE, PAGE_X } from "@/lib/layout";
 import { parseLoaderLabel } from "@/lib/loaders";
 import { reportError } from "@/lib/report";
+import { trackFeature } from "@/lib/telemetry";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 
@@ -158,6 +165,12 @@ export function ProjectPage() {
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<Tab>("about");
   const [viewing, setViewing] = useState<number | null>(null);
+  const [translated, setTranslated] = useState<TranslatedProjectContent | null>(null);
+  const [showTranslated, setShowTranslated] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const machineTranslateEnabled = useAppStore(
+    (s) => s.settings?.language.machineTranslateEnabled ?? true,
+  );
 
   const kindParam = params.get("kind");
   const kind: InstallKind =
@@ -178,6 +191,9 @@ export function ProjectPage() {
     if (source !== "modrinth" && source !== "curseForge") return;
     let cancelled = false;
     setFailed(false);
+    setTranslated(null);
+    setShowTranslated(false);
+    setTranslating(false);
     commands
       .discoverProject(source, projectId)
       .then(unwrap)
@@ -259,6 +275,37 @@ export function ProjectPage() {
   );
   const targetLoaderSlug = parseLoaderLabel(instance?.loader)?.kind ?? null;
   const SideIcon = hit.side ? SIDE_ICON[hit.side] : null;
+  const usingTranslated = Boolean(translated && showTranslated);
+  const displayDescription =
+    usingTranslated && translated?.description ? translated.description : hit.description;
+  const displayBody = usingTranslated && translated?.body ? translated.body : (detail?.body ?? "");
+
+  const handleTranslate = async (force: boolean) => {
+    if ((source !== "modrinth" && source !== "curseForge") || translating) return;
+    const rawDesc = hit.description ?? "";
+    const rawBody = detail?.body ?? "";
+    if (!rawDesc.trim() && !rawBody.trim()) return;
+    setTranslating(true);
+    try {
+      const result = unwrap(
+        await commands.discoverTranslateProject(
+          source,
+          projectId,
+          rawDesc,
+          rawBody,
+          detail?.bodyFormat ?? "markdown",
+          force,
+        ),
+      );
+      setTranslated(result);
+      setShowTranslated(true);
+      trackFeature("project_translate");
+    } catch (error: unknown) {
+      reportError(error, t("discover.project.translateAction"));
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   return (
     <div className="flex flex-col pb-10">
@@ -327,7 +374,7 @@ export function ProjectPage() {
             <Truncated
               as="p"
               className="mt-2 line-clamp-2 max-w-2xl text-fg-muted text-sm leading-relaxed"
-              text={hit.description}
+              text={displayDescription}
             />
             <div className="mt-3">
               <Tags entry={entry} kind={kind} max={6} />
@@ -351,39 +398,53 @@ export function ProjectPage() {
 
       <div className={`${PAGE_X} mt-1 grid gap-6 lg:grid-cols-[minmax(0,1fr)_288px]`}>
         <section className="flex min-w-0 flex-col gap-4">
-          <Tabs<Tab>
-            label={t("discover.project.tabs")}
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "about", label: t("discover.project.about"), icon: FileText },
-              ...(supportsVersionsTab
-                ? [
-                    {
-                      value: "versions" as const,
-                      label: t("discover.project.versionsTab"),
-                      icon: Layers,
-                    },
-                  ]
-                : []),
-              {
-                value: "gallery",
-                label: t("discover.project.gallery", { n: gallery.length }),
-                icon: Images,
-              },
-            ]}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Tabs<Tab>
+              label={t("discover.project.tabs")}
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "about", label: t("discover.project.about"), icon: FileText },
+                ...(supportsVersionsTab
+                  ? [
+                      {
+                        value: "versions" as const,
+                        label: t("discover.project.versionsTab"),
+                        icon: Layers,
+                      },
+                    ]
+                  : []),
+                {
+                  value: "gallery",
+                  label: t("discover.project.gallery", { n: gallery.length }),
+                  icon: Images,
+                },
+              ]}
+            />
+            {tab === "about" &&
+              machineTranslateEnabled &&
+              (source === "modrinth" || source === "curseForge") &&
+              Boolean(detail?.body.trim() || hit.description.trim()) && (
+                <ProjectTranslateBar
+                  translated={translated}
+                  showTranslated={showTranslated}
+                  translating={translating}
+                  onTranslate={(force) => void handleTranslate(force)}
+                  onToggleMode={setShowTranslated}
+                />
+              )}
+          </div>
 
           {tab === "about" ? (
             <div className="select-text rounded-panel lumi-mat-card p-6">
               {detail ? (
                 detail.body.trim() ? (
                   <Suspense fallback={<LightSpinner className="size-5 text-accent" />}>
-                    <RichText body={detail.body} format={detail.bodyFormat} />
+                    <RichText body={displayBody} format={detail.bodyFormat} />
                   </Suspense>
                 ) : (
                   <p className="text-fg-muted text-sm">
-                    {hit.description || t("discover.project.noBody")}
+                    {displayDescription || t("discover.project.noBody")}
                   </p>
                 )
               ) : failed ? (

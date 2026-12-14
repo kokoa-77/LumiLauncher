@@ -6,7 +6,7 @@ import { Group, Row } from "./parts";
 
 /**
  * 设置 →「内容与下载」→「内容」分组：
- * 首选平台、自动安装前置、下载时附加已知中文名、更新时保留本地前后缀。
+ * 首选平台与自动安装前置（中文资源命名开关已归口至「语言与翻译」专栏）。
  */
 export function DownloadContentGroup({
   download,
@@ -45,34 +45,6 @@ export function DownloadContentGroup({
               label={t("settings.autoDependencies")}
               checked={download.autoDependencies}
               onChange={(autoDependencies) => onChange({ autoDependencies })}
-            />
-          }
-        />
-      </div>
-      <div id="setting-row-appendChineseName">
-        <Row
-          label={t("settings.appendChineseNameOnDownload")}
-          hint={t("settings.appendChineseNameOnDownloadHint")}
-          control={
-            <Switch
-              label={t("settings.appendChineseNameOnDownload")}
-              checked={download.appendChineseNameOnDownload}
-              onChange={(appendChineseNameOnDownload) => onChange({ appendChineseNameOnDownload })}
-            />
-          }
-        />
-      </div>
-      <div id="setting-row-preserveLocalAffixes">
-        <Row
-          label={t("settings.preserveLocalAffixesOnUpdate")}
-          hint={t("settings.preserveLocalAffixesOnUpdateHint")}
-          control={
-            <Switch
-              label={t("settings.preserveLocalAffixesOnUpdate")}
-              checked={download.preserveLocalAffixesOnUpdate}
-              onChange={(preserveLocalAffixesOnUpdate) =>
-                onChange({ preserveLocalAffixesOnUpdate })
-              }
             />
           }
         />

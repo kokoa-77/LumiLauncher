@@ -31,6 +31,7 @@ export const LUMI_ICON_NAMES = [
   "storage",
   "about",
   "general",
+  "translate",
 ] as const;
 
 export type LumiIconName = (typeof LUMI_ICON_NAMES)[number];
@@ -382,6 +383,19 @@ const SHAPES: Record<LumiIconSize, Record<LumiIconName, Shape>> = {
       dot: [6.5, 10],
       r: 1.25,
     },
+    // 语言与翻译：并排错落的双语石碑方框 + 右上角翻译微光
+    translate: {
+      layers: (dot) => (
+        <g className="lumi-part-glyph">
+          <path d="M3 4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+          <path d="M5 6.5h4M7 5v3" />
+          <path d="M9 10v6a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-3" />
+          <path d="M11.5 15l1.5-4 1.5 4M12 13.8h2" />
+          {dot}
+        </g>
+      ),
+      dot: [15.5, 4.5],
+    },
   },
   16: {
     home: {
@@ -663,6 +677,19 @@ const SHAPES: Record<LumiIconSize, Record<LumiIconName, Shape>> = {
         </g>
       ),
       dot: [5.25, 8.5],
+      r: 1,
+    },
+    translate: {
+      layers: (dot) => (
+        <g className="lumi-part-glyph">
+          <path d="M2.5 3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1Z" />
+          <path d="M4 5.5h3M5.5 4.2v2.6" />
+          <path d="M7.5 8.5v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1h-2" />
+          <path d="M9.5 11.8l1-3 1 3M9.8 11h1.4" />
+          {dot}
+        </g>
+      ),
+      dot: [12.5, 3.5],
       r: 1,
     },
   },

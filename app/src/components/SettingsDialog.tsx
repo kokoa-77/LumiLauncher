@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { LumiIconName } from "@/components/art/LumiIcon";
-import type { AfterLaunchBehavior, EffectsMode, GameLanguage, Settings } from "@/lib/bindings";
+import type { AfterLaunchBehavior, EffectsMode, Settings } from "@/lib/bindings";
 import { resolveEffects } from "@/lib/effects";
 import { getSoundEnabled, setSoundEnabled, subscribeSoundEnabled } from "@/lib/sound";
 import { type SettingsSection, useAppStore } from "@/stores/app";
@@ -10,7 +10,7 @@ import { AboutSettings } from "./settings/AboutSettings";
 import { AccentPicker } from "./settings/AccentPicker";
 import { DownloadSettings } from "./settings/DownloadSettings";
 import { JavaSettings } from "./settings/JavaSettings";
-import { LanguagePicker } from "./settings/LanguagePicker";
+import { LanguageSettings } from "./settings/LanguageSettings";
 import { LinkSettings } from "./settings/LinkSettings";
 import { MemorySettings } from "./settings/MemorySettings";
 import { ArgsInput, Group, Row, StackedRow } from "./settings/parts";
@@ -21,11 +21,11 @@ import { WindowPicker } from "./settings/WindowPicker";
 import { WorldSettings } from "./settings/WorldSettings";
 import { Button } from "./ui/Button";
 import { Segmented } from "./ui/Segmented";
-import { Select } from "./ui/Select";
 import { Switch } from "./ui/Switch";
 
 const SECTIONS: { id: SettingsSection; icon: LumiIconName }[] = [
   { id: "appearance", icon: "palette" },
+  { id: "language", icon: "translate" },
   { id: "game", icon: "game" },
   { id: "sync", icon: "sync" },
   { id: "java", icon: "coffee" },
@@ -35,14 +35,6 @@ const SECTIONS: { id: SettingsSection; icon: LumiIconName }[] = [
   { id: "about", icon: "about" },
 ];
 
-const GAME_LANGUAGES: GameLanguage[] = [
-  "followLauncher",
-  "gameDefault",
-  "zhCn",
-  "zhTw",
-  "enUs",
-  "jaJp",
-];
 const UI_SCALES = [85, 95, 100, 110, 125] as const;
 
 /**
@@ -75,9 +67,33 @@ export function SettingsDialog() {
     () => [
       {
         id: "lang",
-        section: "appearance",
+        section: "language",
         label: t("language.title"),
-        keywords: "language yuyan 英文 中文",
+        keywords: "language yuyan 英文 中文 界面语言",
+      },
+      {
+        id: "gamelang",
+        section: "language",
+        label: t("settings.defaultGameLanguage"),
+        keywords: "language options zh_cn en_us 游戏语言",
+      },
+      {
+        id: "machineTranslate",
+        section: "language",
+        label: t("settings.languagePage.machineTranslate"),
+        keywords: "translate modrinth curseforge 机翻 翻译 简介 详情",
+      },
+      {
+        id: "translationProvider",
+        section: "language",
+        label: t("settings.languagePage.provider"),
+        keywords: "translate bing google 翻译引擎 必应 谷歌",
+      },
+      {
+        id: "zhNamesSync",
+        section: "language",
+        label: t("settings.languagePage.zhNamesTitle"),
+        keywords: "chinese dictionary zh-names sync 中文词库 汉化 词表 热更新",
       },
       {
         id: "theme",
@@ -120,12 +136,6 @@ export function SettingsDialog() {
         section: "appearance",
         label: t("settings.uiScale"),
         keywords: "scale zoom dpi 缩放 比例 字体大小",
-      },
-      {
-        id: "gamelang",
-        section: "game",
-        label: t("settings.defaultGameLanguage"),
-        keywords: "language options zh_cn en_us 游戏语言",
       },
       {
         id: "afterlaunch",
@@ -256,13 +266,13 @@ export function SettingsDialog() {
       },
       {
         id: "appendChineseName",
-        section: "download",
+        section: "language",
         label: t("settings.appendChineseNameOnDownload"),
         keywords: "chinese prefix name mod shader resourcepack 中文名 前缀 汉化",
       },
       {
         id: "preserveLocalAffixes",
-        section: "download",
+        section: "language",
         label: t("settings.preserveLocalAffixesOnUpdate"),
         keywords: "affix prefix suffix rename update custom 保留 前后缀 改名 更新 切换版本",
       },
@@ -414,7 +424,6 @@ export function SettingsDialog() {
         appearance: (
           <>
             <Group>
-              <Row label={t("language.title")} control={<LanguagePicker />} />
               <StackedRow label={t("settings.theme")}>
                 <ThemePreviewCards
                   value={settings.appearance.theme}
@@ -514,32 +523,11 @@ export function SettingsDialog() {
             </Group>
           </>
         ),
+        language: <LanguageSettings settings={settings} update={update} />,
         game: (
           <>
             <p className="text-fg-muted text-sm">{t("settings.gameDefaults")}</p>
             <Group title={t("settings.launchDefaultsGroup")}>
-              <Row
-                label={t("settings.defaultGameLanguage")}
-                hint={t("settings.defaultGameLanguageHint")}
-                control={
-                  <div className="w-56">
-                    <Select
-                      label={t("settings.defaultGameLanguage")}
-                      value={settings.game.defaultLanguage}
-                      onChange={(value) =>
-                        update((s) => ({
-                          ...s,
-                          game: { ...s.game, defaultLanguage: value as GameLanguage },
-                        }))
-                      }
-                      options={GAME_LANGUAGES.map((value) => ({
-                        value,
-                        label: t(`settings.gameLang.${value}`),
-                      }))}
-                    />
-                  </div>
-                }
-              />
               <Row
                 label={t("settings.afterLaunch")}
                 hint={
@@ -712,6 +700,7 @@ export function SettingsDialog() {
       }
     : {
         appearance: null,
+        language: null,
         game: null,
         sync: null,
         java: null,

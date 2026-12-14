@@ -30,7 +30,9 @@ const MAX_NAMESPACES: usize = 12;
 
 #[path = "names_sync.rs"]
 mod sync;
-pub use sync::{active_table, load_local_overlay, sync_if_due};
+pub use sync::{
+    NamesTableStatus, active_table, load_local_overlay, sync_if_due, sync_now, table_status,
+};
 
 // ---------- 从模组文件里认 ----------
 

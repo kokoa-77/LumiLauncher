@@ -817,6 +817,11 @@ let settings = {
     maxPlayers: 8,
     customNodes: [],
   },
+  language: {
+    machineTranslateEnabled: true,
+    translationProvider: "auto",
+    translationTarget: "followLauncher",
+  },
   autoCheckUpdates: true,
   telemetryEnabled: true,
 };
@@ -3002,6 +3007,43 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     const query = String(args.query ?? "").trim();
     if (!/\p{Script=Han}/u.test(query)) return [];
     return previewNames.filter((n) => n.zh.includes(query) || query.includes(n.zh));
+  },
+  names_table_status: () => ({
+    entryCount: 4128,
+    baselineCount: 4128,
+    hasOverlay: false,
+    lastCheckedMs: Date.now() - 3_600_000,
+  }),
+  names_table_sync: () => ({
+    entryCount: 4256,
+    baselineCount: 4128,
+    hasOverlay: true,
+    lastCheckedMs: Date.now(),
+  }),
+  discover_translate_project: async (args) => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const targetLang =
+      settings.language.translationTarget === "zhTw"
+        ? "zh-TW"
+        : settings.language.translationTarget === "enUs"
+          ? "en"
+          : isEnPreview
+            ? "en"
+            : "zh-CN";
+    const provider = settings.language.translationProvider === "google" ? "google" : "bing";
+    const rawDesc = String(args.description ?? "").trim();
+    const rawBody = String(args.body ?? "").trim();
+    return {
+      description: rawDesc ? `[${provider === "google" ? "Google" : "Bing"} 译文] ${rawDesc}` : "",
+      body: rawBody
+        ? targetLang === "en"
+          ? `<h3>Translated Preview (${provider})</h3>\n${rawBody}`
+          : `<h3>机翻预览（${provider === "google" ? "Google" : "微软必应"}）</h3>\n${rawBody}`
+        : "",
+      provider,
+      targetLang,
+      cached: false,
+    };
   },
   favorites_toggle: (args) => {
     const hit = args.hit as { source: string; projectId: string };

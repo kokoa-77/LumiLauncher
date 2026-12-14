@@ -318,6 +318,12 @@ export const commands = {
 	favoritesList: () => __TAURI_INVOKE<Favorite[]>("favorites_list"),
 	/**  中文关键词查中文名表：综合内置/热更新名表与已识别内容自带的中文名，资源中心拿第一个的英文名去平台搜，其余的给玩家点。不用联网。 */
 	namesMatch: (query: string) => __TAURI_INVOKE<NameMatch[]>("names_match", { query }),
+	/**  查询当前中文资源词库的条目数与热更新同步状态。 */
+	namesTableStatus: () => __TAURI_INVOKE<NamesTableStatus>("names_table_status"),
+	/**  手动立即检查并刷新远端中文资源词库热更新表。 */
+	namesTableSync: () => typedError<NamesTableStatus, AppError>(__TAURI_INVOKE("names_table_sync")),
+	/**  一键机翻资源详情页的简介与详情正文（保留 Markdown/HTML 结构与代码链接）。 */
+	discoverTranslateProject: (source: ContentSource, projectId: string, description: string, body: string, bodyFormat: BodyFormat, force: boolean | null) => typedError<TranslatedProjectContent, AppError>(__TAURI_INVOKE("discover_translate_project", { source, projectId, description, body, bodyFormat, force })),
 	/**  收藏 / 取消收藏一个项目，返回之后是不是在收藏夹里。 */
 	favoritesToggle: (kind: FavoriteKind, hit: ProjectHit) => typedError<boolean, AppError>(__TAURI_INVOKE("favorites_toggle", { kind, hit })),
 	/**
@@ -1782,6 +1788,16 @@ export type LanOffer = {
 	manual: boolean,
 };
 
+/**  设置 →「语言与翻译」专栏持久化配置。 */
+export type LanguageSettings = {
+	/**  是否在资源详情页启用一键机翻入口（默认开） */
+	machineTranslateEnabled: boolean,
+	/**  一键机翻引擎：自动（Bing 优先失败回退 Google）/ 必应 / Google */
+	translationProvider: TranslationProvider,
+	/**  一键机翻目标语言 */
+	translationTarget: TranslationTarget,
+};
+
 /**  启动时官验失败。保留原请求供界面在用户决定后重试。 */
 export type LaunchAuthBlocked = {
 	instanceId: string,
@@ -2260,6 +2276,14 @@ export type NameMatch = {
 	en: string,
 	modrinth: string | null,
 	curseforge: string | null,
+};
+
+/**  中文资源词库当前运行状态（提供给设置 →「语言与翻译」专栏展示与手动刷新）。 */
+export type NamesTableStatus = {
+	entryCount: number,
+	baselineCount: number,
+	hasOverlay: boolean,
+	lastCheckedMs: number | null,
 };
 
 export type NewsEntry = {
@@ -3004,6 +3028,8 @@ export type Settings = {
 	sync: SyncSettings,
 	/**  多人联机偏好与自定义中转节点 */
 	link: LinkSettings,
+	/**  语言与资源翻译设置 */
+	language: LanguageSettings,
 	/**  启动时自动静默检查启动器更新（默认开） */
 	autoCheckUpdates: boolean,
 	/**  允许采集并上报脱敏诊断与运行遥测（默认开，关闭后实时停发并清空本地队列） */
@@ -3313,6 +3339,20 @@ export type TransferMetrics = {
 /**  10 Hz 独立实时传输指标事件（仅在有活跃传输或任务时推送，空闲时 0 Hz 零唤醒）。 */
 export type TransferMetricsUpdated = TransferMetrics;
 
+export type TranslatedProjectContent = {
+	description: string,
+	body: string,
+	provider: string,
+	targetLang: string,
+	cached: boolean,
+};
+
+/**  跨进程/前端语言与资源翻译偏好。 */
+export type TranslationProvider = "auto" | "bing" | "google";
+
+/**  资源详情一键机翻目标语言。 */
+export type TranslationTarget = "followLauncher" | "zhCn" | "zhTw" | "enUs";
+
 export type TransportProtocol = "idle" | "h2" | "h1Segmented" | "mixed";
 
 /**  隧道连接模式。 */
@@ -3476,7 +3516,7 @@ export type WindowMinimizeRequested = null;
 /**  主窗口进入最小化状态时触发（同步前端静默置透明，避免任务栏直接最小化后下次还原首帧亮闪）。 */
 export type WindowMinimized = null;
 
-/**  游戏窗口一开始多大。 */
+/**  默认游戏窗口：游戏默认 / 自定义宽高 / 全屏 */
 export type WindowMode = 
 /**  不管，游戏自己定（854 × 480，或者上次在游戏里设的全屏） */
 "default" | 

@@ -1352,7 +1352,17 @@
       "address": "Address",
       "online": "Online",
       "serverNeedsPack": "Install the required modpack as a new instance to join this server.",
-      "serverVanilla": "Add this server to the instance's Multiplayer list to join. No modpack required."
+      "serverVanilla": "Add this server to the instance's Multiplayer list to join. No modpack required.",
+      "translateAction": "Translate",
+      "translating": "Translating…",
+      "translatedView": "Translated",
+      "originalView": "Original",
+      "translateToggleLabel": "Switch translated and original text",
+      "retranslate": "Retranslate",
+      "translateProvider": {
+        "bing": "Bing Translate",
+        "google": "Google Translate"
+      }
     },
     "sideShort": {
       "client": "Client",
@@ -1550,6 +1560,39 @@
     "searchPlaceholder": "Search settings",
     "searchEmpty": "No matching settings",
     "appearance": "Appearance",
+    "language": "Language & Translation",
+    "languagePage": {
+      "interfaceAndGameGroup": "Launcher & game language",
+      "uiLanguageHint": "Choose the display language for Lumi Launcher menus, buttons, and messages.",
+      "translateGroup": "Project page machine translation",
+      "machineTranslate": "Enable one-click project translation",
+      "machineTranslateHint": "Show a one-click Translate button on Modrinth and CurseForge project pages while keeping code blocks and links intact.",
+      "provider": "Translation engine",
+      "providerHint": "Automatic tries Microsoft Bing first and falls back to Google Translate if needed.",
+      "providerOption": {
+        "auto": "Auto (Bing first)",
+        "bing": "Microsoft Bing",
+        "google": "Google Translate"
+      },
+      "target": "Target language",
+      "targetHint": "Choose the target language for project description and body translation.",
+      "targetOption": {
+        "followLauncher": "Follow launcher language",
+        "zhCn": "Simplified Chinese",
+        "zhTw": "Traditional Chinese",
+        "enUs": "English"
+      },
+      "namingAndDictGroup": "Chinese resource catalog & naming",
+      "zhNamesTitle": "Chinese resource name catalog",
+      "zhNamesLoading": "Reading catalog status…",
+      "zhNamesHint": "{{count}} Chinese resource names loaded for mods, modpacks, resource packs, and shaders; updates quietly every 7 days.",
+      "zhNamesHintWithTime": "{{count}} Chinese resource names loaded (last checked: {{time}}).",
+      "zhNamesBundledTag": "Bundled",
+      "zhNamesOverlayTag": "Updated",
+      "zhNamesSyncBtn": "Update catalog",
+      "zhNamesSyncing": "Updating…",
+      "zhNamesSyncDone": "Chinese resource catalog synced ({{count}} entries)"
+    },
     "theme": "Theme",
     "themeSystem": "Use system theme",
     "themeLight": "Light",

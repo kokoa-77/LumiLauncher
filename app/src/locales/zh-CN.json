@@ -1350,7 +1350,17 @@
       "address": "地址",
       "online": "在线",
       "serverNeedsPack": "进这个服务器要先装它的整合包（会装成一个新实例）。",
-      "serverVanilla": "不用装整合包，加进实例的多人游戏列表就能进。"
+      "serverVanilla": "不用装整合包，加进实例的多人游戏列表就能进。",
+      "translateAction": "一键机翻",
+      "translating": "正在翻译…",
+      "translatedView": "译文",
+      "originalView": "原文",
+      "translateToggleLabel": "切换译文与原文",
+      "retranslate": "重新翻译",
+      "translateProvider": {
+        "bing": "必应机翻",
+        "google": "Google 机翻"
+      }
     },
     "sideShort": {
       "client": "客户端",
@@ -1548,6 +1558,39 @@
     "searchPlaceholder": "搜索设置",
     "searchEmpty": "未找到匹配的设置项",
     "appearance": "外观",
+    "language": "语言与翻译",
+    "languagePage": {
+      "interfaceAndGameGroup": "界面与游戏语言",
+      "uiLanguageHint": "切换启动器菜单、按钮与提示的显示语言。",
+      "translateGroup": "资源详情一键机翻",
+      "machineTranslate": "启用资源详情一键机翻",
+      "machineTranslateHint": "在 Modrinth 与 CurseForge 项目详情页提供一键机翻简介与正文，保留代码块与链接。",
+      "provider": "翻译引擎",
+      "providerHint": "自动模式优先使用微软必应翻译，失败时自动切换至 Google 翻译。",
+      "providerOption": {
+        "auto": "自动（必应优先）",
+        "bing": "微软必应",
+        "google": "Google 翻译"
+      },
+      "target": "默认译文语言",
+      "targetHint": "选择详情页机翻输出的目标语言。",
+      "targetOption": {
+        "followLauncher": "跟随启动器语言",
+        "zhCn": "简体中文",
+        "zhTw": "繁體中文",
+        "enUs": "English"
+      },
+      "namingAndDictGroup": "中文资源词库与命名",
+      "zhNamesTitle": "中文资源词库热更新",
+      "zhNamesLoading": "正在读取词库状态…",
+      "zhNamesHint": "当前已收录 {{count}} 条常用模组、整合包、资源包与光影中文名；每 7 天自动静默更新。",
+      "zhNamesHintWithTime": "当前已收录 {{count}} 条资源中文名（上次检查：{{time}}）。",
+      "zhNamesBundledTag": "内置基线",
+      "zhNamesOverlayTag": "已热更新",
+      "zhNamesSyncBtn": "立即更新词库",
+      "zhNamesSyncing": "更新中…",
+      "zhNamesSyncDone": "中文资源词库已同步，当前共 {{count}} 条"
+    },
     "theme": "主题",
     "themeSystem": "跟随系统",
     "themeLight": "浅色",

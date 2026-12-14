@@ -28,6 +28,17 @@ struct SyncMeta {
     checked_at_ms: u64,
 }
 
+/// 中文资源词库当前运行状态（提供给设置 →「语言与翻译」专栏展示与手动刷新）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct NamesTableStatus {
+    pub entry_count: u32,
+    pub baseline_count: u32,
+    pub has_overlay: bool,
+    pub last_checked_ms: Option<f64>,
+}
+
 static ACTIVE_TABLE: OnceLock<RwLock<Arc<NameTable>>> = OnceLock::new();
 
 fn active_lock() -> &'static RwLock<Arc<NameTable>> {
@@ -166,6 +177,105 @@ async fn read_capped_body(mut resp: reqwest::Response) -> Result<Vec<u8>, String
         buf.extend_from_slice(&chunk);
     }
     Ok(buf)
+}
+
+/// 查询当前中文词库条目数与最近热更新状态（纯本地读取）。
+pub fn table_status(data_dir: &Path) -> NamesTableStatus {
+    let active = active_table();
+    let baseline = super::table();
+    let meta = lumi_foundation::fs::read_json::<SyncMeta>(&data_dir.join(SYNC_META_FILE))
+        .ok()
+        .flatten();
+    let has_overlay = data_dir.join(OVERLAY_FILE).is_file();
+    NamesTableStatus {
+        entry_count: u32::try_from(active.entries.len()).unwrap_or(u32::MAX),
+        baseline_count: u32::try_from(baseline.entries.len()).unwrap_or(u32::MAX),
+        has_overlay,
+        last_checked_ms: meta
+            .map(|m| m.checked_at_ms)
+            .filter(|ms| *ms > 0)
+            .map(|ms| ms as f64),
+    }
+}
+
+/// 立即向官方热更新源检查并同步中文资源词库（手动刷新，不受 7 天冷却限制）。
+pub async fn sync_now(
+    client: &reqwest::Client,
+    data_dir: &Path,
+) -> Result<NamesTableStatus, String> {
+    let meta_path = data_dir.join(SYNC_META_FILE);
+    let meta = lumi_foundation::fs::read_json::<SyncMeta>(&meta_path)
+        .ok()
+        .flatten();
+    let now_ms = lumi_foundation::now_millis();
+    let mut last_error: Option<String> = None;
+
+    for url in SYNC_URLS {
+        let mut req = client.get(url).timeout(SYNC_TIMEOUT);
+        if let Some(etag) = meta.as_ref().and_then(|m| m.etag.as_deref()) {
+            req = req.header(reqwest::header::IF_NONE_MATCH, etag);
+        }
+        let resp = match req.send().await {
+            Ok(r) => r,
+            Err(error) => {
+                tracing::debug!(%error, %url, "手动刷新中文名表失败，尝试备用源");
+                last_error = Some(format!("连接词库服务失败：{error}"));
+                continue;
+            }
+        };
+        if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+            let next_meta = SyncMeta {
+                etag: meta.as_ref().and_then(|m| m.etag.clone()),
+                checked_at_ms: now_ms,
+            };
+            if let Err(error) = lumi_foundation::fs::write_json_atomic(&meta_path, &next_meta) {
+                tracing::debug!(%error, "保存中文名表同步元数据失败");
+            }
+            return Ok(table_status(data_dir));
+        }
+        if !resp.status().is_success() {
+            tracing::debug!(status = %resp.status(), %url, "手动刷新中文名表返回非成功状态");
+            last_error = Some(format!("词库服务返回异常状态 {}", resp.status()));
+            continue;
+        }
+        let next_etag = resp
+            .headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        let bytes = match read_capped_body(resp).await {
+            Ok(b) => b,
+            Err(error) => {
+                tracing::warn!(%error, %url, "拒绝应用异常中文名表响应");
+                last_error = Some(error);
+                continue;
+            }
+        };
+        let file = match validate_overlay_bytes(&bytes) {
+            Ok(f) => f,
+            Err(error) => {
+                tracing::warn!(%error, %url, "远端中文名表校验未通过，忽略此次响应");
+                last_error = Some(error);
+                continue;
+            }
+        };
+        lumi_foundation::fs::write_atomic(&data_dir.join(OVERLAY_FILE), &bytes)
+            .map_err(|error| format!("写入本地中文词库缓存失败：{error}"))?;
+        let next_meta = SyncMeta {
+            etag: next_etag,
+            checked_at_ms: now_ms,
+        };
+        if let Err(error) = lumi_foundation::fs::write_json_atomic(&meta_path, &next_meta) {
+            tracing::debug!(%error, "保存中文名表同步元数据失败");
+        }
+        let merged = Arc::new(super::table().merge_overlay(file));
+        *active_lock()
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = merged;
+        return Ok(table_status(data_dir));
+    }
+
+    Err(last_error.unwrap_or_else(|| "未能连接中文词库更新源，请检查网络或代理设置".to_owned()))
 }
 
 /// 若距上次成功同步满 7 天，则在后台尝试带 `If-None-Match` 条件拉取最新中文名覆盖表；

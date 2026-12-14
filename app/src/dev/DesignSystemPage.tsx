@@ -753,6 +753,7 @@ const CONTEXT_MENU: LumiIconName[] = ["skin", "screenshot", "log", "notes", "wor
 /** 设置左栏（全局 7 栏 + 实例设置的「通用」） */
 const CONTEXT_SETTINGS: LumiIconName[] = [
   "palette",
+  "translate",
   "game",
   "sync",
   "coffee",
@@ -793,6 +794,7 @@ const ICON_LABEL: Record<LumiIconName, string> = {
   storage: "存储与备份",
   about: "关于",
   general: "通用",
+  translate: "语言与翻译",
 };
 
 /** 侧栏那种 40px 融景按钮（和 Rail 同一套类），选中时浅底 + 主色微光点 */

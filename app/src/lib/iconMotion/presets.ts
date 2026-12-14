@@ -985,6 +985,24 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
+  // 语言与翻译：双语卡片一弹、右上角微光闪烁；停留时微光呼吸；点击整体落定并伴微光迸亮。
+  translate: {
+    parts: {
+      ".lumi-part-glyph": {
+        enter: clip(pop(1.06), 540),
+        activate: clip(stamp(), 560),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.65), 520, 100),
+        idle: clip(
+          bob((s) => sc(s), 1.28, 1),
+          1200,
+          760,
+        ),
+        activate: clip(burst(1.9), 520),
+      },
+    },
+  },
 };
 
 /** 登记了动作的自绘图标（单测核对它和 components/art/LumiIcon.tsx 的 LUMI_ICON_NAMES 一一对应） */

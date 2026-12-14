@@ -32,6 +32,7 @@ pub mod sandbox;
 pub mod snapshot;
 pub mod store;
 pub mod timeline;
+pub mod translate;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};

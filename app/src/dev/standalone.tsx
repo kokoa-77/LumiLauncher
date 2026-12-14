@@ -50,6 +50,11 @@ const settings: Settings = {
     maxPlayers: 8,
     customNodes: [],
   },
+  language: {
+    machineTranslateEnabled: true,
+    translationProvider: "auto",
+    translationTarget: "followLauncher",
+  },
   autoCheckUpdates: true,
   telemetryEnabled: true,
   download: {

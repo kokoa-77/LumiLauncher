@@ -840,3 +840,49 @@ fn resource_naming_options_default_true_and_migrate_legacy_mod_prefix() {
         .unwrap_err();
     assert!(matches!(rejected, SettingsError::InvalidPatch(_)));
 }
+
+#[test]
+fn language_settings_defaults_patch_and_portable_roundtrip() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.json");
+    std::fs::write(&path, r#"{ "appearance": { "theme": "light" } }"#).unwrap();
+
+    let store = SettingsStore::open(&path);
+    let initial = store.get();
+    assert!(initial.language.machine_translate_enabled);
+    assert_eq!(
+        initial.language.translation_provider,
+        TranslationProvider::Auto
+    );
+    assert_eq!(
+        initial.language.translation_target,
+        TranslationTarget::FollowLauncher
+    );
+    assert_eq!(TranslationTarget::FollowLauncher.resolve("zh-CN"), "zh-CN");
+    assert_eq!(TranslationTarget::FollowLauncher.resolve("zh-TW"), "zh-TW");
+    assert_eq!(TranslationTarget::FollowLauncher.resolve("en"), "en");
+    assert_eq!(TranslationTarget::ZhTw.resolve("zh-CN"), "zh-TW");
+
+    let patched = store
+        .patch(&serde_json::json!({
+            "language": {
+                "machineTranslateEnabled": false,
+                "translationProvider": "bing",
+                "translationTarget": "zhTw"
+            }
+        }))
+        .unwrap();
+    assert!(!patched.current.settings.language.machine_translate_enabled);
+    assert_eq!(
+        patched.current.settings.language.translation_provider,
+        TranslationProvider::Bing
+    );
+    assert_eq!(
+        patched.current.settings.language.translation_target,
+        TranslationTarget::ZhTw
+    );
+
+    let exported = patched.current.settings.export_portable().unwrap();
+    let imported = Settings::default().import_portable(&exported).unwrap();
+    assert_eq!(imported.language, patched.current.settings.language);
+}

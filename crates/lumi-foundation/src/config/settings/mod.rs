@@ -60,6 +60,8 @@ pub struct Settings {
     pub sync: SyncSettings,
     /// 多人联机偏好与自定义中转节点
     pub link: LinkSettings,
+    /// 语言与资源翻译设置
+    pub language: LanguageSettings,
     /// 启动时自动静默检查启动器更新（默认开）
     pub auto_check_updates: bool,
     /// 允许采集并上报脱敏诊断与运行遥测（默认开，关闭后实时停发并清空本地队列）
@@ -76,6 +78,7 @@ impl Default for Settings {
             worlds: WorldSettings::default(),
             sync: SyncSettings::default(),
             link: LinkSettings::default(),
+            language: LanguageSettings::default(),
             auto_check_updates: true,
             telemetry_enabled: true,
         }
@@ -460,7 +463,77 @@ impl Default for GameSettings {
     }
 }
 
-/// 游戏窗口一开始多大。
+/// 跨进程/前端语言与资源翻译偏好。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum TranslationProvider {
+    #[default]
+    Auto,
+    Bing,
+    Google,
+}
+
+/// 资源详情一键机翻目标语言。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum TranslationTarget {
+    #[default]
+    FollowLauncher,
+    ZhCn,
+    ZhTw,
+    EnUs,
+}
+
+impl TranslationTarget {
+    /// 解析为内部标准化语言标签（`zh-CN` / `zh-TW` / `en`）。
+    pub fn resolve(self, ui_language: &str) -> &'static str {
+        match self {
+            Self::FollowLauncher => {
+                let lower = ui_language.trim().to_ascii_lowercase();
+                if lower.starts_with("zh-tw")
+                    || lower.starts_with("zh-hk")
+                    || lower.starts_with("zh-hant")
+                {
+                    "zh-TW"
+                } else if lower.starts_with("zh") {
+                    "zh-CN"
+                } else {
+                    "en"
+                }
+            }
+            Self::ZhCn => "zh-CN",
+            Self::ZhTw => "zh-TW",
+            Self::EnUs => "en",
+        }
+    }
+}
+
+/// 设置 →「语言与翻译」专栏持久化配置。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct LanguageSettings {
+    /// 是否在资源详情页启用一键机翻入口（默认开）
+    pub machine_translate_enabled: bool,
+    /// 一键机翻引擎：自动（Bing 优先失败回退 Google）/ 必应 / Google
+    pub translation_provider: TranslationProvider,
+    /// 一键机翻目标语言
+    pub translation_target: TranslationTarget,
+}
+
+impl Default for LanguageSettings {
+    fn default() -> Self {
+        Self {
+            machine_translate_enabled: true,
+            translation_provider: TranslationProvider::Auto,
+            translation_target: TranslationTarget::FollowLauncher,
+        }
+    }
+}
+
+/// 默认游戏窗口：游戏默认 / 自定义宽高 / 全屏
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]

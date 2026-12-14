@@ -28,6 +28,7 @@ export interface Backdrop {
 /** 设置弹窗的分类 */
 export type SettingsSection =
   | "appearance"
+  | "language"
   | "game"
   | "sync"
   | "java"
