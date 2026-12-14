@@ -1,7 +1,9 @@
 //! 安装版与便携版的更新检查及安装版签名升级。前端只能选择已检查到的版本。
 
 use std::cmp::Ordering;
-use std::sync::Mutex;
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -11,6 +13,10 @@ use tauri_plugin_updater::{Config, Error, Update, UpdaterExt};
 use crate::error::AppError;
 use crate::events::emit;
 use crate::state::AppState;
+use crate::updates_telemetry::{
+    DownloadWatchdog, SelfUpdateTransferReport, WatchdogTrip, record_feed_check_counts,
+    record_self_update_transfer, record_speed_sample,
+};
 
 /// 检查更新依次读这三份清单：官网、同一份网站在 pages.dev 上的地址、GitHub。
 /// 清单从哪里读到，更新包就从哪里下载；签名只认安装包本身，跟下载地址无关。
@@ -153,9 +159,12 @@ pub struct UpdateOffer {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateProgress {
     downloaded: f64,
     total: Option<f64>,
+    bytes_per_sec: Option<f64>,
+    source_host: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -403,6 +412,12 @@ async fn check_installed_feeds(
         }
     }
 
+    let feed_checks: Vec<(&str, bool)> = outcomes
+        .iter()
+        .map(|(idx, res)| (updates.endpoints[*idx].as_str(), res.is_ok()))
+        .collect();
+    record_feed_check_counts(state, &feed_checks);
+
     match select_best_version_candidates(outcomes, |u| u.version.as_str()) {
         Ok(Some(mut best)) => {
             for candidate in &mut best {
@@ -428,6 +443,7 @@ async fn check_installed_feeds(
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
                 .clear();
+            track_update_feature(state, "update_check_current");
             Ok(None)
         }
         Err(errors) => {
@@ -436,6 +452,7 @@ async fn check_installed_feeds(
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
                 .clear();
+            track_update_feature(state, "update_check_err");
             let summary = format_feed_error_summary(&errors);
             tracing::warn!(summary = %summary, "所有更新源均检查失败");
             state.telemetry.record_error(
@@ -506,6 +523,12 @@ async fn check_portable_feeds(
         }
     }
 
+    let feed_checks: Vec<(&str, bool)> = outcomes
+        .iter()
+        .map(|(idx, res)| (RELEASE_FEEDS[*idx], res.is_ok()))
+        .collect();
+    record_feed_check_counts(state, &feed_checks);
+
     match select_best_version_candidates(outcomes, |m| m.version.as_str()) {
         Ok(Some(best)) => {
             let offer = UpdateOffer {
@@ -518,8 +541,12 @@ async fn check_portable_feeds(
             track_update_feature(state, "update_check_found");
             Ok(Some(offer))
         }
-        Ok(None) => Ok(None),
+        Ok(None) => {
+            track_update_feature(state, "update_check_current");
+            Ok(None)
+        }
         Err(errors) => {
+            track_update_feature(state, "update_check_err");
             let summary = format_feed_error_summary(&errors);
             tracing::warn!(summary = %summary, "便携版所有更新源均检查失败");
             state.telemetry.record_error(
@@ -571,57 +598,148 @@ pub async fn updates_install(
         ));
     }
 
+    let total_candidates = candidates.len();
     let mut download_errors: Vec<(usize, (String, &'static str))> = Vec::new();
     let mut downloaded_package: Option<(Update, Vec<u8>)> = None;
 
     for (attempt_idx, candidate) in candidates.into_iter().enumerate() {
-        if attempt_idx > 0 {
-            emit(
-                &app,
-                UpdateProgress {
-                    downloaded: 0.0,
-                    total: None,
-                },
-            );
-        }
+        let has_fallback = attempt_idx + 1 < total_candidates;
+        let download_url = candidate.download_url.to_string();
+        let host = feed_host_label(&download_url);
+        emit(
+            &app,
+            UpdateProgress {
+                downloaded: 0.0,
+                total: None,
+                bytes_per_sec: None,
+                source_host: Some(host.clone()),
+            },
+        );
 
-        let mut downloaded = 0usize;
-        let mut last_emit = None;
-        let result = candidate
-            .download(
-                |chunk, total| {
-                    downloaded = downloaded.saturating_add(chunk);
-                    let now = Instant::now();
-                    if last_emit
-                        .is_none_or(|last| now.duration_since(last) >= Duration::from_millis(100))
-                        || total.is_some_and(|total| downloaded as u64 >= total)
-                    {
-                        last_emit = Some(now);
-                        emit(
-                            &app,
-                            UpdateProgress {
-                                downloaded: downloaded as f64,
-                                total: total.map(|size| size as f64),
-                            },
-                        );
-                    }
-                },
-                || {},
-            )
-            .await;
+        let attempt_started = Instant::now();
+        let downloaded_atomic = Arc::new(AtomicU64::new(0));
+        let downloaded_cb = downloaded_atomic.clone();
+        let last_emit = Mutex::new(None::<Instant>);
+        let speed_window = Mutex::new(VecDeque::<(Instant, u64)>::from([(attempt_started, 0u64)]));
+        let host_for_emit = host.clone();
 
-        match result {
-            Ok(bytes) => {
+        let outcome = download_with_watchdog(
+            &candidate,
+            has_fallback,
+            attempt_started,
+            &downloaded_atomic,
+            |chunk, total| {
+                let next = downloaded_cb
+                    .fetch_add(chunk as u64, AtomicOrdering::Relaxed)
+                    .saturating_add(chunk as u64);
+                let now = Instant::now();
+                let bps = record_speed_sample(
+                    &mut speed_window.lock().unwrap_or_else(|e| e.into_inner()),
+                    now,
+                    next,
+                );
+                let mut emit_guard = last_emit.lock().unwrap_or_else(|e| e.into_inner());
+                if emit_guard
+                    .is_none_or(|last| now.duration_since(last) >= Duration::from_millis(100))
+                    || total.is_some_and(|total| next >= total)
+                {
+                    *emit_guard = Some(now);
+                    drop(emit_guard);
+                    emit(
+                        &app,
+                        UpdateProgress {
+                            downloaded: next as f64,
+                            total: total.map(|size| size as f64),
+                            bytes_per_sec: bps,
+                            source_host: Some(host_for_emit.clone()),
+                        },
+                    );
+                }
+            },
+        )
+        .await;
+
+        let elapsed_ms = u32::try_from(attempt_started.elapsed().as_millis()).unwrap_or(u32::MAX);
+        let retries = u32::try_from(attempt_idx).unwrap_or(u32::MAX);
+
+        match outcome {
+            CandidateDownloadOutcome::Finished(Ok(bytes)) => {
+                let byte_len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+                record_self_update_transfer(
+                    &state,
+                    SelfUpdateTransferReport {
+                        url: &download_url,
+                        host: &host,
+                        bytes: byte_len,
+                        duration_ms: elapsed_ms,
+                        retries,
+                        hash_mismatches: 0,
+                        success: true,
+                        error_code: "",
+                        http_status: None,
+                        root_cause: "",
+                        watchdog_trip: None,
+                    },
+                );
                 if attempt_idx > 0 {
                     track_update_feature(&state, "update_download_fallback");
                 }
                 downloaded_package = Some((candidate, bytes));
                 break;
             }
-            Err(error) => {
-                let host = feed_host_label(candidate.download_url.as_str());
+            CandidateDownloadOutcome::Tripped(trip) => {
+                let subcode = trip.error_code();
+                let bytes_done = downloaded_atomic.load(AtomicOrdering::Relaxed);
+                tracing::warn!(
+                    host = %host,
+                    code = subcode,
+                    downloaded = bytes_done,
+                    elapsed_ms,
+                    "更新包下载停滞或过慢，主动熔断并切换下一源"
+                );
+                record_self_update_transfer(
+                    &state,
+                    SelfUpdateTransferReport {
+                        url: &download_url,
+                        host: &host,
+                        bytes: bytes_done,
+                        duration_ms: elapsed_ms,
+                        retries,
+                        hash_mismatches: 0,
+                        success: false,
+                        error_code: subcode,
+                        http_status: None,
+                        root_cause: trip.root_cause(),
+                        watchdog_trip: Some(trip),
+                    },
+                );
+                download_errors.push((attempt_idx, (host, subcode)));
+            }
+            CandidateDownloadOutcome::Finished(Err(error)) => {
                 let subcode = classify_updater_error_code(&error);
-                if is_signature_error(&error) {
+                let sig_err = is_signature_error(&error);
+                let http_status = match &error {
+                    Error::Reqwest(e) => e.status().map(|s| s.as_u16()),
+                    _ => None,
+                };
+                let bytes_done = downloaded_atomic.load(AtomicOrdering::Relaxed);
+                record_self_update_transfer(
+                    &state,
+                    SelfUpdateTransferReport {
+                        url: &download_url,
+                        host: &host,
+                        bytes: bytes_done,
+                        duration_ms: elapsed_ms,
+                        retries,
+                        hash_mismatches: u32::from(sig_err),
+                        success: false,
+                        error_code: subcode,
+                        http_status,
+                        root_cause: updater_root_cause(&error),
+                        watchdog_trip: None,
+                    },
+                );
+                if sig_err {
                     let summary = format!("{host}:{subcode}");
                     tracing::error!(host = %host, error = %error, "更新包签名或版本校验失败，安装已取消");
                     state.telemetry.record_error(
@@ -701,6 +819,56 @@ fn download_error(error: Error) -> AppError {
         )
     } else {
         AppError::new("updates.download_failed", "下载更新失败，请稍后重试")
+    }
+}
+
+enum CandidateDownloadOutcome {
+    Finished(tauri_plugin_updater::Result<Vec<u8>>),
+    Tripped(WatchdogTrip),
+}
+
+async fn download_with_watchdog<F>(
+    candidate: &Update,
+    has_fallback: bool,
+    started_at: Instant,
+    downloaded_atomic: &AtomicU64,
+    on_chunk: F,
+) -> CandidateDownloadOutcome
+where
+    F: FnMut(usize, Option<u64>),
+{
+    let mut watchdog = DownloadWatchdog::new(started_at, has_fallback);
+    let mut ticker = tokio::time::interval(Duration::from_secs(1));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    ticker.tick().await;
+
+    let download_fut = candidate.download(on_chunk, || {});
+    tokio::pin!(download_fut);
+
+    loop {
+        tokio::select! {
+            res = &mut download_fut => return CandidateDownloadOutcome::Finished(res),
+            _ = ticker.tick() => {
+                let bytes = downloaded_atomic.load(AtomicOrdering::Relaxed);
+                if let Some(trip) = watchdog.observe(Instant::now(), bytes) {
+                    return CandidateDownloadOutcome::Tripped(trip);
+                }
+            }
+        }
+    }
+}
+
+fn updater_root_cause(error: &Error) -> &'static str {
+    if is_signature_error(error) {
+        return "SignatureInvalid";
+    }
+    match error {
+        Error::Reqwest(e) if e.is_timeout() => "Timeout",
+        Error::Reqwest(e) if e.is_connect() => "ConnectFailed",
+        Error::Reqwest(e) if e.status().is_some() => "HttpStatus",
+        Error::Reqwest(_) | Error::Network(_) => "Network",
+        Error::Io(_) => "Io",
+        _ => "Other",
     }
 }
 

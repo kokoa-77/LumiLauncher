@@ -362,11 +362,6 @@ pub fn record_job_transfer(state: &AppState, snapshot: &JobSnapshot) {
     .to_owned();
 
     let total_raw = snapshot.progress.total.unwrap_or(snapshot.progress.done);
-    let total_bytes = if total_raw.is_finite() && total_raw > 0.0 {
-        total_raw.round() as u64
-    } else {
-        0
-    };
     let duration_ms = snapshot
         .finished_at
         .map(|end| {
@@ -376,19 +371,27 @@ pub fn record_job_transfer(state: &AppState, snapshot: &JobSnapshot) {
                 .round() as u32
         })
         .unwrap_or(0);
-    let avg_speed_kib_s = if duration_ms > 0 {
-        u32::try_from((total_bytes / 1024).saturating_mul(1000) / u64::from(duration_ms))
-            .unwrap_or(u32::MAX)
+    let (total_bytes, avg_speed_kib_s, actual_source) = compute_transfer_metrics(
+        snapshot.progress.done,
+        total_raw,
+        snapshot.reused_bytes,
+        duration_ms,
+        success,
+    );
+
+    let first_receipt_failure = if success {
+        None
     } else {
-        0
+        state
+            .failure_receipts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&snapshot.id)
+            .and_then(|(receipt, _, _)| receipt.failed_entries.first().cloned())
     };
-    let actual_source =
-        if snapshot.reused_bytes > 0.0 && snapshot.reused_bytes >= snapshot.progress.done {
-            "local_reuse"
-        } else {
-            "official"
-        }
-        .to_owned();
+    let http_status = first_receipt_failure
+        .as_ref()
+        .and_then(|entry| entry.last_http_status);
 
     let (error_code, failed_domain, root_cause) = match &snapshot.diagnosis {
         Some(diag) => (
@@ -403,26 +406,27 @@ pub fn record_job_transfer(state: &AppState, snapshot: &JobSnapshot) {
                 .unwrap_or_default(),
             format!("{:?}", diag.cause),
         ),
-        None => (
+        None => {
             if success {
-                String::new()
+                (String::new(), String::new(), String::new())
+            } else if let Some(entry) = first_receipt_failure.as_ref() {
+                let code = if let Some(status) = entry.last_http_status {
+                    format!("http.{status}")
+                } else {
+                    format!("net.{:?}", entry.cause).to_ascii_lowercase()
+                };
+                let domain = entry
+                    .item
+                    .urls
+                    .first()
+                    .map(|url| classify_telemetry_domain(url))
+                    .unwrap_or_default();
+                let cause = format!("{:?}", entry.cause);
+                (code, domain, cause)
             } else {
-                "transfer.failed".to_owned()
-            },
-            String::new(),
-            String::new(),
-        ),
-    };
-    let http_status = if success {
-        None
-    } else {
-        state
-            .failure_receipts
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(&snapshot.id)
-            .and_then(|(receipt, _, _)| receipt.failed_entries.first())
-            .and_then(|entry| entry.last_http_status)
+                ("transfer.failed".to_owned(), String::new(), String::new())
+            }
+        }
     };
 
     let sent = state
@@ -431,7 +435,7 @@ pub fn record_job_transfer(state: &AppState, snapshot: &JobSnapshot) {
             action,
             platform,
             source_policy: "officialOnly".to_owned(),
-            actual_source,
+            actual_source: actual_source.to_owned(),
             total_files: snapshot.failed_count.max(1),
             total_bytes,
             duration_ms,
@@ -446,6 +450,48 @@ pub fn record_job_transfer(state: &AppState, snapshot: &JobSnapshot) {
             root_cause,
         }));
     tracing::trace!(sent, job_id = %snapshot.id, "记录传输结果遥测事件");
+}
+
+fn round_non_negative_bytes(raw: f64) -> u64 {
+    if raw.is_finite() && raw > 0.0 {
+        raw.round() as u64
+    } else {
+        0
+    }
+}
+
+/// 剥离本地缓存复用字节并过滤 `< 200ms` 瞬时任务，避免写出 `1.46 GB/s` 失真均值速度。
+pub(crate) fn compute_transfer_metrics(
+    done: f64,
+    total_raw: f64,
+    reused: f64,
+    duration_ms: u32,
+    success: bool,
+) -> (u64, u32, &'static str) {
+    let done_bytes = round_non_negative_bytes(done);
+    let total_bytes_raw = round_non_negative_bytes(total_raw);
+    let reused_bytes = round_non_negative_bytes(reused);
+    let is_local_reuse = reused_bytes > 0 && reused_bytes >= done_bytes;
+    let actual_source = if is_local_reuse {
+        "local_reuse"
+    } else {
+        "official"
+    };
+    let net_bytes = done_bytes.saturating_sub(reused_bytes);
+    let avg_speed_kib_s = if !is_local_reuse && net_bytes > 0 && duration_ms >= 200 {
+        u32::try_from((net_bytes / 1024).saturating_mul(1000) / u64::from(duration_ms))
+            .unwrap_or(u32::MAX)
+    } else {
+        0
+    };
+    let reported_bytes = if !is_local_reuse && net_bytes > 0 {
+        net_bytes
+    } else if success && is_local_reuse {
+        done_bytes
+    } else {
+        total_bytes_raw
+    };
+    (reported_bytes, avg_speed_kib_s, actual_source)
 }
 
 fn derive_gpu_tier(
@@ -628,5 +674,35 @@ mod tests {
             assert!(!code.default_message().is_empty());
             assert!(code.default_message().chars().count() <= 256);
         }
+    }
+
+    #[test]
+    fn transfer_metrics_exclude_local_reuse_and_sub_200ms_cache_hits() {
+        // 全量本地复用：速度必须为 0，来源为 local_reuse
+        let (bytes, speed, src) =
+            compute_transfer_metrics(600_000_000.0, 600_000_000.0, 600_000_000.0, 412, true);
+        assert_eq!(bytes, 600_000_000);
+        assert_eq!(speed, 0);
+        assert_eq!(src, "local_reuse");
+
+        // < 200ms 瞬时命中（无复用标记）：速度归 0，不产生假 GB/s
+        let (bytes, speed, src) =
+            compute_transfer_metrics(10_485_760.0, 10_485_760.0, 0.0, 50, true);
+        assert_eq!(bytes, 10_485_760);
+        assert_eq!(speed, 0);
+        assert_eq!(src, "official");
+
+        // 部分复用（100 MiB 总量，80 MiB 复用，20 MiB 真实下载耗时 10s -> ~2048 KiB/s）
+        let (bytes, speed, src) =
+            compute_transfer_metrics(104_857_600.0, 104_857_600.0, 83_886_080.0, 10_000, true);
+        assert_eq!(bytes, 20_971_520);
+        assert_eq!(speed, 2048);
+        assert_eq!(src, "official");
+
+        // 失败任务且无真实净下载字节：回退记录总期望体积，速度为 0
+        let (bytes, speed, src) = compute_transfer_metrics(0.0, 32_652_000.0, 0.0, 5000, false);
+        assert_eq!(bytes, 32_652_000);
+        assert_eq!(speed, 0);
+        assert_eq!(src, "official");
     }
 }

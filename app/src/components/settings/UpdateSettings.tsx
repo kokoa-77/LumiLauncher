@@ -213,6 +213,11 @@ export function UpdateSettings() {
                       total: formatSize(total),
                     })
                   : t("settings.update.progress", { downloaded: formatSize(downloaded) })}
+              {status.kind === "installing" &&
+                progress?.bytesPerSec != null &&
+                progress.bytesPerSec > 0 &&
+                ` · ${formatSize(progress.bytesPerSec)}/s`}
+              {status.kind === "installing" && progress?.sourceHost && ` · ${progress.sourceHost}`}
             </p>
           </m.div>
         )}

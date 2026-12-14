@@ -40,6 +40,7 @@ mod system;
 mod telemetry;
 mod turns;
 mod updates;
+mod updates_telemetry;
 mod window;
 mod window_lifecycle;
 mod window_size;

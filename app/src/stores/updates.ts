@@ -86,7 +86,13 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
       return;
     }
     const { offer } = status;
-    set({ status: { kind: "installing", offer, progress: { downloaded: 0, total: null } } });
+    set({
+      status: {
+        kind: "installing",
+        offer,
+        progress: { downloaded: 0, total: null, bytesPerSec: null, sourceHost: null },
+      },
+    });
     let unlisten: (() => void) | undefined;
     try {
       unlisten = await events.updateProgress.listen(({ payload }) => {

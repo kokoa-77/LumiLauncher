@@ -3467,6 +3467,8 @@ export type UpdateOffer = {
 export type UpdateProgress = {
 	downloaded: number | null,
 	total: number | null,
+	bytesPerSec: number | null,
+	sourceHost: string | null,
 };
 
 export type UpgradeChoice = {

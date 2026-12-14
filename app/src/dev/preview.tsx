@@ -1740,7 +1740,12 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     const total = 32_000_000;
     for (const fraction of [0.25, 0.5, 0.75, 1]) {
       await new Promise((resolve) => window.setTimeout(resolve, 250));
-      emitPreview("update-progress", { downloaded: total * fraction, total });
+      emitPreview("update-progress", {
+        downloaded: total * fraction,
+        total,
+        bytesPerSec: 2_800_000,
+        sourceHost: "lumilauncher.org",
+      });
     }
     return null;
   },

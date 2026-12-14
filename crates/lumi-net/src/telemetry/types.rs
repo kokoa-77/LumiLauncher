@@ -41,6 +41,11 @@ const ALLOWED_TELEMETRY_HOSTS: &[&str] = &[
     "api.azul.com",
     "bmclapi2.bangbang93.com",
     "mod.mcimirror.top",
+    "lumilauncher.org",
+    "lumilauncher.pages.dev",
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

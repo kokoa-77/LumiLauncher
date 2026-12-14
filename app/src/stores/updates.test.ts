@@ -71,7 +71,12 @@ describe("启动器更新", () => {
         callback({
           id: 1,
           event: "update-progress",
-          payload: { downloaded: 64, total: 128 },
+          payload: {
+            downloaded: 64,
+            total: 128,
+            bytesPerSec: 1024,
+            sourceHost: "lumilauncher.org",
+          },
         });
       return unlisten;
     });
@@ -80,7 +85,12 @@ describe("启动器更新", () => {
       expect(useUpdateStore.getState().status).toEqual({
         kind: "installing",
         offer,
-        progress: { downloaded: 64, total: 128 },
+        progress: {
+          downloaded: 64,
+          total: 128,
+          bytesPerSec: 1024,
+          sourceHost: "lumilauncher.org",
+        },
       });
       return { status: "ok", data: null };
     });
