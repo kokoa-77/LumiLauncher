@@ -75,10 +75,21 @@ const GLOBAL_ANYCAST_OFFICIAL: &[&str] = &[
     "minecraft.net",
     "minecraftservices.com",
     "microsoftonline.com",
+    "microsoft.com",
     "xboxlive.com",
 ];
 
-const DOMESTIC_OR_MIRROR: &[&str] = &["cn", "aliyuncs.com", "aliyun.com"];
+/// 国内服务与镜像：优先国内 DoH，拿到就近节点（哔哩哔哩 Index 翻译、BMCLAPI、MCIM 等）。
+const DOMESTIC_OR_MIRROR: &[&str] = &[
+    "cn",
+    "aliyuncs.com",
+    "aliyun.com",
+    "bilibili.com",
+    "bilivideo.com",
+    "hdslb.com",
+    "bangbang93.com",
+    "mcimirror.top",
+];
 
 const SYSTEM_PEEK_TIMEOUT: Duration = Duration::from_millis(400);
 const QUERY_CONNECT_TIMEOUT: Duration = Duration::from_millis(1200);

@@ -350,6 +350,11 @@ pub fn instances_create(
         let result = async {
             let downloader = downloader_for_job(&state, DownloadPriority::Batch, &job);
             let java = pick_java_for(&state, &job, &downloader, &game_version).await?;
+            job.set_message(if loader.is_some() {
+                "准备模组加载器"
+            } else {
+                "准备游戏文件"
+            });
             let game = state.game();
             let work_dir = game.root().join(".mcl-tmp").join("create");
             let cancel = job.cancel_token();
@@ -502,6 +507,7 @@ pub(crate) async fn pick_java_for(
     downloader: &Downloader,
     game_version: &str,
 ) -> Result<std::path::PathBuf, AppError> {
+    job.set_message("获取游戏版本信息");
     let vanilla = launcher_core::install::load_or_fetch_version(
         &state.game(),
         game_version,
@@ -509,6 +515,7 @@ pub(crate) async fn pick_java_for(
     )
     .await?;
     let request = JavaRequest::of(&vanilla);
+    job.set_message(format!("检查 Java {} 运行环境", request.major));
     let locator = state.java_locator();
     let cancel = job.cancel_token();
     let ctx = JavaContext {

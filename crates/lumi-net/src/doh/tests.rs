@@ -22,6 +22,38 @@ fn poison_prone_overseas_hosts_strictly_exclude_domestic_dns() {
 }
 
 #[test]
+fn domestic_and_global_official_hosts_prioritize_domestic_doh_with_overseas_fallback() {
+    let doh = Doh::new(true).unwrap();
+    for host in [
+        "index-translate.bilibili.com",
+        "piston-meta.mojang.com",
+        "edge.microsoft.com",
+        "bmclapi2.bangbang93.com",
+    ] {
+        let candidates = doh.candidate_providers(host);
+        assert!(
+            matches!(candidates[0].id, "dnspod" | "alidns"),
+            "{host} should try domestic DoH first: {:?}",
+            candidates.iter().map(|p| p.id).collect::<Vec<_>>()
+        );
+        assert!(
+            candidates
+                .iter()
+                .any(|p| matches!(p.id, "cf_secondary" | "cf_primary" | "quad9")),
+            "{host} should keep overseas fallback"
+        );
+    }
+    for host in ["cdn.modrinth.com", "maven.neoforged.net"] {
+        assert!(
+            doh.candidate_providers(host)
+                .iter()
+                .all(|p| matches!(p.id, "cf_secondary" | "cf_primary" | "quad9")),
+            "{host} must stay overseas-only"
+        );
+    }
+}
+
+#[test]
 fn tun_lease_fake_ip_suspect_and_epoch_reset_work() {
     let doh = Doh::new(true).unwrap();
     *doh.tun_state.lock().unwrap() = TunLeaseState::TunActive {

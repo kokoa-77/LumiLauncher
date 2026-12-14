@@ -176,21 +176,15 @@ impl Doh {
                 // 污染高危域严禁回退国内 DNS；若海外节点全部处于冷却，必须尊重冷却直接返回空（0ms 跳过）
                 out.extend(sort_pool(OVERSEAS_POOL));
             }
-            DomainClass::GlobalAnycastOfficial => {
-                let mut list = sort_pool(OVERSEAS_POOL);
-                if list.is_empty() && out.is_empty() {
-                    // 海外节点全冷却时仅允许尝试 DNSPod（且仍过 Bogon 校验）
-                    list = sort_pool(&DOMESTIC_POOL[..1]);
-                }
-                out.extend(list);
+            DomainClass::GlobalAnycastOfficial | DomainClass::OtherPublic => {
+                // 全球 Anycast 官方源与普通公网域：国内 DoH 先查（就近节点、无海外 DoH 超时拖尾，
+                // 仍过 Bogon / 重绑定校验），海外 DoH 作为兜底
+                out.extend(sort_pool(DOMESTIC_POOL));
+                out.extend(sort_pool(OVERSEAS_POOL));
             }
             DomainClass::DomesticOrMirror => {
                 out.extend(sort_pool(DOMESTIC_POOL));
                 out.extend(sort_pool(OVERSEAS_POOL));
-            }
-            DomainClass::OtherPublic => {
-                out.extend(sort_pool(OVERSEAS_POOL));
-                out.extend(sort_pool(DOMESTIC_POOL));
             }
         }
         out
