@@ -737,7 +737,9 @@
       "findMaps": "Find maps",
       "savedIn": "Saved in {{version}}",
       "otherVersionHint": "This world was saved in Minecraft {{version}}. Choose “Backup and load” when opening it.",
-      "more": "More actions for “{{name}}”"
+      "more": "More actions for “{{name}}”",
+      "openAtlas": "Seed & Portal Atlas",
+      "inviteFriends": "Invite Friends (Link)"
     },
     "servers": {
       "title": "Multiplayer",
@@ -3847,6 +3849,16 @@
     "firewallNoticeTitle": "Allow Windows Firewall when prompted",
     "firewallNoticeBody": "When launching the multiplayer component for the first time, allow Private and Public network access in Windows Security Alert so friends can connect.",
     "firewallNoticeDismiss": "Got it",
+    "visitGuide": {
+      "title": "3-Step Friend Visit Guide",
+      "badge": "Direct P2P first · Auto relay fallback",
+      "step1Title": "1. Host opens LAN & creates room",
+      "step1Body": "Inside your world press Esc -> Open to LAN. Lumi detects the port automatically and generates a LUMI room code to share.",
+      "step2Title": "2. Guest pastes room code to join",
+      "step2Body": "Friends click Paste Code & Join Room. After Microsoft verification, Lumi tries direct P2P first and falls back to relay when needed.",
+      "step3Title": "3. Auto-match instance & play",
+      "step3Body": "Confirm a compatible local instance (same version & loader) and launch straight into your friend's world with zero manual IP entry."
+    },
     "component": {
       "title": "Multiplayer Component (EasyTier)",
       "installedBadge": "Ready v{{version}}",
@@ -3878,6 +3890,8 @@
       "codeLabel": "Room Code",
       "codeHint": "Case-insensitive; spaces, hyphens, and the LUMI prefix are optional.",
       "codePlaceholder": "LUMI-XXXX-XXXX-XXXX-XXXX",
+      "pasteBtn": "Paste Code",
+      "clipboardEmpty": "Clipboard does not contain text",
       "codeValidHint": "Valid code:",
       "codeError": {
         "empty": "Enter the room code shared by your friend.",

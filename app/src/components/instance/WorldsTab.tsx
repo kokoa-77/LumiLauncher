@@ -12,6 +12,7 @@ import {
   Play,
   RefreshCw,
   Share2,
+  Users,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -117,6 +118,8 @@ function WorldCard({
   onDatapacks,
   onAlbum,
   onShortcut,
+  onOpenAtlas,
+  onInviteFriends,
 }: {
   world: WorldView;
   instanceId: string;
@@ -132,6 +135,8 @@ function WorldCard({
   onDatapacks: () => void;
   onAlbum: () => void;
   onShortcut: () => void;
+  onOpenAtlas: () => void;
+  onInviteFriends: () => void;
 }) {
   const { t } = useTranslation();
   const otherVersion = world.version && world.version !== instanceVersion ? world.version : null;
@@ -197,6 +202,18 @@ function WorldCard({
             { key: "notes", label: t("notes.menu"), icon: NotebookPen, onSelect: onNotes },
             { key: "album", label: t("album.menu"), icon: Images, onSelect: onAlbum },
             { key: "datapacks", label: t("datapacks.menu"), icon: Layers, onSelect: onDatapacks },
+            {
+              key: "atlas",
+              label: t("detail.worlds.openAtlas"),
+              icon: Compass,
+              onSelect: onOpenAtlas,
+            },
+            {
+              key: "inviteFriends",
+              label: t("detail.worlds.inviteFriends"),
+              icon: Users,
+              onSelect: onInviteFriends,
+            },
             { key: "shareCard", label: t("shareCard.menu"), icon: Share2, onSelect: onShareCard },
             { key: "backups", label: t("backup.menu"), icon: Archive, onSelect: onBackups },
             { key: "shortcut", label: t("shortcut.menu"), icon: MonitorUp, onSelect: onShortcut },
@@ -327,10 +344,19 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
       <section className="flex min-h-0 flex-col gap-3">
         <div className="flex h-9 shrink-0 items-center gap-3">
           <SectionTitle title={t("detail.worlds.title")} count={list.length} />
-          <Button variant="secondary" className="ml-auto" onClick={() => find("map")}>
-            <MapIcon className="size-4" aria-hidden />
-            {t("detail.worlds.findMaps")}
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/link?instance=${encodeURIComponent(instance.id)}`)}
+            >
+              <Users className="size-4" aria-hidden />
+              {t("detail.worlds.inviteFriends")}
+            </Button>
+            <Button variant="secondary" onClick={() => find("map")}>
+              <MapIcon className="size-4" aria-hidden />
+              {t("detail.worlds.findMaps")}
+            </Button>
+          </div>
         </div>
         {!worlds.quickPlay && (
           <p className="shrink-0 text-fg-muted text-xs">
@@ -374,6 +400,14 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
                 onDatapacks={() => setDatapacksOf({ folder: world.folder, name: world.name })}
                 onAlbum={() => setAlbumOf({ folder: world.folder, name: world.name })}
                 onShortcut={() => void createShortcut(instance.id, world.folder)}
+                onOpenAtlas={() =>
+                  navigate(
+                    `/lab/atlas?instance=${encodeURIComponent(instance.id)}&world=${encodeURIComponent(world.folder)}`,
+                  )
+                }
+                onInviteFriends={() =>
+                  navigate(`/link?instance=${encodeURIComponent(instance.id)}`)
+                }
               />
             )}
           />

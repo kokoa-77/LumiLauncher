@@ -1,6 +1,7 @@
-import { CheckCircle2, LogIn, Settings2 } from "lucide-react";
+import { CheckCircle2, ClipboardPaste, LogIn, Settings2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { CommandError, unwrap } from "@/lib/api";
 import { commands, type LinkCodeParseResult, type LinkSnapshot } from "@/lib/bindings";
 import { logError, reportError } from "@/lib/report";
@@ -138,6 +139,19 @@ export function LinkGuestEntryCard({
     }
   };
 
+  const handlePasteCode = async () => {
+    try {
+      const clip = (await navigator.clipboard.readText()).trim();
+      if (!clip) {
+        toast.info(t("link.guest.clipboardEmpty"));
+        return;
+      }
+      setCodeInput(clip);
+    } catch (error: unknown) {
+      reportError(error, t("link.guest.pasteBtn"));
+    }
+  };
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canJoin) return;
@@ -165,16 +179,27 @@ export function LinkGuestEntryCard({
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col justify-between gap-4">
         <div className="flex flex-col gap-3">
           <Field label={t("link.guest.codeLabel")} hint={t("link.guest.codeHint")}>
-            <TextInput
-              value={codeInput}
-              onChange={(event) => setCodeInput(event.target.value)}
-              placeholder={t("link.guest.codePlaceholder")}
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={t("link.guest.codeLabel")}
-              disabled={submitting}
-              className="font-mono text-xs uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal placeholder:text-xs lumi-num"
-            />
+            <div className="flex items-center gap-2">
+              <TextInput
+                value={codeInput}
+                onChange={(event) => setCodeInput(event.target.value)}
+                placeholder={t("link.guest.codePlaceholder")}
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={t("link.guest.codeLabel")}
+                disabled={submitting}
+                className="min-w-0 flex-1 font-mono text-xs uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal placeholder:text-xs lumi-num"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handlePasteCode()}
+                disabled={submitting}
+              >
+                <ClipboardPaste className="size-4" aria-hidden />
+                {t("link.guest.pasteBtn")}
+              </Button>
+            </div>
           </Field>
 
           {matchedParse?.valid && matchedParse.normalized && (

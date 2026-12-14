@@ -1,6 +1,7 @@
 import { Copy, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { LumiIcon } from "@/components/art/LumiIcon";
 import { LinkComponentCard } from "@/components/link/LinkComponentCard";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { IconTile } from "@/components/ui/IconTile";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Notice } from "@/components/ui/Notice";
+import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import { getBackendErrorMessage } from "@/lib/backendErrors";
@@ -24,6 +26,8 @@ import { useLinkStore } from "@/stores/link";
 
 export function LinkPage() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const preferredInstanceId = searchParams.get("instance");
   const snapshot = useLinkStore((s) => s.snapshot);
   const loaded = useLinkStore((s) => s.loaded);
   const guestRejoining = useLinkStore((s) => s.guestRejoining);
@@ -156,8 +160,44 @@ export function LinkPage() {
         ) : (
           <>
             {snapshot.component && <LinkComponentCard component={snapshot.component} />}
+            <section className="lumi-mat-card flex flex-col gap-3 rounded-panel p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SectionTitle title={t("link.visitGuide.title")} />
+                <Tag tone="accent">{t("link.visitGuide.badge")}</Tag>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="lumi-mat-well flex flex-col gap-1 rounded-panel-inner p-3.5">
+                  <div className="font-medium text-fg text-xs">
+                    {t("link.visitGuide.step1Title")}
+                  </div>
+                  <p className="text-fg-muted text-xs leading-relaxed">
+                    {t("link.visitGuide.step1Body")}
+                  </p>
+                </div>
+                <div className="lumi-mat-well flex flex-col gap-1 rounded-panel-inner p-3.5">
+                  <div className="font-medium text-fg text-xs">
+                    {t("link.visitGuide.step2Title")}
+                  </div>
+                  <p className="text-fg-muted text-xs leading-relaxed">
+                    {t("link.visitGuide.step2Body")}
+                  </p>
+                </div>
+                <div className="lumi-mat-well flex flex-col gap-1 rounded-panel-inner p-3.5">
+                  <div className="font-medium text-fg text-xs">
+                    {t("link.visitGuide.step3Title")}
+                  </div>
+                  <p className="text-fg-muted text-xs leading-relaxed">
+                    {t("link.visitGuide.step3Body")}
+                  </p>
+                </div>
+              </div>
+            </section>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <LinkHostEntryCard snapshot={snapshot} onOpenSettings={() => openSettings("link")} />
+              <LinkHostEntryCard
+                snapshot={snapshot}
+                preferredInstanceId={preferredInstanceId}
+                onOpenSettings={() => openSettings("link")}
+              />
               <LinkGuestEntryCard snapshot={snapshot} onOpenSettings={() => openSettings("link")} />
             </div>
           </>

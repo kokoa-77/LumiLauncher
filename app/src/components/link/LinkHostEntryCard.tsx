@@ -22,9 +22,11 @@ import { Tag } from "../ui/Tag";
 /** 空闲态房主开房入口卡片：自动推荐运行中实例与局域网端口，支持手动补录端口与校验。 */
 export function LinkHostEntryCard({
   snapshot,
+  preferredInstanceId,
   onOpenSettings,
 }: {
   snapshot: LinkSnapshot;
+  preferredInstanceId?: string | null;
   onOpenSettings: () => void;
 }) {
   const { t } = useTranslation();
@@ -57,8 +59,11 @@ export function LinkHostEntryCard({
     if (selectedId && instances.some((item) => item.id === selectedId)) {
       return selectedId;
     }
+    if (preferredInstanceId && instances.some((item) => item.id === preferredInstanceId)) {
+      return preferredInstanceId;
+    }
     return recommendedId;
-  }, [instances, recommendedId, selectedId]);
+  }, [instances, preferredInstanceId, recommendedId, selectedId]);
 
   const instanceOptions = useMemo(() => {
     const runningIds = new Set(

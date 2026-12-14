@@ -735,7 +735,9 @@
       "findMaps": "找地图",
       "savedIn": "{{version}} 的存档",
       "otherVersionHint": "这是 Minecraft {{version}} 的存档，打开时选「备份并加载」最稳妥",
-      "more": "「{{name}}」的更多操作"
+      "more": "「{{name}}」的更多操作",
+      "openAtlas": "查看种子与传送门图谱",
+      "inviteFriends": "好友联机串门"
     },
     "servers": {
       "title": "多人游戏",
@@ -3582,6 +3584,16 @@
     "firewallNoticeTitle": "首次联机请留意系统防火墙提示",
     "firewallNoticeBody": "启动联机组件后若弹出 Windows 安全警报，请允许专用网络与公用网络访问，确保好友可以顺利连接。",
     "firewallNoticeDismiss": "我知道了",
+    "visitGuide": {
+      "title": "好友联机串门三步上手",
+      "badge": "直连优先 · 自动兜底中转",
+      "step1Title": "1. 房主开局域网并建房",
+      "step1Body": "进世界按 Esc 选「对局域网开放」，Lumi 会自动读取端口，点「开启房间」生成 LUMI 房间码发给好友。",
+      "step2Title": "2. 访客粘贴房间码入房",
+      "step2Body": "好友点此页「粘贴并加入」，通过正版账号核验后，优先建立 P2P 直连并在 NAT 受限时自动中转。",
+      "step3Title": "3. 自动匹配实例开玩",
+      "step3Body": "核对本地兼容实例（版本与加载器一致）后点「开始游戏」，即可在「多人游戏」中免输 IP 直进好友世界。"
+    },
     "component": {
       "title": "联机组件（EasyTier）",
       "installedBadge": "已就绪 v{{version}}",
@@ -3613,6 +3625,8 @@
       "codeLabel": "房间码",
       "codeHint": "支持粘贴或输入，不区分大小写，省略前缀或横杠也可自动识别。",
       "codePlaceholder": "LUMI-XXXX-XXXX-XXXX-XXXX",
+      "pasteBtn": "粘贴房间码",
+      "clipboardEmpty": "剪贴板里还没有房间码文本",
       "codeValidHint": "校验通过：",
       "codeError": {
         "empty": "请输入好友分享的房间码。",
