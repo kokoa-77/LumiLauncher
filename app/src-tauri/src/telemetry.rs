@@ -11,6 +11,8 @@ use launcher_core::jobs::{JobSnapshot, JobSource, JobState, ProgressUnit};
 use launcher_core::launch::{
     LaunchOutcome, LaunchRecord, PreparedLaunch, QuickPlayRecord, memory::system_memory,
 };
+use launcher_core::link::easytier::{args::TunnelMode, status::ConnectionKind};
+use launcher_core::link::room::LinkErrorCode;
 use launcher_core::net::telemetry::{
     HeartbeatEvent, LaunchTelemetryEvent, StartupEvent, TelemetryClient, TelemetryEvent,
     TransferTelemetryEvent, classify_telemetry_domain, host_os_summary,
@@ -555,4 +557,76 @@ pub fn telemetry_report_error(
 #[specta::specta]
 pub fn telemetry_track_features(state: State<'_, AppState>, counts: BTreeMap<String, u32>) {
     state.telemetry.track_features(&counts);
+}
+
+pub fn is_valid_feature_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 48
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+}
+
+/// 以 +1 计数记录单条白名单脱敏功能指标（键长 <= 48，仅字母数字与 `_.-`）。
+pub fn track_feature(telemetry: &TelemetryClient, key: &str) {
+    if !is_valid_feature_key(key) {
+        return;
+    }
+    let counts = BTreeMap::from([(key.to_owned(), 1)]);
+    telemetry.track_features(&counts);
+}
+
+pub const fn link_mode_feature_key(mode: TunnelMode) -> &'static str {
+    match mode {
+        TunnelMode::Standard => "link_mode_pref_auto",
+        TunnelMode::DirectOnly => "link_mode_pref_direct",
+        TunnelMode::Privacy => "link_mode_pref_relay",
+    }
+}
+
+pub const fn link_conn_feature_key(kind: ConnectionKind) -> Option<&'static str> {
+    match kind {
+        ConnectionKind::Direct => Some("link_conn_direct"),
+        ConnectionKind::Relay => Some("link_conn_relay"),
+        ConnectionKind::Local | ConnectionKind::Unknown => None,
+    }
+}
+
+/// 仅上报静态脱敏的联机错误码与默认说明，绝不附带房间码、IP、昵称或路径。
+pub fn record_link_error(telemetry: &TelemetryClient, boundary: &str, code: LinkErrorCode) {
+    telemetry.record_error("link", boundary, code.as_str(), code.default_message());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn link_telemetry_keys_match_d1_schema_constraints() {
+        let keys = [
+            "link_host_start_ok",
+            "link_host_start_err",
+            "link_guest_join_ok",
+            "link_guest_join_err",
+            link_mode_feature_key(TunnelMode::Standard),
+            link_mode_feature_key(TunnelMode::DirectOnly),
+            link_mode_feature_key(TunnelMode::Privacy),
+            link_conn_feature_key(ConnectionKind::Direct).unwrap(),
+            link_conn_feature_key(ConnectionKind::Relay).unwrap(),
+        ];
+        for key in keys {
+            assert!(is_valid_feature_key(key), "invalid key: {key}");
+        }
+        assert_eq!(link_conn_feature_key(ConnectionKind::Local), None);
+        assert_eq!(link_conn_feature_key(ConnectionKind::Unknown), None);
+    }
+
+    #[test]
+    fn link_error_messages_are_static_and_bounded() {
+        for code in LinkErrorCode::ALL {
+            assert!(code.as_str().starts_with("link."));
+            assert!(!code.default_message().is_empty());
+            assert!(code.default_message().chars().count() <= 256);
+        }
+    }
 }

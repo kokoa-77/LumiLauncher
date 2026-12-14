@@ -233,7 +233,8 @@ fn build_test_service_with_faults() -> FaultyService {
         timing: RoomTimingConfig::default(),
     };
     let _keep_type_import: Option<RoomSecrets> = None;
-    let service = LinkService::from_parts(PathBuf::from("data"), clients, RoomMachine::new(deps));
+    let service =
+        LinkService::from_parts(PathBuf::from("data"), clients, RoomMachine::new(deps), None);
     FaultyService {
         service,
         stopped,
@@ -401,7 +402,8 @@ async fn snapshot_reads_stay_lock_free_and_ops_interrupt_slow_tick_promptly() {
             ..RoomTimingConfig::default()
         },
     };
-    let service = LinkService::from_parts(PathBuf::from("data"), clients, RoomMachine::new(deps));
+    let service =
+        LinkService::from_parts(PathBuf::from("data"), clients, RoomMachine::new(deps), None);
     open_test_host(&service).await;
     assert!(
         service

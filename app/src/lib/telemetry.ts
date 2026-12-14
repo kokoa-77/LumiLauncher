@@ -55,6 +55,37 @@ export function normalizeRouteFeature(pathname: string): string | null {
   return null;
 }
 
+const HAN_RE = /[\u4e00-\u9fff]/;
+
+/**
+ * 分类资源中心一次有效搜索的匿名功能计数键，绝不采集原始搜索词：
+ * - 中文查询：`discover_search_zh` + (`discover_search_zh_dict_hit` | `discover_search_zh_dict_miss`) + 零命中时的 `discover_search_zh_zero`
+ * - 非中文查询：`discover_search_non_zh` + 零命中时的 `discover_search_zero`
+ */
+export function classifyDiscoverSearchFeatures({
+  query,
+  dictHit,
+  resultCount,
+}: {
+  query: string;
+  dictHit: boolean;
+  resultCount: number;
+}): string[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  if (HAN_RE.test(trimmed)) {
+    const keys = [
+      "discover_search_zh",
+      dictHit ? "discover_search_zh_dict_hit" : "discover_search_zh_dict_miss",
+    ];
+    if (resultCount === 0) keys.push("discover_search_zh_zero");
+    return keys;
+  }
+  const keys = ["discover_search_non_zh"];
+  if (resultCount === 0) keys.push("discover_search_zero");
+  return keys;
+}
+
 export function trackFeature(key: string): void {
   const clean = key.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 48);
   if (!clean) return;

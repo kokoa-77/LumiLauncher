@@ -672,6 +672,7 @@ pub fn run() {
                 Arc::clone(&game_dir),
                 client.clone(),
                 auth_client.clone(),
+                Some(Arc::clone(&telemetry)),
             ));
             app.manage(AppState {
                 data_dir: data_dir.clone(),

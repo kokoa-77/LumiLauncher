@@ -5,6 +5,7 @@ use std::sync::Arc;
 use launcher_core::auth::accounts::VerifyError;
 use launcher_core::auth::microsoft::{self, AuthError};
 use launcher_core::link::code::{RoomCode, RoomCodeError};
+use launcher_core::link::easytier::args::TunnelMode;
 use launcher_core::link::gate::guest::MojangSessionJoiner;
 use launcher_core::link::room::{GuestJoinParams, LinkError, LinkErrorCode, LinkSnapshot};
 use serde::Serialize;
@@ -78,6 +79,12 @@ pub async fn link_join(
     room_code: String,
 ) -> Result<LinkSnapshot, AppError> {
     if RoomCode::parse(&room_code).is_err() {
+        crate::telemetry::track_feature(&state.telemetry, "link_guest_join_err");
+        crate::telemetry::record_link_error(
+            &state.telemetry,
+            "link_guest_join",
+            LinkErrorCode::CodeInvalid,
+        );
         return Err(link_error_to_app_error(LinkError::new(
             LinkErrorCode::CodeInvalid,
         )));
@@ -113,20 +120,37 @@ pub async fn link_join(
     let account_name = profile.name.clone();
     let auth_client = state.auth_http_client();
     let joiner = Arc::new(MojangSessionJoiner::new(auth_client, session));
+    let link_settings = state.settings.get().link;
+    let mode = TunnelMode::from_flags(link_settings.privacy_mode, link_settings.direct_only);
+    crate::telemetry::track_feature(
+        &state.telemetry,
+        crate::telemetry::link_mode_feature_key(mode),
+    );
     let params = GuestJoinParams {
         room_code,
         account_uuid,
         account_name,
-        settings: state.settings.get().link,
+        settings: link_settings,
         lumi_version: env!("CARGO_PKG_VERSION").to_owned(),
         joiner,
     };
 
-    state
-        .link
-        .join_guest_with_token(params, token)
-        .await
-        .map_err(link_error_to_app_error)
+    let cancelled = token.clone();
+    match state.link.join_guest_with_token(params, token).await {
+        Ok(snapshot) => {
+            if !cancelled.is_cancelled() {
+                crate::telemetry::track_feature(&state.telemetry, "link_guest_join_ok");
+            }
+            Ok(snapshot)
+        }
+        Err(err) => {
+            if !cancelled.is_cancelled() {
+                crate::telemetry::track_feature(&state.telemetry, "link_guest_join_err");
+                crate::telemetry::record_link_error(&state.telemetry, "link_guest_join", err.code);
+            }
+            Err(link_error_to_app_error(err))
+        }
+    }
 }
 
 /// 访客主动离开当前联机房间或取消进行中的加入流程。

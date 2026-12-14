@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandError } from "./api";
 import { commands } from "./bindings";
 import {
+  classifyDiscoverSearchFeatures,
   flushFeatureUsage,
   normalizeRouteFeature,
   reportFrontendError,
@@ -74,5 +75,23 @@ describe("frontend telemetry helper", () => {
     expect(secondCall?.[0]).toBe("window_error");
     expect(secondCall?.[2]).toBe("TypeError");
     expect(secondCall?.[3].length).toBe(256);
+  });
+
+  it("classifies Chinese and non-Chinese search outcomes without query text", () => {
+    expect(
+      classifyDiscoverSearchFeatures({ query: "   ", dictHit: false, resultCount: 0 }),
+    ).toEqual([]);
+    expect(
+      classifyDiscoverSearchFeatures({ query: "机械动力", dictHit: true, resultCount: 12 }),
+    ).toEqual(["discover_search_zh", "discover_search_zh_dict_hit"]);
+    expect(
+      classifyDiscoverSearchFeatures({ query: "冷门神级模组", dictHit: false, resultCount: 0 }),
+    ).toEqual(["discover_search_zh", "discover_search_zh_dict_miss", "discover_search_zh_zero"]);
+    expect(
+      classifyDiscoverSearchFeatures({ query: "sodium", dictHit: false, resultCount: 5 }),
+    ).toEqual(["discover_search_non_zh"]);
+    expect(
+      classifyDiscoverSearchFeatures({ query: "nonexistentxyz", dictHit: false, resultCount: 0 }),
+    ).toEqual(["discover_search_non_zh", "discover_search_zero"]);
   });
 });

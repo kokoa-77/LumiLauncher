@@ -9,13 +9,14 @@ use launcher_core::instance::LoaderKind;
 use launcher_core::launch::GameState;
 use launcher_core::link::easytier::component::{ComponentError, component_dir, verify_component};
 use launcher_core::link::easytier::process::cleanup_stale_process;
+use launcher_core::link::easytier::status::ConnectionKind;
 use launcher_core::link::lan::detect_lan_port;
 use launcher_core::link::room::{
     GameLifecycleEvent, GuestJoinParams, HostOpenParams, LanOffer, LinkComponentInfo,
     LinkComponentState, LinkEndReason, LinkError, LinkErrorCode, LinkPhase, LinkRole, LinkSnapshot,
     RealLocalPackScanner, RoomMachine, SharedHttpClients,
 };
-use launcher_core::net::HttpClient;
+use launcher_core::net::{HttpClient, telemetry::TelemetryClient};
 use launcher_core::paths::GameDir;
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
 use tokio_util::sync::CancellationToken;
@@ -42,6 +43,7 @@ pub struct LinkService {
     emitter_started: AtomicBool,
     ticker_done: Arc<watch::Sender<bool>>,
     avatars: Arc<crate::link_avatar::LinkAvatarCache>,
+    telemetry: Option<Arc<TelemetryClient>>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -123,16 +125,22 @@ impl LinkService {
         game_dir: Arc<Mutex<GameDir>>,
         client: HttpClient,
         auth_client: HttpClient,
+        telemetry: Option<Arc<TelemetryClient>>,
     ) -> Self {
         let clients = SharedHttpClients::new(client, auth_client);
         let scanner = Arc::new(RealLocalPackScanner::new(Arc::new(move || {
             game_dir.lock().unwrap_or_else(|e| e.into_inner()).clone()
         })));
         let machine = RoomMachine::new_production(data_dir.clone(), clients.clone(), scanner);
-        Self::from_parts(data_dir, clients, machine)
+        Self::from_parts(data_dir, clients, machine, telemetry)
     }
 
-    fn from_parts(data_dir: PathBuf, clients: SharedHttpClients, machine: RoomMachine) -> Self {
+    fn from_parts(
+        data_dir: PathBuf,
+        clients: SharedHttpClients,
+        machine: RoomMachine,
+        telemetry: Option<Arc<TelemetryClient>>,
+    ) -> Self {
         let snapshot_rx = machine.subscribe();
         let diagnostics = machine.diagnostics_buffer();
         let (ticker_done, _) = watch::channel(false);
@@ -156,6 +164,7 @@ impl LinkService {
             emitter_started: AtomicBool::new(false),
             ticker_done: Arc::new(ticker_done),
             avatars: Arc::new(crate::link_avatar::LinkAvatarCache::new()),
+            telemetry,
         }
     }
 
@@ -165,7 +174,7 @@ impl LinkService {
         clients: SharedHttpClients,
         machine: RoomMachine,
     ) -> Self {
-        Self::from_parts(data_dir, clients, machine)
+        Self::from_parts(data_dir, clients, machine, None)
     }
 
     pub(crate) fn compose_snapshot(&self, base: &LinkSnapshot) -> LinkSnapshot {
@@ -803,9 +812,13 @@ impl LinkService {
         let component_rev = Arc::clone(&self.component_rev);
         let component_notify = Arc::clone(&self.component_notify);
         let shutdown_flag = Arc::clone(&self.shutdown_flag);
+        let telemetry = self.telemetry.clone();
         spawn_task(async move {
             let mut last_emit: Option<Instant> = None;
             let mut last_key: Option<LinkKeyState> = None;
+            let mut reported_direct = false;
+            let mut reported_relay = false;
+            let mut last_error_code: Option<LinkErrorCode> = None;
             loop {
                 let wait_ok = tokio::select! {
                     changed = rx.changed() => changed.is_ok(),
@@ -859,6 +872,43 @@ impl LinkService {
                 }
                 if shutdown_flag.load(Ordering::Acquire) {
                     break;
+                }
+                if let Some(ref telemetry) = telemetry {
+                    if snap.role == LinkRole::Idle {
+                        reported_direct = false;
+                        reported_relay = false;
+                    } else {
+                        for player in snap.players.iter().filter(|p| p.online) {
+                            let Some(key) =
+                                crate::telemetry::link_conn_feature_key(player.connection)
+                            else {
+                                continue;
+                            };
+                            let seen = match player.connection {
+                                ConnectionKind::Direct => &mut reported_direct,
+                                ConnectionKind::Relay => &mut reported_relay,
+                                ConnectionKind::Local | ConnectionKind::Unknown => continue,
+                            };
+                            if !*seen {
+                                *seen = true;
+                                crate::telemetry::track_feature(telemetry, key);
+                            }
+                        }
+                    }
+                    match snap.error.as_ref() {
+                        Some(err) if last_error_code != Some(err.code) => {
+                            last_error_code = Some(err.code);
+                            crate::telemetry::record_link_error(
+                                telemetry,
+                                "link_runtime",
+                                err.code,
+                            );
+                        }
+                        None => {
+                            last_error_code = None;
+                        }
+                        _ => {}
+                    }
                 }
                 last_key = Some(LinkKeyState::from_snapshot(&snap));
                 last_emit = Some(Instant::now());

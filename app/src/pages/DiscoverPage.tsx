@@ -64,6 +64,7 @@ import {
 import { PAGE_X } from "@/lib/layout";
 import { LOADER_LABELS } from "@/lib/loaders";
 import { logError, reportError, userMessage } from "@/lib/report";
+import { classifyDiscoverSearchFeatures, trackFeature } from "@/lib/telemetry";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
 import { useFavorites } from "@/stores/favorites";
 import { useGameStore } from "@/stores/game";
@@ -378,10 +379,12 @@ export function DiscoverPage() {
     );
     if (id !== requestId.current) return;
     const pages: Partial<Record<ContentSource, ProjectHit[]>> = {};
+    let succeeded = false;
     let notice = reset ? null : cfNotice;
     for (const result of results) {
       const cursor = cursors.current[result.source];
       if ("page" in result && result.page) {
+        succeeded = true;
         cursor.offset += result.page.hits.length;
         cursor.total = result.page.hits.length === 0 ? cursor.offset : result.page.total;
         pages[result.source] = result.page.hits;
@@ -408,6 +411,15 @@ export function DiscoverPage() {
       sort,
       preferred,
     );
+    if (reset && succeeded && query.trim().length > 0) {
+      for (const featureKey of classifyDiscoverSearchFeatures({
+        query,
+        dictHit: matches.length > 0,
+        resultCount: next.length,
+      })) {
+        trackFeature(featureKey);
+      }
+    }
     const more = hasMoreIn(cursors.current, sources);
     setEntries(next);
     setHasMore(more);

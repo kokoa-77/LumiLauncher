@@ -1,5 +1,6 @@
 //! 房主联机开房、手动补录局域网端口与关房命令。
 
+use launcher_core::link::easytier::args::TunnelMode;
 use launcher_core::link::room::{HostOpenParams, LinkError, LinkErrorCode, LinkSnapshot};
 use tauri::State;
 use uuid::Uuid;
@@ -20,6 +21,12 @@ pub async fn link_host_open(
     lan_port: Option<u16>,
 ) -> Result<LinkSnapshot, AppError> {
     if lan_port == Some(0) {
+        crate::telemetry::track_feature(&state.telemetry, "link_host_start_err");
+        crate::telemetry::record_link_error(
+            &state.telemetry,
+            "link_host_open",
+            LinkErrorCode::LanNotOpen,
+        );
         return Err(link_error_to_app_error(LinkError::new(
             LinkErrorCode::LanNotOpen,
         )));
@@ -31,6 +38,12 @@ pub async fn link_host_open(
         .ok_or_else(|| AppError::new("auth.no_account", "请先使用 Microsoft 账号登录"))?;
     let instance = crate::game::load_instance(&state, &instance_id)?;
     let instance_dir = instance.game_dir(&state.game())?;
+    let link_settings = state.settings.get().link;
+    let mode = TunnelMode::from_flags(link_settings.privacy_mode, link_settings.direct_only);
+    crate::telemetry::track_feature(
+        &state.telemetry,
+        crate::telemetry::link_mode_feature_key(mode),
+    );
     let params = HostOpenParams {
         host_name: account.name,
         instance_id,
@@ -38,14 +51,20 @@ pub async fn link_host_open(
         instance_config: instance.config,
         lan_port,
         lan_manual: lan_port.is_some(),
-        settings: state.settings.get().link,
+        settings: link_settings,
         lumi_version: env!("CARGO_PKG_VERSION").to_owned(),
     };
-    state
-        .link
-        .open_host(params)
-        .await
-        .map_err(link_error_to_app_error)
+    match state.link.open_host(params).await {
+        Ok(snapshot) => {
+            crate::telemetry::track_feature(&state.telemetry, "link_host_start_ok");
+            Ok(snapshot)
+        }
+        Err(err) => {
+            crate::telemetry::track_feature(&state.telemetry, "link_host_start_err");
+            crate::telemetry::record_link_error(&state.telemetry, "link_host_open", err.code);
+            Err(link_error_to_app_error(err))
+        }
+    }
 }
 
 /// 房主手动填入或更新局域网开放端口，并向正版门禁同步模组清单与端口状态。
