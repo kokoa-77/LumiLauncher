@@ -465,6 +465,28 @@
       "queued": "修复已开始，可在下载任务中查看进度。",
       "detail": "校验该版本的客户端、加载器、依赖库和游戏资源，并补全需要修复的文件。",
       "scope": "存档、已安装的模组和实例设置将保留。"
+    },
+    "rules": {
+      "gpu_driver_crash": "检测到 {{vendor}} OpenGL 驱动原生崩溃（{{driver}}），常见于核显驱动不兼容着色器或系统将当前 Java 分配到了核显。建议在 Windows 图形设置中将当前 java.exe 设为高性能独显、更新显卡驱动或改用版本推荐的 Java。",
+      "gpu_driver_crash_generic": "检测到显卡驱动 OpenGL 原生崩溃，建议更新显卡驱动、调整光影设置或改用版本推荐的 Java。",
+      "jvm_native_crash": "检测到 JVM 底层原生崩溃（非模组 Java 异常），通常由显卡驱动、本地库或硬件稳定性引发。请检查报错证据或完整 hs_err 日志中的 Problematic frame。",
+      "asm_class_version": "检测到 Java 类文件字节码版本不兼容，请在实例设置中更换匹配的 Java 版本。",
+      "asm_class_version_suspects": "检测到 Java 类文件字节码版本不兼容（涉及：{{suspects}}），请检查实例选用的 Java 版本与涉事模组。",
+      "mixin_version_conflict": "检测到 Mixin 运行时版本与模组要求不兼容，请检查涉事模组及加载器/Mixin 版本。",
+      "mixin_version_conflict_liteloader": "LiteLoader 自带较旧的 Mixin 运行时，与当前加载的现代 Mixin 模组版本冲突。请核对冲突模组或检查组件加载顺序。",
+      "java_runtime_incompatible": "当前选择的 Java 版本不满足游戏或加载器要求，请在实例设置中切换合适的 Java 版本。",
+      "java_urlclassloader_incompatible": "检测到老版本 Forge / LaunchWrapper 无法在 Java 9 及以上版本运行（URLClassLoader 转换失败），请切换为 Java 8。",
+      "out_of_memory": "游戏在运行过程中耗尽了可用内存，建议检查实例分配的最大内存并关闭占用内存过高的后台程序。",
+      "javaagent_missing": "启动或模组附带的 -javaagent 目标 JAR 文件不存在或无法打开，请检查相关核心模组文件或自定义 JVM 参数。",
+      "missing_dependency": "检测到缺少必需的前置模组或前置版本不匹配，请根据报错补齐依赖。",
+      "mixin_apply_failed": "检测到模组 Mixin 字节码注入失败，通常是模组之间版本不匹配或相互冲突。",
+      "mixin_apply_failed_suspects": "检测到与 {{suspects}} 相关的 Mixin 注入失败，请检查其版本是否适配当前游戏和其余模组。",
+      "mod_conflict": "检测到存在相互冲突或重复安装的模组，请检查并调整冲突项。",
+      "malformed_json": "读取 JSON 文件时遇到语法错误，请检查近期加入的资源包、数据包或损坏的模组配置文件。",
+      "zero_mods_discovered": "加载器在 mods 目录中未扫描到任何有效模组，请检查模组是否错放在子目录、未解压或扩展名有误。",
+      "corrupt_files": "检测到游戏客户端或依赖库文件缺失/损坏，建议执行修复游戏文件。",
+      "quick_play_crash": "跳过主菜单直达存档或服务器时触发异常，建议改用常规启动后再进入世界。",
+      "network_timeout": "检测到网络连接超时或主机解析失败，请检查当前网络连通性或代理设置。"
     }
   },
   "capsule": {

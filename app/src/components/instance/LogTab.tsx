@@ -35,6 +35,7 @@ import {
   type MclogsUpload,
   type RecordLog,
 } from "@/lib/bindings";
+import { resolveFailedRecordDetail } from "@/lib/crashDiagnosis";
 import { formatDuration } from "@/lib/format";
 import {
   countLevels,
@@ -150,11 +151,11 @@ function RecordRow({
   active: boolean;
   onClick: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const seconds = recordSeconds(record);
   const detail =
     record.outcome === "failed"
-      ? (record.error ?? t("detail.logTab.outcome.failed"))
+      ? resolveFailedRecordDetail(record, i18n.language, t)
       : record.outcome === "running"
         ? t("detail.logTab.playingFor", { time: formatDuration(seconds, t) })
         : [
@@ -195,7 +196,7 @@ function RecordDetail({
   live: boolean;
   recovery: RecoveryActions;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [view, setView] = useState<View>("output");
   const [exporting, setExporting] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -369,7 +370,7 @@ function RecordDetail({
         ? t("detail.logTab.crashedCode", { code: record.exitCode })
         : t("detail.logTab.crashed")
       : record.outcome === "failed"
-        ? (record.error ?? t("detail.logTab.outcome.failed"))
+        ? resolveFailedRecordDetail(record, i18n.language, t)
         : record.outcome === "interrupted"
           ? t("detail.logTab.interrupted")
           : null;

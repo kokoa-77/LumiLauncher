@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import { type CrashDiagnosis, commands } from "@/lib/bindings";
+import { resolveCrashDiagnosisHeadline } from "@/lib/crashDiagnosis";
 import { logError } from "@/lib/report";
 
 export interface RecoveryActions {
@@ -24,7 +25,7 @@ export function CrashAdvice({
   recordId: string;
   actions: RecoveryActions;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [diagnosis, setDiagnosis] = useState<CrashDiagnosis | null>(null);
 
   useEffect(() => {
@@ -63,9 +64,11 @@ export function CrashAdvice({
     quickPlay: actions.onNormalLaunch,
     unknown: undefined,
   }[kind];
-  const headline = diagnosis.summary ?? t(`diagnostics.${kind}.title`);
+  const headline = resolveCrashDiagnosisHeadline(diagnosis, i18n.language, t);
+  const hasSpecificSummary =
+    Boolean(diagnosis.rule) || (i18n.language === "zh-CN" && Boolean(diagnosis.summary));
   const hint =
-    diagnosis.summary && kind !== "unknown"
+    hasSpecificSummary && kind !== "unknown" && !(kind === "files" && !action)
       ? null
       : t(kind === "files" && !action ? "diagnostics.files.linked" : `diagnostics.${kind}.hint`);
   return (

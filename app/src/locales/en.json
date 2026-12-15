@@ -465,6 +465,28 @@
       "queued": "Repair started. Check Downloads for progress.",
       "detail": "Verify the client, mod loader, libraries, and assets for this version and restore any files that need repair.",
       "scope": "Repair keeps your worlds, installed mods, and instance settings."
+    },
+    "rules": {
+      "gpu_driver_crash": "Detected a native {{vendor}} OpenGL driver crash ({{driver}}). This is commonly caused by shader incompatibility with integrated GPU drivers or Java running on an integrated GPU. Set java.exe to High Performance in Windows Graphics settings, update your GPU driver, or switch to a recommended Java version.",
+      "gpu_driver_crash_generic": "Detected a native graphics driver OpenGL crash. Update your GPU driver, adjust shader settings, or try the recommended Java runtime.",
+      "jvm_native_crash": "Detected a native JVM crash outside Java mod code, usually caused by graphics drivers, native libraries, or hardware instability. Inspect the evidence line or full hs_err log for the problematic frame.",
+      "asm_class_version": "Detected an incompatible Java bytecode class version. Choose the Java runtime version required by Minecraft and your installed mods.",
+      "asm_class_version_suspects": "Detected an incompatible Java bytecode class version involving {{suspects}}. Switch to the Java version required by this instance and check those mods.",
+      "mixin_version_conflict": "Detected a Mixin runtime version conflict with one or more mods. Check the listed mods and loader version.",
+      "mixin_version_conflict_liteloader": "LiteLoader bundles an older Mixin runtime that conflicts with modern Mixin mods. Check the conflicting mods or loader setup.",
+      "java_runtime_incompatible": "The selected Java version does not meet the game or mod loader requirements. Switch to a compatible Java runtime in instance settings.",
+      "java_urlclassloader_incompatible": "Legacy Forge / LaunchWrapper cannot run on Java 9 or newer (URLClassLoader cast error). Switch this instance to Java 8.",
+      "out_of_memory": "The game ran out of available memory. Review the instance's maximum memory allocation and close heavy background apps.",
+      "javaagent_missing": "A required -javaagent target JAR could not be opened or is missing. Check your core mods and custom JVM arguments.",
+      "missing_dependency": "Missing or incompatible required mod dependencies. Install the missing dependency mods indicated in the log.",
+      "mixin_apply_failed": "Mod Mixin bytecode injection failed, usually due to mismatched mod versions or mod incompatibilities.",
+      "mixin_apply_failed_suspects": "Mixin bytecode injection failed around {{suspects}}. Check whether its version matches this Minecraft version and other mods.",
+      "mod_conflict": "Detected conflicting or duplicate mods. Disable or remove duplicate/incompatible entries and try again.",
+      "malformed_json": "Encountered a JSON syntax error while loading files. Check recently added resource packs, data packs, or edited mod configs.",
+      "zero_mods_discovered": "The mod loader found 0 mods in the mods folder. Make sure mod JAR files are placed directly in mods/ rather than a nested subfolder or unextracted archive.",
+      "corrupt_files": "Detected missing or corrupted client or library files. Run Repair game files to verify and restore them.",
+      "quick_play_crash": "Quick Play crashed while loading straight into a world or server. Launch normally to the main menu first.",
+      "network_timeout": "Network connection timed out or DNS lookup failed during launch. Check your internet connection or proxy settings."
     }
   },
   "capsule": {
