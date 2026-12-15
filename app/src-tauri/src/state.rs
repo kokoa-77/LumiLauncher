@@ -187,6 +187,11 @@ impl AppState {
             .clone()
     }
 
+    /// 取 HTTP/1.1 专用客户端（规避部分第三方接口在 H2 下触发边缘 WAF / 412 断流，同时继承当前代理与 DoH）。
+    pub fn http1_client(&self) -> HttpClient {
+        self.engine.bundle().h1_segmented
+    }
+
     /// 取当前生效的官方认证 HTTP 客户端。
     pub fn auth_http_client(&self) -> HttpClient {
         self.auth_client

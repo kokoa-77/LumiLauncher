@@ -19,7 +19,20 @@ const MAX_DESC_CHARS: usize = 2_000;
 const MAX_BODY_CHARS: usize = 24_000;
 const MAX_CHUNK_CHARS: usize = 2_400;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
-const BILIBILI_TIMEOUT: Duration = Duration::from_secs(20);
+const BILIBILI_TIMEOUT: Duration = Duration::from_secs(30);
+
+fn format_error_chain(err: &(dyn std::error::Error + 'static)) -> String {
+    let mut parts = vec![err.to_string()];
+    let mut cur = err.source();
+    while let Some(src) = cur {
+        let msg = src.to_string();
+        if parts.last().is_none_or(|prev| prev != &msg) {
+            parts.push(msg);
+        }
+        cur = src.source();
+    }
+    parts.join(": ")
+}
 
 const BILIBILI_INDEX_URL: &str = "https://index-translate.bilibili.com/v1/chat/completions";
 const BILIBILI_INDEX_MODEL: &str = "Index-Translate-35B-A3B";
@@ -120,7 +133,7 @@ pub async fn translate_project(
                 });
             }
             Err(err) => {
-                tracing::debug!(engine = engine.as_str(), error = %err, "翻译引擎请求失败");
+                tracing::warn!(engine = engine.as_str(), error = %err, "翻译引擎请求失败");
                 last_err = Some(err);
             }
         }
@@ -398,7 +411,7 @@ async fn translate_bilibili(
         .timeout(BILIBILI_TIMEOUT)
         .send()
         .await
-        .map_err(|e| format!("无法连接哔哩哔哩 Index 翻译：{e}"))?;
+        .map_err(|e| format!("无法连接哔哩哔哩 Index 翻译：{}", format_error_chain(&e)))?;
     if !resp.status().is_success() {
         return Err(format!("哔哩哔哩 Index 翻译返回状态 {}", resp.status()));
     }
@@ -459,7 +472,7 @@ async fn translate_bing_to_url(
         .timeout(REQUEST_TIMEOUT)
         .send()
         .await
-        .map_err(|e| format!("请求微软翻译失败：{e}"))?;
+        .map_err(|e| format!("请求微软翻译失败：{}", format_error_chain(&e)))?;
     if !resp.status().is_success() {
         return Err(format!("微软翻译服务返回状态 {}", resp.status()));
     }
@@ -483,7 +496,7 @@ async fn translate_google(
         .timeout(REQUEST_TIMEOUT)
         .send()
         .await
-        .map_err(|e| format!("请求 Google 翻译失败：{e}"))?;
+        .map_err(|e| format!("请求 Google 翻译失败：{}", format_error_chain(&e)))?;
     if !resp.status().is_success() {
         return Err(format!("Google 翻译服务返回状态 {}", resp.status()));
     }
@@ -1009,6 +1022,35 @@ mod tests {
         assert!(
             !request.to_ascii_lowercase().contains("authorization:"),
             "{request}"
+        );
+    }
+
+    #[test]
+    fn format_error_chain_surfaces_nested_causes() {
+        use std::fmt;
+
+        #[derive(Debug)]
+        struct Outer(std::io::Error);
+        impl fmt::Display for Outer {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("request failed")
+            }
+        }
+        impl std::error::Error for Outer {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+                Some(&self.0)
+            }
+        }
+
+        let err = Outer(std::io::Error::new(
+            std::io::ErrorKind::ConnectionReset,
+            "connection reset by peer",
+        ));
+        let formatted = format_error_chain(&err);
+        assert!(formatted.contains("request failed"), "{formatted}");
+        assert!(
+            formatted.contains("connection reset by peer"),
+            "{formatted}"
         );
     }
 }

@@ -187,7 +187,7 @@ pub async fn discover_translate_project(
         return Ok(hit);
     }
 
-    let client = state.http_client();
+    let client = state.http1_client();
     let translated = translate::translate_project(
         &client,
         &description,
