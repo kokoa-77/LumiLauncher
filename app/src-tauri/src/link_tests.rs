@@ -603,3 +603,31 @@ async fn format_diagnostics_exports_summary_and_redacts_secrets_and_paths() {
     assert!(!report.contains("Alice"));
     service.shutdown(Duration::from_secs(1)).await;
 }
+
+#[tokio::test]
+async fn inspect_component_state_checks_single_components_easytier_subdir() {
+    use launcher_core::link::easytier::component::{TargetPlatform, package_spec_for};
+
+    let Ok(platform) = TargetPlatform::current() else {
+        return;
+    };
+    let spec = package_spec_for(platform);
+    let data_dir = tempfile::tempdir().unwrap();
+    let comp_dir = component_dir(data_dir.path());
+    std::fs::create_dir_all(&comp_dir).unwrap();
+
+    // 目录为空 -> Missing
+    assert_eq!(
+        inspect_component_state(data_dir.path()).await,
+        LinkComponentState::Missing
+    );
+
+    // 在 `<data_dir>/components/easytier/` 下放入必需文件 -> 应能定位到文件并判为 Corrupt，不能因双拼路径误判为 Missing
+    for retained in spec.retained_files {
+        std::fs::write(comp_dir.join(retained.file_name), b"dummy").unwrap();
+    }
+    assert_eq!(
+        inspect_component_state(data_dir.path()).await,
+        LinkComponentState::Corrupt
+    );
+}

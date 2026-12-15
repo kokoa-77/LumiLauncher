@@ -389,3 +389,27 @@ async fn pre_launch_verify_detects_missing_and_tampered_files() {
         Err(ComponentError::Missing(_))
     ));
 }
+
+#[test]
+fn component_download_urls_prioritize_website_mirror_before_github() {
+    let urls = component_download_urls(&WINDOWS_X86_64_SPEC);
+    assert_eq!(
+        urls,
+        vec![
+            "https://lumilauncher.org/download/components/easytier/v2.6.4/easytier-windows-x86_64-v2.6.4.zip",
+            WINDOWS_X86_64_SPEC.url,
+        ]
+    );
+
+    let local = test_spec_for(
+        "http://127.0.0.1:8080/mock.zip".to_owned(),
+        b"zip",
+        b"c",
+        b"l",
+        b"d",
+    );
+    assert_eq!(
+        component_download_urls(local),
+        vec!["http://127.0.0.1:8080/mock.zip"]
+    );
+}

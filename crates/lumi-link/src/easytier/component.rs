@@ -20,6 +20,13 @@ pub const EASYTIER_VERSION: &str = "2.6.4";
 /// EasyTier 官方发布页地址（供手动下载认领跳转使用）。
 pub const EASYTIER_RELEASE_URL: &str = "https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4";
 
+/// 官网内置镜像分流前缀（优先尝试，404/不可达时自动回退 GitHub 官方原包，仍强制校验整包与单文件 SHA-256）。
+pub const EASYTIER_WEBSITE_MIRROR_BASE: &str =
+    "https://lumilauncher.org/download/components/easytier";
+
+const EASYTIER_GITHUB_RELEASE_PREFIX: &str =
+    "https://github.com/EasyTier/EasyTier/releases/download/";
+
 /// 单个归档最大允许条目数。
 pub const MAX_ARCHIVE_ENTRIES: usize = 64;
 
@@ -240,6 +247,21 @@ pub fn archive_file_name(spec: &ComponentPackageSpec) -> &str {
     spec.url.rsplit('/').next().unwrap_or(spec.url)
 }
 
+/// 生成组件包候选下载地址列表（官方镜像分流优先、GitHub 原包兜底；测试用的本地自定义地址保持单源不变）。
+pub fn component_download_urls(spec: &ComponentPackageSpec) -> Vec<String> {
+    if spec.url.starts_with(EASYTIER_GITHUB_RELEASE_PREFIX) {
+        vec![
+            format!(
+                "{EASYTIER_WEBSITE_MIRROR_BASE}/v{EASYTIER_VERSION}/{}",
+                archive_file_name(spec)
+            ),
+            spec.url.to_owned(),
+        ]
+    } else {
+        vec![spec.url.to_owned()]
+    }
+}
+
 /// 已通过完整大小与 SHA-256 校验的本地组件路径。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstalledComponent {
@@ -314,7 +336,7 @@ where
     let archive_path = safe_join(dest_dir, &archive_name)?;
 
     let item = DownloadItem {
-        urls: vec![spec.url.to_owned()],
+        urls: component_download_urls(spec),
         path: archive_path.clone(),
         sha256: Some(spec.archive_sha256.to_owned()),
         size: Some(spec.archive_size),

@@ -357,12 +357,12 @@ impl LinkService {
 
     /// 启动时后台检查本机 EasyTier 组件完整性，同步更新到快照。
     pub fn spawn_component_check(&self) {
-        let dir = component_dir(&self.data_dir);
+        let data_dir = self.data_dir.clone();
         let component = Arc::clone(&self.component);
         let component_rev = Arc::clone(&self.component_rev);
         let component_notify = Arc::clone(&self.component_notify);
         spawn_task(async move {
-            let state = inspect_component_state(&dir).await;
+            let state = inspect_component_state(&data_dir).await;
             apply_component_update(&component, &component_rev, &component_notify, |info| {
                 info.state = state;
             });
@@ -956,7 +956,7 @@ async fn refresh_component_parts(
     component_rev: &AtomicU32,
     component_notify: &Notify,
 ) -> LinkComponentState {
-    let state = inspect_component_state(&component_dir(data_dir)).await;
+    let state = inspect_component_state(data_dir).await;
     apply_component_update(component, component_rev, component_notify, |info| {
         info.state = state;
         if state == LinkComponentState::Installed {
@@ -967,8 +967,9 @@ async fn refresh_component_parts(
     state
 }
 
-pub(crate) async fn inspect_component_state(dir: &Path) -> LinkComponentState {
-    match verify_component(dir).await {
+/// 传入应用数据根目录 `data_dir`（`verify_component` 内部会自行拼接 `components/easytier`）。
+pub(crate) async fn inspect_component_state(data_dir: &Path) -> LinkComponentState {
+    match verify_component(data_dir).await {
         Ok(_) => LinkComponentState::Installed,
         Err(ComponentError::UnsupportedPlatform { .. }) => LinkComponentState::Unsupported,
         Err(ComponentError::Missing(_)) => LinkComponentState::Missing,
