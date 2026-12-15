@@ -282,6 +282,7 @@ async fn maven_sha1_is_fetched_from_the_official_url_only() {
     let hash = fetch_maven_sha1(
         &client,
         &format!("{base}/net/minecraftforge/forge/forge-installer.jar"),
+        None,
         &CancellationToken::new(),
     )
     .await

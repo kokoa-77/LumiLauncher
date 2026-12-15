@@ -458,6 +458,16 @@ pub async fn get_bytes_cancellable(
     get_bytes_inner(client, urls, None, Some(cancel)).await
 }
 
+/// 同 [`get_bytes`]，重试等待和请求进行中都能被 `cancel` 打断，并向可选 [`Doh`] 回传建连反馈。
+pub async fn get_bytes_cancellable_with_doh(
+    client: &Client,
+    urls: &[String],
+    doh: Option<&Doh>,
+    cancel: &CancellationToken,
+) -> Result<Vec<u8>, HttpError> {
+    get_bytes_inner(client, urls, doh, Some(cancel)).await
+}
+
 /// 按顺序尝试候选地址，并向可选 [`Doh`] 回传建连成功/失败状态以联动主机降级与官方互备 CDN 秒切。
 pub async fn get_bytes_with_doh(
     client: &Client,
@@ -473,16 +483,50 @@ async fn get_bytes_inner(
     doh: Option<&Doh>,
     cancel: Option<&CancellationToken>,
 ) -> Result<Vec<u8>, HttpError> {
-    let mut last = String::from("没有可用的地址");
-    for url in urls {
-        match get_one_retrying(client, url, doh, cancel).await {
-            Ok(bytes) => return Ok(bytes),
-            Err(HttpError::Cancelled) => return Err(HttpError::Cancelled),
+    if urls.len() <= 1 {
+        let Some(url) = urls.first() else {
+            return Err(HttpError::AllSourcesFailed {
+                last: String::from("没有可用的地址"),
+            });
+        };
+        return match get_one_retrying(client, url, doh, cancel).await {
+            Ok(bytes) => Ok(bytes),
+            Err(HttpError::Cancelled) => Err(HttpError::Cancelled),
             Err(error) => {
-                tracing::warn!(url, error = %error, "请求失败，尝试下一个下载源");
-                last = error.to_string();
+                tracing::warn!(url, error = %error, "请求失败");
+                Err(HttpError::AllSourcesFailed {
+                    last: error.to_string(),
+                })
+            }
+        };
+    }
+
+    // 多候选源轮询：首次失败立即切换下一个源（避免在死源上连等 3 轮超时才切官方 CDN），全部试完后再按轮次退避重试
+    let mut active: Vec<&String> = urls.iter().collect();
+    let mut last = String::from("没有可用的地址");
+    for round in 0..=SMALL_RETRY_DELAYS_MS.len() {
+        let mut next_active = Vec::new();
+        for url in active {
+            match get_one_cancellable_with_doh(client, url, doh, cancel).await {
+                Ok(bytes) => return Ok(bytes),
+                Err(HttpError::Cancelled) => return Err(HttpError::Cancelled),
+                Err(error) => {
+                    tracing::warn!(url, round, error = %error, "请求失败，尝试下一个下载源");
+                    last = error.to_string();
+                    if is_retryable(&error) {
+                        next_active.push(url);
+                    }
+                }
             }
         }
+        let Some(&base_ms) = SMALL_RETRY_DELAYS_MS.get(round) else {
+            break;
+        };
+        if next_active.is_empty() {
+            break;
+        }
+        sleep_cancellable(jittered(base_ms), cancel).await?;
+        active = next_active;
     }
     Err(HttpError::AllSourcesFailed { last })
 }
@@ -540,6 +584,40 @@ fn jittered(base_ms: u64) -> Duration {
     Duration::from_millis(base_ms + nanos % (base_ms / 5 + 1))
 }
 
+async fn sleep_cancellable(
+    duration: Duration,
+    cancel: Option<&CancellationToken>,
+) -> Result<(), HttpError> {
+    let wait = tokio::time::sleep(duration);
+    match cancel {
+        Some(token) => tokio::select! {
+            biased;
+            () = token.cancelled() => Err(HttpError::Cancelled),
+            () = wait => Ok(()),
+        },
+        None => {
+            wait.await;
+            Ok(())
+        }
+    }
+}
+
+async fn get_one_cancellable_with_doh(
+    client: &Client,
+    url: &str,
+    doh: Option<&Doh>,
+    cancel: Option<&CancellationToken>,
+) -> Result<Vec<u8>, HttpError> {
+    match cancel {
+        Some(token) => tokio::select! {
+            biased;
+            () = token.cancelled() => Err(HttpError::Cancelled),
+            r = get_one_with_doh(client, url, doh) => r,
+        },
+        None => get_one_with_doh(client, url, doh).await,
+    }
+}
+
 async fn get_one_retrying(
     client: &Client,
     url: &str,
@@ -548,15 +626,7 @@ async fn get_one_retrying(
 ) -> Result<Vec<u8>, HttpError> {
     let mut attempt = 0;
     loop {
-        let result = match cancel {
-            Some(token) => tokio::select! {
-                biased;
-                () = token.cancelled() => return Err(HttpError::Cancelled),
-                r = get_one_with_doh(client, url, doh) => r,
-            },
-            None => get_one_with_doh(client, url, doh).await,
-        };
-        let error = match result {
+        let error = match get_one_cancellable_with_doh(client, url, doh, cancel).await {
             Ok(bytes) => return Ok(bytes),
             Err(error) => error,
         };
@@ -568,15 +638,7 @@ async fn get_one_retrying(
         }
         attempt += 1;
         tracing::info!(url, attempt, error = %error, "请求失败，稍后重试同一地址");
-        let wait = tokio::time::sleep(jittered(base_ms));
-        match cancel {
-            Some(token) => tokio::select! {
-                biased;
-                () = token.cancelled() => return Err(HttpError::Cancelled),
-                () = wait => {}
-            },
-            None => wait.await,
-        }
+        sleep_cancellable(jittered(base_ms), cancel).await?;
     }
 }
 
@@ -922,5 +984,26 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(fallback_body, b"hello");
+    }
+
+    #[tokio::test]
+    async fn multi_source_get_bytes_fails_over_on_first_error_before_retrying_primary() {
+        let (bad_base, bad_hits) = flaky_server(10, "502 Bad Gateway").await;
+        let (good_base, good_hits) = flaky_server(0, "200 OK").await;
+        let client = build_client().unwrap();
+
+        let body = get_bytes(
+            &client,
+            &[format!("{bad_base}/fail"), format!("{good_base}/ok")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(body, b"hello");
+        assert_eq!(
+            bad_hits.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "多候选源首个源失败后应立即切换下一个源，不能重复死磕同一源 3 次"
+        );
+        assert_eq!(good_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 }

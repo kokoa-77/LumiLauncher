@@ -38,7 +38,7 @@ use lumi_foundation::fs::{read_json, safe_join, write_atomic, write_json_atomic}
 use lumi_foundation::paths::GameDir;
 use lumi_meta::{Library, MavenCoord, VersionJson};
 use lumi_net::{
-    DownloadError, DownloadItem, DownloadProgress, Downloader, get_bytes_cancellable,
+    Doh, DownloadError, DownloadItem, DownloadProgress, Downloader, get_bytes_cancellable_with_doh,
     official_fallback_urls, sha1_file,
 };
 use lumi_platform::process::hidden_command;
@@ -274,9 +274,10 @@ where
 
     // 2. 安装器
     let installer = ctx.work_dir.join("installer.jar");
-    let installer_sha1 = fetch_maven_sha1(ctx.client, &src.installer_url, ctx.cancel).await?;
+    let doh = ctx.downloader.doh();
+    let installer_sha1 = fetch_maven_sha1(ctx.client, &src.installer_url, doh, ctx.cancel).await?;
     let item = DownloadItem {
-        urls: vec![src.installer_url.clone()],
+        urls: official_fallback_urls(&src.installer_url, doh),
         path: installer.clone(),
         sha1: Some(installer_sha1.clone()),
         size: None,
@@ -530,10 +531,11 @@ where
 pub(super) async fn fetch_maven_sha1(
     client: &Client,
     url: &str,
+    doh: Option<&Doh>,
     cancel: &CancellationToken,
 ) -> Result<String, InstallError> {
-    let candidates = official_fallback_urls(&format!("{url}.sha1"), None);
-    let bytes = get_bytes_cancellable(client, &candidates, cancel).await?;
+    let candidates = official_fallback_urls(&format!("{url}.sha1"), doh);
+    let bytes = get_bytes_cancellable_with_doh(client, &candidates, doh, cancel).await?;
     let text = String::from_utf8_lossy(&bytes);
     let hash = text
         .split_whitespace()

@@ -378,6 +378,11 @@ impl Downloader {
         self
     }
 
+    /// 返回关联下载引擎的 DoH 实例，供加载器等上游阶段联动降级分流。
+    pub fn doh(&self) -> Option<&Doh> {
+        self.engine.as_deref().map(|engine| engine.doh().as_ref())
+    }
+
     pub fn with_pause(mut self, pause: PauseControl) -> Self {
         self.pause = Some(pause);
         self
