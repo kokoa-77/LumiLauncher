@@ -1857,6 +1857,14 @@
       "directOnly": "只直连",
       "directOnlyHint": "仅通过点对点直连建立联机，不使用公共或自定义中转节点。",
       "directOnlyOverriddenHint": "隐私模式优先级更高，开启后当前仅通过中转连接。",
+      "nodeRegion": "公共中转节点区域",
+      "nodeRegionHint": "仅在开房或入房且未开启「只直连」时使用所选区域的公共中转节点；未联机时不发起任何节点请求。",
+      "nodeRegionDirectHint": "当前已开启「只直连」，不会连接或拉取任何公共中转节点。",
+      "nodeRegionOption": {
+        "auto": "跟随界面语言",
+        "global": "国际公共节点",
+        "chinaMainland": "中国大陆社区节点"
+      },
       "maxPlayers": "房间人数上限",
       "maxPlayersHint": "同时允许在房间内的最大玩家数（含房主，可设 1–16 人）。",
       "playersCount": "{{count}} 人",
@@ -1866,7 +1874,7 @@
       "nodesInputLabel": "自定义中转节点地址输入",
       "addNode": "添加",
       "removeNode": "移除节点",
-      "nodesEmpty": "尚未添加自定义节点，默认按社区节点状态列表自动挑选。",
+      "nodesEmpty": "尚未添加自定义节点，仅在开房或入房时按所选区域挑选公共中转节点。",
       "nodeError": {
         "empty": "请输入中转节点地址。",
         "tooLong": "节点地址长度不能超过 256 个字符。",
@@ -3815,7 +3823,7 @@
       "dismiss": "暂不提示"
     },
     "securityNoticeTitle": "安全边界与网络说明",
-    "securityNoticeBody": "仅向房主和正版门禁放行所需端口，默认优先尝试直连并在需要时通过社区节点中转；游戏内模组仅比对清单，不传输文件。",
+    "securityNoticeBody": "未开启联机时不发起任何联机网络请求，也不会自动下载 EasyTier。开启后仅向房主和正版门禁放行所需端口，默认优先直连并在需要时按所选区域中转；游戏内模组仅比对清单，不传输文件。",
     "roles": {
       "idle": "未开启",
       "host": "房主",

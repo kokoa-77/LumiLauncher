@@ -212,11 +212,12 @@ impl LinkService {
                 std::env::consts::ARCH
             ),
             format!(
-                "Component: {:?} v{} | Settings: mode={mode:?} privacy={} directOnly={} maxPlayers={} customNodes={}",
+                "Component: {:?} v{} | Settings: mode={mode:?} privacy={} directOnly={} nodeRegion={:?} maxPlayers={} customNodes={}",
                 snap.component.state,
                 snap.component.version,
                 normalized.privacy_mode,
                 normalized.direct_only,
+                normalized.node_region,
                 normalized.max_players,
                 normalized.custom_nodes.len()
             ),

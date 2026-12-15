@@ -12,8 +12,8 @@ mod network;
 mod patch;
 mod store;
 pub use link::{
-    DEFAULT_LINK_MAX_PLAYERS, LinkSettings, MAX_CUSTOM_NODES, MAX_LINK_PLAYERS, MAX_NODE_URL_LEN,
-    MIN_LINK_PLAYERS, NodeUrlError, sanitize_custom_nodes, validate_node_url,
+    DEFAULT_LINK_MAX_PLAYERS, LinkNodeRegion, LinkSettings, MAX_CUSTOM_NODES, MAX_LINK_PLAYERS,
+    MAX_NODE_URL_LEN, MIN_LINK_PLAYERS, NodeUrlError, sanitize_custom_nodes, validate_node_url,
 };
 use network::default_true;
 pub use network::{

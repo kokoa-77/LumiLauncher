@@ -16,6 +16,20 @@ pub const MAX_CUSTOM_NODES: usize = 8;
 /// 单条节点地址允许的最大字节长度。
 pub const MAX_NODE_URL_LEN: usize = 256;
 
+/// 联机公共中转节点的区域策略。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum LinkNodeRegion {
+    /// 自动跟随界面语言：中文使用国内社区节点，英文及其他语言使用国际公共节点
+    #[default]
+    Auto,
+    /// 国际公共节点（不请求国内状态页）
+    Global,
+    /// 中国大陆社区节点
+    ChinaMainland,
+}
+
 /// 联机隧道偏好与本机节点列表。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -25,6 +39,8 @@ pub struct LinkSettings {
     pub privacy_mode: bool,
     /// 只直连模式：不使用公共中转节点，仅尝试直连
     pub direct_only: bool,
+    /// 公共中转节点的区域策略（默认跟随界面语言）
+    pub node_region: LinkNodeRegion,
     /// 允许加入同一房间的最大人数（1–16，默认 8）
     pub max_players: u8,
     /// 本机自定义中转节点列表（按先后顺序优先使用，最多 8 条；不随偏好文件导出导入）
@@ -36,6 +52,7 @@ impl Default for LinkSettings {
         Self {
             privacy_mode: false,
             direct_only: false,
+            node_region: LinkNodeRegion::Auto,
             max_players: DEFAULT_LINK_MAX_PLAYERS,
             custom_nodes: Vec::new(),
         }

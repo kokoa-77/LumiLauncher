@@ -1,6 +1,7 @@
 //! 房主联机开房、手动补录局域网端口与关房命令。
 
 use launcher_core::link::easytier::args::TunnelMode;
+use launcher_core::link::easytier::nodes::EffectiveNodeRegion;
 use launcher_core::link::room::{HostOpenParams, LinkError, LinkErrorCode, LinkSnapshot};
 use tauri::State;
 use uuid::Uuid;
@@ -39,6 +40,12 @@ pub async fn link_host_open(
     let instance = crate::game::load_instance(&state, &instance_id)?;
     let instance_dir = instance.game_dir(&state.game())?;
     let link_settings = state.settings.get().link;
+    let ui_lang = state
+        .ui_language
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    let node_region = EffectiveNodeRegion::resolve(link_settings.node_region, &ui_lang);
     let mode = TunnelMode::from_flags(link_settings.privacy_mode, link_settings.direct_only);
     crate::telemetry::track_feature(
         &state.telemetry,
@@ -52,6 +59,7 @@ pub async fn link_host_open(
         lan_port,
         lan_manual: lan_port.is_some(),
         settings: link_settings,
+        node_region,
         lumi_version: env!("CARGO_PKG_VERSION").to_owned(),
     };
     match state.link.open_host(params).await {
@@ -126,6 +134,7 @@ mod tests {
     use launcher_core::config::LinkSettings;
     use launcher_core::instance::{InstanceConfig, LoaderKind, LoaderRef};
     use launcher_core::link::easytier::component::InstalledComponent;
+    use launcher_core::link::easytier::nodes::EffectiveNodeRegion;
     use launcher_core::link::easytier::status::PeerStatus;
     use launcher_core::link::gate::auth::BoxFuture;
     use launcher_core::link::gate::frame::GatePlayerInfo;
@@ -465,6 +474,7 @@ mod tests {
             lan_port,
             lan_manual: lan_port.is_some(),
             settings: LinkSettings::default(),
+            node_region: EffectiveNodeRegion::Global,
             lumi_version: "0.9.4".to_owned(),
         }
     }
@@ -743,6 +753,7 @@ mod tests {
                 account_uuid: Uuid::new_v4(),
                 account_name: "GuestPlayer".to_owned(),
                 settings: LinkSettings::default(),
+                node_region: EffectiveNodeRegion::Global,
                 lumi_version: "0.9.4".to_owned(),
                 joiner: Arc::new(DummyJoiner),
             })

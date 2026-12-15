@@ -696,10 +696,11 @@ fn link_settings_defaults_normalize_and_isolate_custom_nodes_across_portable_tra
     let defaults = Settings::default();
     assert!(!defaults.link.privacy_mode);
     assert!(!defaults.link.direct_only);
+    assert_eq!(defaults.link.node_region, LinkNodeRegion::Auto);
     assert_eq!(defaults.link.max_players, 8);
     assert!(defaults.link.custom_nodes.is_empty());
 
-    // 缺少 link 字段的老版本配置兼容补默认值
+    // 缺少 link 或缺少新增 nodeRegion 字段的老版本配置兼容补默认值
     let dir = tempfile::tempdir().unwrap();
     let legacy_path = dir.path().join("legacy-settings.json");
     std::fs::write(
@@ -710,6 +711,17 @@ fn link_settings_defaults_normalize_and_isolate_custom_nodes_across_portable_tra
     let legacy_loaded = SettingsStore::open(&legacy_path).get();
     assert!(!legacy_loaded.auto_check_updates);
     assert_eq!(legacy_loaded.link, LinkSettings::default());
+
+    let legacy_link_path = dir.path().join("legacy-link-settings.json");
+    std::fs::write(
+        &legacy_link_path,
+        r#"{ "schemaVersion": 2, "link": { "privacyMode": true, "maxPlayers": 6 } }"#,
+    )
+    .unwrap();
+    let legacy_link_loaded = SettingsStore::open(&legacy_link_path).get();
+    assert!(legacy_link_loaded.link.privacy_mode);
+    assert_eq!(legacy_link_loaded.link.max_players, 6);
+    assert_eq!(legacy_link_loaded.link.node_region, LinkNodeRegion::Auto);
 
     // 规范化：玩家数夹紧到 1..=16，自定义节点去重、过滤非法项并截断到 8 条
     let mut custom_inputs = vec![
@@ -747,6 +759,7 @@ fn link_settings_defaults_normalize_and_isolate_custom_nodes_across_portable_tra
     let mut source = Settings::default();
     source.link.privacy_mode = true;
     source.link.direct_only = true;
+    source.link.node_region = LinkNodeRegion::Global;
     source.link.max_players = 12;
     source.link.custom_nodes = vec!["tcp://remote-secret.example.org:11010".to_owned()];
 
@@ -764,6 +777,7 @@ fn link_settings_defaults_normalize_and_isolate_custom_nodes_across_portable_tra
     let imported = local.import_portable(&portable_json).unwrap();
     assert!(imported.link.privacy_mode);
     assert!(imported.link.direct_only);
+    assert_eq!(imported.link.node_region, LinkNodeRegion::Global);
     assert_eq!(imported.link.max_players, 12);
     assert_eq!(
         imported.link.custom_nodes,

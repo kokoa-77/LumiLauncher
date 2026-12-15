@@ -3,16 +3,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use lumi_foundation::config::LinkNodeRegion;
 use lumi_net::HttpClient;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::super::args::{MAX_PEERS_ARGS, validate_node_url};
 use super::{
-    COMMUNITY_HEARTBEAT_URL, COMMUNITY_STATUS_PAGE_URL, CommunityNodeCache,
-    FALLBACK_COMMUNITY_NODES, MAX_STATUS_PAGE_BYTES, NODE_CACHE_TTL, NODE_FETCH_TIMEOUT,
-    NodeFetchError, NodeProtocol, fallback_community_node_urls, fetch_community_nodes_from,
-    is_public_community_url, parse_community_nodes,
+    COMMUNITY_HEARTBEAT_URL, COMMUNITY_STATUS_PAGE_URL, CommunityNodeCache, EffectiveNodeRegion,
+    FALLBACK_COMMUNITY_NODES, GLOBAL_COMMUNITY_NODES, MAX_STATUS_PAGE_BYTES, NODE_CACHE_TTL,
+    NODE_FETCH_TIMEOUT, NodeFetchError, NodeProtocol, fallback_community_node_urls,
+    fetch_community_nodes_from, global_community_node_urls, is_public_community_url,
+    parse_community_nodes,
 };
 
 const REAL_STATUS_PAGE_CORPUS: &str =
@@ -618,4 +620,65 @@ async fn resolve_node_urls_uses_live_list_or_falls_back_without_polluting_cache(
     assert_eq!(cached_again, live_urls);
     assert_eq!(ok_hits.load(Ordering::SeqCst), 2);
     ok_server.abort();
+}
+
+#[test]
+fn global_nodes_are_valid_public_urls_without_cn_domains() {
+    assert!(!GLOBAL_COMMUNITY_NODES.is_empty());
+    assert!(GLOBAL_COMMUNITY_NODES.len() <= MAX_PEERS_ARGS);
+    for raw in GLOBAL_COMMUNITY_NODES {
+        let normalized = validate_node_url(raw).expect("国际节点格式必须合法");
+        assert_eq!(normalized, *raw);
+        assert!(
+            is_public_community_url(&normalized),
+            "国际节点必须是公网地址: {raw}"
+        );
+        assert!(
+            !normalized.to_ascii_lowercase().contains(".cn:"),
+            "国际节点池不得包含 .cn 域名: {raw}"
+        );
+    }
+}
+
+#[test]
+fn effective_node_region_resolves_auto_and_explicit_overrides() {
+    assert_eq!(
+        EffectiveNodeRegion::resolve(LinkNodeRegion::Auto, "en"),
+        EffectiveNodeRegion::Global
+    );
+    assert_eq!(
+        EffectiveNodeRegion::resolve(LinkNodeRegion::Auto, "en-US"),
+        EffectiveNodeRegion::Global
+    );
+    assert_eq!(
+        EffectiveNodeRegion::resolve(LinkNodeRegion::Auto, ""),
+        EffectiveNodeRegion::Global
+    );
+    assert_eq!(
+        EffectiveNodeRegion::resolve(LinkNodeRegion::Auto, "zh-CN"),
+        EffectiveNodeRegion::ChinaMainland
+    );
+    assert_eq!(
+        EffectiveNodeRegion::resolve(LinkNodeRegion::Auto, "zh"),
+        EffectiveNodeRegion::ChinaMainland
+    );
+    assert_eq!(
+        EffectiveNodeRegion::resolve(LinkNodeRegion::Global, "zh-CN"),
+        EffectiveNodeRegion::Global
+    );
+    assert_eq!(
+        EffectiveNodeRegion::resolve(LinkNodeRegion::ChinaMainland, "en"),
+        EffectiveNodeRegion::ChinaMainland
+    );
+}
+
+#[tokio::test]
+async fn resolve_node_urls_for_global_returns_global_list_without_network() {
+    let client = direct_test_client();
+    let mut cache = CommunityNodeCache::default();
+    let urls = cache
+        .resolve_node_urls_for_region(&client, EffectiveNodeRegion::Global)
+        .await;
+    assert_eq!(urls, global_community_node_urls());
+    assert!(cache.get_fresh_at(Instant::now()).is_none());
 }

@@ -259,6 +259,7 @@ async fn open_test_host(service: &LinkService) {
         lan_port: None,
         lan_manual: false,
         settings: LinkSettings::default(),
+        node_region: launcher_core::link::easytier::nodes::EffectiveNodeRegion::Global,
         lumi_version: "0.9.4".to_owned(),
     };
     service
@@ -588,6 +589,7 @@ async fn format_diagnostics_exports_summary_and_redacts_secrets_and_paths() {
     let settings = LinkSettings {
         privacy_mode: true,
         direct_only: false,
+        node_region: launcher_core::config::LinkNodeRegion::Auto,
         max_players: 6,
         custom_nodes: vec!["tcp://203.0.113.88:11010".to_owned()],
     };
@@ -595,6 +597,7 @@ async fn format_diagnostics_exports_summary_and_redacts_secrets_and_paths() {
 
     assert!(report.contains("Lumi Link Diagnostics | v0.10.2"));
     assert!(report.contains("mode=Privacy"));
+    assert!(report.contains("nodeRegion=Auto"));
     assert!(report.contains("customNodes=1"));
     assert!(report.contains("route_wait: ready in 120ms"));
     assert!(!report.contains("LUMI-ABCD-EFGH-JKMN-PQRS"));

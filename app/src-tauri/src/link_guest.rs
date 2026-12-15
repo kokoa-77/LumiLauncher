@@ -6,6 +6,7 @@ use launcher_core::auth::accounts::VerifyError;
 use launcher_core::auth::microsoft::{self, AuthError};
 use launcher_core::link::code::{RoomCode, RoomCodeError};
 use launcher_core::link::easytier::args::TunnelMode;
+use launcher_core::link::easytier::nodes::EffectiveNodeRegion;
 use launcher_core::link::gate::guest::MojangSessionJoiner;
 use launcher_core::link::room::{GuestJoinParams, LinkError, LinkErrorCode, LinkSnapshot};
 use serde::Serialize;
@@ -121,6 +122,12 @@ pub async fn link_join(
     let auth_client = state.auth_http_client();
     let joiner = Arc::new(MojangSessionJoiner::new(auth_client, session));
     let link_settings = state.settings.get().link;
+    let ui_lang = state
+        .ui_language
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    let node_region = EffectiveNodeRegion::resolve(link_settings.node_region, &ui_lang);
     let mode = TunnelMode::from_flags(link_settings.privacy_mode, link_settings.direct_only);
     crate::telemetry::track_feature(
         &state.telemetry,
@@ -131,6 +138,7 @@ pub async fn link_join(
         account_uuid,
         account_name,
         settings: link_settings,
+        node_region,
         lumi_version: env!("CARGO_PKG_VERSION").to_owned(),
         joiner,
     };
@@ -213,6 +221,7 @@ mod tests {
     use launcher_core::link::code::RoomCode;
     use launcher_core::link::easytier::args::EasyTierRole;
     use launcher_core::link::easytier::component::InstalledComponent;
+    use launcher_core::link::easytier::nodes::EffectiveNodeRegion;
     use launcher_core::link::easytier::status::{ConnectionKind, PeerStatus};
     use launcher_core::link::gate::auth::BoxFuture;
     use launcher_core::link::gate::frame::GatePlayerInfo;
@@ -605,6 +614,7 @@ mod tests {
             account_uuid: uuid,
             account_name: "GuestPlayer".to_owned(),
             settings: LinkSettings::default(),
+            node_region: EffectiveNodeRegion::Global,
             lumi_version: "0.9.4".to_owned(),
             joiner: Arc::new(DummyJoiner {
                 uuid,
@@ -758,6 +768,7 @@ mod tests {
                 lan_port: Some(51234),
                 lan_manual: true,
                 settings: LinkSettings::default(),
+                node_region: EffectiveNodeRegion::Global,
                 lumi_version: "0.9.4".to_owned(),
             })
             .await
@@ -800,6 +811,7 @@ mod tests {
                 lan_port: Some(51234),
                 lan_manual: true,
                 settings: LinkSettings::default(),
+                node_region: EffectiveNodeRegion::Global,
                 lumi_version: "0.9.4".to_owned(),
             })
             .await

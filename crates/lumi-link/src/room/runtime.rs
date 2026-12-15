@@ -20,7 +20,7 @@ use super::types::{
     LocalPackScanner, RoomTimingConfig, SystemClock, TunnelBackend, TunnelHandle,
     TunnelStartRequest,
 };
-use crate::easytier::args::{EasyTierLaunchConfig, EasyTierRole, build_core_args};
+use crate::easytier::args::{EasyTierLaunchConfig, EasyTierRole, TunnelMode, build_core_args};
 use crate::easytier::component::{
     ComponentError, InstalledComponent, TargetPlatform, component_dir, package_spec_for,
     verify_component_sync,
@@ -244,12 +244,15 @@ impl TunnelBackend for RealTunnelBackend {
             };
 
             let general_client = self.clients.general();
-            let community_nodes = self
-                .node_cache
-                .lock()
-                .await
-                .resolve_node_urls(&general_client)
-                .await;
+            let community_nodes = if request.mode == TunnelMode::DirectOnly {
+                Vec::new()
+            } else {
+                self.node_cache
+                    .lock()
+                    .await
+                    .resolve_node_urls_for_region(&general_client, request.node_region)
+                    .await
+            };
             let role_label = match role {
                 EasyTierRole::Host { .. } => "host",
                 EasyTierRole::Guest { .. } => "guest",
@@ -272,6 +275,7 @@ impl TunnelBackend for RealTunnelBackend {
             tracing::info!(
                 role = role_label,
                 mode = ?request.mode,
+                node_region = ?request.node_region,
                 hostname = %request.hostname,
                 rpc_port,
                 ?forward_port,

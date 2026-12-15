@@ -814,6 +814,7 @@ let settings = {
   link: {
     privacyMode: false,
     directOnly: false,
+    nodeRegion: "auto",
     maxPlayers: 8,
     customNodes: [],
   },

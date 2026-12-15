@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Settings } from "@/lib/bindings";
+import type { LinkNodeRegion, Settings } from "@/lib/bindings";
 import { MAX_CUSTOM_NODES, validateLinkNodeUrl } from "@/lib/linkNodeUrl";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/Field";
@@ -29,6 +29,15 @@ export function LinkSettings({ settings, update }: { settings: Settings; update:
       })),
     [t],
   );
+  const nodeRegionOptions = useMemo<{ value: LinkNodeRegion; label: string }[]>(
+    () => [
+      { value: "auto", label: t("settings.linkPage.nodeRegionOption.auto") },
+      { value: "global", label: t("settings.linkPage.nodeRegionOption.global") },
+      { value: "chinaMainland", label: t("settings.linkPage.nodeRegionOption.chinaMainland") },
+    ],
+    [t],
+  );
+  const directOnlyActive = link.directOnly && !link.privacyMode;
 
   const setLink = (patch: Partial<Settings["link"]>) =>
     update((s) => ({ ...s, link: { ...s.link, ...patch } }));
@@ -86,6 +95,25 @@ export function LinkSettings({ settings, update }: { settings: Settings; update:
               disabled={link.privacyMode}
               onChange={(directOnly) => setLink({ directOnly })}
             />
+          }
+        />
+        <Row
+          label={t("settings.linkPage.nodeRegion")}
+          hint={
+            directOnlyActive
+              ? t("settings.linkPage.nodeRegionDirectHint")
+              : t("settings.linkPage.nodeRegionHint")
+          }
+          control={
+            <div className="w-44">
+              <Select
+                label={t("settings.linkPage.nodeRegion")}
+                value={link.nodeRegion}
+                options={nodeRegionOptions}
+                disabled={directOnlyActive}
+                onChange={(nodeRegion) => setLink({ nodeRegion: nodeRegion as LinkNodeRegion })}
+              />
+            </div>
           }
         />
         <Row

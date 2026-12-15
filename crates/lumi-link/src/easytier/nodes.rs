@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::time::{Duration, Instant};
 
+use lumi_foundation::config::LinkNodeRegion;
 use lumi_net::HttpClient;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -34,9 +35,50 @@ pub const FALLBACK_COMMUNITY_NODES: &[&str] = &[
     "tcp://225284.xyz:11010",
 ];
 
+/// EasyTier 官方国际公共节点（英文及海外环境默认使用，不访问国内状态页或 `.cn` 域名）
+pub const GLOBAL_COMMUNITY_NODES: &[&str] = &[
+    "tcp://public.easytier.top:11010",
+    "udp://public.easytier.top:11010",
+];
+
+/// 联机隧道实际生效的公共中转节点区域
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EffectiveNodeRegion {
+    /// 国际公共节点（默认，不请求国内状态页）
+    #[default]
+    Global,
+    /// 中国大陆社区公共节点优选与兜底
+    ChinaMainland,
+}
+
+impl EffectiveNodeRegion {
+    /// 按设置的区域策略与当前界面语言解析实际生效的公共节点池
+    pub fn resolve(region: LinkNodeRegion, ui_language: &str) -> Self {
+        match region {
+            LinkNodeRegion::Global => Self::Global,
+            LinkNodeRegion::ChinaMainland => Self::ChinaMainland,
+            LinkNodeRegion::Auto => {
+                if ui_language.trim().to_ascii_lowercase().starts_with("zh") {
+                    Self::ChinaMainland
+                } else {
+                    Self::Global
+                }
+            }
+        }
+    }
+}
+
 /// 返回经实测验证的社区公共节点兜底地址列表
 pub fn fallback_community_node_urls() -> Vec<String> {
     FALLBACK_COMMUNITY_NODES
+        .iter()
+        .map(|url| (*url).to_owned())
+        .collect()
+}
+
+/// 返回国际公共中转节点地址列表
+pub fn global_community_node_urls() -> Vec<String> {
+    GLOBAL_COMMUNITY_NODES
         .iter()
         .map(|url| (*url).to_owned())
         .collect()
@@ -221,6 +263,18 @@ impl CommunityNodeCache {
             Instant::now(),
         )
         .await
+    }
+
+    /// 按生效区域解析可用公共中转节点列表：国际区域直接使用国际公共节点，不发起国内状态页请求
+    pub async fn resolve_node_urls_for_region(
+        &mut self,
+        client: &HttpClient,
+        region: EffectiveNodeRegion,
+    ) -> Vec<String> {
+        match region {
+            EffectiveNodeRegion::Global => global_community_node_urls(),
+            EffectiveNodeRegion::ChinaMainland => self.resolve_node_urls(client).await,
+        }
     }
 }
 

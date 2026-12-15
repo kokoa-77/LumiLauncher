@@ -26,6 +26,7 @@ use super::types::{
 use crate::code::{RoomCode, RoomSecrets};
 use crate::easytier::args::{EasyTierRole, TunnelMode};
 use crate::easytier::component::InstalledComponent;
+use crate::easytier::nodes::EffectiveNodeRegion;
 use crate::easytier::status::PeerStatus;
 use crate::gate::guest::{GuestGateError, GuestTerminationReason};
 use crate::lan::detect_lan_port;
@@ -61,6 +62,7 @@ pub(super) struct HostRuntime {
     hostname: String,
     tunnel_mode: TunnelMode,
     custom_nodes: Vec<String>,
+    node_region: EffectiveNodeRegion,
     instance_id: String,
     instance_dir: PathBuf,
     instance_config: InstanceConfig,
@@ -88,6 +90,7 @@ impl HostRuntime {
             machine_id: self.machine_id.clone(),
             hostname: self.hostname.clone(),
             custom_nodes: self.custom_nodes.clone(),
+            node_region: self.node_region,
         }
     }
 }
@@ -100,6 +103,7 @@ struct GuestRuntime {
     hostname: String,
     tunnel_mode: TunnelMode,
     custom_nodes: Vec<String>,
+    node_region: EffectiveNodeRegion,
     forward_port: u16,
     bound_account_uuid: Uuid,
     bound_account_name: String,
@@ -124,6 +128,7 @@ impl GuestRuntime {
             machine_id: self.machine_id.clone(),
             hostname: self.hostname.clone(),
             custom_nodes: self.custom_nodes.clone(),
+            node_region: self.node_region,
         }
     }
 }
@@ -306,6 +311,7 @@ impl RoomMachine {
             machine_id: machine_id.clone(),
             hostname: hostname.clone(),
             custom_nodes: settings.custom_nodes.clone(),
+            node_region: params.node_region,
         };
 
         let tunnel = match self.deps.tunnel.start_tunnel(request).await {
@@ -346,6 +352,7 @@ impl RoomMachine {
             hostname,
             tunnel_mode,
             custom_nodes: settings.custom_nodes,
+            node_region: params.node_region,
             instance_id: params.instance_id.clone(),
             instance_dir: params.instance_dir,
             instance_config: params.instance_config,
@@ -529,6 +536,7 @@ impl RoomMachine {
             machine_id: machine_id.clone(),
             hostname: hostname.clone(),
             custom_nodes: settings.custom_nodes.clone(),
+            node_region: params.node_region,
         };
 
         let mut tunnel = match self.deps.tunnel.start_tunnel(request).await {
@@ -632,6 +640,7 @@ impl RoomMachine {
             hostname,
             tunnel_mode,
             custom_nodes: settings.custom_nodes,
+            node_region: params.node_region,
             forward_port,
             bound_account_uuid: params.account_uuid,
             bound_account_name: params.account_name.clone(),

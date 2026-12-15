@@ -1859,6 +1859,14 @@
       "directOnly": "Direct connection only",
       "directOnlyHint": "Establish peer-to-peer direct connections only without public or custom relay nodes.",
       "directOnlyOverriddenHint": "Privacy mode takes precedence and currently routes all connections through relays.",
+      "nodeRegion": "Public relay region",
+      "nodeRegionHint": "Controls which public EasyTier relay pool is used when hosting or joining a room. No relay list is contacted while idle or in direct-only mode.",
+      "nodeRegionDirectHint": "Direct connection only is active, so public relay nodes are not contacted.",
+      "nodeRegionOption": {
+        "auto": "Follow UI language",
+        "global": "Global relays",
+        "chinaMainland": "China mainland"
+      },
       "maxPlayers": "Room player limit",
       "maxPlayersHint": "Maximum number of players allowed in a room at once, including the host (1–16).",
       "playersCount_one": "{{count}} player",
@@ -1869,7 +1877,7 @@
       "nodesInputLabel": "Custom relay node URL",
       "addNode": "Add",
       "removeNode": "Remove node",
-      "nodesEmpty": "No custom relay nodes configured; Lumi picks from the community relay list by default.",
+      "nodesEmpty": "No custom relay nodes configured; Lumi uses your selected regional public relay pool only when starting or joining a room.",
       "nodeError": {
         "empty": "Enter a relay node URL.",
         "tooLong": "Node URL cannot exceed 256 characters.",
@@ -4080,7 +4088,7 @@
       "dismiss": "Dismiss"
     },
     "securityNoticeTitle": "Security & Network Notice",
-    "securityNoticeBody": "Only the verified gate port is exposed over the tunnel. Connections prefer direct P2P and fall back to community relays when needed; mod manifests are compared without transferring files.",
+    "securityNoticeBody": "Lumi makes zero multiplayer network requests and never downloads EasyTier until you opt in. When active, only the verified session gate port is forwarded; connections prefer direct P2P and fall back to your selected regional relay pool unless direct-only mode is enabled.",
     "roles": {
       "idle": "Idle",
       "host": "Host",

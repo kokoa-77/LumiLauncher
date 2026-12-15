@@ -18,6 +18,7 @@ use crate::easytier::component::{
     EASYTIER_RELEASE_URL, EASYTIER_VERSION, InstalledComponent, TargetPlatform, archive_file_name,
     package_spec_for,
 };
+use crate::easytier::nodes::EffectiveNodeRegion;
 use crate::easytier::status::{ConnectionKind, PeerStatus};
 use crate::gate::auth::BoxFuture;
 use crate::gate::frame::GatePlayerInfo;
@@ -430,6 +431,7 @@ pub struct HostOpenParams {
     pub lan_port: Option<u16>,
     pub lan_manual: bool,
     pub settings: LinkSettings,
+    pub node_region: EffectiveNodeRegion,
     pub lumi_version: String,
 }
 
@@ -440,6 +442,7 @@ pub struct GuestJoinParams {
     pub account_uuid: Uuid,
     pub account_name: String,
     pub settings: LinkSettings,
+    pub node_region: EffectiveNodeRegion,
     pub lumi_version: String,
     pub joiner: Arc<dyn SessionJoiner>,
 }
@@ -451,6 +454,7 @@ impl fmt::Debug for GuestJoinParams {
             .field("account_uuid", &self.account_uuid)
             .field("account_name", &self.account_name)
             .field("settings", &self.settings)
+            .field("node_region", &self.node_region)
             .field("lumi_version", &self.lumi_version)
             .field("joiner", &"<SessionJoiner>")
             .finish()
@@ -513,6 +517,7 @@ pub struct TunnelStartRequest {
     pub machine_id: String,
     pub hostname: String,
     pub custom_nodes: Vec<String>,
+    pub node_region: EffectiveNodeRegion,
 }
 
 impl fmt::Debug for TunnelStartRequest {
@@ -526,6 +531,7 @@ impl fmt::Debug for TunnelStartRequest {
             .field("machine_id", &self.machine_id)
             .field("hostname", &self.hostname)
             .field("custom_nodes", &self.custom_nodes)
+            .field("node_region", &self.node_region)
             .finish()
     }
 }

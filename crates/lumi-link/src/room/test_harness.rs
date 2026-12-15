@@ -19,6 +19,7 @@ use super::types::{
 };
 use crate::code::GateBinding;
 use crate::easytier::component::InstalledComponent;
+use crate::easytier::nodes::EffectiveNodeRegion;
 use crate::easytier::status::{ConnectionKind, HostRouteError, PeerStatus};
 use crate::gate::auth::BoxFuture;
 use crate::gate::frame::{GatePlayerInfo, Nonce32};
@@ -802,6 +803,7 @@ pub(super) fn host_params() -> HostOpenParams {
         lan_port: None,
         lan_manual: false,
         settings: LinkSettings::default(),
+        node_region: EffectiveNodeRegion::Global,
         lumi_version: "0.9.4".to_owned(),
     }
 }
@@ -812,6 +814,7 @@ pub(super) fn guest_params(room_code: String, settings: LinkSettings) -> GuestJo
         account_uuid: Uuid::from_u128(0x1111_2222_3333_4444_5555_6666_7777_8888),
         account_name: "GuestPlayer".to_owned(),
         settings,
+        node_region: EffectiveNodeRegion::Global,
         lumi_version: "0.9.4".to_owned(),
         joiner: Arc::new(DummySessionJoiner),
     }

@@ -361,6 +361,12 @@ export function SettingsDialog() {
         keywords: "link direct p2p 联机 只直连",
       },
       {
+        id: "linkNodeRegion",
+        section: "link",
+        label: t("settings.linkPage.nodeRegion"),
+        keywords: "link region relay global china node 联机 节点 区域 国际 大陆",
+      },
+      {
         id: "linkMaxPlayers",
         section: "link",
         label: t("settings.linkPage.maxPlayers"),

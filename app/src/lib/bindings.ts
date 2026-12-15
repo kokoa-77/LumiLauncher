@@ -1954,6 +1954,15 @@ export type LinkErrorCode = "link.componentMissing" | "link.componentCorrupt" | 
 
 export type LinkKind = "source" | "issues" | "wiki" | "discord" | "website" | "donate";
 
+/**  联机公共中转节点的区域策略。 */
+export type LinkNodeRegion = 
+/**  自动跟随界面语言：中文使用国内社区节点，英文及其他语言使用国际公共节点 */
+"auto" | 
+/**  国际公共节点（不请求国内状态页） */
+"global" | 
+/**  中国大陆社区节点 */
+"chinaMainland";
+
 /**  联机房间当前生命周期阶段。 */
 export type LinkPhase = "idle" | "checkingComponent" | "startingTunnel" | "waitingLan" | "connectingGate" | "ready" | "hostAway" | "closing" | "error";
 
@@ -1975,6 +1984,8 @@ export type LinkSettings = {
 	privacyMode: boolean,
 	/**  只直连模式：不使用公共中转节点，仅尝试直连 */
 	directOnly: boolean,
+	/**  公共中转节点的区域策略（默认跟随界面语言） */
+	nodeRegion: LinkNodeRegion,
 	/**  允许加入同一房间的最大人数（1–16，默认 8） */
 	maxPlayers: number,
 	/**  本机自定义中转节点列表（按先后顺序优先使用，最多 8 条；不随偏好文件导出导入） */
