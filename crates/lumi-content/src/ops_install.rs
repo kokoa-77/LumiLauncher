@@ -1,6 +1,104 @@
 //! 远程内容安装计划、两阶段下载提交与本地文件导入。
 
 use super::*;
+use futures_util::stream::{self, StreamExt};
+
+/// 单次批量预检与加入待装清单的最大项目数。
+pub const MAX_BATCH_RESOLVE_ITEMS: usize = 50;
+
+/// 批量预检的单个请求项目（来源平台、项目 ID、资源类型与展示名）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct BatchResolveItem {
+    pub source: ContentSource,
+    pub project_id: String,
+    pub kind: ContentKind,
+    pub title: String,
+}
+
+/// 批量预检中单条解析失败的条目摘要。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct BatchResolveFailure {
+    pub source: ContentSource,
+    pub project_id: String,
+    pub title: String,
+    /// 对应 `error.backend.*` 错误码，便于前端按语言展示。
+    pub code: String,
+    pub reason: String,
+}
+
+/// 批量预检合并结果（全局去重后的待装计划 + 被跳过的失败项）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct BatchResolveResult {
+    pub items: Vec<modrinth::PlanItem>,
+    pub failed: Vec<BatchResolveFailure>,
+}
+
+fn reason_priority(reason: modrinth::PlanReason) -> u8 {
+    match reason {
+        modrinth::PlanReason::Requested => 2,
+        modrinth::PlanReason::ShaderLoader => 1,
+        modrinth::PlanReason::Dependency => 0,
+    }
+}
+
+/// 合并多个独立解析计划：按 `(source, project_id)` 与 `(source, version_id)` 全局去重，
+/// 当同一项目既被用户显式选择又作为前置出现时升级保留最高优先级原因，并按 `Requested -> ShaderLoader -> Dependency` 稳定排序。
+pub fn merge_batch_plans(plans: Vec<Vec<modrinth::PlanItem>>) -> Vec<modrinth::PlanItem> {
+    let mut by_project: HashMap<(ContentSource, String), usize> = HashMap::new();
+    let mut merged: Vec<modrinth::PlanItem> = Vec::new();
+
+    for plan in plans {
+        for item in plan {
+            let key = (item.source, item.project_id.clone());
+            if let Some(&idx) = by_project.get(&key) {
+                if reason_priority(item.reason) > reason_priority(merged[idx].reason) {
+                    merged[idx] = item;
+                }
+            } else {
+                let idx = merged.len();
+                by_project.insert(key, idx);
+                merged.push(item);
+            }
+        }
+    }
+
+    let mut seen_versions: HashSet<(ContentSource, String)> = HashSet::new();
+    let mut requested = Vec::new();
+    let mut shader_loaders = Vec::new();
+    let mut dependencies = Vec::new();
+
+    for item in merged {
+        if !seen_versions.insert((item.source, item.version_id.clone())) {
+            continue;
+        }
+        match item.reason {
+            modrinth::PlanReason::Requested => requested.push(item),
+            modrinth::PlanReason::ShaderLoader => shader_loaders.push(item),
+            modrinth::PlanReason::Dependency => dependencies.push(item),
+        }
+    }
+
+    requested.extend(shader_loaders);
+    requested.extend(dependencies);
+    requested
+}
+
+fn batch_failure_code(err: &ContentError) -> &'static str {
+    match err {
+        ContentError::NoCompatibleVersion { .. } => "content.no_version",
+        ContentError::NeedsLoader => "content.needs_loader",
+        ContentError::NoCurseForgeKey => "curseforge.no_key",
+        ContentError::CurseForgeDenied { .. } => "curseforge.denied",
+        ContentError::Http(_) => "network.failed",
+        _ => "content.failed",
+    }
+}
 
 impl InstanceContent {
     /// 安装前把要装的文件都查清楚：下载地址、哈希、放哪个文件夹。
@@ -18,9 +116,11 @@ impl InstanceContent {
             .filter(|p| p.kind == ContentKind::Mod && p.reason == modrinth::PlanReason::Dependency)
             .map(|p| p.project_id.clone())
             .collect();
+        let mut seen_mr_versions = HashSet::new();
         let modrinth_ids: Vec<String> = plan
             .iter()
             .filter(|p| p.source == ContentSource::Modrinth)
+            .filter(|p| seen_mr_versions.insert(p.version_id.clone()))
             .map(|p| p.version_id.clone())
             .collect();
         for version in modrinth::fetch_versions(client, &modrinth_ids).await? {
@@ -68,9 +168,11 @@ impl InstanceContent {
         }
 
         let mut manual = Vec::new();
+        let mut seen_cf_versions = HashSet::new();
         let cf_items: Vec<&modrinth::PlanItem> = plan
             .iter()
             .filter(|p| p.source == ContentSource::CurseForge)
+            .filter(|p| seen_cf_versions.insert(p.version_id.as_str()))
             .collect();
         if !cf_items.is_empty() {
             let ids = cf_items
@@ -540,6 +642,114 @@ impl InstanceContent {
             tracing::warn!(%error, "保存识别缓存失败");
         }
         Ok(installed)
+    }
+
+    /// 批量并发预检待装内容：按 `(source, project_id)` 去重并限制上限，单条失败收集到 `failed` 而非整批中止，
+    /// 成功项通过 [`merge_batch_plans`] 全局合并去重公共前置。
+    pub async fn resolve_batch(
+        &self,
+        client: &Client,
+        curseforge: &curseforge::CurseForge,
+        game_version: &str,
+        loader_slug: Option<&str>,
+        cf_loader_id: Option<u32>,
+        items: &[BatchResolveItem],
+    ) -> Result<BatchResolveResult, ContentError> {
+        let mut seen = HashSet::new();
+        let unique: Vec<BatchResolveItem> = items
+            .iter()
+            .filter(|item| seen.insert((item.source, item.project_id.clone())))
+            .take(MAX_BATCH_RESOLVE_ITEMS)
+            .cloned()
+            .collect();
+        if unique.is_empty() {
+            return Ok(BatchResolveResult {
+                items: Vec::new(),
+                failed: Vec::new(),
+            });
+        }
+
+        let has_modrinth = unique
+            .iter()
+            .any(|item| item.source == ContentSource::Modrinth);
+        let has_cf = unique
+            .iter()
+            .any(|item| item.source == ContentSource::CurseForge);
+
+        let mr_installed = if has_modrinth {
+            self.installed_projects(client).await?
+        } else {
+            HashSet::new()
+        };
+        let cf_installed = if has_cf {
+            self.installed_curseforge(curseforge).await?
+        } else {
+            HashSet::new()
+        };
+
+        let mr_target = modrinth::Target {
+            game_version,
+            loader: loader_slug,
+            installed: &mr_installed,
+        };
+        let cf_target = curseforge::Target {
+            game_version,
+            loader: cf_loader_id,
+            installed: &cf_installed,
+        };
+
+        let mr_target_ref = &mr_target;
+        let cf_target_ref = &cf_target;
+
+        let mut outcomes: Vec<(
+            usize,
+            BatchResolveItem,
+            Result<Vec<modrinth::PlanItem>, ContentError>,
+        )> = stream::iter(unique.into_iter().enumerate())
+            .map(|(idx, item)| async move {
+                let res = match item.source {
+                    ContentSource::Modrinth => {
+                        modrinth::resolve(client, mr_target_ref, &item.project_id, item.kind).await
+                    }
+                    ContentSource::CurseForge => match item.project_id.parse::<u32>() {
+                        Ok(mod_id) => {
+                            curseforge
+                                .resolve(client, cf_target_ref, mod_id, item.kind)
+                                .await
+                        }
+                        Err(_) => Err(ContentError::CurseForge(format!(
+                            "CurseForge 项目编号不对：{}",
+                            item.project_id
+                        ))),
+                    },
+                };
+                (idx, item, res)
+            })
+            .buffer_unordered(4)
+            .collect()
+            .await;
+
+        outcomes.sort_by_key(|(idx, _, _)| *idx);
+
+        let mut ok_plans = Vec::new();
+        let mut failed = Vec::new();
+        for (_, item, res) in outcomes {
+            match res {
+                Ok(plan) => ok_plans.push(plan),
+                Err(err) => failed.push(BatchResolveFailure {
+                    source: item.source,
+                    project_id: item.project_id,
+                    title: item.title,
+                    code: batch_failure_code(&err).to_owned(),
+                    reason: err.to_string(),
+                }),
+            }
+        }
+
+        Ok(BatchResolveResult {
+            items: merge_batch_plans(ok_plans),
+            failed,
+        })
     }
 }
 

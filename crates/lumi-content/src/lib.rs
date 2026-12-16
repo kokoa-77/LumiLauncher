@@ -720,6 +720,10 @@ mod ops_scan;
 mod ops_update;
 use ops_active::*;
 pub use ops_active::{HistoryAction, HistoryView};
+pub use ops_install::{
+    BatchResolveFailure, BatchResolveItem, BatchResolveResult, MAX_BATCH_RESOLVE_ITEMS,
+    merge_batch_plans,
+};
 
 #[cfg(test)]
 mod tests;
