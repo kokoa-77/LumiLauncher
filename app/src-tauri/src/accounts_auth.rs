@@ -144,8 +144,8 @@ pub async fn accounts_microsoft_login(
             id
         }
         Err(error) => {
-            if is_new {
-                let _ = vault_remove(&accounts.vault, &target_id).await;
+            if is_new && let Err(rm_err) = vault_remove(&accounts.vault, &target_id).await {
+                tracing::warn!(%rm_err, "账号保存失败后回滚密钥库记录失败");
             }
             return Err(error.into());
         }
@@ -161,14 +161,17 @@ pub async fn accounts_microsoft_login(
     );
     let skins_dir = accounts.store.skins_dir().to_path_buf();
     let keep = accounts.store.active_asset_hashes();
-    let _ = tokio::task::spawn_blocking(move || skin::gc_unused(&skins_dir, &keep)).await;
+    if let Err(err) = tokio::task::spawn_blocking(move || skin::gc_unused(&skins_dir, &keep)).await
+    {
+        tracing::warn!(%err, "皮肤缓存垃圾回收任务执行失败");
+    }
     Ok(accounts_state(&state))
 }
 
 async fn open_login_browser(app: &AppHandle, url: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
-        let _ = app;
+        drop(app);
         let owned = url.to_owned();
         tokio::task::spawn_blocking(move || {
             launcher_core::platform::desktop::open_external_url(&owned)
@@ -360,7 +363,7 @@ pub async fn accounts_prewarm(
         }
     };
     let cancel = CancellationToken::new();
-    let _ = ensure_verified_session(&app, &state, &target, &cancel).await?;
+    drop(ensure_verified_session(&app, &state, &target, &cancel).await?);
     let health = state
         .accounts
         .health

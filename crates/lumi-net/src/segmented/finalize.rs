@@ -7,6 +7,34 @@ use std::sync::Mutex;
 use super::*;
 
 /// Zero-set_len Segment-0 Live-Hash Relay Single-Pass Merge（由调用方 `Downloader::download_one` 持有路径锁）。
+pub(super) async fn persist_part_meta_logged(
+    meta_path: &Path,
+    meta: &PartMeta,
+    stage: &'static str,
+) {
+    if let Err(err) = write_json_atomic_async(meta_path, meta).await {
+        tracing::warn!(
+            path = %meta_path.display(),
+            stage,
+            %err,
+            "failed to persist segmented download metadata"
+        );
+    }
+}
+
+fn remove_sync_logged(path: &Path, stage: &'static str) {
+    if let Err(err) = remove_with_win_retry_sync(path)
+        && err.kind() != io::ErrorKind::NotFound
+    {
+        tracing::debug!(
+            path = %path.display(),
+            stage,
+            %err,
+            "failed to remove segmented artifact"
+        );
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn finalize_completed_segments(
     item: &DownloadItem,
@@ -27,7 +55,7 @@ pub(super) async fn finalize_completed_segments(
             last_modified,
             segments: snapshot_segs,
         };
-        let _ = write_json_atomic_async(meta_path, &meta).await;
+        persist_part_meta_logged(meta_path, &meta, "finalize_cancelled").await;
         return SegmentedOutcome::Cancelled;
     };
     let mut disk_guard = engine.metrics().begin_disk_write();
@@ -213,7 +241,7 @@ pub(super) fn merge_segments_relay_hashes_sync(
                     seg.id, copied
                 )));
             }
-            let _ = remove_with_win_retry_sync(&seg_path);
+            remove_sync_logged(&seg_path, "merge_cleanup_segment");
         }
         writer.flush().map_err(MergeError::Io)?;
     }
@@ -242,7 +270,7 @@ pub(super) fn merge_segments_relay_hashes_sync(
     }
 
     rename_with_win_retry_sync(&seg0_path, target).map_err(MergeError::Io)?;
-    let _ = remove_with_win_retry_sync(&part_meta_path(target));
+    remove_sync_logged(&part_meta_path(target), "merge_cleanup_meta");
     Ok(())
 }
 
@@ -403,7 +431,12 @@ pub(super) fn spawn_existing_segment_worker(
         let worker_rx = match first_res {
             Ok(rx) => rx,
             Err(err) => {
-                let _ = done_tx.send((seg_id, Err(err)));
+                if done_tx.send((seg_id, Err(err))).is_err() {
+                    tracing::debug!(
+                        seg_id,
+                        "segmented coordinator dropped before initial segment error"
+                    );
+                }
                 return;
             }
         };
@@ -439,7 +472,12 @@ pub(super) fn spawn_existing_segment_worker(
             .await;
             return;
         }
-        let _ = done_tx.send((seg_id, Ok(worker_rx)));
+        if done_tx.send((seg_id, Ok(worker_rx))).is_err() {
+            tracing::debug!(
+                seg_id,
+                "segmented coordinator dropped before initial segment completion"
+            );
+        }
     })
 }
 

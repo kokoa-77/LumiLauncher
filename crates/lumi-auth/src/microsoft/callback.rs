@@ -101,12 +101,17 @@ pub(super) async fn handle_callback_connection(
         ParsedHttp::Favicon => {
             let reply =
                 "HTTP/1.1 204 No Content\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
-            let _ = time::timeout(
+            if let Err(err) = time::timeout(
                 CALLBACK_CONNECTION_TIMEOUT,
                 stream.write_all(reply.as_bytes()),
             )
-            .await;
-            let _ = stream.shutdown().await;
+            .await
+            {
+                tracing::debug!(%err, "timed out writing OAuth favicon 204 response");
+            }
+            if let Err(err) = stream.shutdown().await {
+                tracing::debug!(%err, "failed to shutdown OAuth favicon stream");
+            }
         }
         ParsedHttp::Form(callback) => {
             let (status, kind) = match &callback {
@@ -122,14 +127,21 @@ pub(super) async fn handle_callback_connection(
                 X-Content-Type-Options: nosniff\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
                 body.len()
             );
-            let _ = time::timeout(
+            if let Err(err) = time::timeout(
                 CALLBACK_CONNECTION_TIMEOUT,
                 stream.write_all(reply.as_bytes()),
             )
-            .await;
-            let _ = stream.shutdown().await;
-            if let Some(cb) = callback {
-                let _ = tx.send(cb).await;
+            .await
+            {
+                tracing::debug!(%err, "timed out writing OAuth callback HTML response");
+            }
+            if let Err(err) = stream.shutdown().await {
+                tracing::debug!(%err, "failed to shutdown OAuth callback stream");
+            }
+            if let Some(cb) = callback
+                && tx.send(cb).await.is_err()
+            {
+                tracing::debug!("OAuth callback receiver dropped before delivery");
             }
         }
     }

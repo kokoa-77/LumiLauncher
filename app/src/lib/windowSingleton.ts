@@ -1,5 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useSyncExternalStore } from "react";
+import { logError } from "./report";
 import { getWindowMotion, triggerWindowRestore } from "./windowMotion";
 
 type AppWindow = ReturnType<typeof getCurrentWindow>;
@@ -24,6 +25,7 @@ function notify() {
 }
 
 function syncMaximized() {
+  if (!("__TAURI_INTERNALS__" in window)) return;
   const win = appWindowSingleton();
   win
     .isMaximized()
@@ -33,14 +35,14 @@ function syncMaximized() {
         notify();
       }
     })
-    .catch(() => undefined);
+    .catch((error: unknown) => logError(error, "读取窗口最大化状态"));
   if (getWindowMotion() === "minimized") {
     win
       .isMinimized()
       .then((minimized) => {
         if (!minimized) triggerWindowRestore(true);
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => logError(error, "读取窗口最小化状态"));
   }
 }
 
@@ -55,6 +57,7 @@ function scheduleSync() {
 function ensureListening() {
   if (initialized) return;
   initialized = true;
+  if (!("__TAURI_INTERNALS__" in window)) return;
   const win = appWindowSingleton();
   syncMaximized();
   void win
@@ -63,7 +66,7 @@ function ensureListening() {
       if (subscribers === 0) fn();
       else unlistenResize = fn;
     })
-    .catch(() => undefined);
+    .catch((error: unknown) => logError(error, "订阅窗口尺寸变化事件"));
   void win
     .onFocusChanged(({ payload: focused }) => {
       if (focused) triggerWindowRestore(false);
@@ -72,7 +75,7 @@ function ensureListening() {
       if (subscribers === 0) fn();
       else unlistenFocus = fn;
     })
-    .catch(() => undefined);
+    .catch((error: unknown) => logError(error, "订阅窗口焦点事件"));
 }
 
 function releaseListening() {

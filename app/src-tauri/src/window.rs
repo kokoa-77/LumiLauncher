@@ -148,7 +148,7 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
     }
     #[cfg(not(windows))]
     {
-        let _ = (handle, window);
+        drop((handle, window));
     }
 }
 
@@ -160,14 +160,16 @@ pub fn set_webview_low_memory(handle: &AppHandle, low: bool) {
             let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
                 return;
             };
-            let _ = window.with_webview(move |wv| {
+            if let Err(err) = window.with_webview(move |wv| {
                 winmem::webview_set_low_memory(&wv.controller(), low);
-            });
+            }) {
+                tracing::debug!(%err, low, "failed to toggle webview low memory mode");
+            }
         });
     }
     #[cfg(not(windows))]
     {
-        let _ = (handle, low);
+        drop((handle, low));
     }
 }
 
@@ -179,7 +181,7 @@ pub fn set_webview_hibernated(handle: &AppHandle, hibernated: bool) {
             let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
                 return;
             };
-            let _ = window.with_webview(move |wv| {
+            if let Err(err) = window.with_webview(move |wv| {
                 let controller = wv.controller();
                 if hibernated {
                     winmem::webview_set_low_memory(&controller, true);
@@ -188,12 +190,14 @@ pub fn set_webview_hibernated(handle: &AppHandle, hibernated: bool) {
                     winmem::webview_set_suspended(&controller, false);
                     winmem::webview_set_low_memory(&controller, false);
                 }
-            });
+            }) {
+                tracing::debug!(%err, hibernated, "failed to toggle webview hibernation");
+            }
         });
     }
     #[cfg(not(windows))]
     {
-        let _ = (handle, hibernated);
+        drop((handle, hibernated));
     }
 }
 
@@ -261,12 +265,15 @@ pub fn schedule_idle_shrink(handle: &AppHandle, aggressive: bool) {
     let app = handle.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
-        let _ = tauri::async_runtime::spawn_blocking(move || {
+        if let Err(err) = tauri::async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<AppState>() {
                 state.shrink_for_idle(aggressive);
             }
         })
-        .await;
+        .await
+        {
+            tracing::warn!(%err, aggressive, "idle memory shrink blocking task failed");
+        }
     });
 }
 
@@ -278,8 +285,10 @@ pub fn show_main(handle: &AppHandle) {
         return;
     };
     #[cfg(windows)]
-    if let Ok(hwnd) = window.hwnd() {
-        let _ = winmem::ensure_dwm_transitions_disabled(hwnd.0 as isize);
+    if let Ok(hwnd) = window.hwnd()
+        && !winmem::ensure_dwm_transitions_disabled(hwnd.0 as isize)
+    {
+        tracing::debug!("failed to disable DWM transitions on show_main");
     }
     for (action, result) in [
         ("取消最小化", window.unminimize()),

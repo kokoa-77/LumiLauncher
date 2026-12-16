@@ -223,10 +223,13 @@ impl LocalHydrator {
             return;
         };
         let db = self.db.clone();
-        let _ = tokio::task::spawn_blocking(move || {
+        if let Err(err) = tokio::task::spawn_blocking(move || {
             record_file_with(&db_path, &db, &path, &sha1, size);
         })
-        .await;
+        .await
+        {
+            tracing::warn!(%err, "hydrator record_file blocking task failed");
+        }
     }
 
     /// 下载完成后登记文件到 Tier 2 倒排索引。
@@ -344,7 +347,7 @@ fn record_file_with(
     let Some(conn) = ensure_db_conn(&mut guard, db_path) else {
         return;
     };
-    let _ = conn.execute(
+    if let Err(err) = conn.execute(
         "INSERT INTO files (path, sha1, size, mtime_ms)
          VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT(path) DO UPDATE SET
@@ -357,7 +360,9 @@ fn record_file_with(
             i64::try_from(size).unwrap_or(i64::MAX),
             mtime_ms
         ],
-    );
+    ) {
+        tracing::warn!(%err, path = %path.display(), "failed to upsert hydrator index row");
+    }
 }
 
 fn query_index_with(
@@ -400,10 +405,12 @@ fn query_index_with(
         }
     }
     for missing in stale {
-        let _ = conn.execute(
+        if let Err(err) = conn.execute(
             "DELETE FROM files WHERE path = ?1",
             rusqlite::params![missing],
-        );
+        ) {
+            tracing::debug!(%err, "failed to prune stale hydrator index entry");
+        }
     }
     out
 }
@@ -413,13 +420,20 @@ fn ensure_db_conn<'a>(
     db_path: &Path,
 ) -> Option<&'a rusqlite::Connection> {
     if slot.is_none() {
-        if let Some(parent) = db_path.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        let Ok(conn) = rusqlite::Connection::open(db_path) else {
+        if let Some(parent) = db_path.parent()
+            && let Err(err) = fs::create_dir_all(parent)
+        {
+            tracing::warn!(%err, dir = %parent.display(), "failed to create hydrator index dir");
             return None;
+        }
+        let conn = match rusqlite::Connection::open(db_path) {
+            Ok(c) => c,
+            Err(err) => {
+                tracing::warn!(%err, path = %db_path.display(), "failed to open hydrator sqlite db");
+                return None;
+            }
         };
-        let _ = conn.execute_batch(
+        if let Err(err) = conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              CREATE TABLE IF NOT EXISTS files (
                  path TEXT PRIMARY KEY,
@@ -428,7 +442,10 @@ fn ensure_db_conn<'a>(
                  mtime_ms INTEGER NOT NULL
              );
              CREATE INDEX IF NOT EXISTS idx_files_sha1 ON files(sha1);",
-        );
+        ) {
+            tracing::warn!(%err, path = %db_path.display(), "failed to initialize hydrator sqlite schema");
+            return None;
+        }
         *slot = Some(conn);
     }
     slot.as_ref()
@@ -502,7 +519,11 @@ fn materialize_verified_file(
         {
             return Ok(len);
         }
-        let _ = remove_with_win_retry_sync(&tmp);
+        if let Err(err) = remove_with_win_retry_sync(&tmp)
+            && err.kind() != io::ErrorKind::NotFound
+        {
+            tracing::debug!(%err, path = %tmp.display(), "failed to clean stale hydrated temp file");
+        }
     }
 
     let copy_res = (|| -> io::Result<u64> {
@@ -561,8 +582,11 @@ fn materialize_verified_file(
         Ok(written)
     })();
 
-    if copy_res.is_err() {
-        let _ = remove_with_win_retry_sync(&tmp);
+    if copy_res.is_err()
+        && let Err(err) = remove_with_win_retry_sync(&tmp)
+        && err.kind() != io::ErrorKind::NotFound
+    {
+        tracing::debug!(%err, path = %tmp.display(), "failed to remove failed hydrated temp file");
     }
     copy_res
 }

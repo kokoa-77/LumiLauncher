@@ -361,7 +361,6 @@ pub(crate) async fn download_segmented(
     let (done_tx, mut done_rx) = mpsc::unbounded_channel::<(u32, Result<u64, WorkerErr>)>();
 
     let newly_received = Arc::new(AtomicU64::new(0));
-    let has_failed_fatal: Arc<Mutex<Option<WorkerErr>>> = Arc::new(Mutex::new(None));
 
     // 启动首段（复用已建连的 HTTP Response，零浪费首包）
     {
@@ -593,9 +592,8 @@ pub(crate) async fn download_segmented(
             }
             res = done_rx.recv() => {
                 match res {
-                    Some((finished_seg_id, Ok(worker_rx))) => {
+                    Some((finished_seg_id, Ok(_worker_rx))) => {
                         active_workers = active_workers.saturating_sub(1);
-                        let _ = worker_rx;
                         // 完工触发即时 ETA 工作窃取：快连接立刻接管慢段尾部，防止单尾掉速
                         if active_workers > 0
                             && !paused_triggered
@@ -645,29 +643,30 @@ pub(crate) async fn download_segmented(
     }
 
     for h in handles {
-        let _ = h.await;
+        if let Err(err) = h.await {
+            tracing::warn!(%err, "segmented worker task exited abnormally");
+        }
     }
 
     let rx_sum = newly_received.load(Ordering::Relaxed);
     credit.account_external(rx_sum);
-    let _ = has_failed_fatal;
 
     if cancel.is_cancelled() && !paused_triggered {
         // 取消时保存已下载分片进度供断点续传或清理
         let meta = coord.snapshot_meta(total_expected, etag, last_modified);
-        let _ = write_json_atomic_async(&meta_path, &meta).await;
+        finalize::persist_part_meta_logged(&meta_path, &meta, "cancelled").await;
         return SegmentedOutcome::Cancelled;
     }
 
     if paused_triggered || pause.is_some_and(PauseControl::is_paused) {
         let meta = coord.snapshot_meta(total_expected, etag, last_modified);
-        let _ = write_json_atomic_async(&meta_path, &meta).await;
+        finalize::persist_part_meta_logged(&meta_path, &meta, "paused").await;
         return SegmentedOutcome::Paused;
     }
 
     if let Some(err) = final_err {
         let meta = coord.snapshot_meta(total_expected, etag, last_modified);
-        let _ = write_json_atomic_async(&meta_path, &meta).await;
+        finalize::persist_part_meta_logged(&meta_path, &meta, "failed").await;
         return match err {
             WorkerErr::NextUrl(msg) => {
                 clean_segment_artifacts(&item.path, cancel).await;
@@ -693,7 +692,7 @@ pub(crate) async fn download_segmented(
         .segments;
     if !verify_contiguous_coverage(&snapshot_segs, total_expected) {
         let meta = coord.snapshot_meta(total_expected, etag, last_modified);
-        let _ = write_json_atomic_async(&meta_path, &meta).await;
+        finalize::persist_part_meta_logged(&meta_path, &meta, "incomplete_coverage").await;
         return SegmentedOutcome::Retry {
             reason: "分片区间尚未写满，准备继续补齐".to_owned(),
             delay_override: Some(Duration::from_millis(80)),

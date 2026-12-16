@@ -119,10 +119,27 @@ impl CatalogDb {
                 tracing::warn!(%err, path = %path.display(), "lumi.db 损坏或校验未通过，自动备份并重建");
                 if path.exists() {
                     let backup = corrupt_backup_path(&path);
-                    let _ = fs::rename(&path, &backup);
+                    if let Err(rename_err) = fs::rename(&path, &backup) {
+                        tracing::warn!(
+                            %rename_err,
+                            from = %path.display(),
+                            to = %backup.display(),
+                            "failed to archive corrupted lumi.db"
+                        );
+                    }
                     // 同步清掉残留损坏 WAL/SHM 旁文件，避免 SQLite 误回放旧日志
-                    let _ = fs::remove_file(wal_sidecar(&path, "-wal"));
-                    let _ = fs::remove_file(wal_sidecar(&path, "-shm"));
+                    for suffix in ["-wal", "-shm"] {
+                        let sidecar = wal_sidecar(&path, suffix);
+                        if let Err(rm_err) = fs::remove_file(&sidecar)
+                            && rm_err.kind() != std::io::ErrorKind::NotFound
+                        {
+                            tracing::debug!(
+                                %rm_err,
+                                path = %sidecar.display(),
+                                "failed to remove corrupted sqlite sidecar"
+                            );
+                        }
+                    }
                     recovered_from_corrupt = Some(backup);
                 }
                 open_and_verify_writer(&path)?
@@ -352,9 +369,20 @@ impl CatalogDb {
 
 impl Drop for CatalogDb {
     fn drop(&mut self) {
-        let _ = self.tx.send(WriterMsg::Shutdown);
-        if let Some(handle) = self.handle.take() {
-            let _ = handle.join();
+        if self.tx.send(WriterMsg::Shutdown).is_err() {
+            tracing::debug!(
+                path = %self.path.display(),
+                "lumi.db writer thread already closed before drop"
+            );
+        }
+        if let Some(handle) = self.handle.take()
+            && let Err(panic_payload) = handle.join()
+        {
+            tracing::error!(
+                path = %self.path.display(),
+                ?panic_payload,
+                "lumi.db writer thread panicked during shutdown"
+            );
         }
     }
 }
@@ -579,6 +607,12 @@ pub(crate) fn ensure_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
     Ok(())
 }
 
+fn send_writer_reply<T>(reply: mpsc::SyncSender<rusqlite::Result<T>>, res: rusqlite::Result<T>) {
+    if reply.send(res).is_err() {
+        tracing::debug!("lumi.db caller dropped before receiving writer reply");
+    }
+}
+
 fn writer_loop(mut conn: Connection, rx: mpsc::Receiver<WriterMsg>) {
     let mut writes_since_checkpoint = 0u64;
     let mut pending: Vec<(WriteOp, mpsc::SyncSender<Result<(), rusqlite::Error>>)> = Vec::new();
@@ -621,17 +655,20 @@ fn writer_loop(mut conn: Connection, rx: mpsc::Receiver<WriterMsg>) {
             if pending.len() == 1 {
                 if let Some((op, reply)) = pending.pop() {
                     let res = op(&mut conn);
-                    let _ = reply.send(res);
+                    send_writer_reply(reply, res);
                 }
             } else {
                 let begin_res = conn.execute_batch("BEGIN IMMEDIATE");
                 if let Err(err) = begin_res {
                     let msg = err.to_string();
                     for (_, reply) in pending.drain(..) {
-                        let _ = reply.send(Err(rusqlite::Error::SqliteFailure(
-                            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
-                            Some(msg.clone()),
-                        )));
+                        send_writer_reply(
+                            reply,
+                            Err(rusqlite::Error::SqliteFailure(
+                                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+                                Some(msg.clone()),
+                            )),
+                        );
                     }
                 } else {
                     let mut replies = Vec::with_capacity(pending.len());
@@ -640,17 +677,22 @@ fn writer_loop(mut conn: Connection, rx: mpsc::Receiver<WriterMsg>) {
                         replies.push((reply, res));
                     }
                     if let Err(commit_err) = conn.execute_batch("COMMIT") {
-                        let _ = conn.execute_batch("ROLLBACK");
+                        if let Err(rb_err) = conn.execute_batch("ROLLBACK") {
+                            tracing::warn!(%rb_err, "failed to rollback lumi.db write batch");
+                        }
                         let msg = commit_err.to_string();
                         for (reply, _) in replies {
-                            let _ = reply.send(Err(rusqlite::Error::SqliteFailure(
-                                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
-                                Some(msg.clone()),
-                            )));
+                            send_writer_reply(
+                                reply,
+                                Err(rusqlite::Error::SqliteFailure(
+                                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+                                    Some(msg.clone()),
+                                )),
+                            );
                         }
                     } else {
                         for (reply, res) in replies {
-                            let _ = reply.send(res);
+                            send_writer_reply(reply, res);
                         }
                     }
                 }
@@ -658,13 +700,17 @@ fn writer_loop(mut conn: Connection, rx: mpsc::Receiver<WriterMsg>) {
 
             writes_since_checkpoint += batch_count;
             if writes_since_checkpoint >= CHECKPOINT_EVERY_WRITES {
-                let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+                if let Err(err) = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)") {
+                    tracing::warn!(%err, "failed to run periodic wal_checkpoint(TRUNCATE)");
+                }
                 writes_since_checkpoint = 0;
             }
         }
 
         if shutdown {
-            let _ = conn.execute_batch("PRAGMA wal_checkpoint(PASSIVE)");
+            if let Err(err) = conn.execute_batch("PRAGMA wal_checkpoint(PASSIVE)") {
+                tracing::warn!(%err, "failed to run shutdown wal_checkpoint(PASSIVE)");
+            }
             break;
         }
     }

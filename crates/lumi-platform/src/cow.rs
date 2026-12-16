@@ -42,6 +42,7 @@ pub fn set_readonly(path: &Path, readonly: bool) -> io::Result<()> {
 }
 
 /// 查询文件当前的硬链接数量（NTFS / POSIX）。无法查询时返回 `None`。
+#[cfg_attr(not(any(unix, windows)), allow(unused_variables))]
 pub fn hardlink_count(path: &Path) -> Option<u32> {
     #[cfg(unix)]
     {
@@ -67,8 +68,47 @@ pub fn hardlink_count(path: &Path) -> Option<u32> {
     }
     #[cfg(not(any(unix, windows)))]
     {
-        let _ = path;
         None
+    }
+}
+
+fn set_readonly_logged(path: &Path, readonly: bool, stage: &'static str) {
+    if let Err(err) = set_readonly(path, readonly)
+        && err.kind() != io::ErrorKind::NotFound
+    {
+        tracing::debug!(
+            path = %path.display(),
+            readonly,
+            stage,
+            %err,
+            "failed to update readonly attribute"
+        );
+    }
+}
+
+fn remove_temp_logged(path: &Path, stage: &'static str) {
+    if let Err(err) = fs::remove_file(path)
+        && err.kind() != io::ErrorKind::NotFound
+    {
+        tracing::debug!(
+            path = %path.display(),
+            stage,
+            %err,
+            "failed to remove temporary file"
+        );
+    }
+}
+
+fn remove_retry_logged(path: &Path, stage: &'static str) {
+    if let Err(err) = remove_with_win_retry_sync(path)
+        && err.kind() != io::ErrorKind::NotFound
+    {
+        tracing::debug!(
+            path = %path.display(),
+            stage,
+            %err,
+            "failed to remove file during atomic replace"
+        );
     }
 }
 
@@ -140,12 +180,12 @@ fn atomic_replace(tmp: &Path, dst: &Path) -> io::Result<()> {
 
         if !unlinked {
             // 非 NTFS/旧卷兜底：清除只读位后删除旧目标链接（绝不改写原文件内容）
-            let _ = set_readonly(dst, false);
-            let _ = remove_with_win_retry_sync(dst);
+            set_readonly_logged(dst, false, "atomic_replace_clear_readonly");
+            remove_retry_logged(dst, "atomic_replace_remove_dst");
         }
     }
     if let Err(err) = rename_with_win_retry_sync(tmp, dst) {
-        let _ = remove_with_win_retry_sync(tmp);
+        remove_retry_logged(tmp, "atomic_replace_cleanup_tmp");
         return Err(err);
     }
     Ok(())
@@ -166,26 +206,26 @@ pub fn materialize_immutable(src: &Path, dst: &Path) -> io::Result<MaterializeMo
 
     // 1. 优先零开销写时复制（APFS / Btrfs / XFS / Windows ReFS）
     if reflink_copy::reflink(src, &tmp).is_ok() {
-        let _ = set_readonly(&tmp, true);
+        set_readonly_logged(&tmp, true, "immutable_reflink");
         atomic_replace(&tmp, dst)?;
         return Ok(MaterializeMode::Reflink);
     }
-    let _ = fs::remove_file(&tmp);
+    remove_temp_logged(&tmp, "immutable_reflink_cleanup");
 
     // 2. 同盘且链接数低于安全阈值时使用只读硬链接（防止旧 Mod 原地写穿与 NTFS 1023 上限）
     let links = hardlink_count(src).unwrap_or(MAX_SAFE_HARDLINKS);
     if links < MAX_SAFE_HARDLINKS {
-        let _ = set_readonly(src, true);
+        set_readonly_logged(src, true, "immutable_hardlink_src");
         if fs::hard_link(src, &tmp).is_ok() {
             atomic_replace(&tmp, dst)?;
             return Ok(MaterializeMode::Hardlink);
         }
-        let _ = fs::remove_file(&tmp);
+        remove_temp_logged(&tmp, "immutable_hardlink_cleanup");
     }
 
     // 3. 跨盘或达链接上限：退回独立原子拷贝
     copy_to_temp(src, &tmp)?;
-    let _ = set_readonly(&tmp, true);
+    set_readonly_logged(&tmp, true, "immutable_copy");
     atomic_replace(&tmp, dst)?;
     Ok(MaterializeMode::Copy)
 }
@@ -196,14 +236,14 @@ pub fn materialize_mutable(src: &Path, dst: &Path) -> io::Result<MaterializeMode
     let tmp = temp_sibling(dst)?;
 
     if reflink_copy::reflink(src, &tmp).is_ok() {
-        let _ = set_readonly(&tmp, false);
+        set_readonly_logged(&tmp, false, "mutable_reflink");
         atomic_replace(&tmp, dst)?;
         return Ok(MaterializeMode::Reflink);
     }
-    let _ = fs::remove_file(&tmp);
+    remove_temp_logged(&tmp, "mutable_reflink_cleanup");
 
     copy_to_temp(src, &tmp)?;
-    let _ = set_readonly(&tmp, false);
+    set_readonly_logged(&tmp, false, "mutable_copy");
     atomic_replace(&tmp, dst)?;
     Ok(MaterializeMode::Copy)
 }

@@ -85,9 +85,17 @@ pub fn migrate_v1_to_v2(game_root: &Path) -> Result<MigrationReport, MigrationEr
 
     // 步骤 2：在影子库 lumi.db.building 中构建索引（绝不半途污染正式路径）
     let building_db = v2_dir.join("lumi.db.building");
-    let _ = fs::remove_file(&building_db);
-    let _ = fs::remove_file(v2_dir.join("lumi.db.building-wal"));
-    let _ = fs::remove_file(v2_dir.join("lumi.db.building-shm"));
+    for old_path in [
+        building_db.clone(),
+        v2_dir.join("lumi.db.building-wal"),
+        v2_dir.join("lumi.db.building-shm"),
+    ] {
+        if let Err(err) = fs::remove_file(&old_path)
+            && err.kind() != io::ErrorKind::NotFound
+        {
+            tracing::debug!(%err, path = %old_path.display(), "failed to clean old shadow db file");
+        }
+    }
 
     let indexed_instances = {
         let conn = open_and_verify_writer(&building_db)?;
@@ -106,7 +114,11 @@ pub fn migrate_v1_to_v2(game_root: &Path) -> Result<MigrationReport, MigrationEr
 
     // 步骤 4：原子切换为正式 lumi.db
     if let Err(err) = rename_with_win_retry_sync(&building_db, &target_db) {
-        let _ = remove_with_win_retry_sync(&building_db);
+        if let Err(rm_err) = remove_with_win_retry_sync(&building_db)
+            && rm_err.kind() != io::ErrorKind::NotFound
+        {
+            tracing::warn!(%rm_err, path = %building_db.display(), "failed to remove shadow db after rename failure");
+        }
         return Err(MigrationError::Io(err));
     }
 
@@ -161,7 +173,11 @@ fn create_metadata_backup(game_root: &Path, zip_path: &Path) -> Result<(), Migra
 
     writer.finish()?;
     if let Err(err) = rename_with_win_retry_sync(&tmp, zip_path) {
-        let _ = remove_with_win_retry_sync(&tmp);
+        if let Err(rm_err) = remove_with_win_retry_sync(&tmp)
+            && rm_err.kind() != io::ErrorKind::NotFound
+        {
+            tracing::warn!(%rm_err, path = %tmp.display(), "failed to remove migration backup part file");
+        }
         return Err(MigrationError::Io(err));
     }
     Ok(())

@@ -4,6 +4,28 @@ use std::path::PathBuf;
 
 use super::*;
 
+fn send_done(
+    done_tx: &mpsc::UnboundedSender<(u32, Result<u64, WorkerErr>)>,
+    seg_id: u32,
+    res: Result<u64, WorkerErr>,
+) {
+    if done_tx.send((seg_id, res)).is_err() {
+        tracing::debug!(
+            seg_id,
+            "segmented coordinator dropped before receiving worker result"
+        );
+    }
+}
+
+async fn flush_writer_logged(
+    writer: &mut tokio::io::BufWriter<tokio::fs::File>,
+    stage: &'static str,
+) {
+    if let Err(err) = writer.flush().await {
+        tracing::warn!(stage, %err, "failed to flush partial segment writer");
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn run_worker_steal_loop(
     initial_seg: Arc<SegmentState>,
@@ -34,7 +56,7 @@ pub(super) async fn run_worker_steal_loop(
         let end = current_seg.end.load(Ordering::Acquire);
         if cursor <= end {
             let Some(_net_permit) = ctx.acquire_net(priority, &cancel).await else {
-                let _ = done_tx.send((seg_id, Err(WorkerErr::Cancelled)));
+                send_done(&done_tx, seg_id, Err(WorkerErr::Cancelled));
                 return;
             };
             let client = if use_spare {
@@ -46,14 +68,14 @@ pub(super) async fn run_worker_steal_loop(
             let send_res = tokio::select! {
                 r = send_following_safe_redirects(&client, &url, Some(&range_header), host_header.as_ref()) => r,
                 () = cancel.cancelled() => {
-                    let _ = done_tx.send((seg_id, Err(WorkerErr::Cancelled)));
+                    send_done(&done_tx, seg_id, Err(WorkerErr::Cancelled));
                     return;
                 }
             };
             let (response, _) = match send_res {
                 Ok(ok) => ok,
                 Err(RedirectSendError::Protocol(msg)) => {
-                    let _ = done_tx.send((seg_id, Err(WorkerErr::NextUrl(msg))));
+                    send_done(&done_tx, seg_id, Err(WorkerErr::NextUrl(msg)));
                     return;
                 }
                 Err(RedirectSendError::Request {
@@ -70,8 +92,7 @@ pub(super) async fn run_worker_steal_loop(
                                     Some(&ctx.doh),
                                     ctx.proxy_mode,
                                 );
-                                let _ =
-                                    done_tx.send((seg_id, Err(WorkerErr::NextUrl(diag.summary))));
+                                send_done(&done_tx, seg_id, Err(WorkerErr::NextUrl(diag.summary)));
                                 return;
                             }
                             TransportDnsAction::RetryOnceSingleStream
@@ -84,14 +105,15 @@ pub(super) async fn run_worker_steal_loop(
                         Some(&ctx.doh),
                         ctx.proxy_mode,
                     );
-                    let _ = done_tx.send((
+                    send_done(
+                        &done_tx,
                         seg_id,
                         Err(WorkerErr::Retry {
                             reason: diag.summary,
                             delay_override: None,
                             connect_failed: true,
                         }),
-                    ));
+                    );
                     return;
                 }
             };
@@ -99,25 +121,27 @@ pub(super) async fn run_worker_steal_loop(
             let status = response.status();
             if status == StatusCode::TOO_MANY_REQUESTS {
                 let wait = parse_retry_after(response.headers());
-                let _ = done_tx.send((
+                send_done(
+                    &done_tx,
                     seg_id,
                     Err(WorkerErr::Retry {
                         reason: "分段下载触发 429 限流".to_owned(),
                         delay_override: Some(wait),
                         connect_failed: false,
                     }),
-                ));
+                );
                 return;
             }
             if status != StatusCode::PARTIAL_CONTENT {
-                let _ = done_tx.send((
+                send_done(
+                    &done_tx,
                     seg_id,
                     Err(WorkerErr::Retry {
                         reason: format!("分片请求返回异常状态 {status}"),
                         delay_override: None,
                         connect_failed: false,
                     }),
-                ));
+                );
                 return;
             }
 
@@ -131,14 +155,15 @@ pub(super) async fn run_worker_steal_loop(
                 },
             };
             if !validator_ok {
-                let _ = done_tx.send((
+                send_done(
+                    &done_tx,
                     seg_id,
                     Err(WorkerErr::Retry {
                         reason: "远端 ETag 发生变更，重新校验下载".to_owned(),
                         delay_override: Some(Duration::from_millis(50)),
                         connect_failed: false,
                     }),
-                ));
+                );
                 return;
             }
             if let Some((_, _, Some(srv_total))) = response
@@ -148,12 +173,13 @@ pub(super) async fn run_worker_steal_loop(
                 .and_then(parse_content_range)
                 && srv_total != total_expected
             {
-                let _ = done_tx.send((
+                send_done(
+                    &done_tx,
                     seg_id,
                     Err(WorkerErr::NextUrl(format!(
                         "{SIZE_MISMATCH}分段总长不一致（{srv_total} != {total_expected}）"
                     ))),
-                ));
+                );
                 return;
             }
 
@@ -176,7 +202,7 @@ pub(super) async fn run_worker_steal_loop(
                 }
                 Err(err) => {
                     current_seg.done.store(true, Ordering::Release);
-                    let _ = done_tx.send((seg_id, Err(err)));
+                    send_done(&done_tx, seg_id, Err(err));
                     return;
                 }
             }
@@ -195,7 +221,7 @@ pub(super) async fn run_worker_steal_loop(
             continue;
         }
 
-        let _ = done_tx.send((seg_id, Ok(worker_rx)));
+        send_done(&done_tx, seg_id, Ok(worker_rx));
         return;
     }
 }
@@ -495,14 +521,14 @@ pub(super) async fn finish_unranged_200_stream(
         if let Some(p) = pause
             && p.is_paused()
         {
-            let _ = writer.flush().await;
+            flush_writer_logged(&mut writer, "paused").await;
             return SegmentedOutcome::Paused;
         }
         let next = tokio::select! {
             step = tokio::time::timeout(SEG_STALL_TIMEOUT, body.next()) => match step {
                 Ok(n) => n,
                 Err(_) => {
-                    let _ = writer.flush().await;
+                    flush_writer_logged(&mut writer, "stall_timeout").await;
                     return SegmentedOutcome::Retry {
                         reason: "接收数据长时间停滞，准备重连".to_owned(),
                         delay_override: Some(Duration::from_millis(200)),
@@ -517,18 +543,18 @@ pub(super) async fn finish_unranged_200_stream(
                     std::future::pending::<()>().await;
                 }
             } => {
-                let _ = writer.flush().await;
+                flush_writer_logged(&mut writer, "paused_signal").await;
                 return SegmentedOutcome::Paused;
             }
             () = cancel.cancelled() => {
-                let _ = writer.flush().await;
+                flush_writer_logged(&mut writer, "cancelled").await;
                 return SegmentedOutcome::Cancelled;
             }
         };
         match next {
             None => break,
             Some(Err(e)) => {
-                let _ = writer.flush().await;
+                flush_writer_logged(&mut writer, "stream_error").await;
                 return SegmentedOutcome::Retry {
                     reason: format!("下载中断：{e}"),
                     delay_override: None,
@@ -551,7 +577,7 @@ pub(super) async fn finish_unranged_200_stream(
                     }
                 }
                 if !engine.throttle().consume(chunk.len(), cancel).await {
-                    let _ = writer.flush().await;
+                    flush_writer_logged(&mut writer, "throttle_cancelled").await;
                     return SegmentedOutcome::Cancelled;
                 }
                 if let Err(e) = writer.write_all(&chunk).await {
@@ -643,7 +669,16 @@ pub(super) async fn finish_unranged_200_stream(
 }
 
 pub(super) async fn remove_quietly_local(path: &Path, cancel: &CancellationToken) {
-    let _ = remove_with_win_retry(path, cancel).await;
+    if let Err(err) = remove_with_win_retry(path, cancel).await
+        && err.kind() != io::ErrorKind::NotFound
+        && err.kind() != io::ErrorKind::Interrupted
+    {
+        tracing::debug!(
+            path = %path.display(),
+            %err,
+            "failed to remove temporary download file"
+        );
+    }
 }
 
 pub(super) fn split_segment_evenly(coord: &Coordinator, seg0: &Arc<SegmentState>, parts: usize) {

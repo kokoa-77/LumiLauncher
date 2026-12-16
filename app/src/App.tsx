@@ -99,7 +99,9 @@ export function App() {
 
   // 同步当前界面语言到后端（供「默认游戏语言：跟随启动器」使用）
   useEffect(() => {
-    void commands.appSetUiLanguage(i18n.language).catch(() => undefined);
+    void commands
+      .appSetUiLanguage(i18n.language)
+      .catch((error: unknown) => logError(error, "同步界面语言到后端"));
   }, [i18n.language]);
 
   useEffect(() => installFeatureTracker(router), []);
@@ -218,7 +220,7 @@ export function App() {
         "info",
         `画面效果自动判断：${low ? "流畅" : "精美"}（${hardware.cores} 线程，内存 ${hardware.memoryMb ?? "未知"} MB，显卡 ${info.gpuRenderer ?? "未知"}）`,
       )
-      .catch(() => undefined);
+      .catch((error: unknown) => console.warn("[Lumi] 写入画面效果日志失败", error));
   }, [effectsMode, info, setLowEnd]);
 
   // 窗口看不见（最小化、被别的窗口完全挡住——WebView2 被挡住时也报 hidden）或游戏运行中，
@@ -302,7 +304,7 @@ export function App() {
 
     let unlistenFocus: (() => void) | undefined;
     let disposed = false;
-    try {
+    if ("__TAURI_INTERNALS__" in window) {
       void getCurrentWindow()
         .onFocusChanged(({ payload: focused }) => {
           if (focused) onFocus();
@@ -312,9 +314,7 @@ export function App() {
           if (disposed) fn();
           else unlistenFocus = fn;
         })
-        .catch(() => undefined);
-    } catch {
-      // 浏览器预览模式无原生窗口句柄，回退至 window blur/focus
+        .catch((error: unknown) => logError(error, "订阅窗口焦点变化事件"));
     }
 
     syncPause();

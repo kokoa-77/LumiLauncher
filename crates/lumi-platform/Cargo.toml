@@ -11,6 +11,7 @@ publish.workspace = true
 lumi-foundation = { workspace = true }
 reflink-copy = { workspace = true }
 tokio = { workspace = true, features = ["process"] }
+tracing = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
