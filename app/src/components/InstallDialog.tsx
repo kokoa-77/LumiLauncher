@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PlanItem } from "@/lib/bindings";
+import { getBackendErrorMessage } from "@/lib/backendErrors";
+import type { BatchResolveFailure, PlanItem } from "@/lib/bindings";
 import { Button } from "./ui/Button";
 import { Checkbox } from "./ui/Checkbox";
 import { Dialog } from "./ui/Dialog";
+import { Notice } from "./ui/Notice";
 import { Tag } from "./ui/Tag";
 
 function formatSize(bytes: number): string {
@@ -14,6 +16,7 @@ function formatSize(bytes: number): string {
 
 interface InstallDialogProps {
   plan: PlanItem[] | null;
+  failedItems?: BatchResolveFailure[];
   selectDependencies: boolean;
   instanceName: string;
   busy: boolean;
@@ -24,13 +27,14 @@ interface InstallDialogProps {
 /** 安装确认：列出要装的全部内容（含自动带上的前置和光影加载器）。 */
 export function InstallDialog({
   plan,
+  failedItems,
   selectDependencies,
   instanceName,
   busy,
   onConfirm,
   onClose,
 }: InstallDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selection, setSelection] = useState<{
     plan: PlanItem[] | null;
     choices: Map<PlanItem, boolean>;
@@ -67,6 +71,25 @@ export function InstallDialog({
         </>
       }
     >
+      {failedItems && failedItems.length > 0 && (
+        <Notice
+          tone="warning"
+          className="mb-3"
+          title={t("install.batchSkippedTitle", { n: failedItems.length })}
+        >
+          <ul className="mt-1 flex flex-col gap-1 text-xs">
+            {failedItems.map((item) => (
+              <li key={`${item.source}:${item.projectId}`}>
+                <span className="font-medium text-fg">{item.title}</span>
+                <span className="text-fg-muted">
+                  {" — "}
+                  {getBackendErrorMessage({ code: item.code, message: item.reason }, i18n.language)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       {extra > 0 && (
         <p className="mb-3 text-fg-muted text-sm">{t("install.extraHint", { n: extra })}</p>
       )}

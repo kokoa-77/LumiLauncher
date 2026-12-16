@@ -3123,10 +3123,41 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       item("puzzleslib", "Puzzles Lib", "dependency"),
     ];
   },
+  content_resolve_batch: (args) => {
+    const items =
+      (args.items as {
+        source: "modrinth" | "curseForge";
+        projectId: string;
+        kind: "mod" | "shader" | "resourcePack";
+        title: string;
+      }[]) ?? [];
+    return {
+      items: items.map((item) => ({
+        source: item.source,
+        projectId: item.projectId,
+        versionId: `preview-ver-${item.projectId}`,
+        kind: item.kind,
+        title: item.title,
+        fileName: `${item.projectId}.jar`,
+        sizeBytes: 512 * 1024,
+        delivery: "direct",
+        reason: "requested",
+      })),
+      failed: [],
+    };
+  },
   content_install: (args) => {
-    const plan = args.plan as { projectId: string; title: string }[];
+    const plan = args.plan as { projectId: string; title: string; reason?: string }[];
+    const requested = plan.filter((item) => item.reason === "requested");
     const first = plan[0];
-    return fakeJob(`content:${args.instanceId}:${first?.projectId}`, `安装 ${first?.title}`);
+    const key =
+      requested.length > 1
+        ? `content:${args.instanceId}:batch:preview`
+        : `content:${args.instanceId}:${first?.projectId}`;
+    return fakeJob(
+      key,
+      requested.length > 1 ? `安装 ${requested.length} 项内容` : `安装 ${first?.title}`,
+    );
   },
   content_remove: () => null,
   content_remove_many: (args) => (args.fileNames as string[]).length,

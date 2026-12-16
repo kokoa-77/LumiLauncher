@@ -1,11 +1,13 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   BookOpen,
+  Check,
   Clock,
   Copy,
   Download,
   ExternalLink,
   Globe,
+  ListPlus,
   Monitor,
   Server,
   Server as ServerIcon,
@@ -18,6 +20,7 @@ import { ServerStatusLine, useServerStatus } from "@/components/ServerStatus";
 import { HoverHint, MoreTag, Truncated } from "@/components/ui/HoverCard";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Tag } from "@/components/ui/Tag";
+import { ToggleIconButton } from "@/components/ui/ToggleIconButton";
 import { type Entry, formatCount, formatSince, mcmodSearchUrl, tagsOf } from "@/lib/discover";
 import { reportError } from "@/lib/report";
 import { CardCoverStage } from "./CardCoverStage";
@@ -153,6 +156,10 @@ interface ResultItemProps {
   /** 进详情页 */
   onOpen: () => void;
   onInstall: () => void;
+  /** 是否已在待装清单中 */
+  inCart?: boolean;
+  /** 切换加入/移出待装清单（仅实例可装的内容类型传入） */
+  onToggleCart?: () => void;
   /** 收藏夹里的项目：显示它是哪一类 */
   showKind?: boolean;
 }
@@ -287,6 +294,8 @@ export const ResultCard = memo(function ResultCard({
   disabled,
   onOpen,
   onInstall,
+  inCart,
+  onToggleCart,
   showKind,
   compact = false,
 }: ResultItemProps & { compact?: boolean }) {
@@ -294,6 +303,27 @@ export const ResultCard = memo(function ResultCard({
   const menu = useEntryMenu(entry);
   const { hit } = entry;
   const [iconStage, setIconStage] = useState(!hit.galleryUrl);
+  const showCartToggle = Boolean(onToggleCart) && state.kind === "idle" && !disabled;
+  const cartButton = showCartToggle && onToggleCart && (
+    <div
+      className="shrink-0"
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      <ToggleIconButton
+        size="md"
+        on={Boolean(inCart)}
+        label={inCart ? t("discover.cart.remove") : t("discover.cart.add")}
+        onChange={() => onToggleCart()}
+      >
+        {inCart ? (
+          <Check className="size-4" aria-hidden />
+        ) : (
+          <ListPlus className="size-4" aria-hidden />
+        )}
+      </ToggleIconButton>
+    </div>
+  );
 
   if (compact) {
     return (
@@ -339,7 +369,8 @@ export const ResultCard = memo(function ResultCard({
         <Tags entry={entry} kind={kind} showKind={showKind} max={3} />
         <div className="mt-auto flex items-center gap-2 pt-1">
           <Meta entry={entry} />
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {cartButton}
             <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
           </div>
         </div>
@@ -392,7 +423,8 @@ export const ResultCard = memo(function ResultCard({
         <Tags entry={entry} kind={kind} showKind={showKind} max={2} />
         <div className="mt-auto flex items-center gap-2 pt-1.5">
           <Meta entry={entry} stacked />
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {cartButton}
             <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
           </div>
         </div>
@@ -409,11 +441,14 @@ export const ResultRow = memo(function ResultRow({
   disabled,
   onOpen,
   onInstall,
+  inCart,
+  onToggleCart,
   showKind,
 }: ResultItemProps) {
   const { t } = useTranslation();
   const menu = useEntryMenu(entry);
   const { hit } = entry;
+  const showCartToggle = Boolean(onToggleCart) && state.kind === "idle" && !disabled;
   return (
     <article
       role="button"
@@ -454,6 +489,26 @@ export const ResultRow = memo(function ResultRow({
         <FavoriteButton entry={entry} kind={kind} />
         <Menu label={t("discover.menu")} items={menu} />
       </div>
+      {showCartToggle && onToggleCart && (
+        <div
+          className="shrink-0"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <ToggleIconButton
+            size="md"
+            on={Boolean(inCart)}
+            label={inCart ? t("discover.cart.remove") : t("discover.cart.add")}
+            onChange={() => onToggleCart()}
+          >
+            {inCart ? (
+              <Check className="size-4" aria-hidden />
+            ) : (
+              <ListPlus className="size-4" aria-hidden />
+            )}
+          </ToggleIconButton>
+        </div>
+      )}
       <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
     </article>
   );

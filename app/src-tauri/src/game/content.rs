@@ -3,11 +3,13 @@
 use std::path::PathBuf;
 
 use launcher_core::content::curseforge as cf;
-use launcher_core::content::modrinth::{self, PlanItem, SearchPage, SearchQuery, Target};
+use launcher_core::content::modrinth::{
+    self, PlanItem, PlanReason, SearchPage, SearchQuery, Target,
+};
 use launcher_core::content::{
-    ContentItem, ContentKind, ContentSource, FileNamingOptions, HistoryView, ImpactAction,
-    InstanceContent, ModDepsGraph, ModImpactReport, RollbackOffer, SearchSort, TimelineView,
-    UpdateCheckResult, UpdateInfo,
+    BatchResolveItem, BatchResolveResult, ContentItem, ContentKind, ContentSource,
+    FileNamingOptions, HistoryView, ImpactAction, InstanceContent, ModDepsGraph, ModImpactReport,
+    RollbackOffer, SearchSort, TimelineView, UpdateCheckResult, UpdateInfo,
 };
 use launcher_core::instance::{Instance, LoaderKind};
 use launcher_core::jobs::{JobSource, JobState, ProgressUnit};
@@ -378,6 +380,36 @@ pub async fn content_resolve(
     Ok(modrinth::resolve(&state.http_client(), &target, &project_id, kind).await?)
 }
 
+/// 批量并发预检待装内容：自动合并公共前置并去重，单条失败项收集返回而非整批报错。
+#[tauri::command]
+#[specta::specta]
+pub async fn content_resolve_batch(
+    state: State<'_, AppState>,
+    instance_id: String,
+    items: Vec<BatchResolveItem>,
+) -> Result<BatchResolveResult, AppError> {
+    let instance = load_instance(&state, &instance_id)?;
+    let game = state.game();
+    let content = InstanceContent::for_game_with_cas(
+        &game,
+        instance.game_dir(&game)?,
+        std::sync::Arc::new(state.cas_store()),
+    );
+    let loader_ref = instance.config.loader.as_ref();
+    let mr_loader = loader_ref.map(|l| loader_slug(l.kind));
+    let cf_loader = loader_ref.and_then(|l| curseforge_loader(l.kind));
+    Ok(content
+        .resolve_batch(
+            &state.http_client(),
+            &state.curseforge,
+            &instance.config.game_version,
+            mr_loader,
+            cf_loader,
+            &items,
+        )
+        .await?)
+}
+
 /// 是否有后台安装 / 更新 / 拖入 / 备份任务正在操作此游戏目录。
 fn has_running_instance_job(
     state: &AppState,
@@ -428,12 +460,26 @@ pub fn content_install(
     ensure_not_running(&state, &instance_id)?;
     let content = content_of(&state, &instance_id)?;
     let directory = game_dir_of(&state, &instance_id)?;
+    let requested_count = plan
+        .iter()
+        .filter(|p| p.reason == PlanReason::Requested)
+        .count();
     let title = match plan.first() {
+        Some(first) if requested_count > 1 => {
+            format!("安装 {} 等 {} 项", first.title, requested_count)
+        }
         Some(first) if plan.len() > 1 => format!("安装 {} 等 {} 项", first.title, plan.len()),
         Some(first) => format!("安装 {}", first.title),
         None => return Err(AppError::new("content.empty_plan", "没有要安装的内容")),
     };
-    let key = format!("content:{instance_id}:{}", plan[0].project_id);
+    let key = if requested_count > 1 {
+        format!(
+            "content:{instance_id}:batch:{}",
+            uuid::Uuid::new_v4().simple()
+        )
+    } else {
+        format!("content:{instance_id}:{}", plan[0].project_id)
+    };
     // 同一个东西已经在装了（连点了两下）：不报错，就是那个任务
     if let Some(running) = state
         .jobs

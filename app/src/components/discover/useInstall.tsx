@@ -1,11 +1,12 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import type { PackSourceRef } from "@/components/ImportPackDialog";
 import { InstallDialog } from "@/components/InstallDialog";
 import { unwrap } from "@/lib/api";
 import {
+  type BatchResolveFailure,
   type ContentItem,
   type ContentKind,
   commands,
@@ -16,6 +17,13 @@ import { type Entry, findInstalled, type InstallKind, sourceKey } from "@/lib/di
 import { logError, reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
+import {
+  type CartEntry,
+  cartEntryKey,
+  EMPTY_CART,
+  MAX_CART_ITEMS,
+  useInstallCart,
+} from "@/stores/installCart";
 
 export type { InstallKind } from "@/lib/discover";
 
@@ -134,7 +142,14 @@ export function useInstall(
   const autoDependencies = useAppStore((s) => s.settings?.download.autoDependencies ?? true);
   // 连续点击多项安装时按队列逐个弹出确认，后来的不顶掉前面的
   const [plans, setPlans] = useState<
-    { items: PlanItem[]; selectDependencies: boolean; instanceId: string; instanceName: string }[]
+    {
+      items: PlanItem[];
+      selectDependencies: boolean;
+      instanceId: string;
+      instanceName: string;
+      failedItems?: BatchResolveFailure[];
+      cartKeys?: string[];
+    }[]
   >([]);
   const plan = plans[0] ?? null;
   const hasPlan = (hit: Entry["hit"]) =>
@@ -150,6 +165,7 @@ export function useInstall(
     );
   /** 正在解析的项目（可以好几个一起） */
   const [resolving, setResolving] = useState<ReadonlySet<string>>(() => new Set());
+  const [batchResolving, setBatchResolving] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [packSource, setPackSource] = useState<PackSourceRef | null>();
   /** 这个实例多人游戏列表里已有的服务器地址（小写） */
@@ -185,11 +201,19 @@ export function useInstall(
   const nextPlan = () => setPlans((prev) => prev.slice(1));
 
   /** 开始装；成功返回 true */
-  const install = async (targetId: string, items: PlanItem[]) => {
+  const install = async (targetId: string, items: PlanItem[], cartKeys?: string[]) => {
     setInstalling(true);
     try {
       unwrap(await commands.contentInstall(targetId, items));
-      toast.success(t("install.started", { name: items[0]?.title ?? "" }));
+      if (cartKeys && cartKeys.length > 0) {
+        useInstallCart.getState().removeMany(targetId, cartKeys);
+      }
+      const requestedCount = items.filter((item) => item.reason === "requested").length;
+      if (requestedCount > 1) {
+        toast.success(t("install.batchStarted", { n: requestedCount }));
+      } else {
+        toast.success(t("install.started", { name: items[0]?.title ?? "" }));
+      }
       return true;
     } catch (error) {
       reportError(error, "安装资源");
@@ -296,6 +320,56 @@ export function useInstall(
     }
   };
 
+  const startBatch = async (entries: readonly CartEntry[]) => {
+    if (!instanceId || entries.length === 0 || batchResolving) return;
+    setBatchResolving(true);
+    try {
+      const result = unwrap(
+        await commands.contentResolveBatch(
+          instanceId,
+          entries.map((item) => ({
+            source: item.source,
+            projectId: item.projectId,
+            kind: item.kind,
+            title: item.title,
+          })),
+        ),
+      );
+      const failedKeys = new Set(
+        result.failed.map((item) => cartEntryKey(item.source, item.projectId)),
+      );
+      const resolvedKeys = entries
+        .map((item) => cartEntryKey(item.source, item.projectId))
+        .filter((key) => !failedKeys.has(key));
+      if (result.items.length === 0) {
+        if (resolvedKeys.length > 0) {
+          useInstallCart.getState().removeMany(instanceId, resolvedKeys);
+        }
+        if (result.failed.length > 0) {
+          toast.error(t("install.batchSkippedTitle", { n: result.failed.length }));
+        } else {
+          toast.info(t("install.batchAllInstalled"));
+        }
+        return;
+      }
+      setPlans((prev) => [
+        ...prev,
+        {
+          items: result.items,
+          selectDependencies: autoDependencies,
+          instanceId,
+          instanceName,
+          failedItems: result.failed.length > 0 ? result.failed : undefined,
+          cartKeys: resolvedKeys,
+        },
+      ]);
+    } catch (error) {
+      reportError(error, "批量解析安装内容");
+    } finally {
+      setBatchResolving(false);
+    }
+  };
+
   /** 按钮现在该是什么样 */
   const stateOf = (
     entry: Entry,
@@ -330,11 +404,14 @@ export function useInstall(
     <>
       <InstallDialog
         plan={plan?.items ?? null}
+        failedItems={plan?.failedItems}
         selectDependencies={plan?.selectDependencies ?? true}
         instanceName={plan?.instanceName ?? ""}
         busy={installing}
         onConfirm={(items) => {
-          if (plan) void install(plan.instanceId, items).then((ok) => ok && nextPlan());
+          if (plan) {
+            void install(plan.instanceId, items, plan.cartKeys).then((ok) => ok && nextPlan());
+          }
         }}
         onClose={nextPlan}
       />
@@ -346,5 +423,44 @@ export function useInstall(
     </>
   );
 
-  return { start, stateOf, dialogs };
+  return { start, startBatch, batchResolving, stateOf, dialogs };
+}
+
+/** 资源中心卡片与列表行复用的待装清单绑定辅助 hook。 */
+export function useDiscoverCart(instanceId: string) {
+  const { t } = useTranslation();
+  const entries = useInstallCart((s) =>
+    instanceId ? (s.itemsByInstance[instanceId] ?? EMPTY_CART) : EMPTY_CART,
+  );
+  const toggleCart = useInstallCart((s) => s.toggle);
+  const keySet = useMemo(
+    () => new Set(entries.map((item) => cartEntryKey(item.source, item.projectId))),
+    [entries],
+  );
+
+  const cartOf = (entry: Entry, kind: InstallKind) => {
+    const canCart =
+      Boolean(instanceId) && (kind === "mod" || kind === "shader" || kind === "resourcePack");
+    const inCart = canCart && keySet.has(cartEntryKey(entry.hit.source, entry.hit.projectId));
+    return {
+      inCart,
+      onToggleCart: canCart
+        ? () => {
+            if (!instanceId) return;
+            const addedOrKept = toggleCart(instanceId, {
+              source: entry.hit.source,
+              projectId: entry.hit.projectId,
+              kind: kind as "mod" | "shader" | "resourcePack",
+              title: entry.hit.title,
+              iconUrl: entry.hit.iconUrl,
+            });
+            if (!inCart && !addedOrKept) {
+              toast.info(t("discover.cart.full", { max: MAX_CART_ITEMS }));
+            }
+          }
+        : undefined,
+    };
+  };
+
+  return { cartOf };
 }

@@ -20,6 +20,7 @@ import { InstallTray } from "@/components/discover/InstallTray";
 import { ResultCard, ResultRow } from "@/components/discover/ResultItem";
 import {
   type InstallKind,
+  useDiscoverCart,
   useInstall,
   useInstalledContent,
 } from "@/components/discover/useInstall";
@@ -243,6 +244,7 @@ export function DiscoverPage() {
     instance?.name ?? "",
     kind === "datapack" ? selectedWorld || null : null,
   );
+  const { cartOf } = useDiscoverCart(instanceId);
 
   useEffect(() => {
     if (favorites === null) void loadFavorites();
@@ -564,6 +566,7 @@ export function DiscoverPage() {
       keepVisible.current.add(entryKey(row.entry));
       void installer.start(row.entry, row.kind);
     },
+    ...cartOf(row.entry, row.kind),
     showKind: kind === "favorites",
   });
 
@@ -771,8 +774,13 @@ export function DiscoverPage() {
           scroller.current?.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
         }}
       />
-      {fromInstance && instance && (
-        <InstallTray instanceId={instance.id} instanceName={instance.name} />
+      {instance && (
+        <InstallTray
+          instanceId={instance.id}
+          instanceName={instance.name}
+          batchResolving={installer.batchResolving}
+          onInstallBatch={installer.startBatch}
+        />
       )}
       {installer.dialogs}
     </div>

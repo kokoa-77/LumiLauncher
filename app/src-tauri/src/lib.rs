@@ -164,6 +164,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             game::modrinth_search,
             game::curseforge_search,
             game::content_resolve,
+            game::content_resolve_batch,
             game::content_install,
             game::content_list,
             game::content_set_enabled,

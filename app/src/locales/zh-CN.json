@@ -1303,7 +1303,18 @@
     "tray": {
       "busy": "正在装 {{n}} 个，已装好 {{done}} 个",
       "done": "装好了 {{n}} 个",
-      "play": "进世界试试"
+      "play": "进世界试试",
+      "queued": "待装 {{n}} 项",
+      "queuedBusy": "待装 {{queued}} 项 · 正在装 {{busy}} 个",
+      "installQueued": "一键安装 {{n}} 项",
+      "resolving": "正在解析…"
+    },
+    "cart": {
+      "add": "加入待装清单",
+      "remove": "移出待装清单",
+      "sectionTitle": "待装清单（{{n}}）",
+      "clear": "清空",
+      "full": "待装清单最多暂存 {{max}} 项。"
     },
     "project": {
       "tabs": "详情",
@@ -1575,6 +1586,9 @@
       "shaderLoader": "光影加载器"
     },
     "started": "开始安装 {{name}}，进度在任务中心",
+    "batchStarted": "开始安装 {{n}} 项内容，进度在任务中心",
+    "batchAllInstalled": "待装清单里的项目均已在当前实例中安装。",
+    "batchSkippedTitle": "以下 {{n}} 项暂不可安装，已跳过：",
     "selectDependency": "安装前置 {{title}}",
     "skippedDependencies": "以下前置未加入安装：{{names}}。缺少必需前置可能导致内容无法使用。"
   },

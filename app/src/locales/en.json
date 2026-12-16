@@ -1305,7 +1305,18 @@
     "tray": {
       "busy": "Installing {{n}} · {{done}} installed",
       "done": "{{n}} installed",
-      "play": "Play world"
+      "play": "Play world",
+      "queued": "{{n}} queued",
+      "queuedBusy": "{{queued}} queued · {{busy}} installing",
+      "installQueued": "Install {{n}}",
+      "resolving": "Preparing…"
+    },
+    "cart": {
+      "add": "Add to install queue",
+      "remove": "Remove from install queue",
+      "sectionTitle": "Install queue ({{n}})",
+      "clear": "Clear",
+      "full": "Install queue can hold at most {{max}} items."
     },
     "project": {
       "tabs": "Details",
@@ -1577,6 +1588,9 @@
       "shaderLoader": "Shader loader"
     },
     "started": "Installing {{name}}. Track progress in the Task Center.",
+    "batchStarted": "Installing {{n}} items. Track progress in the Task Center.",
+    "batchAllInstalled": "All queued items are already installed in this instance.",
+    "batchSkippedTitle": "Skipped {{n}} incompatible or unavailable items:",
     "selectDependency": "Install dependency {{title}}",
     "skippedDependencies": "Skipped dependencies: {{names}}. The content may fail to work if a required dependency is missing."
   },

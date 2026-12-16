@@ -183,6 +183,8 @@ export const commands = {
 	curseforgeSearch: (query: string, kind: ContentKind, instanceId: string | null, gameVersion: string | null, loader: LoaderKind | null, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("curseforge_search", { query, kind, instanceId, gameVersion, loader, sort, category, offset })),
 	/**  解析安装计划（含前置、光影加载器），给用户确认。 */
 	contentResolve: (instanceId: string, projectId: string, kind: ContentKind, source: ContentSource) => typedError<PlanItem[], AppError>(__TAURI_INVOKE("content_resolve", { instanceId, projectId, kind, source })),
+	/**  批量并发预检待装内容：自动合并公共前置并去重，单条失败项收集返回而非整批报错。 */
+	contentResolveBatch: (instanceId: string, items: BatchResolveItem[]) => typedError<BatchResolveResult, AppError>(__TAURI_INVOKE("content_resolve_batch", { instanceId, items })),
 	/**  安装用户确认过的计划（后台任务），返回任务 ID。 */
 	contentInstall: (instanceId: string, plan: PlanItem[]) => typedError<string, AppError>(__TAURI_INVOKE("content_install", { instanceId, plan })),
 	contentList: (instanceId: string, kind: ContentKind) => typedError<ContentItem[], AppError>(__TAURI_INVOKE("content_list", { instanceId, kind })),
@@ -813,6 +815,30 @@ export type BackupReason =
 export type BackupUsage = {
 	bytes: number | null,
 	count: number,
+};
+
+/**  批量预检中单条解析失败的条目摘要。 */
+export type BatchResolveFailure = {
+	source: ContentSource,
+	projectId: string,
+	title: string,
+	/**  对应 `error.backend.*` 错误码，便于前端按语言展示。 */
+	code: string,
+	reason: string,
+};
+
+/**  批量预检的单个请求项目（来源平台、项目 ID、资源类型与展示名）。 */
+export type BatchResolveItem = {
+	source: ContentSource,
+	projectId: string,
+	kind: ContentKind,
+	title: string,
+};
+
+/**  批量预检合并结果（全局去重后的待装计划 + 被跳过的失败项）。 */
+export type BatchResolveResult = {
+	items: PlanItem[],
+	failed: BatchResolveFailure[],
 };
 
 export type BisectGroup = {

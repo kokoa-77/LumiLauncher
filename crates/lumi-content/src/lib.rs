@@ -728,4 +728,6 @@ pub use ops_install::{
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_batch;
+#[cfg(test)]
 mod tests_naming;
