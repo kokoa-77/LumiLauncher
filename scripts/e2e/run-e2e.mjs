@@ -19,6 +19,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
+import {
+  formatHygieneIssues,
+  VIEWPORT_HYGIENE_WEBDRIVER_SCRIPT,
+} from "../lib/viewport-hygiene.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -383,6 +387,22 @@ class WebDriverClient {
         [selector, value],
       );
     });
+  }
+
+  async getWindowRect() {
+    return this.request("GET", `/session/${this.sessionId}/window/rect`);
+  }
+
+  async setWindowRect(width, height) {
+    return this.request("POST", `/session/${this.sessionId}/window/rect`, { width, height });
+  }
+
+  async assertViewportHygiene(pageLabel) {
+    const report = await this.execute(VIEWPORT_HYGIENE_WEBDRIVER_SCRIPT);
+    const summary = formatHygieneIssues(pageLabel, report);
+    if (summary) {
+      throw new Error(summary);
+    }
   }
 }
 
@@ -940,6 +960,77 @@ async function runSuite() {
       );
       if (crashed) {
         throw new Error("检测到界面触发了 ErrorBoundary 错误兜底页");
+      }
+    });
+
+    // 9. 英文界面与 940×600 窄屏布局防溢出及无障碍体检
+    await step("9. 英文界面与 940×600 窄屏布局溢出及无障碍体检", async () => {
+      const originalRect = await wd.getWindowRect();
+      try {
+        await wd.clickByAriaLabel("设置");
+        await wd.waitFor("打开设置弹窗准备切英文", async () => {
+          const dialogText = await wd.execute(
+            "return document.querySelector('[role=\"dialog\"]')?.innerText ?? '';",
+          );
+          return dialogText.includes("设置") && dialogText.includes("外观");
+        });
+        await wd.clickButtonByText("外观", { scopeSelector: '[role="dialog"]' });
+        await wd.waitFor("切至 English 选项", async () => {
+          return wd.execute(`
+            const dialog = document.querySelector('[role="dialog"]');
+            if (!dialog) return false;
+            const btn = Array.from(dialog.querySelectorAll('button')).find(b =>
+              b.innerText.includes('简体中文') || b.innerText.includes('跟随系统')
+            );
+            if (!btn) return false;
+            btn.click();
+            return true;
+          `);
+        });
+        await wd.clickButtonByText("English");
+        await wd.waitFor("界面切换为英文", async () => {
+          const dialogText = await wd.execute(
+            "return document.querySelector('[role=\"dialog\"]')?.innerText ?? '';",
+          );
+          return dialogText.includes("Settings") && dialogText.includes("Appearance");
+        });
+
+        await wd.setWindowRect(940, 600);
+        await sleep(300);
+        await wd.assertViewportHygiene("en · Settings (940x600)");
+
+        await wd.pressEscape();
+        await wd.waitFor("英文设置弹窗关闭", async () => {
+          return wd.execute("return document.querySelectorAll('[role=\"dialog\"]').length === 0;");
+        });
+
+        await wd.clickByAriaLabel("Home");
+        await wd.waitFor("进入英文首页", async () => {
+          const body = await wd.bodyText();
+          return body.includes("星夜营地") || body.includes("Continue") || body.includes("Play");
+        });
+        await sleep(250);
+        await wd.assertViewportHygiene("en · Home (940x600)");
+
+        await wd.clickByAriaLabel("Instances");
+        await wd.waitFor("进入英文实例库", async () => {
+          const body = await wd.bodyText();
+          return body.includes("星夜生存") && body.includes("Instances");
+        });
+        await sleep(250);
+        await wd.assertViewportHygiene("en · Instances (940x600)");
+
+        await wd.clickByAriaLabel("Discover");
+        await wd.waitFor("进入英文发现页", async () => {
+          const body = await wd.bodyText();
+          return body.includes("Discover") && body.includes("Mods");
+        });
+        await sleep(250);
+        await wd.assertViewportHygiene("en · Discover (940x600)");
+      } finally {
+        if (originalRect?.width && originalRect?.height) {
+          await wd.setWindowRect(originalRect.width, originalRect.height).catch(() => undefined);
+        }
       }
     });
 

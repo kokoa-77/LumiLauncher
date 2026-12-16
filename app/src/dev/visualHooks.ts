@@ -4,6 +4,7 @@
 import { toast } from "sonner";
 import type { Settings, SkinModel } from "@/lib/bindings";
 import type { GpuTier } from "@/lib/effects";
+import i18n, { setLanguagePreference } from "@/lib/i18n";
 import { applyAccent } from "@/lib/themeEngine";
 import { useAccountStore } from "@/stores/accounts";
 import { type SettingsSection, useAppStore } from "@/stores/app";
@@ -45,6 +46,11 @@ const api = {
 
   async setTheme(theme: "light" | "dark"): Promise<void> {
     patchAppearance({ theme });
+    await settleFrames();
+  },
+
+  async setLanguage(language: "zh-CN" | "en"): Promise<void> {
+    await setLanguagePreference(language);
     await settleFrames();
   },
 
@@ -123,6 +129,7 @@ const api = {
       fx: root.fx ?? null,
       gpuTier: root.gpuTier ?? null,
       dpr: window.devicePixelRatio,
+      language: i18n.language,
       uiScalePercent: useAppStore.getState().settings?.appearance.uiScalePercent ?? null,
       hash: window.location.hash,
     };

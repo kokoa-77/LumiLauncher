@@ -40,6 +40,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import zlib from "node:zlib";
+import { formatHygieneIssues, VIEWPORT_HYGIENE_EXPRESSION } from "../lib/viewport-hygiene.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -75,6 +76,8 @@ function parseArgs(argv) {
     scales: [1, 1.5],
     width: 1200,
     height: 800,
+    lang: null,
+    hygiene: false,
     label: "",
     setBaseline: false,
     useBaseline: true,
@@ -137,6 +140,15 @@ function parseArgs(argv) {
       }
       case "--label":
         options.label = next().replace(/[^\w一-鿿-]+/g, "-");
+        break;
+      case "--lang": {
+        const value = next();
+        if (value !== "zh-CN" && value !== "en") fail("--lang 只能是 zh-CN 或 en");
+        options.lang = value;
+        break;
+      }
+      case "--hygiene":
+        options.hygiene = true;
         break;
       case "--set-baseline":
         options.setBaseline = true;
@@ -675,7 +687,10 @@ async function startPreview(options, port, outRoot, cleanup) {
     30_000,
   );
   const cdp = await Cdp.connect(target.webSocketDebuggerUrl);
-  await cdp.send("Page.navigate", { url: `${VITE_ORIGIN}/preview.html` });
+  const previewUrl = options.lang
+    ? `${VITE_ORIGIN}/preview.html?lang=${encodeURIComponent(options.lang)}`
+    : `${VITE_ORIGIN}/preview.html`;
+  await cdp.send("Page.navigate", { url: previewUrl });
   return cdp;
 }
 
@@ -942,6 +957,9 @@ async function runMatrix(cdp, options, runDir, baselineInstanceId) {
     90_000,
   );
   await cdp.evaluate("window.__lumiVisual.prepare()");
+  if (options.lang) {
+    await cdp.evaluate(`window.__lumiVisual.setLanguage(${JSON.stringify(options.lang)})`);
+  }
   // 截图按固定尺寸排版（调试协议模拟视口），窗口真实尺寸更小时，截图期间窗口里看到的画面会被裁掉一截；
   // 截出来的图不受影响。先说清楚，免得看到窗口底部「少了一截」以为界面坏了
   const windowSize = await cdp.evaluate("[window.innerWidth, window.innerHeight]");
@@ -998,6 +1016,15 @@ async function runMatrix(cdp, options, runDir, baselineInstanceId) {
               // 等满了还没静下来：记下是谁在动，截图照截
               if (settled.busy) shot.unsettled = settled.busy;
               shot.state = await cdp.evaluate("window.__lumiVisual.state()");
+              if (options.hygiene) {
+                const hygieneReport = await cdp.evaluate(VIEWPORT_HYGIENE_EXPRESSION);
+                shot.hygiene = hygieneReport;
+                const hygieneSummary = formatHygieneIssues(label, hygieneReport);
+                if (hygieneSummary) {
+                  shot.error = hygieneSummary;
+                  log(`${label}  卫生检查不通过：\n${hygieneSummary}`);
+                }
+              }
               shot.frozenLoops = await cdp.evaluate(FREEZE_LOOPS);
               const png = await (PAGE_BY_ID[page].wholePage
                 ? captureWholePage(cdp, options, scale)
