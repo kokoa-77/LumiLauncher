@@ -29,14 +29,14 @@ export function LoaderBadgeIcon({
           d="M4.5 9.5L5.5 3.5L10 7.2Z"
           fill="#7c5340"
           stroke="#3b261d"
-          strokeWidth="1.1"
+          strokeWidth="1.55"
           strokeLinejoin="round"
         />
         <path
           d="M19.5 9.5L18.5 3.5L14 7.2Z"
           fill="#7c5340"
           stroke="#3b261d"
-          strokeWidth="1.1"
+          strokeWidth="1.55"
           strokeLinejoin="round"
         />
         <path d="M6.2 8.2L6.6 5.3L8.9 7.3Z" fill="#c98e75" />
@@ -46,7 +46,7 @@ export function LoaderBadgeIcon({
           d="M4 10.5C4 7.8 7.2 6.2 12 6.2C16.8 6.2 20 7.8 20 10.5V14.2C20 17.5 16.6 20 12 20C7.4 20 4 17.5 4 14.2V10.5Z"
           fill="#e26e26"
           stroke="#4a2510"
-          strokeWidth="1.1"
+          strokeWidth="1.55"
         />
         {/* 额头高光与颊侧绒毛 */}
         <path d="M10.5 6.8H13.5L12.8 11.2H11.2Z" fill="#f79a44" />
@@ -239,7 +239,7 @@ export function LoaderBadgeIcon({
           rx="2"
           fill="#a855f7"
           stroke="#3b1d5e"
-          strokeWidth="1.2"
+          strokeWidth="1.5"
         />
         <rect
           x="12.5"
@@ -249,7 +249,7 @@ export function LoaderBadgeIcon({
           rx="2"
           fill="#ec4899"
           stroke="#3b1d5e"
-          strokeWidth="1.2"
+          strokeWidth="1.5"
         />
         <rect
           x="3.5"
@@ -259,7 +259,7 @@ export function LoaderBadgeIcon({
           rx="2"
           fill="#6366f1"
           stroke="#3b1d5e"
-          strokeWidth="1.2"
+          strokeWidth="1.5"
         />
         <rect
           x="12.5"
@@ -269,7 +269,7 @@ export function LoaderBadgeIcon({
           rx="2"
           fill="#c084fc"
           stroke="#3b1d5e"
-          strokeWidth="1.2"
+          strokeWidth="1.5"
         />
         <circle cx="7.5" cy="7.5" r="1.4" fill="#f3e8ff" />
         <circle cx="16.5" cy="16.5" r="1.4" fill="#fdf2f8" />
@@ -290,21 +290,21 @@ export function LoaderBadgeIcon({
         points="12,3 20.5,7.8 12,12.6 3.5,7.8"
         fill="#68cf55"
         stroke="#2c5924"
-        strokeWidth="1.2"
+        strokeWidth="1.5"
         strokeLinejoin="round"
       />
       <polygon
         points="3.5,7.8 12,12.6 12,21 3.5,16.2"
         fill="#9a643d"
         stroke="#3d2616"
-        strokeWidth="1.2"
+        strokeWidth="1.5"
         strokeLinejoin="round"
       />
       <polygon
         points="20.5,7.8 12,12.6 12,21 20.5,16.2"
         fill="#774b2c"
         stroke="#3d2616"
-        strokeWidth="1.2"
+        strokeWidth="1.5"
         strokeLinejoin="round"
       />
       <path d="M3.5 7.8L12 12.6L20.5 7.8V10.8L12 15.6L3.5 10.8V7.8Z" fill="#52b342" />

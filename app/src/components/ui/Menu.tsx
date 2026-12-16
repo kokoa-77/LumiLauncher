@@ -50,6 +50,8 @@ export function Menu({
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const open = anchor != null;
+  const openRef = useRef(false);
+  openRef.current = open;
 
   const closeAndRefocus = () => {
     setAnchor(null);
@@ -161,7 +163,11 @@ export function Menu({
       </IconButton>
       {anchor !== undefined &&
         createPortal(
-          <AnimatePresence>
+          <AnimatePresence
+            onExitComplete={() => {
+              if (!openRef.current) setAnchor(undefined);
+            }}
+          >
             {anchor && (
               <m.div
                 ref={menuRef}
