@@ -500,7 +500,9 @@ fn derive_gpu_tier(
     memory_mb: u32,
     cores: u16,
 ) -> &'static str {
-    let is_soft = renderer.is_none_or(|name| {
+    // 非 Windows 平台 detect_gpu_renderer() 返回 None，与前端 App.tsx（info.gpuRenderer ?? "hardware"）
+    // 保持一致：仅在明确识别到软渲染器名称时判为软渲染，避免 Linux / macOS 全被误记为 lite。
+    let is_soft = renderer.is_some_and(|name| {
         let lower = name.to_ascii_lowercase();
         [
             "swiftshader",
@@ -515,7 +517,7 @@ fn derive_gpu_tier(
     });
     let low_end = is_soft
         || (memory_mb > 0 && memory_mb < 6 * 1024)
-        || (cores > 0 && cores <= 4 && memory_mb <= 8 * 1024);
+        || (cores > 0 && cores <= 4 && memory_mb > 0 && memory_mb <= 8 * 1024);
     let level_lite = match mode {
         EffectsMode::Lite => true,
         EffectsMode::Rich => false,
@@ -704,5 +706,45 @@ mod tests {
         assert_eq!(bytes, 32_652_000);
         assert_eq!(speed, 0);
         assert_eq!(src, "official");
+    }
+
+    #[test]
+    fn derive_gpu_tier_matches_frontend_when_renderer_unprobed_or_software() {
+        // 非 Windows 平台未探测到显卡名（None）时与前端对齐，不误判为软渲染
+        assert_eq!(derive_gpu_tier(EffectsMode::Auto, None, 16384, 12), "high");
+        assert_eq!(
+            derive_gpu_tier(EffectsMode::Auto, None, 8192, 8),
+            "balanced"
+        );
+        assert_eq!(
+            derive_gpu_tier(EffectsMode::Auto, None, 16384, 6),
+            "balanced"
+        );
+        assert_eq!(derive_gpu_tier(EffectsMode::Auto, None, 4096, 8), "lite");
+        assert_eq!(derive_gpu_tier(EffectsMode::Auto, None, 8192, 4), "lite");
+        assert_eq!(derive_gpu_tier(EffectsMode::Auto, None, 0, 4), "balanced");
+
+        // 明确软渲染器
+        for soft in [
+            "Microsoft Basic Display Adapter",
+            "llvmpipe (LLVM 15.0)",
+            "ANGLE (Google, SwiftShader)",
+        ] {
+            assert_eq!(
+                derive_gpu_tier(EffectsMode::Auto, Some(soft), 32768, 16),
+                "lite",
+                "renderer={soft}"
+            );
+            assert_eq!(
+                derive_gpu_tier(EffectsMode::Rich, Some(soft), 32768, 16),
+                "balanced",
+                "renderer={soft}"
+            );
+        }
+
+        // 硬件显卡
+        let hw = Some("NVIDIA GeForce RTX 4070");
+        assert_eq!(derive_gpu_tier(EffectsMode::Auto, hw, 32768, 16), "high");
+        assert_eq!(derive_gpu_tier(EffectsMode::Lite, hw, 32768, 16), "lite");
     }
 }
