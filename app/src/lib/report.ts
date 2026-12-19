@@ -32,9 +32,22 @@ export function reportError(error: unknown, context: string): void {
   toast.error(userMessage(error));
 }
 
+const BENIGN_RESIZE_OBSERVER_RE =
+  /^ResizeObserver loop (?:completed with undelivered notifications\.?|limit exceeded\.?)$/i;
+
+/** 识别浏览器高频缩放布局时发出的无害 ResizeObserver 规格提醒，避免误弹红条与污染遥测。 */
+export function isBenignResizeObserverError(error: unknown): boolean {
+  const text = typeof error === "string" ? error : error instanceof Error ? error.message : null;
+  return text !== null && BENIGN_RESIZE_OBSERVER_RE.test(text.trim());
+}
+
 export function installGlobalErrorHandlers(): void {
   window.addEventListener("error", (event) => {
     const err = event.error ?? event.message;
+    if (isBenignResizeObserverError(err) || isBenignResizeObserverError(event.message)) {
+      event.preventDefault();
+      return;
+    }
     reportError(err, "页面脚本错误");
     reportFrontendError("window_error", "window", err);
   });
