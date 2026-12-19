@@ -83,9 +83,11 @@ internal sealed class SetupWindow
         View.Title = updating ? T("更新 Lumi", "Update Lumi") :
             uninstall ? T("卸载 Lumi", "Uninstall Lumi") : T("安装 Lumi", "Install Lumi");
         var brand = ImageFrom("lumi.ico");
+        var orb = ImageFrom("lumi-orb.png");
         View.Icon = brand;
-        Find<Image>("BrandIcon").Source = brand;
-        Find<Image>("NightScene").Source = ImageFrom("setup-night.jpg");
+        Find<Image>("BrandIcon").Source = orb;
+        Find<Image>("WelcomeOrb").Source = orb;
+        Find<Image>("ProgressOrb").Source = orb;
         var area = SystemParameters.WorkArea;
         var scale = Math.Min(1.0, Math.Min((area.Width - 20) / View.Width, (area.Height - 20) / View.Height));
         if (scale > 0 && scale < 1)
@@ -255,20 +257,26 @@ internal sealed class SetupWindow
 
     private void Show(string section, string label, string title, string lead, string footnote, string next, string back)
     {
-        bool welcome = page == 0 && !uninstall;
+        bool progress = section == "Progress";
+        bool welcome = !progress && page == 0 && !uninstall;
+        Find<Grid>("ProgressStage").Visibility = progress ? Visibility.Visible : Visibility.Collapsed;
         Find<StackPanel>("WelcomeHero").Visibility = welcome ? Visibility.Visible : Visibility.Hidden;
-        Find<StackPanel>("PageBody").Visibility = welcome ? Visibility.Hidden : Visibility.Visible;
-        if (welcome)
+        Find<StackPanel>("PageBody").Visibility = (!progress && !welcome) ? Visibility.Visible : Visibility.Hidden;
+        Find<DockPanel>("Actions").Visibility = progress ? Visibility.Hidden : Visibility.Visible;
+        if (progress)
         {
-            Find<TextBlock>("WelcomeHeading").FontSize = zh ? 82 : 74;
+            Text("ProgressHeading", title);
+        }
+        else if (welcome)
+        {
+            Find<TextBlock>("WelcomeHeading").FontSize = zh ? 42 : 38;
             Text("WelcomeHeading", title);
             Text("WelcomeLead", lead);
         }
         else
         {
-            foreach (var id in new[] { "Options", "Progress", "Removal", "Summary" }) Visible(id, id == section);
-            Visible("Details", section.Length > 0);
-            Find<ScrollViewer>("Details").CacheMode = section == "Options" ? (BitmapCache)View.FindResource("FolderCache") : null;
+            foreach (var id in new[] { "Options", "Removal", "Summary" }) Visible(id, id == section);
+            Visible("DetailsCard", section.Length > 0);
             Text("Heading", title);
             Text("Lead", lead);
         }
@@ -337,13 +345,22 @@ internal sealed class SetupWindow
 
     private void EnterPage(int direction)
     {
-        if (page == 0) EnterLayer(Find<StackPanel>("WelcomeHero"), 8 * direction, 280);
+        if (Find<Grid>("ProgressStage").Visibility == Visibility.Visible)
+        {
+            EnterLayer(Find<StackPanel>("ProgressCenter"), 8 * direction, 280);
+            EnterLayer(Find<FrameworkElement>("ProgressCapsule"), 6 * direction, 255, 34);
+        }
+        else if (page == 0 && !uninstall)
+        {
+            EnterLayer(Find<StackPanel>("WelcomeHero"), 8 * direction, 280);
+            EnterLayer(Find<DockPanel>("Actions"), 4 * direction, 235, 48);
+        }
         else
         {
             EnterLayer(Find<StackPanel>("Hero"), 9 * direction, 280);
-            EnterLayer(Find<ScrollViewer>("Details"), 7 * direction, 255, 34);
+            EnterLayer(Find<FrameworkElement>("DetailsCard"), 7 * direction, 255, 34);
+            EnterLayer(Find<DockPanel>("Actions"), 4 * direction, 235, 48);
         }
-        EnterLayer(Find<DockPanel>("Actions"), 4 * direction, 235, 48);
         EnterLayer(Find<TextBlock>("PageLabel"), 0, 220);
     }
 
@@ -436,18 +453,28 @@ internal sealed class SetupWindow
     private async Task TransitionTo(Action show, bool back = false)
     {
         int direction = back ? -1 : 1;
-        if (SystemParameters.ClientAreaAnimation && View.IsLoaded && Find<TextBlock>("Heading").Text.Length > 0)
+        bool hasProgress = Find<Grid>("ProgressStage").Visibility == Visibility.Visible;
+        bool hasPage = Find<StackPanel>("PageBody").Visibility == Visibility.Visible && Find<TextBlock>("Heading").Text.Length > 0;
+        if (SystemParameters.ClientAreaAnimation && View.IsLoaded && (hasProgress || hasPage))
         {
             transitioning = true;
             var exit = new List<Task>
             {
-                MoveLayer(Find<StackPanel>("Hero"), 0, -5 * direction, 110),
-                MoveLayer(Find<DockPanel>("Actions"), 0, -2 * direction, 100),
                 MoveLayer(Find<TextBlock>("PageLabel"), 0, 0, 105)
             };
-            var details = Find<ScrollViewer>("Details");
-            if (details.Visibility == Visibility.Visible)
-                exit.Add(MoveLayer(details, 0, -4 * direction, 105));
+            if (hasProgress)
+            {
+                exit.Add(MoveLayer(Find<StackPanel>("ProgressCenter"), 0, -5 * direction, 110));
+                exit.Add(MoveLayer(Find<FrameworkElement>("ProgressCapsule"), 0, -3 * direction, 105));
+            }
+            else
+            {
+                exit.Add(MoveLayer(Find<StackPanel>("Hero"), 0, -5 * direction, 110));
+                exit.Add(MoveLayer(Find<DockPanel>("Actions"), 0, -2 * direction, 100));
+                var detailsCard = Find<FrameworkElement>("DetailsCard");
+                if (detailsCard.Visibility == Visibility.Visible)
+                    exit.Add(MoveLayer(detailsCard, 0, -4 * direction, 105));
+            }
             await Task.WhenAll(exit);
         }
         show();
@@ -503,6 +530,7 @@ internal sealed class SetupWindow
         lastStage = stage;
         lastCheckpoint = checkpoint;
         Text("ProgressText", description);
+        Text("ProgressPercent", checkpoint + "%");
         EnterLayer(Find<TextBlock>("ProgressText"), 3, 195);
         double previous = scale.ScaleX;
         double target = checkpoint / 100.0;
@@ -527,10 +555,11 @@ internal sealed class SetupWindow
         meter.ApplyTemplate();
         var gleam = meter.Template.FindName("BarGleam", meter) as Rectangle;
         if (gleam == null) return null;
-        var glide = new TranslateTransform(-105, 0);
+        var glide = new TranslateTransform(-140, 0);
         gleam.RenderTransform = glide;
         gleam.Opacity = 1;
-        var sweep = new DoubleAnimation(-105, Find<StackPanel>("PageBody").Width, TimeSpan.FromMilliseconds(1600))
+        var sweepWidth = meter.ActualWidth > 0 ? meter.ActualWidth : 780;
+        var sweep = new DoubleAnimation(-140, sweepWidth, TimeSpan.FromMilliseconds(1600))
         {
             RepeatBehavior = RepeatBehavior.Forever
         };
@@ -755,11 +784,14 @@ internal sealed class SetupWindow
         else selectedInstall = install;
 
         busy = true;
-        Text("ProgressInstallPath", T("程序  ", "Launcher  ") + selectedInstall);
-        Text("ProgressGamePath", uninstall || updating ? "" : T("游戏  ", "Games  ") + selectedGames);
+        var pathLine = T("程序  ", "Launcher  ") + selectedInstall;
+        if (!uninstall && !updating && !String.IsNullOrEmpty(selectedGames))
+            pathLine += "  ·  " + T("游戏  ", "Games  ") + selectedGames;
+        Text("ProgressPathLine", pathLine);
         Text("ProgressText", uninstall ? T("正在移除启动器程序", "Removing the launcher") :
             updating ? T("正在更新启动器文件", "Updating launcher files") :
             T("正在安装启动器文件", "Installing launcher files"));
+        Text("ProgressPercent", "0%");
         Text("ProgressHint", T("请保持此窗口打开。", "Keep this window open."));
         var meter = Find<ProgressBar>("ProgressBar");
         lastStage = null;
