@@ -121,9 +121,18 @@ export function ExportDialog({
           choice.preview.recommendedMemoryMb ? String(choice.preview.recommendedMemoryMb) : "",
         );
         setSelectedKeys(new Set(choice.preview.items.filter((i) => i.defaultOn).map((i) => i.key)));
+        setModrinthSet(
+          new Set(choice.preview.items.filter((i) => i.modrinthLinked).map((i) => i.key)),
+        );
+        setCurseforgeSet(
+          new Set(choice.preview.items.filter((i) => i.curseforgeLinked).map((i) => i.key)),
+        );
 
-        const hasContent = choice.preview.items.some((i) => i.isContentFile && !i.disabled);
-        if (!hasContent) return;
+        const activeContent = choice.preview.items.filter((i) => i.isContentFile && !i.disabled);
+        const needsMatch = activeContent.some(
+          (i) => !i.modrinthLinked || (choice.preview.curseforgeAvailable && !i.curseforgeLinked),
+        );
+        if (!needsMatch) return;
 
         setMatching(true);
         commands
@@ -210,6 +219,26 @@ export function ExportDialog({
       }
       return next;
     });
+  };
+
+  const retryMatch = () => {
+    if (!token || matching) return;
+    setMatching(true);
+    commands
+      .instancesExportMatch(token)
+      .then(unwrap)
+      .then((report) => {
+        if (activeTokenRef.current !== token) return;
+        setMatchReport(report);
+        setModrinthSet(new Set(report.modrinthLinked));
+        setCurseforgeSet(new Set(report.curseforgeLinked));
+      })
+      .catch((caught: unknown) => {
+        logError(caught, "重试匹配导出外链");
+      })
+      .finally(() => {
+        if (activeTokenRef.current === token) setMatching(false);
+      });
   };
 
   const resetDefaults = () => {
@@ -440,17 +469,31 @@ export function ExportDialog({
 
             {/* 3. 后台匹配实时状态条 */}
             {formatUsesLinks && (matching || hasMatchWarning) && (
-              <div className="flex items-center gap-2 rounded-panel lumi-mat-card px-3.5 py-2 text-xs">
-                {matching ? (
-                  <>
-                    <Loader2 className="size-4 shrink-0 animate-spin text-accent" />
-                    <span className="text-fg-muted">{t("export.matching")}</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle className="size-4 shrink-0 text-warning" />
-                    <span className="text-warning">{t("export.matchPartialWarn")}</span>
-                  </>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel lumi-mat-card px-3.5 py-2 text-xs">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  {matching ? (
+                    <>
+                      <Loader2 className="size-4 shrink-0 animate-spin text-accent" />
+                      <span className="text-fg-muted">{t("export.matching")}</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="size-4 shrink-0 text-warning" />
+                      <span className="text-warning">
+                        {matchReport && matchReport.contentTotal > 0
+                          ? t("export.matchPartialDetail", {
+                              linked: format === "modrinth" ? modrinthSet.size : curseforgeSet.size,
+                              total: matchReport.contentTotal,
+                            })
+                          : t("export.matchPartialWarn")}
+                      </span>
+                    </>
+                  )}
+                </div>
+                {!matching && hasMatchWarning && token && (
+                  <Button variant="secondary" size="sm" onClick={retryMatch}>
+                    {t("export.retryMatch")}
+                  </Button>
                 )}
               </div>
             )}

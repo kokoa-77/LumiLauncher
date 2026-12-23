@@ -2470,6 +2470,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       curseforgeLinked: ["mods/sodium-fabric-0.6.5.jar", "resourcepacks/Stay_True.zip"],
       modrinthError: null,
       curseforgeError: null,
+      contentTotal: 4,
+      modrinthFromCache: 1,
+      curseforgeFromCache: 0,
+      modrinthUnmatchedOnError: 0,
+      curseforgeUnmatchedOnError: 0,
     };
   },
   instances_export_discard: () => null,

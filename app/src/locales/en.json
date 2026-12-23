@@ -3087,6 +3087,8 @@
     "recommendedRamPlaceholder": "e.g. 4096",
     "matching": "Matching Modrinth & CurseForge links in background…",
     "matchPartialWarn": "Some platform lookups failed; unmatched files will be bundled instead.",
+    "matchPartialDetail": "Matched {{linked}}/{{total}} external links; retry remaining lookups or bundle them.",
+    "retryMatch": "Retry match",
     "summaryLinked": "{{linked}} linked · {{bundled}} bundled",
     "summaryBundledOnly": "{{bundled}} bundled items",
     "tabs": {

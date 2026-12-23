@@ -47,6 +47,27 @@ pub enum IdentitySource {
     File,
 }
 
+/// 导出的 Modrinth 外链缓存项（按 SHA-1 + 文件大小校验，避免重复联网查询）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CachedModrinthExportLink {
+    pub url: String,
+    pub sha512: String,
+    pub size: u64,
+}
+
+/// 导出的 CurseForge 外链缓存项（按 SHA-1 + 文件大小校验，避免重复联网查询）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CachedCurseForgeExportLink {
+    pub project_id: u32,
+    pub file_id: u32,
+    pub project_name: String,
+    pub author: String,
+    pub website_url: Option<String>,
+    pub size: u64,
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IdentityCache {
@@ -76,6 +97,12 @@ pub struct IdentityCache {
     /// 哈希 → 平台返回的原工件文件名（即使手工重命名也可按 SHA-1 找回原工件名）
     #[serde(default)]
     upstream_file_names: BTreeMap<String, String>,
+    /// 哈希（小写 SHA-1）→ 导出用的 Modrinth 外链元数据
+    #[serde(default)]
+    modrinth_export_links: BTreeMap<String, CachedModrinthExportLink>,
+    /// 哈希（小写 SHA-1）→ 导出用的 CurseForge 外链元数据
+    #[serde(default)]
+    curseforge_export_links: BTreeMap<String, CachedCurseForgeExportLink>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -113,6 +140,10 @@ struct RawIdentityCache {
     zh_names: BTreeMap<String, String>,
     #[serde(default)]
     upstream_file_names: BTreeMap<String, String>,
+    #[serde(default)]
+    modrinth_export_links: BTreeMap<String, CachedModrinthExportLink>,
+    #[serde(default)]
+    curseforge_export_links: BTreeMap<String, CachedCurseForgeExportLink>,
 }
 
 fn negative_fresh(map: &BTreeMap<String, u64>, sha1: &str, now_ms: u64) -> bool {
@@ -140,6 +171,8 @@ impl IdentityCache {
                     curseforge_projects: raw.curseforge_projects,
                     zh_names: raw.zh_names,
                     upstream_file_names: raw.upstream_file_names,
+                    modrinth_export_links: raw.modrinth_export_links,
+                    curseforge_export_links: raw.curseforge_export_links,
                 }
             }
             Ok(_) => Self::default(),
@@ -336,6 +369,53 @@ impl IdentityCache {
             self.upstream_file_names
                 .insert(sha1.to_ascii_lowercase(), valid.to_owned());
         }
+    }
+
+    /// 读取哈希对应的 Modrinth 导出外链（校验大小、SHA-512 与 `https://`）。
+    pub fn modrinth_export_link(
+        &self,
+        sha1: &str,
+        expected_size: u64,
+    ) -> Option<&CachedModrinthExportLink> {
+        let lower = sha1.to_ascii_lowercase();
+        let entry = self.modrinth_export_links.get(&lower)?;
+        if entry.size == expected_size
+            && !entry.sha512.is_empty()
+            && entry.url.starts_with("https://")
+        {
+            Some(entry)
+        } else {
+            None
+        }
+    }
+
+    /// 记录哈希对应的 Modrinth 导出外链。
+    pub fn remember_modrinth_export_link(&mut self, sha1: &str, link: CachedModrinthExportLink) {
+        if !link.sha512.is_empty() && link.url.starts_with("https://") {
+            self.modrinth_export_links
+                .insert(sha1.to_ascii_lowercase(), link);
+        }
+    }
+
+    /// 读取哈希对应的 CurseForge 导出外链（校验文件大小）。
+    pub fn curseforge_export_link(
+        &self,
+        sha1: &str,
+        expected_size: u64,
+    ) -> Option<&CachedCurseForgeExportLink> {
+        let lower = sha1.to_ascii_lowercase();
+        let entry = self.curseforge_export_links.get(&lower)?;
+        (entry.size == expected_size).then_some(entry)
+    }
+
+    /// 记录哈希对应的 CurseForge 导出外链。
+    pub fn remember_curseforge_export_link(
+        &mut self,
+        sha1: &str,
+        link: CachedCurseForgeExportLink,
+    ) {
+        self.curseforge_export_links
+            .insert(sha1.to_ascii_lowercase(), link);
     }
 }
 
@@ -783,5 +863,78 @@ logoFile="/logo.png"
         let reloaded = IdentityCache::load(dir.path());
         assert!(reloaded.asked_modrinth_at(&fresh_unknown, before_expiry));
         assert!(!reloaded.asked_modrinth_at(&fresh_unknown, after_expiry));
+    }
+
+    #[test]
+    fn export_links_round_trip_validate_size_and_keep_v3_compat() {
+        let dir = tempfile::tempdir().unwrap();
+        let sha1 = "AbCd".repeat(10);
+
+        // 旧版 v3 缓存不含导出外链字段也必须兼容读取
+        let legacy_v3 = serde_json::json!({
+            "format": CACHE_FORMAT,
+            "byHash": {},
+            "fileHashes": {},
+            "notOnModrinth": {},
+            "notOnCurseforge": {}
+        });
+        std::fs::write(
+            dir.path().join(CACHE_FILE),
+            serde_json::to_vec(&legacy_v3).unwrap(),
+        )
+        .unwrap();
+        let mut cache = IdentityCache::load(dir.path());
+        assert!(cache.modrinth_export_link(&sha1, 1024).is_none());
+        assert!(cache.curseforge_export_link(&sha1, 1024).is_none());
+
+        cache.remember_modrinth_export_link(
+            &sha1,
+            CachedModrinthExportLink {
+                url: "https://cdn.modrinth.com/data/a/versions/b/mod.jar".to_owned(),
+                sha512: "f".repeat(128),
+                size: 1024,
+            },
+        );
+        // 非 HTTPS 或空 sha512 不会被写入
+        cache.remember_modrinth_export_link(
+            &"9".repeat(40),
+            CachedModrinthExportLink {
+                url: "http://cdn.modrinth.com/insecure.jar".to_owned(),
+                sha512: "f".repeat(128),
+                size: 1024,
+            },
+        );
+        cache.remember_curseforge_export_link(
+            &sha1,
+            CachedCurseForgeExportLink {
+                project_id: 123,
+                file_id: 456,
+                project_name: "Demo".to_owned(),
+                author: "Author".to_owned(),
+                website_url: Some("https://www.curseforge.com/minecraft/mc-mods/demo".to_owned()),
+                size: 1024,
+            },
+        );
+        cache.save(dir.path()).unwrap();
+
+        let reloaded = IdentityCache::load(dir.path());
+        assert!(
+            reloaded
+                .modrinth_export_link(&sha1.to_ascii_lowercase(), 1024)
+                .is_some()
+        );
+        assert!(reloaded.modrinth_export_link(&sha1, 2048).is_none());
+        assert!(
+            reloaded
+                .modrinth_export_link(&"9".repeat(40), 1024)
+                .is_none()
+        );
+        assert_eq!(
+            reloaded
+                .curseforge_export_link(&sha1, 1024)
+                .map(|l| l.file_id),
+            Some(456)
+        );
+        assert!(reloaded.curseforge_export_link(&sha1, 999).is_none());
     }
 }

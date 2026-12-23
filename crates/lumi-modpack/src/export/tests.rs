@@ -448,3 +448,168 @@ async fn multimc_export_uses_neoforged_uid_and_excludes_jvm_crash_dumps() {
         })
     );
 }
+
+#[tokio::test]
+async fn scan_reuses_cached_export_links_and_skips_stale_sizes() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = GameDir::new(dir.path());
+    let instance = sample(&game);
+    let inst_dir = instance.game_dir(&game).unwrap();
+    let both_bytes = std::fs::read(inst_dir.join("mods/on-both.jar")).unwrap();
+    let both_sha1 = sha1_of(&inst_dir.join("mods/on-both.jar")).unwrap();
+    let shader_bytes = std::fs::read(inst_dir.join("shaderpacks/Complementary.zip")).unwrap();
+    let shader_sha1 = sha1_of(&inst_dir.join("shaderpacks/Complementary.zip")).unwrap();
+
+    let store_root = game.root().join(STORE_DIR);
+    let mut cache = IdentityCache::load(&store_root);
+    cache.remember_modrinth_export_link(
+        &both_sha1,
+        CachedModrinthExportLink {
+            url: "https://cdn.modrinth.com/data/A/versions/B/on-both.jar".to_owned(),
+            sha512: "ab".repeat(64),
+            size: both_bytes.len() as u64,
+        },
+    );
+    cache.remember_curseforge_export_link(
+        &both_sha1,
+        CachedCurseForgeExportLink {
+            project_id: 111,
+            file_id: 222,
+            project_name: "Cached Mod".to_owned(),
+            author: "Dev".to_owned(),
+            website_url: None,
+            size: both_bytes.len() as u64,
+        },
+    );
+    // 光影包故意写入错误的文件大小，扫描必须忽略过期缓存
+    cache.remember_modrinth_export_link(
+        &shader_sha1,
+        CachedModrinthExportLink {
+            url: "https://cdn.modrinth.com/data/S/versions/T/shader.zip".to_owned(),
+            sha512: "cd".repeat(64),
+            size: (shader_bytes.len() as u64) + 99,
+        },
+    );
+    cache.save(&store_root).unwrap();
+
+    let mut plan = scan_sync(&game, &instance).unwrap();
+    let both_node = plan
+        .nodes
+        .iter()
+        .find(|n| n.key == "mods/on-both.jar")
+        .unwrap();
+    assert!(both_node.modrinth.is_some());
+    assert!(both_node.curseforge.is_some());
+    let shader_node = plan
+        .nodes
+        .iter()
+        .find(|n| n.key == "shaderpacks/Complementary.zip")
+        .unwrap();
+    assert!(shader_node.modrinth.is_none());
+
+    // 将光影包也设为已命中缓存后调用 match_platforms（无 Key CurseForge 不发请求）
+    for node in &mut plan.nodes {
+        if node.key == "shaderpacks/Complementary.zip" {
+            node.modrinth = Some(ModrinthLink {
+                url: "https://cdn.modrinth.com/data/S/versions/T/shader.zip".to_owned(),
+                sha512: "cd".repeat(64),
+            });
+        }
+    }
+    let client = reqwest::Client::new();
+    let cf = CurseForge::new(client.clone(), None);
+    let report = match_platforms(&client, &cf, &mut plan).await;
+    assert_eq!(report.content_total, 2);
+    assert_eq!(report.modrinth_from_cache, 2);
+    assert_eq!(report.modrinth_linked.len(), 2);
+    assert_eq!(report.modrinth_unmatched_on_error, 0);
+    assert!(report.modrinth_error.is_none());
+}
+
+#[tokio::test]
+async fn match_modrinth_batches_preserves_earlier_hits_on_partial_error() {
+    let missing = vec![
+        (0, "h1".to_owned()),
+        (1, "h2".to_owned()),
+        (2, "h3".to_owned()),
+        (3, "h4".to_owned()),
+    ];
+    let mut calls = 0usize;
+    let (found, err, unmatched) = match_modrinth_batches(&missing, 2, |batch| {
+        calls += 1;
+        let current = calls;
+        async move {
+            if current == 1 {
+                let mut map = HashMap::new();
+                for h in batch {
+                    map.insert(
+                        h.clone(),
+                        modrinth::VersionFile {
+                            hashes: HashMap::from([("sha512".to_owned(), "aa".repeat(64))]),
+                            url: format!("https://cdn.modrinth.com/{h}.jar"),
+                            filename: format!("{h}.jar"),
+                            primary: true,
+                            size: 100,
+                        },
+                    );
+                }
+                Ok(map)
+            } else {
+                Err(lumi_content::ContentError::Api("batch 2 failed".to_owned()))
+            }
+        }
+    })
+    .await;
+
+    assert_eq!(calls, 2);
+    assert_eq!(found.len(), 2);
+    assert!(found.contains_key("h1") && found.contains_key("h2"));
+    assert!(err.unwrap().contains("batch 2 failed"));
+    assert_eq!(unmatched, 2);
+}
+
+#[tokio::test]
+async fn match_curseforge_batches_preserves_earlier_hits_on_partial_error() {
+    let missing = vec![(0, 100u32), (1, 200u32), (2, 300u32)];
+    let mut calls = 0usize;
+    let (found, err, unmatched) = match_curseforge_batches(
+        &missing,
+        2,
+        |fps| {
+            calls += 1;
+            let current = calls;
+            async move {
+                if current == 1 {
+                    let mut map = HashMap::new();
+                    for fp in fps {
+                        let json = serde_json::json!({
+                            "id": fp + 1,
+                            "modId": fp + 10,
+                            "displayName": format!("Mod {fp}"),
+                            "fileName": format!("mod-{fp}.jar"),
+                            "fileFingerprint": fp,
+                            "fileLength": 100
+                        });
+                        let file: lumi_content::curseforge::File =
+                            serde_json::from_value(json).unwrap();
+                        map.insert(fp, file);
+                    }
+                    Ok(map)
+                } else {
+                    Err(lumi_content::ContentError::Api(
+                        "cf batch 2 failed".to_owned(),
+                    ))
+                }
+            }
+        },
+        |_ids| async move { Ok(HashMap::new()) },
+    )
+    .await;
+
+    assert_eq!(calls, 2);
+    assert_eq!(found.len(), 2);
+    assert_eq!(found.get(&0).map(|l| l.file_id), Some(101));
+    assert_eq!(found.get(&1).map(|l| l.file_id), Some(201));
+    assert!(err.unwrap().contains("cf batch 2 failed"));
+    assert_eq!(unmatched, 1);
+}

@@ -11,76 +11,100 @@ pub async fn scan_plan(game: &GameDir, instance: &Instance) -> Result<ExportPlan
         .map_err(|e| ModpackError::Invalid(format!("读取实例文件的任务异常结束：{e}")))?
 }
 
-/// 第二步：后台异步并行匹配 Modrinth（SHA-1）与 CurseForge（MurmurHash2）外链。
-/// 任一平台不可达或未配置 Key 时不阻塞另一平台或离线/MultiMC 格式导出。
-pub async fn match_platforms(
-    client: &Client,
-    curseforge: &CurseForge,
-    plan: &mut ExportPlan,
-) -> ExportMatchReport {
-    let content_indices: Vec<usize> = plan
-        .nodes
-        .iter()
-        .enumerate()
-        .filter(|(_, n)| n.is_content_file && !n.disabled && n.files.len() == 1)
-        .map(|(i, _)| i)
-        .collect();
+const EXPORT_MATCH_BATCH: usize = 50;
 
-    if content_indices.is_empty() {
-        return ExportMatchReport {
-            modrinth_linked: Vec::new(),
-            curseforge_linked: Vec::new(),
-            modrinth_error: None,
-            curseforge_error: None,
-        };
+pub(super) async fn match_modrinth_batches<F, Fut>(
+    missing: &[(usize, String)],
+    batch_size: usize,
+    mut fetch: F,
+) -> (HashMap<String, modrinth::VersionFile>, Option<String>, u32)
+where
+    F: FnMut(Vec<String>) -> Fut,
+    Fut: std::future::Future<
+            Output = Result<HashMap<String, modrinth::VersionFile>, lumi_content::ContentError>,
+        >,
+{
+    let mut found = HashMap::new();
+    let mut first_error = None;
+    let mut unmatched_on_error = 0u32;
+    let step = batch_size.max(1);
+    let mut processed = 0usize;
+
+    for chunk in missing.chunks(step) {
+        let hashes: Vec<String> = chunk.iter().map(|(_, h)| h.clone()).collect();
+        match fetch(hashes).await {
+            Ok(batch) => {
+                found.extend(batch);
+                processed += chunk.len();
+            }
+            Err(error) => {
+                tracing::warn!(%error, processed, total = missing.len(), "导出整合包时分批查询 Modrinth 外链失败");
+                first_error = Some(error.to_string());
+                unmatched_on_error =
+                    u32::try_from(missing.len().saturating_sub(processed)).unwrap_or(u32::MAX);
+                break;
+            }
+        }
     }
 
-    // 1. Modrinth SHA-1 批量匹配
-    let hashes: Vec<String> = content_indices
-        .iter()
-        .filter_map(|&i| plan.nodes[i].sha1.clone())
-        .collect();
-    let mr_fut = modrinth::files_by_sha1(client, &hashes);
+    (found, first_error, unmatched_on_error)
+}
 
-    // 2. CurseForge MurmurHash2 指纹计算与批量匹配（仅当配置了 API Key 时执行）
-    let cf_paths: Vec<(usize, PathBuf)> = if curseforge.usable() {
-        content_indices
-            .iter()
-            .filter_map(|&i| plan.nodes[i].files.first().map(|f| (i, f.path.clone())))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let cf_fut = async {
-        if cf_paths.is_empty() {
-            return Ok::<_, lumi_content::ContentError>(HashMap::new());
-        }
-        let computed = tokio::task::spawn_blocking(move || {
-            let mut map = HashMap::with_capacity(cf_paths.len());
-            for (idx, path) in cf_paths {
-                if let Ok(fp) = fingerprint_file(&path) {
-                    map.insert(idx, fp);
-                }
+pub(super) async fn match_curseforge_batches<F1, Fut1, F2, Fut2>(
+    missing: &[(usize, u32)],
+    batch_size: usize,
+    mut fetch_identify: F1,
+    mut fetch_mods: F2,
+) -> (HashMap<usize, CurseForgeLink>, Option<String>, u32)
+where
+    F1: FnMut(Vec<u32>) -> Fut1,
+    Fut1: std::future::Future<
+            Output = Result<
+                HashMap<u32, lumi_content::curseforge::File>,
+                lumi_content::ContentError,
+            >,
+        >,
+    F2: FnMut(Vec<u32>) -> Fut2,
+    Fut2: std::future::Future<
+            Output = Result<
+                HashMap<u32, lumi_content::curseforge::Mod>,
+                lumi_content::ContentError,
+            >,
+        >,
+{
+    let mut by_index = HashMap::new();
+    let mut first_error = None;
+    let mut unmatched_on_error = 0u32;
+    let step = batch_size.max(1);
+    let mut processed = 0usize;
+
+    for chunk in missing.chunks(step) {
+        let fps: Vec<u32> = chunk.iter().map(|(_, fp)| *fp).collect();
+        let matched_files = match fetch_identify(fps).await {
+            Ok(map) => map,
+            Err(error) => {
+                tracing::warn!(%error, processed, total = missing.len(), "导出整合包时分批查询 CurseForge 外链失败");
+                first_error = Some(error.to_string());
+                unmatched_on_error =
+                    u32::try_from(missing.len().saturating_sub(processed)).unwrap_or(u32::MAX);
+                break;
             }
-            map
-        })
-        .await
-        .unwrap_or_default();
-        let fps: Vec<u32> = computed.values().copied().collect();
-        if fps.is_empty() {
-            return Ok(HashMap::new());
-        }
-        let matched_files = curseforge.identify(&fps).await?;
+        };
         let mut mod_ids: Vec<u32> = matched_files.values().map(|f| f.mod_id).collect();
         mod_ids.sort_unstable();
         mod_ids.dedup();
         let mods_meta = if mod_ids.is_empty() {
             HashMap::new()
         } else {
-            curseforge.mods(&mod_ids).await.unwrap_or_default()
+            match fetch_mods(mod_ids).await {
+                Ok(meta) => meta,
+                Err(error) => {
+                    tracing::warn!(%error, "导出整合包时读取 CurseForge 项目信息失败，保留已匹配文件 ID");
+                    HashMap::new()
+                }
+            }
         };
-        let mut by_index = HashMap::new();
-        for (idx, fp) in computed {
+        for &(idx, fp) in chunk {
             if let Some(file) = matched_files.get(&fp) {
                 let meta = mods_meta.get(&file.mod_id);
                 let project_name = meta
@@ -104,64 +128,200 @@ pub async fn match_platforms(
                 );
             }
         }
-        Ok(by_index)
+        processed += chunk.len();
+    }
+
+    (by_index, first_error, unmatched_on_error)
+}
+
+/// 第二步：后台异步并行匹配 Modrinth（SHA-1）与 CurseForge（MurmurHash2）外链。
+/// 先复用 `IdentityCache` 中已缓存的导出外链，仅分批请求未命中项；单批失败保留前面已命中结果并回写缓存。
+pub async fn match_platforms(
+    client: &Client,
+    curseforge: &CurseForge,
+    plan: &mut ExportPlan,
+) -> ExportMatchReport {
+    let content_indices: Vec<usize> = plan
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.is_content_file && !n.disabled && n.files.len() == 1)
+        .map(|(i, _)| i)
+        .collect();
+
+    let content_total = u32::try_from(content_indices.len()).unwrap_or(u32::MAX);
+    if content_indices.is_empty() {
+        return ExportMatchReport {
+            modrinth_linked: Vec::new(),
+            curseforge_linked: Vec::new(),
+            modrinth_error: None,
+            curseforge_error: None,
+            content_total: 0,
+            modrinth_from_cache: 0,
+            curseforge_from_cache: 0,
+            modrinth_unmatched_on_error: 0,
+            curseforge_unmatched_on_error: 0,
+        };
+    }
+
+    let modrinth_from_cache = u32::try_from(
+        content_indices
+            .iter()
+            .filter(|&&i| plan.nodes[i].modrinth.is_some())
+            .count(),
+    )
+    .unwrap_or(u32::MAX);
+    let curseforge_from_cache = u32::try_from(
+        content_indices
+            .iter()
+            .filter(|&&i| plan.nodes[i].curseforge.is_some())
+            .count(),
+    )
+    .unwrap_or(u32::MAX);
+
+    // 1. 仅收集未命中缓存的 Modrinth SHA-1 项
+    let mr_missing: Vec<(usize, String)> = content_indices
+        .iter()
+        .filter(|&&i| plan.nodes[i].modrinth.is_none())
+        .filter_map(|&i| plan.nodes[i].sha1.clone().map(|h| (i, h)))
+        .collect();
+    let mr_fut = match_modrinth_batches(&mr_missing, EXPORT_MATCH_BATCH, |hashes| async move {
+        modrinth::files_by_sha1(client, &hashes).await
+    });
+
+    // 2. 仅收集未命中缓存且已配置 Key 的 CurseForge MurmurHash2 项
+    let cf_paths: Vec<(usize, PathBuf)> = if curseforge.usable() {
+        content_indices
+            .iter()
+            .filter(|&&i| plan.nodes[i].curseforge.is_none())
+            .filter_map(|&i| plan.nodes[i].files.first().map(|f| (i, f.path.clone())))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let cf_fut = async {
+        if cf_paths.is_empty() {
+            return (HashMap::new(), None, 0u32);
+        }
+        let computed = tokio::task::spawn_blocking(move || {
+            let mut list = Vec::with_capacity(cf_paths.len());
+            for (idx, path) in cf_paths {
+                if let Ok(fp) = fingerprint_file(&path) {
+                    list.push((idx, fp));
+                }
+            }
+            list
+        })
+        .await
+        .unwrap_or_default();
+        if computed.is_empty() {
+            return (HashMap::new(), None, 0u32);
+        }
+        match_curseforge_batches(
+            &computed,
+            EXPORT_MATCH_BATCH,
+            |fps| async move { curseforge.identify(&fps).await },
+            |ids| async move { curseforge.mods(&ids).await },
+        )
+        .await
     };
 
-    let (mr_res, cf_res) = tokio::join!(mr_fut, cf_fut);
+    let (
+        (mr_found, modrinth_error, modrinth_unmatched_on_error),
+        (cf_found, curseforge_error, curseforge_unmatched_on_error),
+    ) = tokio::join!(mr_fut, cf_fut);
 
-    let mut modrinth_linked = Vec::new();
-    let mut modrinth_error = None;
-    match mr_res {
-        Ok(found) => {
-            for &idx in &content_indices {
-                let node = &mut plan.nodes[idx];
-                let Some(sha1) = node.sha1.as_deref() else {
-                    continue;
-                };
-                let Some(file) = found.get(sha1) else {
-                    continue;
-                };
-                let sha512 = file.hashes.get("sha512").map(|h| h.to_ascii_lowercase());
-                let expected_size = node.files.first().map_or(0, |f| f.size);
-                if let Some(sha512) = sha512
-                    && file.size == expected_size
-                {
-                    node.modrinth = Some(ModrinthLink {
-                        url: file.url.clone(),
-                        sha512,
-                    });
-                    modrinth_linked.push(node.key.clone());
-                }
-            }
-        }
-        Err(error) => {
-            tracing::warn!(%error, "导出整合包时查询 Modrinth 外链失败");
-            modrinth_error = Some(error.to_string());
+    let mut new_mr_cache: Vec<(String, CachedModrinthExportLink)> = Vec::new();
+    for &(idx, _) in &mr_missing {
+        let node = &mut plan.nodes[idx];
+        let Some(sha1) = node.sha1.as_deref() else {
+            continue;
+        };
+        let lookup_key = sha1.to_ascii_lowercase();
+        let Some(file) = mr_found.get(&lookup_key).or_else(|| mr_found.get(sha1)) else {
+            continue;
+        };
+        let sha512 = file.hashes.get("sha512").map(|h| h.to_ascii_lowercase());
+        let expected_size = node.files.first().map_or(0, |f| f.size);
+        if let Some(sha512) = sha512
+            && file.size == expected_size
+        {
+            node.modrinth = Some(ModrinthLink {
+                url: file.url.clone(),
+                sha512: sha512.clone(),
+            });
+            new_mr_cache.push((
+                lookup_key,
+                CachedModrinthExportLink {
+                    url: file.url.clone(),
+                    sha512,
+                    size: expected_size,
+                },
+            ));
         }
     }
 
-    let mut curseforge_linked = Vec::new();
-    let mut curseforge_error = None;
-    match cf_res {
-        Ok(found) => {
-            for (idx, link) in found {
-                if let Some(node) = plan.nodes.get_mut(idx) {
-                    node.curseforge = Some(link);
-                    curseforge_linked.push(node.key.clone());
-                }
+    let mut new_cf_cache: Vec<(String, CachedCurseForgeExportLink)> = Vec::new();
+    for (idx, link) in cf_found {
+        if let Some(node) = plan.nodes.get_mut(idx) {
+            if let (Some(sha1), Some(file)) = (node.sha1.as_deref(), node.files.first()) {
+                new_cf_cache.push((
+                    sha1.to_ascii_lowercase(),
+                    CachedCurseForgeExportLink {
+                        project_id: link.project_id,
+                        file_id: link.file_id,
+                        project_name: link.project_name.clone(),
+                        author: link.author.clone(),
+                        website_url: link.website_url.clone(),
+                        size: file.size,
+                    },
+                ));
             }
-        }
-        Err(error) => {
-            tracing::warn!(%error, "导出整合包时查询 CurseForge 外链失败");
-            curseforge_error = Some(error.to_string());
+            node.curseforge = Some(link);
         }
     }
+
+    if !new_mr_cache.is_empty() || !new_cf_cache.is_empty() {
+        let store_root = plan.store_root.clone();
+        if let Err(error) = tokio::task::spawn_blocking(move || {
+            let mut cache = IdentityCache::load(&store_root);
+            for (sha1, link) in new_mr_cache {
+                cache.remember_modrinth_export_link(&sha1, link);
+            }
+            for (sha1, link) in new_cf_cache {
+                cache.remember_curseforge_export_link(&sha1, link);
+            }
+            if let Err(save_err) = cache.save(&store_root) {
+                tracing::warn!(error = %save_err, "持久化导出外链缓存失败");
+            }
+        })
+        .await
+        {
+            tracing::warn!(%error, "持久化导出外链缓存任务异常结束");
+        }
+    }
+
+    let modrinth_linked: Vec<String> = content_indices
+        .iter()
+        .filter(|&&i| plan.nodes[i].modrinth.is_some())
+        .map(|&i| plan.nodes[i].key.clone())
+        .collect();
+    let curseforge_linked: Vec<String> = content_indices
+        .iter()
+        .filter(|&&i| plan.nodes[i].curseforge.is_some())
+        .map(|&i| plan.nodes[i].key.clone())
+        .collect();
 
     ExportMatchReport {
         modrinth_linked,
         curseforge_linked,
         modrinth_error,
         curseforge_error,
+        content_total,
+        modrinth_from_cache,
+        curseforge_from_cache,
+        modrinth_unmatched_on_error,
+        curseforge_unmatched_on_error,
     }
 }
 

@@ -23,7 +23,9 @@ use tokio_util::sync::CancellationToken;
 use super::ModpackError;
 use lumi_content::curseforge::CurseForge;
 use lumi_content::fingerprint::fingerprint_file;
-use lumi_content::identify::{IdentityCache, file_key};
+use lumi_content::identify::{
+    CachedCurseForgeExportLink, CachedModrinthExportLink, IdentityCache, file_key,
+};
 use lumi_content::modrinth;
 use lumi_content::store::STORE_DIR;
 use lumi_foundation::paths::GameDir;
@@ -225,6 +227,7 @@ impl ExportNode {
 /// 完整的导出计划（缓存在后端，避免导出时重复扫描与重复联网匹配）。
 #[derive(Debug, Clone)]
 pub struct ExportPlan {
+    store_root: PathBuf,
     name: String,
     game_version: String,
     loader: Option<LoaderRef>,
@@ -278,6 +281,11 @@ pub struct ExportMatchReport {
     pub curseforge_linked: Vec<String>,
     pub modrinth_error: Option<String>,
     pub curseforge_error: Option<String>,
+    pub content_total: u32,
+    pub modrinth_from_cache: u32,
+    pub curseforge_from_cache: u32,
+    pub modrinth_unmatched_on_error: u32,
+    pub curseforge_unmatched_on_error: u32,
 }
 
 /// 用户确认导出的完整参数。
@@ -525,7 +533,9 @@ fn display_name(rel: &str) -> String {
 /// 纯本地扫描实例，毫秒级产出导出计划（尚未联网匹配外链）。
 fn scan_sync(game: &GameDir, instance: &Instance) -> Result<ExportPlan, ModpackError> {
     let dir = instance.game_dir(game)?;
-    let cache = IdentityCache::load(&game.root().join(STORE_DIR));
+    let store_root = game.root().join(STORE_DIR);
+    let mut cache = IdentityCache::load(&store_root);
+    let mut cache_dirty = false;
     let version_name = instance
         .config
         .link
@@ -591,9 +601,36 @@ fn scan_sync(game: &GameDir, instance: &Instance) -> Result<ExportPlan, ModpackE
             };
             match content_name(folder, &name) {
                 Some(disabled) => {
-                    let sha1 = match cache.hash_of(&file_key(folder, &name, &metadata)) {
+                    let fkey = file_key(folder, &name, &metadata);
+                    let sha1 = match cache.hash_of(&fkey) {
                         Some(hash) => hash.clone(),
-                        None => sha1_of(&file.path)?,
+                        None => {
+                            let hash = sha1_of(&file.path)?;
+                            cache.remember_hash(fkey, hash.clone());
+                            cache_dirty = true;
+                            hash
+                        }
+                    };
+                    let (modrinth, curseforge) = if disabled {
+                        (None, None)
+                    } else {
+                        (
+                            cache
+                                .modrinth_export_link(&sha1, file.size)
+                                .map(|c| ModrinthLink {
+                                    url: c.url.clone(),
+                                    sha512: c.sha512.clone(),
+                                }),
+                            cache.curseforge_export_link(&sha1, file.size).map(|c| {
+                                CurseForgeLink {
+                                    project_id: c.project_id,
+                                    file_id: c.file_id,
+                                    project_name: c.project_name.clone(),
+                                    author: c.author.clone(),
+                                    website_url: c.website_url.clone(),
+                                }
+                            }),
+                        )
                     };
                     let (group, default_on) = match folder {
                         "mods" if disabled => (ExportGroup::DisabledMods, false),
@@ -610,8 +647,8 @@ fn scan_sync(game: &GameDir, instance: &Instance) -> Result<ExportPlan, ModpackE
                         disabled,
                         is_content_file: true,
                         sha1: Some(sha1),
-                        modrinth: None,
-                        curseforge: None,
+                        modrinth,
+                        curseforge,
                         files: vec![file],
                     });
                 }
@@ -784,7 +821,12 @@ fn scan_sync(game: &GameDir, instance: &Instance) -> Result<ExportPlan, ModpackE
 
     nodes.sort_by_key(|a| a.key.to_lowercase());
 
+    if cache_dirty && let Err(error) = cache.save(&store_root) {
+        tracing::warn!(%error, "保存导出扫描哈希缓存失败");
+    }
+
     Ok(ExportPlan {
+        store_root,
         name: instance.config.name.clone(),
         game_version: instance.config.game_version.clone(),
         loader: instance.config.loader.clone(),

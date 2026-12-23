@@ -2822,6 +2822,8 @@
     "recommendedRamPlaceholder": "如 4096",
     "matching": "正在后台匹配双平台外链，可先自由调整勾选…",
     "matchPartialWarn": "部分平台外链查询失败，未匹配项将自动直接打包。",
+    "matchPartialDetail": "已匹配 {{linked}}/{{total}} 项外链，其余查询失败项可重试或直接打包。",
+    "retryMatch": "重试匹配",
     "summaryLinked": "外链 {{linked}} 项 · 内嵌 {{bundled}} 项",
     "summaryBundledOnly": "共内嵌 {{bundled}} 项",
     "tabs": {

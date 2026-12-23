@@ -1344,6 +1344,11 @@ export type ExportMatchReport = {
 	curseforgeLinked: string[],
 	modrinthError: string | null,
 	curseforgeError: string | null,
+	contentTotal: number,
+	modrinthFromCache: number,
+	curseforgeFromCache: number,
+	modrinthUnmatchedOnError: number,
+	curseforgeUnmatchedOnError: number,
 };
 
 /**  用户确认导出的完整参数。 */
