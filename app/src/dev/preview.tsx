@@ -866,6 +866,7 @@ type Overrides = {
   syncDisabled: boolean;
   hooks: { preLaunch: string; postExit: string } | null;
   customWindowTitle: string | null;
+  preferIpv4: boolean;
 };
 const instanceOverrides = new Map<string, Overrides>([
   [
@@ -879,6 +880,7 @@ const instanceOverrides = new Map<string, Overrides>([
       syncDisabled: false,
       hooks: null,
       customWindowTitle: null,
+      preferIpv4: false,
     },
   ],
 ]);
@@ -891,6 +893,7 @@ const noOverrides: Overrides = {
   syncDisabled: false,
   hooks: null,
   customWindowTitle: null,
+  preferIpv4: false,
 };
 
 /** 假任务：两秒里分十步跑完，结束时调 `onDone`（导出、复制用） */
@@ -2856,6 +2859,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
             titleZh: previewZh[title] ?? null,
             twinId: null,
             modDir: null,
+            fromPack: i < 2,
           };
         })
       : [],

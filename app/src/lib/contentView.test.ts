@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ContentItem, UpdateInfo } from "./bindings";
-import { originsIn, toggleSelection, viewContent } from "./contentView";
+import { contentFilterOptions, originsIn, toggleSelection, viewContent } from "./contentView";
 
 const item = (title: string, extra: Partial<ContentItem> = {}): ContentItem => ({
   kind: "mod",
@@ -22,6 +22,7 @@ const item = (title: string, extra: Partial<ContentItem> = {}): ContentItem => (
   titleZh: null,
   twinId: null,
   modDir: null,
+  fromPack: false,
   ...extra,
 });
 
@@ -79,6 +80,32 @@ describe("实例内容的排序筛选", () => {
         }),
       ),
     ).toEqual(["AppleSkin"]);
+  });
+
+  it("按体积降序排列，缺少体积的项置底", () => {
+    const sized = [
+      item("Small", { size: 120 }),
+      item("Unknown", { size: null }),
+      item("Large", { size: 900 }),
+      item("Medium", { size: 400 }),
+    ];
+    expect(titles(viewContent(sized, { ...base, sort: "size" }))).toEqual([
+      "Large",
+      "Medium",
+      "Small",
+      "Unknown",
+    ]);
+  });
+
+  it("筛选仅看已锁定并按数量生成筛选选项", () => {
+    const mixed = [item("A", { locked: true }), item("B", { locked: false })];
+    expect(titles(viewContent(mixed, { ...base, filter: "locked" }))).toEqual(["A"]);
+    expect(contentFilterOptions({ updateCount: 0, orphanCount: 0, lockedCount: 1 })).toEqual([
+      { value: "all" },
+      { value: "enabled" },
+      { value: "disabled" },
+      { value: "locked", count: 1 },
+    ]);
   });
 
   it("搜索名字、文件名和作者，不分大小写", () => {

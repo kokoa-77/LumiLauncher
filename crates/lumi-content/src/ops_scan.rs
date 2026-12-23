@@ -2,6 +2,20 @@
 
 use super::*;
 
+/// 整合包基线清单文件名（由 `lumi-modpack` 写入 `Lumi/pack-origin.json`）。
+const PACK_ORIGIN_FILE: &str = "pack-origin.json";
+
+/// 只提取 `files` 键集合以标记「整合包自带」，避免 `lumi-content` 反向依赖 `lumi-modpack`。
+#[derive(Deserialize)]
+struct PackOriginFiles {
+    #[serde(default)]
+    files: BTreeMap<String, String>,
+}
+
+fn normalize_origin_key(path: &str) -> String {
+    path.replace('\\', "/").to_lowercase()
+}
+
 impl InstanceContent {
     /// `store_root` 是内容仓库的位置（通常是 `<游戏目录>/.mcl-store`）
     pub fn new(dir: impl Into<PathBuf>, store_root: impl Into<PathBuf>) -> Self {
@@ -69,6 +83,25 @@ impl InstanceContent {
                 BTreeSet::new()
             }
         }
+    }
+
+    pub(super) fn load_pack_origin_paths(&self) -> HashSet<String> {
+        let origin: Option<PackOriginFiles> = match read_json(&self.meta_path(PACK_ORIGIN_FILE)) {
+            Ok(origin) => origin,
+            Err(error) => {
+                tracing::warn!(%error, "整合包基线清单读不了，按无自带标记处理");
+                None
+            }
+        };
+        origin
+            .map(|manifest| {
+                manifest
+                    .files
+                    .into_keys()
+                    .map(|path| normalize_origin_key(&path))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     pub(super) fn save_locks(&self, locks: &BTreeSet<String>) -> Result<(), ContentError> {
@@ -269,6 +302,7 @@ impl InstanceContent {
     ) -> Result<Vec<ContentItem>, ContentError> {
         let records = self.load_records();
         let locks = self.load_locks();
+        let pack_origin = self.load_pack_origin_paths();
         let cache = IdentityCache::load(self.store.root());
         let learned = names::Learned::from_cache(&cache);
         let active_shader = current_shader(&self.dir);
@@ -339,6 +373,11 @@ impl InstanceContent {
                         .map(|r| r.version_number.clone())
                         .or_else(|| identity.and_then(|i| i.version.clone())),
                     locked: !s.metadata.is_dir() && locks.contains(&record_key(kind, &s.file_name)),
+                    from_pack: pack_origin.contains(&normalize_origin_key(&format!(
+                        "{}/{}",
+                        kind.folder(),
+                        s.file_name
+                    ))),
                     icon_url,
                     source: if let Some(record) = record {
                         Some(match record.source {
@@ -776,5 +815,61 @@ impl InstanceContent {
             Err(error) => tracing::warn!(%error, "按哈希识别已装内容失败"),
         }
         Ok(installed)
+    }
+}
+
+#[cfg(test)]
+mod from_pack_tests {
+    use super::*;
+
+    fn write_file(path: &Path, content: &str) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        std::fs::write(path, content).unwrap();
+    }
+
+    #[test]
+    fn marks_pack_origin_items_including_disabled_and_normalizes_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = tempfile::tempdir().unwrap();
+        let content = InstanceContent::new(dir.path(), store.path());
+
+        write_file(&dir.path().join("mods/Sodium.jar"), "a");
+        write_file(&dir.path().join("mods/Lithium.jar.disabled"), "b");
+        write_file(&dir.path().join("mods/UserMod.jar"), "c");
+        write_file(
+            &dir.path().join(META_DIR).join(PACK_ORIGIN_FILE),
+            r#"{"formatVersion":1,"kind":"mrpack","name":"Pack","version":"1.0","files":{"mods/sodium.jar":"00","mods\\Lithium.jar":"11"}}"#,
+        );
+
+        let items = content.list_summary(ContentKind::Mod).unwrap();
+        let by_name: HashMap<_, _> = items
+            .into_iter()
+            .map(|item| (item.file_name, item.from_pack))
+            .collect();
+        assert_eq!(by_name.get("Sodium.jar"), Some(&true));
+        assert_eq!(by_name.get("Lithium.jar"), Some(&true));
+        assert_eq!(by_name.get("UserMod.jar"), Some(&false));
+    }
+
+    #[test]
+    fn missing_or_corrupt_pack_origin_defaults_to_false() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = tempfile::tempdir().unwrap();
+        let content = InstanceContent::new(dir.path(), store.path());
+        write_file(&dir.path().join("mods/Alpha.jar"), "a");
+
+        let items = content.list_summary(ContentKind::Mod).unwrap();
+        assert_eq!(items.len(), 1);
+        assert!(!items[0].from_pack);
+
+        write_file(
+            &dir.path().join(META_DIR).join(PACK_ORIGIN_FILE),
+            "{not-json",
+        );
+        let items = content.list_summary(ContentKind::Mod).unwrap();
+        assert_eq!(items.len(), 1);
+        assert!(!items[0].from_pack);
     }
 }

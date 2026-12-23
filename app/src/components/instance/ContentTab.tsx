@@ -40,6 +40,7 @@ import {
   type ContentFilter,
   type ContentOrigin,
   type ContentSort,
+  contentFilterOptions,
   loadSort,
   originsIn,
   saveSort,
@@ -223,27 +224,23 @@ export function ContentTab({
     });
   }, [items]);
 
-  // 「有更新」或「孤儿前置」清完后回到全部
+  const filterItems = contentFilterOptions({
+    updateCount: Object.keys(updates).length,
+    orphanCount: kind === "mod" ? orphanSet.size : 0,
+    lockedCount: items?.filter((i) => i.locked).length ?? 0,
+  });
+  const hasFilter = filterItems.some((o) => o.value === filter);
   useEffect(() => {
-    if (filter === "updates" && Object.keys(updates).length === 0) setFilter("all");
-    if (filter === "orphans" && orphanSet.size === 0) setFilter("all");
-  }, [filter, updates, orphanSet]);
+    if (!hasFilter) setFilter("all");
+  }, [hasFilter]);
 
   // 「来源」筛选：列表里有两种以上来源时才出现
   const origins = useMemo(() => originsIn(items ?? []), [items]);
   const activeOrigin = origins.includes(origin as ContentOrigin) ? origin : "all";
-  const visible = useMemo(
-    () =>
-      viewContent(items ?? [], {
-        query,
-        filter,
-        sort,
-        updates,
-        orphans: orphanSet,
-        origin: activeOrigin,
-      }),
-    [items, query, filter, sort, updates, orphanSet, activeOrigin],
-  );
+  const visible = useMemo(() => {
+    const options = { query, filter, sort, updates, orphans: orphanSet, origin: activeOrigin };
+    return viewContent(items ?? [], options);
+  }, [items, query, filter, sort, updates, orphanSet, activeOrigin]);
   const visibleKeys = useMemo(() => visible.map((i) => i.fileName), [visible]);
   const running = useGameStore((s) => isActive(s.sessions[id]));
   const selecting = selected.size > 0 && !running;
@@ -552,17 +549,10 @@ export function ContentTab({
   const narrowed = query.trim() !== "" || filter !== "all" || activeOrigin !== "all";
   const allVisibleChosen = visible.length > 0 && visible.every((i) => selected.has(i.fileName));
 
-  const filterOptions: { value: ContentFilter; label: string }[] = [
-    { value: "all", label: t("content.filter.all") },
-    { value: "enabled", label: t("content.filter.enabled") },
-    { value: "disabled", label: t("content.filter.disabled") },
-    ...(pending.length > 0
-      ? [{ value: "updates" as const, label: t("content.filter.updates", { n: pending.length }) }]
-      : []),
-    ...(kind === "mod" && orphanSet.size > 0
-      ? [{ value: "orphans" as const, label: t("content.filter.orphans", { n: orphanSet.size }) }]
-      : []),
-  ];
+  const filterOptions = filterItems.map(({ value, count }) => ({
+    value,
+    label: t(`content.filter.${value}`, { n: count }),
+  }));
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">

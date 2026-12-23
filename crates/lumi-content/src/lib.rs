@@ -535,6 +535,9 @@ pub struct ContentItem {
     /// 模组所在的版本子目录（例如 `"1.8.9"`；位于 `mods/` 根目录时为 `None`）
     #[serde(default)]
     pub mod_dir: Option<String>,
+    /// 是否属于当前实例整合包基线清单（`Lumi/pack-origin.json`）自带的文件
+    #[serde(default)]
+    pub from_pack: bool,
 }
 
 /// 项目在平台官网上的页面：用平台的通用地址，平台会自己跳到正确的页面

@@ -54,6 +54,9 @@ pub struct InstanceOverrides {
     /// 实例单独的自定义游戏窗口标题（为空表示跟随全局；设为 `Some("")` 表示该实例显式关闭自定义标题）
     #[serde(default)]
     pub custom_window_title: Option<String>,
+    /// 启动此实例时注入 `-Djava.net.preferIPv4Stack=true`，缓解部分网络环境下的 IPv6 联机超时
+    #[serde(default)]
+    pub prefer_ipv4: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +121,7 @@ pub struct Resolved {
     pub env_vars: Vec<EnvVar>,
     pub hooks: LaunchHooks,
     pub custom_window_title: String,
+    pub prefer_ipv4: bool,
 }
 
 /// 合起来：实例填了的用实例的，没填的用全局的。
@@ -158,6 +162,7 @@ pub fn resolve(global: &GameSettings, overrides: &InstanceOverrides) -> Resolved
             .custom_window_title
             .clone()
             .unwrap_or_else(|| global.custom_window_title.clone()),
+        prefer_ipv4: overrides.prefer_ipv4,
     }
 }
 
@@ -185,6 +190,7 @@ mod tests {
         assert_eq!(resolved.java_id, None);
         assert_eq!(resolved.window, global.window);
         assert_eq!(resolved.env_vars, global.env_vars);
+        assert!(!resolved.prefer_ipv4);
     }
 
     #[test]
@@ -214,6 +220,7 @@ mod tests {
             sync_exclusions: InstanceSyncExclusions::default(),
             hooks: None,
             custom_window_title: None,
+            prefer_ipv4: true,
         };
         let resolved = resolve(&global, &overrides);
         assert!(!resolved.memory_auto);
@@ -224,6 +231,7 @@ mod tests {
         assert!(resolved.game_args.is_empty());
         assert_eq!(resolved.window.mode, WindowMode::Fullscreen);
         assert!(resolved.env_vars.is_empty(), "单独设成空，就是不加全局的");
+        assert!(resolved.prefer_ipv4);
     }
 
     #[test]
@@ -245,6 +253,7 @@ mod tests {
             sync_exclusions: InstanceSyncExclusions::default(),
             hooks: None,
             custom_window_title: None,
+            prefer_ipv4: false,
         }
         .normalized();
         assert_eq!(overrides.memory.unwrap().max_memory_mb, 512);

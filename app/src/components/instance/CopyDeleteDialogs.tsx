@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { unwrap } from "@/lib/api";
 import { commands, type InstanceSummary } from "@/lib/bindings";
-import { reportError } from "@/lib/report";
+import { logError, reportError } from "@/lib/report";
 import { rememberCopy, useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
+import { Notice } from "../ui/Notice";
 import { Switch } from "../ui/Switch";
 
 /**
@@ -110,7 +111,30 @@ export function DeleteDialog({
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
+  const [worldNames, setWorldNames] = useState<string[]>([]);
   const linked = instance.linked;
+
+  useEffect(() => {
+    if (!open || linked) {
+      setWorldNames([]);
+      return;
+    }
+    let alive = true;
+    commands
+      .worldsList(instance.id)
+      .then((res) => {
+        if (!alive) return;
+        setWorldNames(unwrap(res).worlds.map((w) => w.name));
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        logError(error, "读取待删除实例存档列表");
+        setWorldNames([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, linked, instance.id]);
 
   const submit = async () => {
     setBusy(true);
@@ -151,6 +175,20 @@ export function DeleteDialog({
       <p className="text-fg-muted text-sm">
         {linked ? t("delete.unlinkBody", { launcher: t(`launchers.${linked}`) }) : t("delete.body")}
       </p>
+      {!linked && worldNames.length > 0 && (
+        <Notice
+          tone="warning"
+          className="mt-3"
+          title={t("delete.worldsWarningTitle", { n: worldNames.length })}
+        >
+          <p className="break-words">
+            {worldNames.slice(0, 5).join(" · ")}
+            {worldNames.length > 5
+              ? ` · ${t("delete.worldsMore", { n: worldNames.length - 5 })}`
+              : ""}
+          </p>
+        </Notice>
+      )}
     </Dialog>
   );
 }

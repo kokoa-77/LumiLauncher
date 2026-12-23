@@ -2,8 +2,8 @@
 import type { ContentItem, UpdateInfo } from "./bindings";
 import { logError } from "./report";
 
-export type ContentSort = "name" | "nameDesc" | "fileName" | "modified";
-export type ContentFilter = "all" | "enabled" | "disabled" | "updates" | "orphans";
+export type ContentSort = "name" | "nameDesc" | "fileName" | "modified" | "size";
+export type ContentFilter = "all" | "enabled" | "disabled" | "updates" | "orphans" | "locked";
 /** 这个文件是怎么认出来的：Modrinth、CurseForge、文件自带的说明、还没认出来 */
 export type ContentOrigin = "modrinth" | "curseForge" | "file" | "unknown";
 export const CONTENT_ORIGINS: ContentOrigin[] = ["modrinth", "curseForge", "file", "unknown"];
@@ -16,7 +16,23 @@ export function originsIn(items: ContentItem[]): ContentOrigin[] {
   return CONTENT_ORIGINS.filter((o) => present.has(o));
 }
 
-export const CONTENT_SORTS: ContentSort[] = ["name", "nameDesc", "fileName", "modified"];
+export const CONTENT_SORTS: ContentSort[] = ["name", "nameDesc", "fileName", "modified", "size"];
+
+/** 组装筛选条选项；只有存在对应项时才展示「有更新」「孤儿前置」「已锁定」 */
+export function contentFilterOptions(args: {
+  updateCount: number;
+  orphanCount: number;
+  lockedCount: number;
+}): { value: ContentFilter; count?: number }[] {
+  return [
+    { value: "all" },
+    { value: "enabled" },
+    { value: "disabled" },
+    ...(args.updateCount > 0 ? [{ value: "updates" as const, count: args.updateCount }] : []),
+    ...(args.orphanCount > 0 ? [{ value: "orphans" as const, count: args.orphanCount }] : []),
+    ...(args.lockedCount > 0 ? [{ value: "locked" as const, count: args.lockedCount }] : []),
+  ];
+}
 
 const SORT_KEY = "mcl.content.sort";
 
@@ -50,6 +66,8 @@ const compare: Record<ContentSort, (a: ContentItem, b: ContentItem) => number> =
   fileName: (a, b) => collator.compare(a.fileName, b.fileName),
   // 新改过的在前；没有时间的放最后
   modified: (a, b) => (b.modified ?? -1) - (a.modified ?? -1) || byName(a, b),
+  // 体积大的在前；没有体积的放最后
+  size: (a, b) => (b.size ?? -1) - (a.size ?? -1) || byName(a, b),
 };
 
 /** 在已装的内容里搜索：名字、中文名、文件名、作者都算 */
@@ -83,6 +101,7 @@ export function viewContent(
       if (options.filter === "disabled" && item.enabled) return false;
       if (options.filter === "updates" && !options.updates[item.fileName]) return false;
       if (options.filter === "orphans" && !options.orphans?.has(item.fileName)) return false;
+      if (options.filter === "locked" && !item.locked) return false;
       return matches(item, query);
     })
     .sort(compare[options.sort]);

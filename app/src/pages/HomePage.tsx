@@ -15,6 +15,14 @@ import { Truncated } from "@/components/ui/HoverCard";
 import { commands, type InstanceSummary } from "@/lib/bindings";
 import { useCoverAccent, useWorldAccent } from "@/lib/cover";
 import { instanceSubtitle } from "@/lib/format";
+import {
+  loadHomePins,
+  saveHomePins,
+  serverPinKey,
+  sortWithPinned,
+  toggleHomePin,
+  worldPinKey,
+} from "@/lib/homePins";
 import { HOME_STAGE, HOME_STAGE_CONTENT } from "@/lib/layout";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
 import { isActive, useGameStore } from "@/stores/game";
@@ -69,6 +77,17 @@ export function HomePage() {
   const [creating, setCreating] = useState(false);
   const [creatingLoaded, setCreatingLoaded] = useState(false);
   const [picked, setPicked] = useState<HomeTarget | null>(() => readSavedTarget());
+  const [pins, setPins] = useState<string[]>(() => loadHomePins());
+
+  const handleTogglePin = useCallback(
+    (key: string) => {
+      const { next, pinned } = toggleHomePin(pins, key);
+      setPins(next);
+      saveHomePins(next);
+      return pinned;
+    },
+    [pins],
+  );
 
   const handlePick = useCallback((next: HomeTarget) => {
     setPicked(next);
@@ -84,15 +103,24 @@ export function HomePage() {
     [instances],
   );
   const worlds = useMemo(
-    () => recent?.filter((world) => instancesById.has(world.instanceId)) ?? [],
-    [recent, instancesById],
+    () =>
+      sortWithPinned(
+        recent?.filter((world) => instancesById.has(world.instanceId)) ?? [],
+        pins,
+        (world) => worldPinKey(world.instanceId, world.world.folder),
+      ),
+    [recent, instancesById, pins],
   );
   const servers = useMemo(
     () =>
-      dedupeRecentServers(
-        recentServers?.filter((server) => instancesById.has(server.instanceId)) ?? [],
+      sortWithPinned(
+        dedupeRecentServers(
+          recentServers?.filter((server) => instancesById.has(server.instanceId)) ?? [],
+        ),
+        pins,
+        (server) => serverPinKey(server.instanceId, server.address),
       ),
-    [recentServers, instancesById],
+    [recentServers, instancesById, pins],
   );
 
   const target: HomeHeroTarget | null = useMemo(() => {
@@ -253,6 +281,8 @@ export function HomePage() {
         servers={servers}
         instances={instances}
         onPick={handlePick}
+        pins={pins}
+        onTogglePin={handleTogglePin}
         coverCount={coverPool.length}
         dynamicCover={dynamicCover}
         onToggleDynamicCover={toggleDynamicCover}

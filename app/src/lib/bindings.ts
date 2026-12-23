@@ -1037,6 +1037,8 @@ export type ContentItem = {
 	twinId: string | null,
 	/**  模组所在的版本子目录（例如 `"1.8.9"`；位于 `mods/` 根目录时为 `None`） */
 	modDir?: string | null,
+	/**  是否属于当前实例整合包基线清单（`Lumi/pack-origin.json`）自带的文件 */
+	fromPack?: boolean,
 };
 
 export type ContentKind = "mod" | "shader" | "resourcePack";
@@ -1626,6 +1628,8 @@ export type InstanceOverrides = {
 	hooks?: LaunchHooks | null,
 	/**  实例单独的自定义游戏窗口标题（为空表示跟随全局；设为 `Some("")` 表示该实例显式关闭自定义标题） */
 	customWindowTitle?: string | null,
+	/**  启动此实例时注入 `-Djava.net.preferIPv4Stack=true`，缓解部分网络环境下的 IPv6 联机超时 */
+	preferIpv4?: boolean,
 };
 
 export type InstanceSchematicEntry = {

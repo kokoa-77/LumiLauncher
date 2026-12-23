@@ -80,6 +80,29 @@ pub fn append_java4shell_mitigation(
     true
 }
 
+/// 强制 JVM 优先使用 IPv4 网络栈的标志，用于缓解双栈或 IPv6 配置异常导致的联机超时。
+pub const PREFER_IPV4_FLAG: &str = "-Djava.net.preferIPv4Stack=true";
+
+/// 在启用实例级「优先 IPv4」且版本清单/用户参数均未显式设置 `-Djava.net.preferIPv4Stack=` 时追加该参数。
+pub fn append_prefer_ipv4(
+    extra_jvm: &mut Vec<String>,
+    prefer_ipv4: bool,
+    version_jvm_args: &[String],
+) -> bool {
+    if !prefer_ipv4 {
+        return false;
+    }
+    let already_set = extra_jvm
+        .iter()
+        .chain(version_jvm_args.iter())
+        .any(|arg| arg.starts_with("-Djava.net.preferIPv4Stack="));
+    if already_set {
+        return false;
+    }
+    extra_jvm.push(PREFER_IPV4_FLAG.to_owned());
+    true
+}
+
 /// 把一行参数拆成数组：空白（包括全角空格）分隔，双引号或单引号包起来的部分里可以有空格。
 /// 反斜杠不当转义符（Windows 路径里全是反斜杠）。
 pub fn split_args(text: &str) -> Vec<String> {
@@ -254,5 +277,30 @@ mod tests {
             diag_present,
             ["-XX:+UnlockDiagnosticVMOptions", "-XX:-UseBASE64Intrinsics"]
         );
+    }
+
+    #[test]
+    fn prefer_ipv4_appends_only_when_enabled_and_unset() {
+        let mut args = vec!["-XX:+UseG1GC".to_owned()];
+        assert!(!append_prefer_ipv4(&mut args, false, &[]));
+        assert_eq!(args, ["-XX:+UseG1GC"]);
+
+        assert!(append_prefer_ipv4(&mut args, true, &[]));
+        assert_eq!(args, ["-XX:+UseG1GC", PREFER_IPV4_FLAG]);
+
+        assert!(!append_prefer_ipv4(&mut args, true, &[]));
+        assert_eq!(args, ["-XX:+UseG1GC", PREFER_IPV4_FLAG]);
+
+        let mut user_false = vec!["-Djava.net.preferIPv4Stack=false".to_owned()];
+        assert!(!append_prefer_ipv4(&mut user_false, true, &[]));
+        assert_eq!(user_false, ["-Djava.net.preferIPv4Stack=false"]);
+
+        let mut manifest_set = Vec::new();
+        assert!(!append_prefer_ipv4(
+            &mut manifest_set,
+            true,
+            &["-Djava.net.preferIPv4Stack=true".to_owned()],
+        ));
+        assert!(manifest_set.is_empty());
     }
 }

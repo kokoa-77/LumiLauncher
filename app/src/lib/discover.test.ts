@@ -413,6 +413,7 @@ describe("已经装了吗", () => {
     titleZh: null,
     twinId: null,
     modDir: null,
+    fromPack: false,
     ...extra,
   });
   const entry = (source: ContentSource, projectId: string, title: string, twinId: string | null) =>

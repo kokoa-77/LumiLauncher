@@ -31,6 +31,7 @@ fn dummy_item(
         title_zh: Some(format!("中文-{file_name}")),
         twin_id: None,
         mod_dir: None,
+        from_pack: false,
     }
 }
 

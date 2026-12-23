@@ -606,6 +606,19 @@ export function InstanceSettingsDialog({
               />
             </StackedRow>
           </ScopedGroup>
+          <Group title={t("instanceSettings.network.group")}>
+            <Row
+              label={t("instanceSettings.network.preferIpv4")}
+              hint={t("instanceSettings.network.preferIpv4Hint")}
+              control={
+                <Switch
+                  label={t("instanceSettings.network.preferIpv4")}
+                  checked={Boolean(overrides.preferIpv4)}
+                  onChange={(preferIpv4) => change({ preferIpv4 })}
+                />
+              }
+            />
+          </Group>
         </>
       );
     } else {

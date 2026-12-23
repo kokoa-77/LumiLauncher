@@ -26,6 +26,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Switch } from "@/components/ui/Switch";
+import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import {
   type ContentItem,
@@ -393,6 +394,7 @@ export function ContentRow({
               <Lock className="size-3 text-accent" aria-label={t("content.lockedHint")} />
             </HoverHint>
           )}
+          {item.fromPack && <Tag>{t("content.fromPack")}</Tag>}
           <span aria-hidden>·</span>
           <span className="shrink-0">{t(`content.source.${sourceKey(item)}`)}</span>
           {depInfo && depInfo.requiredBy.length > 0 && (

@@ -326,7 +326,11 @@
       "hoursAgo": "{{n}} hr ago",
       "daysAgo": "{{n}}d ago",
       "noQuickPlay": "Minecraft {{version}} will open at the title screen. Quick Play requires 1.20 or later.",
-      "allInstances": "All instances"
+      "allInstances": "All instances",
+      "pin": "Pin to top of switcher",
+      "unpin": "Unpin",
+      "pinnedToast": "Pinned to the top of the home switcher",
+      "unpinnedToast": "Removed from pinned items"
     },
     "server": {
       "continue": "Join server · {{instance}}",
@@ -979,6 +983,7 @@
     "lockVersion": "Lock version",
     "unlockVersion": "Unlock version",
     "lockedHint": "Version locked; skipped during bulk update checks",
+    "fromPack": "Pack",
     "lockedToast": "Locked version for “{{name}}”",
     "unlockedToast": "Unlocked version for “{{name}}”",
     "switchVersion": "Switch version…",
@@ -1007,6 +1012,7 @@
       "disabled": "Disabled",
       "updates": "Updates {{n}}",
       "orphans": "Unused {{n}}",
+      "locked": "Locked {{n}}",
       "source": "Source",
       "sourceAll": "All sources",
       "sourceName": {
@@ -1021,7 +1027,8 @@
       "name": "Name A→Z",
       "nameDesc": "Name Z→A",
       "fileName": "File name",
-      "modified": "Recently modified"
+      "modified": "Recently modified",
+      "size": "Size"
     },
     "total": "{{n}} total",
     "shown": "Showing {{shown}} / {{total}}",
@@ -3078,7 +3085,12 @@
     "syncExclusionsHint": "Follows global sync settings by default. Turn off any item to skip it for this instance only.",
     "syncExclusionsCount": "{{n}} skipped",
     "ownTag": "This instance",
-    "resetToGlobal": "Reset to global settings"
+    "resetToGlobal": "Reset to global settings",
+    "network": {
+      "group": "Network",
+      "preferIpv4": "Prefer IPv4",
+      "preferIpv4Hint": "Passes -Djava.net.preferIPv4Stack=true on launch to help work around IPv6 connection timeouts on some networks."
+    }
   },
   "window": {
     "group": "Game window",
@@ -3201,7 +3213,9 @@
     "unlinkTitle": "Remove “{{name}}” from Lumi?",
     "unlinkBody": "This removes it from your instance library and keeps its {{launcher}} files. To add it back, go to Settings → Storage & backups → External Minecraft directories.",
     "unlinkConfirm": "Remove",
-    "unlinked": "“{{name}}” removed from Lumi"
+    "unlinked": "“{{name}}” removed from Lumi",
+    "worldsWarningTitle": "This instance contains {{n}} singleplayer world(s) that will be moved to the Recycle Bin:",
+    "worldsMore": "and {{n}} more"
   },
   "env": {
     "group": "Environment variables",

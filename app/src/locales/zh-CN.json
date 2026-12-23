@@ -326,7 +326,11 @@
       "hoursAgo": "{{n}} 小时前",
       "daysAgo": "{{n}} 天前",
       "noQuickPlay": "Minecraft {{version}} 还不支持直接进存档（1.20 起才有），会先停在标题画面",
-      "allInstances": "全部实例"
+      "allInstances": "全部实例",
+      "pin": "置顶到首页列表顶部",
+      "unpin": "取消置顶",
+      "pinnedToast": "已置顶到首页列表顶部",
+      "unpinnedToast": "已取消置顶"
     },
     "server": {
       "continue": "直达多人服务器 · {{instance}}",
@@ -977,6 +981,7 @@
     "lockVersion": "锁定版本",
     "unlockVersion": "取消锁定版本",
     "lockedHint": "版本已锁定，不会随批量更新变动",
+    "fromPack": "整合包自带",
     "lockedToast": "已锁定「{{name}}」的版本",
     "unlockedToast": "已解除「{{name}}」的版本锁定",
     "switchVersion": "切换版本…",
@@ -1005,6 +1010,7 @@
       "disabled": "已停用",
       "updates": "有更新 {{n}}",
       "orphans": "孤儿前置 {{n}}",
+      "locked": "已锁定 {{n}}",
       "source": "来源",
       "sourceAll": "全部来源",
       "sourceName": {
@@ -1019,7 +1025,8 @@
       "name": "名称 A→Z",
       "nameDesc": "名称 Z→A",
       "fileName": "文件名",
-      "modified": "最近修改"
+      "modified": "最近修改",
+      "size": "文件大小"
     },
     "total": "共 {{n}} 项",
     "shown": "显示 {{shown}} / {{total}} 项",
@@ -2813,7 +2820,12 @@
     "syncExclusionsHint": "默认全部跟随全局设置；关闭任意一项即可仅在本实例跳过该项同步。",
     "syncExclusionsCount": "已单独跳过 {{n}} 项",
     "ownTag": "本实例",
-    "resetToGlobal": "恢复全局设置"
+    "resetToGlobal": "恢复全局设置",
+    "network": {
+      "group": "网络",
+      "preferIpv4": "优先使用 IPv4",
+      "preferIpv4Hint": "启动时注入 -Djava.net.preferIPv4Stack=true，缓解部分网络环境下 IPv6 导致的联机超时。"
+    }
   },
   "window": {
     "group": "游戏窗口",
@@ -2936,7 +2948,9 @@
     "unlinkTitle": "从 Lumi 移除「{{name}}」？",
     "unlinkBody": "仅从 Lumi 实例库中移除，不会改动 {{launcher}} 的本地文件。如需恢复，请前往「设置 → 存储与备份 → 外部 Minecraft 目录」。",
     "unlinkConfirm": "移除",
-    "unlinked": "已从 Lumi 移除「{{name}}」"
+    "unlinked": "已从 Lumi 移除「{{name}}」",
+    "worldsWarningTitle": "此实例包含 {{n}} 个单人存档，删除后将随实例移至回收站：",
+    "worldsMore": "等其余 {{n}} 个"
   },
   "env": {
     "group": "环境变量",

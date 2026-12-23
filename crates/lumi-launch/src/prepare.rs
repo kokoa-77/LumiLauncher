@@ -90,6 +90,8 @@ pub struct LaunchOptions {
     pub env_vars: Vec<EnvVar>,
     /// 实例首次启动时默认写入 `options.txt` 的语言代码（如 `zh_cn`）；`None` 表示不预设
     pub default_language: Option<String>,
+    /// 是否注入 `-Djava.net.preferIPv4Stack=true`
+    pub prefer_ipv4: bool,
 }
 
 impl LaunchOptions {
@@ -102,6 +104,7 @@ impl LaunchOptions {
             window: resolved.window,
             env_vars: resolved.env_vars.clone(),
             default_language: None,
+            prefer_ipv4: resolved.prefer_ipv4,
         }
     }
 }
@@ -512,6 +515,13 @@ where
         tracing::info!(
             java_version = %java.version,
             "检测到受 CVE-2026-114938 (Java4Shell) 影响的 Java 运行时，已自动注入 -XX:-UseBASE64Intrinsics 缓解参数"
+        );
+    }
+    if super::jvm::append_prefer_ipv4(&mut extra_jvm, ctx.options.prefer_ipv4, &version_jvm_tokens)
+    {
+        tracing::info!(
+            "实例已启用优先 IPv4，已注入 {}",
+            super::jvm::PREFER_IPV4_FLAG
         );
     }
     if lumi_platform::hal::needs_start_on_first_thread()

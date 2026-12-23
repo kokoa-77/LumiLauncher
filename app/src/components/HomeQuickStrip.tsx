@@ -1,14 +1,17 @@
-import { ArrowRight, ChevronDown, Globe2, Server } from "lucide-react";
+import { ArrowRight, ChevronDown, Globe2, Pin, Server } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 import type { InstanceSummary, RecentServer, RecentWorld } from "@/lib/bindings";
 import { imageAt } from "@/lib/cover";
+import { serverPinKey, worldPinKey } from "@/lib/homePins";
 import { duration, ease, spring } from "@/lib/motion";
 import { ChoiceCard } from "./ui/ChoiceCard";
 import { IconButton } from "./ui/IconButton";
+import { ToggleIconButton } from "./ui/ToggleIconButton";
 
 /** 首页的主角：某个实例最近玩的单人世界，或某个实例的多人服务器 */
 export type HomeTarget =
@@ -67,6 +70,8 @@ function placeAbove(anchor: DOMRect): Placement {
 
 interface SwitcherItem {
   key: string;
+  pinKey: string;
+  pinned: boolean;
   kind: "world" | "server";
   title: string;
   subtitle: string;
@@ -90,6 +95,8 @@ export function HomeWorldSwitcher({
   open,
   onOpenChange,
   onPick,
+  pins = [],
+  onTogglePin,
 }: {
   current: HomeTarget;
   worlds: RecentWorld[];
@@ -98,6 +105,8 @@ export function HomeWorldSwitcher({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (next: HomeTarget) => void;
+  pins?: string[];
+  onTogglePin?: (key: string) => boolean;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -123,8 +132,11 @@ export function HomeWorldSwitcher({
 
     for (const w of worlds.slice(0, 10)) {
       const active = current.kind === "world" && current.instanceId === w.instanceId;
+      const pinKey = worldPinKey(w.instanceId, w.world.folder);
       wList.push({
         key: `w:${w.instanceId}:${w.world.folder}`,
+        pinKey,
+        pinned: pins.includes(pinKey),
         kind: "world",
         title: w.world.name,
         subtitle: instanceName(w.instanceId),
@@ -159,8 +171,11 @@ export function HomeWorldSwitcher({
         current.kind === "server" &&
         current.instanceId === s.instanceId &&
         normalizeServerAddress(current.address) === normalized;
+      const pinKey = serverPinKey(s.instanceId, s.address);
       sList.push({
         key: `s:${s.instanceId}:${normalized}`,
+        pinKey,
+        pinned: pins.includes(pinKey),
         kind: "server",
         title: isGenericOrDup ? s.address : trimmed,
         subtitle:
@@ -178,7 +193,7 @@ export function HomeWorldSwitcher({
     }
 
     return { worldItems: wList, serverItems: sList, allItems: [...wList, ...sList] };
-  }, [current, worlds, servers, instances, onOpenChange, onPick]);
+  }, [current, worlds, servers, instances, onOpenChange, onPick, pins]);
 
   // 点击外部或按 Esc 关闭弹层
   useEffect(() => {
@@ -278,7 +293,7 @@ export function HomeWorldSwitcher({
                               transition: { ...spring.snap, delay: Math.min(idx * 0.024, 0.14) },
                             }}
                           >
-                            <SwitcherRow item={item} />
+                            <SwitcherRow item={item} onTogglePin={onTogglePin} />
                           </m.div>
                         ))}
                       </div>
@@ -305,7 +320,7 @@ export function HomeWorldSwitcher({
                               },
                             }}
                           >
-                            <SwitcherRow item={item} />
+                            <SwitcherRow item={item} onTogglePin={onTogglePin} />
                           </m.div>
                         ))}
                       </div>
@@ -343,37 +358,63 @@ export function HomeWorldSwitcher({
   );
 }
 
-function SwitcherRow({ item }: { item: SwitcherItem }) {
+function SwitcherRow({
+  item,
+  onTogglePin,
+}: {
+  item: SwitcherItem;
+  onTogglePin?: (key: string) => boolean;
+}) {
+  const { t } = useTranslation();
   return (
-    <ChoiceCard
-      kind="option"
-      selected={item.active}
-      shape="panel"
-      onClick={item.onSelect}
-      className="group flex w-full min-w-0 items-center gap-3 overflow-hidden p-2 pr-8"
-    >
-      <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row lumi-mat-well">
-        {item.imageUrl ? (
-          <img
-            src={imageAt(item.imageUrl, item.pixelated ? 64 : 240)}
-            alt=""
-            loading="lazy"
-            className={`size-full object-cover ${
-              item.pixelated
-                ? "[image-rendering:pixelated]"
-                : "transition-transform duration-(--motion-enter) group-hover:scale-105"
-            }`}
-          />
-        ) : item.kind === "server" ? (
-          <Server className="size-5 text-accent" aria-hidden />
-        ) : (
-          <Globe2 className="size-5 text-accent" aria-hidden />
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-sm">{item.title}</span>
-        <span className="block truncate text-2xs text-fg-muted">{item.subtitle}</span>
-      </span>
-    </ChoiceCard>
+    <div className="group/row relative">
+      <ChoiceCard
+        kind="option"
+        selected={item.active}
+        shape="panel"
+        onClick={item.onSelect}
+        className="group flex w-full min-w-0 items-center gap-3 overflow-hidden p-2 pr-11"
+      >
+        <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row lumi-mat-well">
+          {item.imageUrl ? (
+            <img
+              src={imageAt(item.imageUrl, item.pixelated ? 64 : 240)}
+              alt=""
+              loading="lazy"
+              className={`size-full object-cover ${
+                item.pixelated
+                  ? "[image-rendering:pixelated]"
+                  : "transition-transform duration-(--motion-enter) group-hover:scale-105"
+              }`}
+            />
+          ) : item.kind === "server" ? (
+            <Server className="size-5 text-accent" aria-hidden />
+          ) : (
+            <Globe2 className="size-5 text-accent" aria-hidden />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium text-sm">{item.title}</span>
+          <span className="block truncate text-2xs text-fg-muted">{item.subtitle}</span>
+        </span>
+      </ChoiceCard>
+      {onTogglePin && (
+        <ToggleIconButton
+          label={t(item.pinned ? "home.world.unpin" : "home.world.pin")}
+          on={item.pinned}
+          onChange={() => {
+            const pinned = onTogglePin(item.pinKey);
+            toast.success(t(pinned ? "home.world.pinnedToast" : "home.world.unpinnedToast"));
+          }}
+          className={`absolute bottom-1.5 right-1.5 z-10 ${
+            item.pinned
+              ? "opacity-100"
+              : "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+          }`}
+        >
+          <Pin className={`size-4 ${item.pinned ? "fill-current" : ""}`} aria-hidden />
+        </ToggleIconButton>
+      )}
+    </div>
   );
 }

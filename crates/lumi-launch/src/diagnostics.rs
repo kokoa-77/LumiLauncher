@@ -535,6 +535,7 @@ Caused by: java.lang.IllegalArgumentException: Unsupported class file major vers
             title_zh: None,
             twin_id: None,
             mod_dir: Some("1.8.9".into()),
+            from_pack: false,
         };
         let rec = LaunchRecord::start(
             1000.0,

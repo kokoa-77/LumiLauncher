@@ -10,6 +10,8 @@ import {
   NotebookPen,
   Package,
   Pause,
+  Pin,
+  PinOff,
   Play,
   Share2,
   Shuffle,
@@ -18,6 +20,7 @@ import {
 import { lazy, Suspense, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -26,6 +29,7 @@ import {
   type RecentWorld,
 } from "@/lib/bindings";
 import { worldFacts } from "@/lib/format";
+import { serverPinKey, worldPinKey } from "@/lib/homePins";
 import { useCinemaParallax } from "@/lib/interactions";
 import { HOME_STAGE, HOME_STAGE_CONTENT } from "@/lib/layout";
 import { reportError } from "@/lib/report";
@@ -84,6 +88,8 @@ export function HomeHero({
   servers,
   instances,
   onPick,
+  pins = [],
+  onTogglePin,
   coverCount = 1,
   dynamicCover = true,
   onToggleDynamicCover,
@@ -95,6 +101,8 @@ export function HomeHero({
   servers: RecentServer[];
   instances: InstanceSummary[];
   onPick: (next: HomeTarget) => void;
+  pins?: string[];
+  onTogglePin?: (key: string) => boolean;
   coverCount?: number;
   dynamicCover?: boolean;
   onToggleDynamicCover?: () => void;
@@ -164,10 +172,29 @@ export function HomeHero({
     target.kind === "world"
       ? { kind: "world", instanceId: instance.id }
       : { kind: "server", instanceId: instance.id, address: target.entry.address };
+  const currentPinKey = world
+    ? worldPinKey(instance.id, world.folder)
+    : server
+      ? serverPinKey(instance.id, server.address)
+      : null;
+  const currentPinned = Boolean(currentPinKey && pins.includes(currentPinKey));
 
   const useQuickPlay = Boolean(quickPlay && directQuickPlay);
 
   const items: MenuItem[] = [
+    ...(currentPinKey && onTogglePin
+      ? [
+          {
+            key: "pin",
+            label: t(currentPinned ? "home.world.unpin" : "home.world.pin"),
+            icon: currentPinned ? PinOff : Pin,
+            onSelect: () => {
+              const pinned = onTogglePin(currentPinKey);
+              toast.success(t(pinned ? "home.world.pinnedToast" : "home.world.unpinnedToast"));
+            },
+          },
+        ]
+      : []),
     ...(quickPlay && !running
       ? [
           {
@@ -331,6 +358,8 @@ export function HomeHero({
                   open={pickerOpen}
                   onOpenChange={setPickerOpen}
                   onPick={onPick}
+                  pins={pins}
+                  onTogglePin={onTogglePin}
                 />
               )}
             </StaggerItem>
