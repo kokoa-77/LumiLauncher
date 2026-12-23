@@ -8,6 +8,7 @@ import { duration, ease } from "@/lib/motion";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useUpdateStore } from "@/stores/updates";
+import { ReleaseNotesView } from "../ReleaseNotesView";
 import { Button } from "../ui/Button";
 import { LightSpinner } from "../ui/LightSpinner";
 import { ProgressBar } from "../ui/ProgressBar";
@@ -40,9 +41,9 @@ export function UpdateSettings() {
   const notesPanel = notes?.trim() ? (
     <div className="px-4 py-3">
       <h3 className="font-medium text-sm">{t("settings.update.notes")}</h3>
-      <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted text-xs">
-        {notes}
-      </p>
+      <div className="mt-1.5 max-h-48 overflow-y-auto pr-1">
+        <ReleaseNotesView body={notes} />
+      </div>
     </div>
   ) : null;
 

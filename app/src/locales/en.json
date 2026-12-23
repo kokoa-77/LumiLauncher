@@ -4136,5 +4136,21 @@
       "hostGameExited": "The host exited the game, ending the multiplayer room.",
       "tunnelFailed": "The multiplayer tunnel disconnected unexpectedly and the room ended."
     }
+  },
+  "whatsNew": {
+    "title": "What's New",
+    "openAction": "What's New",
+    "autoOpenLabel": "Show automatically after updating",
+    "fullChangelog": "View full changelog",
+    "paletteKeywords": "whats new changelog release notes updates",
+    "sections": {
+      "added": "Added",
+      "changed": "Changed",
+      "fixed": "Fixed"
+    }
+  },
+  "announcements": {
+    "learnMore": "Learn more",
+    "dismiss": "Dismiss"
   }
 }

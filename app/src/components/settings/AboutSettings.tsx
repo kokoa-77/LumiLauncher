@@ -144,7 +144,16 @@ export function AboutSettings({
         <Row
           label={t("settings.aboutPage.projectTitle")}
           control={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onCloseSettings();
+                  useAppStore.getState().setWhatsNewOpen(true);
+                }}
+              >
+                {t("whatsNew.openAction")}
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => openExternal(PROJECT_LINKS.repo, "打开项目主页")}

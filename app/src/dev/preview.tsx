@@ -2705,6 +2705,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     worldBackups.clear();
     return all.reduce((sum, b) => sum + b.size, 0);
   },
+  app_announcements: () => [],
   news_feed: () => [
     {
       id: "demo-news-1",

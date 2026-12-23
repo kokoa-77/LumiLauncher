@@ -3871,5 +3871,21 @@
       "hostGameExited": "房主游戏已退出，联机房间随之中止。",
       "tunnelFailed": "联机网络隧道意外中断，房间已结束。"
     }
+  },
+  "whatsNew": {
+    "title": "本次更新内容",
+    "openAction": "更新内容",
+    "autoOpenLabel": "升级后自动弹出",
+    "fullChangelog": "查看完整更新日志",
+    "paletteKeywords": "whats new changelog release notes gengxin rizhi 更新内容 更新日志 版本说明",
+    "sections": {
+      "added": "新增",
+      "changed": "变更",
+      "fixed": "修复"
+    }
+  },
+  "announcements": {
+    "learnMore": "查看详情",
+    "dismiss": "知道了"
   }
 }

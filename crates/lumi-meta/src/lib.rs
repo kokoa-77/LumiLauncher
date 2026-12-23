@@ -2,6 +2,7 @@
 //!
 //! 只用 Mojang 和各加载器的官方数据，直连官方地址，不依赖第三方镜像或元数据服务器。
 
+pub mod announcements;
 pub mod manifest;
 pub mod maven;
 pub mod news;
@@ -9,6 +10,8 @@ pub mod patches;
 pub mod range;
 pub mod rules;
 pub mod version;
+
+pub use announcements::{AnnouncementEntry, AnnouncementSeverity, fetch_announcements};
 
 pub use manifest::{
     GameVersionCategory, GameVersionEntry, ManifestEntry, VersionManifest, fetch_manifest,

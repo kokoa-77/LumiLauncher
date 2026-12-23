@@ -24,6 +24,8 @@ export const commands = {
 	windowFinishMinimize: () => __TAURI_INVOKE<void>("window_finish_minimize"),
 	/**  获取 Mojang 官方启动器资讯与 Java 版更新公告（带 6 小时内存/磁盘缓存）。 */
 	newsFeed: () => typedError<NewsEntry[], AppError>(__TAURI_INVOKE("news_feed")),
+	/**  获取 Lumi 远程公告（ETag + 30 分钟缓存，离线/异常静默返回缓存或空数组）。 */
+	appAnnouncements: () => typedError<AnnouncementEntry[], AppError>(__TAURI_INVOKE("app_announcements")),
 	dropsShellReady: () => __TAURI_INVOKE<void>("drops_shell_ready"),
 	/**  前端把需要留档的信息（尤其是未捕获的错误）写进启动器日志。 */
 	appLog: (level: FrontendLogLevel, message: string) => __TAURI_INVOKE<void>("app_log", { level, message }),
@@ -694,6 +696,25 @@ export type AlbumEntryView = {
 	takenAt: number | null,
 	url: string,
 };
+
+export type AnnouncementEntry = {
+	id: string,
+	severity: AnnouncementSeverity,
+	titleZh: string,
+	titleEn: string,
+	bodyZh: string,
+	bodyEn: string,
+	linkUrl: string | null,
+	linkLabelZh: string | null,
+	linkLabelEn: string | null,
+	minVersion: string | null,
+	maxVersion: string | null,
+	startsAt: string | null,
+	expiresAt: string | null,
+	dismissible: boolean,
+};
+
+export type AnnouncementSeverity = "info" | "warning" | "danger";
 
 export type AppError = {
 	/**  稳定的错误码，格式 `<域>.<原因>`，前端可以按它给出「下一步」按钮 */

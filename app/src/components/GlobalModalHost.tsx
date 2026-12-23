@@ -60,6 +60,9 @@ const DeepLinkDialog = lazy(async () => ({
 const WeeklyReportDialog = lazy(async () => ({
   default: (await import("@/components/worlds/WeeklyReportDialog")).WeeklyReportDialog,
 }));
+const WhatsNewDialog = lazy(async () => ({
+  default: (await import("@/components/WhatsNewDialog")).WhatsNewDialog,
+}));
 
 /** 退场动画完成后彻底卸载弹窗组件，避免 17 个全局弹窗永久驻留内存与订阅 Store。 */
 const EXIT_UNMOUNT_MS = 450;
@@ -248,6 +251,15 @@ function WeeklyReportSlot() {
   );
 }
 
+function WhatsNewSlot() {
+  const open = useAppStore((s) => s.whatsNewOpen);
+  return (
+    <LazyModalMount open={open}>
+      <WhatsNewDialog />
+    </LazyModalMount>
+  );
+}
+
 /**
  * 全局弹层独立宿主：每个弹窗持有独立 Store 订阅，开关任一弹窗对 AppShell 零重渲染，
  * 且退场动画结束后自动卸载释放内存。
@@ -273,6 +285,7 @@ export function GlobalModalHost() {
       <PaletteSlot />
       <DeepLinkSlot />
       <WeeklyReportSlot />
+      <WhatsNewSlot />
     </>
   );
 }

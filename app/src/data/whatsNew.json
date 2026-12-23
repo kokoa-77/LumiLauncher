@@ -1,0 +1,45 @@
+{
+  "version": "0.12.0",
+  "date": "2026-12-16",
+  "summary": {
+    "zh": "新增批量安装清单与依赖去重、联机国内外中转分池，以及英语界面与核心稳定性打磨。",
+    "en": "Added batch install cart with dependency deduplication, split global/China relay pools, plus English localization and stability refinements."
+  },
+  "sections": [
+    {
+      "kind": "added",
+      "items": [
+        {
+          "zh": "发现页支持批量安装清单（购物车），自动合并与去重必需前置依赖。",
+          "en": "Discover now supports a batch install queue cart with automatic dependency deduplication."
+        },
+        {
+          "zh": "联机功能拆分全球与国内中转节点池，开启「仅直连」时不再拉取中转列表。",
+          "en": "Multiplayer separates global and China relay pools and skips relay fetches in direct-only mode."
+        }
+      ]
+    },
+    {
+      "kind": "changed",
+      "items": [
+        {
+          "zh": "崩溃诊断规则与失败启动记录摘要全面支持英文显示，并完善小窗口布局校验。",
+          "en": "Crash diagnosis rules and failed launch summaries are localized in English with compact-viewport layout checks."
+        },
+        {
+          "zh": "优化菜单闲置合成清理与加载器徽章描边清晰度，降低后台开销。",
+          "en": "Refined idle menu compositor cleanup and loader badge stroke clarity to lower background overhead."
+        }
+      ]
+    },
+    {
+      "kind": "fixed",
+      "items": [
+        {
+          "zh": "清理核心运行链路中多处被吞掉的错误返回，并收紧代码健康基线。",
+          "en": "Eliminated swallowed errors across core runtime paths and tightened the code health baseline."
+        }
+      ]
+    }
+  ]
+}

@@ -58,6 +58,9 @@ interface AppStore {
   /** 本地 7 日游玩周报弹窗开关 */
   weeklyReportOpen: boolean;
   setWeeklyReportOpen: (open: boolean) => void;
+  /** 「本次更新内容」弹窗开关 */
+  whatsNewOpen: boolean;
+  setWhatsNewOpen: (open: boolean) => void;
   /** 首页的世界封面；不在首页或者这个世界没有图时为 null */
   backdrop: Backdrop | null;
   setBackdrop: (backdrop: Backdrop | null) => void;
@@ -163,6 +166,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   pageTitle: null,
   deepLink: null,
   weeklyReportOpen: false,
+  whatsNewOpen: false,
   backdrop: null,
 
   setBackdrop(backdrop) {
@@ -261,6 +265,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setWeeklyReportOpen(weeklyReportOpen) {
     set({ weeklyReportOpen });
+  },
+
+  setWhatsNewOpen(whatsNewOpen) {
+    set({ whatsNewOpen });
   },
 }));
 

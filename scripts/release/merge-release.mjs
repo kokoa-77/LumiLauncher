@@ -21,18 +21,33 @@ import path from "node:path";
 const REPO = process.env.GITHUB_REPOSITORY || "kokoa-77/LumiLauncher";
 
 function parseArgs(argv) {
-  const args = { inDir: "", outDir: "", version: "", signed: false };
+  const args = { inDir: "", outDir: "", version: "", signed: false, notesFile: "" };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === "--in") args.inDir = argv[++i] ?? "";
     else if (token === "--out") args.outDir = argv[++i] ?? "";
     else if (token === "--version") args.version = argv[++i] ?? "";
     else if (token === "--signed") args.signed = true;
+    else if (token === "--notes-file") args.notesFile = argv[++i] ?? "";
   }
   if (!args.inDir || !args.outDir || !args.version) {
-    throw new Error("用法: node merge-release.mjs --in <dir> --out <dir> --version <semver> [--signed]");
+    throw new Error(
+      "用法: node merge-release.mjs --in <dir> --out <dir> --version <semver> [--signed] [--notes-file <path>]",
+    );
   }
   return args;
+}
+
+const MAX_MANIFEST_NOTES_CHARS = 16000;
+
+function trimManifestNotes(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.length <= MAX_MANIFEST_NOTES_CHARS) return trimmed;
+  const slice = trimmed.slice(0, MAX_MANIFEST_NOTES_CHARS);
+  const lastNewline = slice.lastIndexOf("\n");
+  const cut = lastNewline > MAX_MANIFEST_NOTES_CHARS * 0.6 ? slice.slice(0, lastNewline) : slice;
+  return `${cut.trimEnd()}\n…`;
 }
 
 function walkFiles(dir) {
@@ -67,7 +82,7 @@ function releaseUrl(version, fileName) {
 }
 
 function main() {
-  const { inDir, outDir, version, signed } = parseArgs(process.argv.slice(2));
+  const { inDir, outDir, version, signed, notesFile } = parseArgs(process.argv.slice(2));
   mkdirSync(outDir, { recursive: true });
 
   const platforms = {};
@@ -170,8 +185,12 @@ function main() {
     if (Object.keys(platforms).length === 0) {
       throw new Error("签名模式下未能从各平台产物中收集到任何 updater 签名");
     }
+    const notes = notesFile && existsSync(notesFile)
+      ? trimManifestNotes(readFileSync(notesFile, "utf8"))
+      : "";
     const latest = {
       version,
+      ...(notes ? { notes } : {}),
       pub_date: new Date().toISOString(),
       platforms,
     };

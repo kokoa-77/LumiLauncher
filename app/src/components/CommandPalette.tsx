@@ -7,6 +7,7 @@ import {
   Monitor,
   Package,
   Search,
+  Sparkles,
 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -268,6 +269,14 @@ export function CommandPalette() {
         keywords: "weekly report stats play time zhoubao tongji 周报 游玩统计",
         icon: iconOf(BarChart3),
         run: () => useAppStore.getState().setWeeklyReportOpen(true),
+      },
+      {
+        id: "action:whats-new",
+        group: "actions",
+        title: t("whatsNew.title"),
+        keywords: t("whatsNew.paletteKeywords"),
+        icon: iconOf(Sparkles),
+        run: () => useAppStore.getState().setWhatsNewOpen(true),
       },
       {
         id: "action:theme-light",

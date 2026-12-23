@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LazyMotion, MotionConfig } from "motion/react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RouterProvider } from "react-router/dom";
 import { Toaster, toast } from "sonner";
@@ -27,6 +27,7 @@ import {
   watchSystemTheme,
 } from "./lib/theme";
 import { applyAccent } from "./lib/themeEngine";
+import { evaluateWhatsNewOnBoot } from "./lib/whatsNewState";
 import { router } from "./router";
 import { useAccountStore } from "./stores/accounts";
 import { useAppStore, useEffectsLevel } from "./stores/app";
@@ -51,6 +52,9 @@ export function App() {
   const loadAppDetails = useAppStore((s) => s.loadAppDetails);
   const effectsMode = useAppStore((s) => s.settings?.appearance.effects ?? "auto");
   const info = useAppStore((s) => s.info);
+  const accountsLoaded = useAccountStore((s) => s.loaded);
+  const onboarding = useAccountStore((s) => s.onboarding);
+  const checkedWhatsNewRef = useRef(false);
   const settingsLoaded = useAppStore((s) => s.settings !== null);
   const savedThemeMode = useAppStore((s) => s.settings?.appearance.theme ?? null);
   const themeMode = savedThemeMode ?? cachedThemeMode() ?? "system";
@@ -372,6 +376,31 @@ export function App() {
   }, [booted, t]);
 
   // 第一帧画好后再通知后端显示窗口，避免白屏
+  useEffect(() => {
+    if (!booted || !accountsLoaded || !info?.version || checkedWhatsNewRef.current) return;
+    checkedWhatsNewRef.current = true;
+    const shouldOpen = evaluateWhatsNewOnBoot({
+      currentVersion: info.version,
+      isTauri: "__TAURI_INTERNALS__" in window,
+      onboarding,
+    });
+    if (!shouldOpen) return;
+    const timer = window.setTimeout(() => {
+      const state = useAppStore.getState();
+      if (
+        state.settingsSection ||
+        state.paletteOpen ||
+        state.deepLink ||
+        state.weeklyReportOpen ||
+        useAccountStore.getState().onboarding
+      ) {
+        return;
+      }
+      state.setWhatsNewOpen(true);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [booted, accountsLoaded, info?.version, onboarding]);
+
   useEffect(() => {
     if (!booted) return;
     let second = 0;

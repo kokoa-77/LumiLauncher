@@ -37,6 +37,11 @@ const LinkLanOfferBar = lazy(async () => ({
   default: (await import("@/components/link/LinkLanOfferBar")).LinkLanOfferBar,
 }));
 
+// 远程公告条：空闲时懒加载，仅在有活跃公告时渲染
+const AnnouncementBanner = lazy(async () => ({
+  default: (await import("@/components/AnnouncementBanner")).AnnouncementBanner,
+}));
+
 function LinkLanOfferSlot() {
   const active = useLinkStore((s) => s.snapshot?.role === "idle" && s.snapshot?.lanOffer !== null);
   if (!active) return null;
@@ -264,6 +269,9 @@ export function AppShell() {
                 </Notice>
               </div>
             )}
+            <Suspense fallback={null}>
+              <AnnouncementBanner immersive={immersive} stackedBelowWarning={translocationWarn} />
+            </Suspense>
 
             {/* 唯一一层路由出口：首页与非首页各自锁定独立几何定位；非首页外层严格圆角裁切，内层独立滚动防滚动条破角 */}
             <LayoutGroup id="app-pages">

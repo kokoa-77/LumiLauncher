@@ -90,6 +90,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::logs_dir_open,
             commands::window_finish_minimize,
             news::news_feed,
+            news::app_announcements,
             drops::drops_shell_ready,
             commands::app_log,
             telemetry::telemetry_report_error,
