@@ -776,7 +776,26 @@
       "empty": "No screenshots yet",
       "emptyHint": "Press F2 in the game to take a screenshot. It'll appear here.",
       "view": "View screenshot {{name}}",
-      "title": "Screenshots"
+      "title": "Screenshots",
+      "selectMode": "Select",
+      "selectAll": "Select all",
+      "clearSelection": "Clear",
+      "copyOriginal": "Copy image",
+      "copied": "Original screenshot copied to clipboard",
+      "copyUnsupported": "Direct image copy isn't supported here. Open the folder to grab the file.",
+      "copyFailed": "Failed to copy screenshot. Open the folder to grab the file.",
+      "setCover": "Set as cover",
+      "coverDialogTitle": "Set screenshot as cover",
+      "coverDialogHint": "Choose where to apply this screenshot as a cover:",
+      "coverInstanceOption": "Set as instance cover",
+      "coverInstanceSet": "Instance cover updated",
+      "coverWorldSet": "World cover updated",
+      "postcard": "Glass postcard",
+      "trash": "Move to Trash",
+      "trashSelected": "Move to Trash ({{n}})",
+      "trashConfirmTitle": "Move {{n}} screenshot(s) to Trash?",
+      "trashConfirmHint": "The selected {{n}} screenshot(s) will be moved to the system Trash / Recycle Bin and can be restored later.",
+      "trashed": "Moved {{n}} screenshot(s) to Trash"
     },
     "logTab": {
       "copy": "Copy",
@@ -3351,6 +3370,14 @@
     "system": "System",
     "en": "English",
     "zh-CN": "简体中文"
+  },
+  "screenshotCard": {
+    "title": "Lumi Glass Postcard",
+    "subtitle": "Composed locally at 1200×675 — your screenshots never leave your device.",
+    "captionLabel": "Caption",
+    "showMeta": "Show shaders & metadata",
+    "copied": "Postcard copied to clipboard",
+    "saved": "Saved screenshot postcard"
   },
   "shareCard": {
     "menu": "Share world card…",

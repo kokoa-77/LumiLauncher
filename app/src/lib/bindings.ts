@@ -375,6 +375,10 @@ export const commands = {
 	instancesScreenshots: (instanceId: string) => typedError<ScreenshotView[], AppError>(__TAURI_INVOKE("instances_screenshots", { instanceId })),
 	/**  打开实例的截图文件夹（还没有就建一个）。 */
 	instancesOpenScreenshots: (instanceId: string) => typedError<null, AppError>(__TAURI_INVOKE("instances_open_screenshots", { instanceId })),
+	/**  将指定截图设为当前实例封面（`world_folder` 为空）或某个单人世界封面。 */
+	instancesScreenshotSetCover: (instanceId: string, name: string, worldFolder: string | null) => typedError<null, AppError>(__TAURI_INVOKE("instances_screenshot_set_cover", { instanceId, name, worldFolder })),
+	/**  批量将实例截图移入系统回收站（外部关联启动器目录拒绝删除）。 */
+	instancesScreenshotsTrash: (instanceId: string, names: string[]) => typedError<number, AppError>(__TAURI_INVOKE("instances_screenshots_trash", { instanceId, names })),
 	/**  打开一个存档的文件夹。 */
 	worldsOpenFolder: (instanceId: string, folder: string) => typedError<null, AppError>(__TAURI_INVOKE("worlds_open_folder", { instanceId, folder })),
 	/**
@@ -3059,6 +3063,12 @@ export type ScreenshotView = {
 	name: string,
 	/**  截图时间（毫秒） */
 	takenAt: number | null,
+	/**  文件大小（字节） */
+	size: number | null,
+	/**  图片宽度（像素，读不到为空） */
+	width: number | null,
+	/**  图片高度（像素，读不到为空） */
+	height: number | null,
 };
 
 export type SearchPage = {

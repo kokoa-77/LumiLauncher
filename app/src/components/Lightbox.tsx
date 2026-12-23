@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useEscapeLayer, useOverlayBlurLock } from "@/lib/layerStack";
@@ -23,11 +23,13 @@ export function Lightbox({
   index,
   onIndex,
   onClose,
+  actions,
 }: {
   images: LightboxImage[];
   index: number | null;
   onIndex: (i: number) => void;
   onClose: () => void;
+  actions?: (index: number) => ReactNode;
 }) {
   const { t } = useTranslation();
   const isOpen = index !== null && images[index] !== undefined;
@@ -92,6 +94,14 @@ export function Lightbox({
               </span>
             )}
           </div>
+          {actions && (
+            <div
+              className="flex flex-wrap items-center justify-center gap-2"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {actions(index)}
+            </div>
+          )}
           {images.length > 1 && (
             <div
               className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-panel lumi-mat-float p-1.5"

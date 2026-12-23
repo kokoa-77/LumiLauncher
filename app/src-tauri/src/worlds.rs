@@ -238,6 +238,12 @@ pub struct ScreenshotView {
     pub name: String,
     /// 截图时间（毫秒）
     pub taken_at: f64,
+    /// 文件大小（字节）
+    pub size: f64,
+    /// 图片宽度（像素，读不到为空）
+    pub width: Option<u32>,
+    /// 图片高度（像素，读不到为空）
+    pub height: Option<u32>,
 }
 
 /// 实例的截图，新的在前。
@@ -260,8 +266,95 @@ pub async fn instances_screenshots(
             url: state.images.url_for(&s.path),
             name: s.name,
             taken_at: s.taken_at,
+            size: s.size as f64,
+            width: s.width,
+            height: s.height,
         })
         .collect())
+}
+
+/// 将指定截图设为当前实例封面（`world_folder` 为空）或某个单人世界封面。
+#[tauri::command]
+#[specta::specta]
+pub async fn instances_screenshot_set_cover(
+    state: State<'_, AppState>,
+    instance_id: String,
+    name: String,
+    world_folder: Option<String>,
+) -> Result<(), AppError> {
+    let game = state.game();
+    let instance = launcher_core::instance::load(&game, &instance_id)?
+        .ok_or_else(|| AppError::new("instance.not_found", "找不到这个实例，可能已经被删除"))?;
+    let game_dir = instance.game_dir(&game)?;
+    let meta_dir = game.instance_dir(&instance.id)?;
+    let shot_path = saves::screenshot_path(&game_dir, &name)
+        .map_err(|e| AppError::new("screenshots.unsafe_path", "截图文件名不合法").with_detail(e))?;
+    let meta = std::fs::symlink_metadata(&shot_path).map_err(|e| {
+        AppError::new(
+            "screenshots.not_found",
+            "找不到这张截图，可能已被移动或删除",
+        )
+        .with_detail(e)
+    })?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(AppError::new("screenshots.unsafe_path", "截图文件不可用"));
+    }
+    let timestamp = now_ms();
+    match world_folder {
+        Some(folder) => {
+            let owner_dir = world_owner(&state, &instance_id, &folder)?;
+            tauri::async_runtime::spawn_blocking(move || {
+                cover::set_custom(&owner_dir, &folder, &shot_path, timestamp)
+            })
+            .await
+            .map_err(|e| {
+                AppError::new("background.save_failed", "设置世界封面失败").with_detail(e)
+            })?
+            .map_err(background_error)?;
+        }
+        None => {
+            tauri::async_runtime::spawn_blocking(move || {
+                cover::set_instance_custom(&meta_dir, &shot_path, timestamp)
+            })
+            .await
+            .map_err(|e| {
+                AppError::new("background.save_failed", "设置实例封面失败").with_detail(e)
+            })?
+            .map_err(background_error)?;
+        }
+    }
+    Ok(())
+}
+
+/// 批量将实例截图移入系统回收站（外部关联启动器目录拒绝删除）。
+#[tauri::command]
+#[specta::specta]
+pub async fn instances_screenshots_trash(
+    state: State<'_, AppState>,
+    instance_id: String,
+    names: Vec<String>,
+) -> Result<u32, AppError> {
+    if names.is_empty() {
+        return Ok(0);
+    }
+    let game = state.game();
+    let instance = launcher_core::instance::load(&game, &instance_id)?
+        .ok_or_else(|| AppError::new("instance.not_found", "找不到这个实例，可能已经被删除"))?;
+    if instance.config.link.is_some() {
+        return Err(AppError::new(
+            "screenshots.linked_readonly",
+            "外部关联启动器目录禁止删除截图，请在原启动器或文件夹中处理",
+        ));
+    }
+    let game_dir = instance.game_dir(&game)?;
+    let deleted =
+        tauri::async_runtime::spawn_blocking(move || saves::trash_screenshots(&game_dir, &names))
+            .await
+            .map_err(|e| {
+                AppError::new("screenshots.trash_failed", "移入回收站失败").with_detail(e)
+            })?
+            .map_err(|e| AppError::new("screenshots.trash_failed", e))?;
+    Ok(deleted)
 }
 
 fn open_dir(app: &AppHandle, dir: &std::path::Path, what: &str) -> Result<(), AppError> {

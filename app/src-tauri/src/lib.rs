@@ -253,6 +253,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             game::content_resolve_version,
             worlds::instances_screenshots,
             worlds::instances_open_screenshots,
+            worlds::instances_screenshot_set_cover,
+            worlds::instances_screenshots_trash,
             worlds::worlds_open_folder,
             worlds::worlds_background_pick,
             worlds::worlds_background_fit,

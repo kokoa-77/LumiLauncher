@@ -596,6 +596,9 @@ const screenshots = Array.from({ length: 9 }, (_, i) => ({
   url: worldShot,
   name: `2026-11-${String(12 - i).padStart(2, "0")}_20.1${i}.0${i}.png`,
   takenAt: now - (i * 9 + 1) * HOUR,
+  size: 1_420_000 + i * 85_000,
+  width: 1920,
+  height: 1080,
 }));
 
 const mods = [
@@ -3271,6 +3274,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   instances_screenshots: (args) => (args.instanceId === DEMO_INSTANCE_ID ? screenshots : []),
   instances_open_screenshots: () => null,
+  instances_screenshot_set_cover: () => null,
+  instances_screenshots_trash: (args) => (Array.isArray(args.names) ? args.names.length : 0),
   worlds_open_folder: () => null,
   launch_start: (args) => {
     if (!previewMicrosoftAvailable) throw previewAuthFailure("auth.app_unavailable");

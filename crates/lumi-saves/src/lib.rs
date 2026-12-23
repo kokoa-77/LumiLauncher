@@ -478,23 +478,71 @@ pub struct Screenshot {
     pub name: String,
     /// 截图时间（文件修改时间，毫秒）
     pub taken_at: f64,
+    /// 文件体积（字节）
+    pub size: u64,
+    /// 图片宽（仅读文件头，读取失败为空）
+    pub width: Option<u32>,
+    /// 图片高（仅读文件头，读取失败为空）
+    pub height: Option<u32>,
 }
 
 /// 实例的截图（`screenshots` 文件夹里的 png / jpg），新的在前。
 pub fn list_screenshots(instance_dir: &Path) -> Vec<Screenshot> {
     let mut shots: Vec<Screenshot> = screenshots(&instance_dir.join("screenshots"))
         .into_iter()
-        .map(|(path, time)| Screenshot {
-            name: path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-            taken_at: millis(time),
-            path,
+        .map(|(path, time)| {
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            let (width, height) = image::image_dimensions(&path)
+                .map(|(w, h)| (Some(w), Some(h)))
+                .unwrap_or((None, None));
+            Screenshot {
+                name: path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                taken_at: millis(time),
+                size,
+                width,
+                height,
+                path,
+            }
         })
         .collect();
     shots.sort_by(|a, b| b.taken_at.total_cmp(&a.taken_at));
     shots
+}
+
+/// 校验并返回单张截图的绝对路径（截图名来自界面，按不可信输入处理，仅允许单文件名）。
+pub fn screenshot_path(
+    instance_dir: &Path,
+    name: &str,
+) -> Result<PathBuf, lumi_foundation::fs::UnsafePath> {
+    let valid = lumi_foundation::fs::safe_file_name(name)?;
+    lumi_foundation::fs::safe_join(&instance_dir.join("screenshots"), valid)
+}
+
+/// 批量将截图移入系统回收站（去重、校验单文件名并拒绝符号链接）。
+pub fn trash_screenshots(instance_dir: &Path, names: &[String]) -> Result<u32, String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut deleted = 0u32;
+    for raw in names {
+        let name = raw.trim();
+        if name.is_empty() || !seen.insert(name.to_owned()) {
+            continue;
+        }
+        let path = screenshot_path(instance_dir, name).map_err(|e| e.to_string())?;
+        let meta = match std::fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(format!("读取截图 {name} 失败：{err}")),
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() {
+            return Err(format!("拒绝删除非常规截图文件：{name}"));
+        }
+        trash::delete(&path).map_err(|err| format!("将截图 {name} 移入回收站失败：{err}"))?;
+        deleted += 1;
+    }
+    Ok(deleted)
 }
 
 /// 一个存档的文件夹（存档名是界面传回来的，按不可信处理）
@@ -887,5 +935,28 @@ mod tests {
         std::fs::write(album_dir.join("1-100.jpg"), b"img").unwrap();
         let _ = album::remove_world(dir.path(), "world26");
         assert!(!album_dir.exists());
+    }
+
+    #[test]
+    fn lists_screenshot_dimensions_and_rejects_unsafe_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let shots_dir = dir.path().join("screenshots");
+        std::fs::create_dir_all(&shots_dir).unwrap();
+        let img = image::RgbaImage::new(4, 2);
+        let shot_path = shots_dir.join("sample.png");
+        img.save(&shot_path).unwrap();
+        let expected_size = std::fs::metadata(&shot_path).unwrap().len();
+
+        let listed = list_screenshots(dir.path());
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].name, "sample.png");
+        assert_eq!(listed[0].size, expected_size);
+        assert_eq!(listed[0].width, Some(4));
+        assert_eq!(listed[0].height, Some(2));
+
+        assert!(screenshot_path(dir.path(), "sample.png").is_ok());
+        assert!(screenshot_path(dir.path(), "../escape.png").is_err());
+        assert!(screenshot_path(dir.path(), "sub/a.png").is_err());
+        assert!(screenshot_path(dir.path(), "").is_err());
     }
 }
