@@ -62,6 +62,8 @@ pub(super) struct FingerprintMatch {
 #[serde(rename_all = "camelCase")]
 pub struct Mod {
     pub id: u32,
+    #[serde(default)]
+    pub slug: String,
     pub name: String,
     #[serde(default)]
     pub summary: String,

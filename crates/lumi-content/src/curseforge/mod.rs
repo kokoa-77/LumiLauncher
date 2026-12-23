@@ -494,6 +494,29 @@ impl CurseForge {
         ))
     }
 
+    /// 按项目 slug 精确反查 CurseForge 数字项目 ID（供粘贴项目 URL 直达使用）。
+    pub async fn mod_id_by_slug(&self, slug: &str) -> Result<u32, ContentError> {
+        let trimmed = slug.trim();
+        if trimmed.is_empty()
+            || trimmed.len() > 96
+            || !trimmed
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(ContentError::CurseForge(format!(
+                "CurseForge 项目标识不合法：{slug}"
+            )));
+        }
+        let url = format!(
+            "/mods/search?gameId={GAME_ID}&slug={}&pageSize=10",
+            url_encode(trimmed)
+        );
+        let page: SearchResponse = self.get(&url, "按标识查找 CurseForge 项目").await?;
+        pick_slug_match(&page.data, trimmed).ok_or_else(|| {
+            ContentError::CurseForge(format!("在 CurseForge 上找不到项目：{trimmed}"))
+        })
+    }
+
     /// 一个项目的详情：项目信息和介绍（HTML）同时请求。
     pub async fn project_detail(&self, mod_id: u32) -> Result<ProjectDetail, ContentError> {
         let project_path = format!("/mods/{mod_id}");
@@ -880,8 +903,31 @@ impl CurseForge {
     }
 }
 
+fn pick_slug_match(mods: &[Mod], slug: &str) -> Option<u32> {
+    mods.iter()
+        .find(|m| m.slug.eq_ignore_ascii_case(slug))
+        .map(|m| m.id)
+}
+
 mod types;
 pub use types::*;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod slug_tests {
+    use super::*;
+
+    #[test]
+    fn picks_exact_case_insensitive_slug_match() {
+        let sample: Vec<Mod> = serde_json::from_value(serde_json::json!([
+            { "id": 1, "name": "Sodium Extra", "slug": "sodium-extra", "summary": "" },
+            { "id": 394468, "name": "Sodium", "slug": "sodium", "summary": "" }
+        ]))
+        .unwrap();
+        assert_eq!(pick_slug_match(&sample, "Sodium"), Some(394468));
+        assert_eq!(pick_slug_match(&sample, "sodium"), Some(394468));
+        assert_eq!(pick_slug_match(&sample, "missing"), None);
+    }
+}

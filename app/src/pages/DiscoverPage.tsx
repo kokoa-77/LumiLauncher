@@ -15,6 +15,7 @@ import {
   useDiscoverColumns as useColumns,
   type DiscoverView as View,
 } from "@/components/discover/DiscoverExtras";
+import { DiscoverQuickExtras, useResourceUrlJump } from "@/components/discover/DiscoverUrlBanner";
 import { availableOn, DEFAULT_FILTER, type FilterValue } from "@/components/discover/FilterPanel";
 import { InstallTray } from "@/components/discover/InstallTray";
 import { ResultCard, ResultRow } from "@/components/discover/ResultItem";
@@ -245,6 +246,7 @@ export function DiscoverPage() {
     kind === "datapack" ? selectedWorld || null : null,
   );
   const { cartOf } = useDiscoverCart(instanceId);
+  const urlJump = useResourceUrlJump(instanceId, () => setText(""));
 
   useEffect(() => {
     if (favorites === null) void loadFavorites();
@@ -655,6 +657,7 @@ export function DiscoverPage() {
             onFilterChange={changeFilter}
             onRefresh={() => void refreshAll()}
             onViewChange={changeView}
+            onPasteUrl={urlJump.handlePaste}
           />
 
           <DiscoverActiveChips
@@ -670,6 +673,14 @@ export function DiscoverPage() {
             canHide={canHide}
             hiddenCount={hiddenCount}
             onSetParam={setParam}
+          />
+          <DiscoverQuickExtras
+            kind={kind}
+            text={text}
+            query={query}
+            instance={instance}
+            installed={installed}
+            onOpenUrl={urlJump.open}
           />
 
           {cfNotice && kind !== "favorites" && <Notice tone="warning">{cfNotice}</Notice>}

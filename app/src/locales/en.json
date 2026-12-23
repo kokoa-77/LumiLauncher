@@ -1306,6 +1306,34 @@
     "favoritesHint": "Favorites are saved on this computer and available offline.",
     "favoritesEmpty": "No favorites yet",
     "favoritesEmptyHint": "Click ♡ on any project to save it here.",
+    "bundles": {
+      "title": "Curated Open-Source Bundles",
+      "subtitle": "Resolved dynamically via the official Modrinth API",
+      "add": "Queue bundle",
+      "count": "{{n}} open-source items",
+      "added": "Added {{n}} item(s) to the install queue",
+      "allPresent": "All items are already installed or queued",
+      "needInstance": "Select a target instance first",
+      "needLoader": "Requires {{loaders}}",
+      "unsupportedLoader": "Current: {{loader}} (supports {{loaders}})",
+      "items": {
+        "fps-boost": {
+          "title": "FPS Boost Pack",
+          "desc": "Rendering, logic, and memory optimizations"
+        },
+        "shader-visuals": {
+          "title": "Shader Visuals Pack",
+          "desc": "Sodium, Iris, and a lightweight fast shader"
+        },
+        "creator-replay": {
+          "title": "Creator Replay Pack",
+          "desc": "In-game replay camera and smooth zoom"
+        }
+      }
+    },
+    "urlJump": {
+      "open": "Open project"
+    },
     "view": "View",
     "cards": "Cards",
     "featuredPick": "Featured pick",

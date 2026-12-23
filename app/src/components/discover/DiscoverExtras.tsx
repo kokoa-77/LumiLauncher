@@ -516,6 +516,7 @@ export function DiscoverToolbar({
   onFilterChange,
   onRefresh,
   onViewChange,
+  onPasteUrl,
 }: {
   kind: DiscoverKind;
   sourceFilter: SourceFilter;
@@ -533,6 +534,7 @@ export function DiscoverToolbar({
   onFilterChange: (next: FilterValue) => void;
   onRefresh: () => void;
   onViewChange: (next: DiscoverView) => void;
+  onPasteUrl?: (raw: string) => boolean;
 }) {
   const { t } = useTranslation();
 
@@ -555,6 +557,10 @@ export function DiscoverToolbar({
         <input
           value={text}
           onChange={(event) => onTextChange(event.target.value)}
+          onPaste={(event) => {
+            const pasted = event.clipboardData.getData("text");
+            if (pasted && onPasteUrl?.(pasted)) event.preventDefault();
+          }}
           placeholder={placeholder}
           aria-label={placeholder}
           className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"

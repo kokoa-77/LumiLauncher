@@ -33,6 +33,28 @@ fn now_ms() -> f64 {
         .unwrap_or(0.0)
 }
 
+async fn resolve_cf_project_id(state: &AppState, raw: &str) -> Result<u32, AppError> {
+    let trimmed = raw.trim();
+    if let Ok(id) = trimmed.parse::<u32>() {
+        return Ok(id);
+    }
+    if !trimmed.is_empty()
+        && trimmed.len() <= 96
+        && trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        let key = format!("{:?}|{trimmed}", ContentSource::CurseForge);
+        if let Some(cached) = state.detail_cache.get(&key)
+            && let Ok(id) = cached.hit.project_id.parse::<u32>()
+        {
+            return Ok(id);
+        }
+        return Ok(state.curseforge.mod_id_by_slug(trimmed).await?);
+    }
+    curseforge_id(raw)
+}
+
 /// 一个项目的详情：介绍原文（界面负责清洗后再显示）、图片、链接。10 分钟内再打开直接用缓存。
 #[tauri::command]
 #[specta::specta]
@@ -54,7 +76,7 @@ pub async fn discover_project(
         ContentSource::CurseForge => {
             state
                 .curseforge
-                .project_detail(curseforge_id(&project_id)?)
+                .project_detail(resolve_cf_project_id(&state, &project_id).await?)
                 .await?
         }
     };
@@ -80,7 +102,7 @@ pub async fn discover_versions(
             modrinth::project_versions(&state.http_client(), &project_id, gv, loader_slug).await?
         }
         ContentSource::CurseForge => {
-            let mod_id = curseforge_id(&project_id)?;
+            let mod_id = resolve_cf_project_id(&state, &project_id).await?;
             let cf_loader = loader_slug.and_then(cf::loader_id);
             state
                 .curseforge
@@ -106,7 +128,7 @@ pub async fn discover_version_changelog(
             Ok(version.changelog.unwrap_or_default())
         }
         ContentSource::CurseForge => {
-            let mod_id = curseforge_id(&project_id)?;
+            let mod_id = resolve_cf_project_id(&state, &project_id).await?;
             let file_id = curseforge_id(&version_id)?;
             Ok(state.curseforge.file_changelog(mod_id, file_id).await?)
         }
