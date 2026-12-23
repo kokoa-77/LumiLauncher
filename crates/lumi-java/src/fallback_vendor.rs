@@ -387,9 +387,14 @@ fn extract_zip_safe(archive_path: &Path, dest: &Path) -> Result<(), JavaError> {
             };
             stripped
         } else {
-            raw_name
+            raw_name.clone()
         };
         let target = safe_join(dest, &rel)?;
+        if entry.is_symlink() {
+            return Err(JavaError::Manifest(format!(
+                "Java 归档包含不安全的符号链接：{raw_name}"
+            )));
+        }
         if entry.is_dir() {
             std::fs::create_dir_all(&target).map_err(|source| JavaError::Io {
                 path: target,
@@ -634,5 +639,25 @@ mod tests {
             digest,
             "0000000000000000000000000000000000000000000000000000000000000000"
         );
+    }
+
+    #[test]
+    fn extract_zip_safe_rejects_symlink_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("jdk.zip");
+        {
+            let mut zip = zip::ZipWriter::new(File::create(&archive).unwrap());
+            zip.add_symlink(
+                "jdk/bin/java",
+                "/bin/sh",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.finish().unwrap();
+        }
+        let dest = dir.path().join("out");
+        std::fs::create_dir_all(&dest).unwrap();
+        let err = extract_zip_safe(&archive, &dest).unwrap_err();
+        assert!(matches!(err, JavaError::Manifest(_)), "got {err:?}");
     }
 }

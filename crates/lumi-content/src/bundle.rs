@@ -168,8 +168,13 @@ pub fn extract(path: &Path, dest: &Path) -> Result<Unpacked, BundleError> {
         let Some(index) = names.iter().position(|n| n == wanted) else {
             continue;
         };
+        let entry = archive.by_index(index)?;
+        if entry.is_symlink() {
+            tracing::warn!(name = %wanted, "压缩包里的文件是符号链接，已跳过");
+            continue;
+        }
         let target = safe_join(&dest.join(format!("f{i}")), file).map_err(io::Error::other)?;
-        write_entry(archive.by_index(index)?, &target, &mut budget)?;
+        write_entry(entry, &target, &mut budget)?;
         items.push(target);
     }
     for (i, prefix) in plan.worlds.iter().enumerate() {
@@ -196,7 +201,12 @@ pub fn extract(path: &Path, dest: &Path) -> Result<Unpacked, BundleError> {
                 std::fs::create_dir_all(&target)?;
                 continue;
             }
-            write_entry(archive.by_index(index)?, &target, &mut budget)?;
+            let entry = archive.by_index(index)?;
+            if entry.is_symlink() {
+                tracing::warn!(name = %name, "压缩包里的地图条目是符号链接，已跳过");
+                continue;
+            }
+            write_entry(entry, &target, &mut budget)?;
         }
         items.push(world);
     }
@@ -357,5 +367,31 @@ mod tests {
         let dest = dir.path().join("拆开");
         assert!(extract(&bundle, &dest).is_err());
         assert!(!dir.path().join("逃出去.txt").exists());
+    }
+
+    #[test]
+    fn skips_symlink_entries_in_bundle() {
+        let dir = tempfile::tempdir().unwrap();
+        let bundle = dir.path().join("sym.zip");
+        {
+            let mut zip = zip::ZipWriter::new(File::create(&bundle).unwrap());
+            let normal = zip::write::SimpleFileOptions::default();
+            zip.start_file("pack/mods/good.jar", normal).unwrap();
+            zip.write_all(b"ok").unwrap();
+            zip.add_symlink("pack/mods/link.jar", "/etc/passwd", normal)
+                .unwrap();
+            zip.start_file("pack/saves/w/level.dat", normal).unwrap();
+            zip.write_all(b"nbt").unwrap();
+            zip.add_symlink("pack/saves/w/badlink", "/etc/hosts", normal)
+                .unwrap();
+            zip.finish().unwrap();
+        }
+        let dest = dir.path().join("out");
+        let unpacked = extract(&bundle, &dest).unwrap();
+        assert!(dest.join("f0/good.jar").is_file());
+        assert!(!dest.join("f1/link.jar").exists());
+        assert!(dest.join("w0/w/level.dat").is_file());
+        assert!(!dest.join("w0/w/badlink").exists());
+        assert_eq!(unpacked.items.len(), 2);
     }
 }

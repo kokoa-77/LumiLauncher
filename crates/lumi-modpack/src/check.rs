@@ -12,7 +12,7 @@ use lumi_foundation::fs::safe_join;
 use lumi_foundation::zip_name::decode_entry_name;
 
 /// 覆盖文件解压后的总大小上限（防压缩炸弹）
-const MAX_OVERRIDES_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+pub(super) const MAX_OVERRIDES_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Windows 快捷方式：可能指向任何地方，一律拒绝
 const SHORTCUT_EXTENSIONS: &[&str] = &[".lnk", ".url"];
 /// 高风险脚本与原生可执行后缀：允许存在于作者声明的覆盖包中，但会在预览里触发危险后缀预警雷达（`.js` 多为 KubeJS 玩法脚本，不误报）

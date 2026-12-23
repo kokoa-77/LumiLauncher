@@ -392,19 +392,126 @@ pub(super) fn extract_overrides(
     overrides: &[(String, String)],
     content: &Path,
 ) -> Result<(), ModpackError> {
+    extract_overrides_with_budget(pack, overrides, content, super::check::MAX_OVERRIDES_BYTES)
+}
+
+struct BudgetReader<'a, R> {
+    inner: R,
+    remaining: &'a mut u64,
+    exceeded: bool,
+}
+
+impl<R: std::io::Read> std::io::Read for BudgetReader<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let max_read = if *self.remaining == 0 {
+            1
+        } else {
+            (*self.remaining).min(buf.len() as u64) as usize
+        };
+        let n = self.inner.read(&mut buf[..max_read])?;
+        if n == 0 {
+            return Ok(0);
+        }
+        if (n as u64) > *self.remaining {
+            self.exceeded = true;
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "override_budget_exceeded",
+            ));
+        }
+        *self.remaining -= n as u64;
+        Ok(n)
+    }
+}
+
+pub(super) fn extract_overrides_with_budget(
+    pack: &Path,
+    overrides: &[(String, String)],
+    content: &Path,
+    budget: u64,
+) -> Result<(), ModpackError> {
     let mut archive = super::check::open_archive(pack)?;
     let index_map = super::check::build_entry_index_map(&mut archive);
+    let mut remaining = budget;
     for (entry_name, relative) in overrides {
         let idx = index_map
             .get(entry_name)
             .copied()
             .or_else(|| archive.index_for_name(entry_name))
             .ok_or_else(|| ModpackError::Invalid(format!("读取 {entry_name} 失败：找不到条目")))?;
-        let mut entry = archive
+        let entry = archive
             .by_index(idx)
             .map_err(|e| ModpackError::Invalid(format!("读取 {entry_name} 失败：{e}")))?;
-        // 边解压边写（外部审阅指出）：整合包里的大文件（世界、材质包）不先整个读进内存
-        write_atomic_from(&safe_join(content, relative)?, &mut entry)?;
+        if entry.is_symlink() {
+            return Err(ModpackError::Rejected(format!(
+                "包含符号链接：{entry_name}"
+            )));
+        }
+        let target = safe_join(content, relative)?;
+        let mut reader = BudgetReader {
+            inner: entry,
+            remaining: &mut remaining,
+            exceeded: false,
+        };
+        // 边解压边写（外部审阅指出）：整合包里的大文件（世界、材质包）不先整个读进内存，
+        // 同时按真实解压字节扣减预算，防止伪造 ZIP 头部声明大小的压缩炸弹。
+        if let Err(err) = write_atomic_from(&target, &mut reader) {
+            if reader.exceeded {
+                return Err(ModpackError::Rejected(
+                    "覆盖文件实际解压体积超出安全上限".to_owned(),
+                ));
+            }
+            return Err(err.into());
+        }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod extract_tests {
+    use super::*;
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+
+    #[test]
+    fn overrides_reject_runtime_budget_exceeded_without_leftovers() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack = dir.path().join("pack.zip");
+        {
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&pack).unwrap());
+            zip.start_file("overrides/config/big.txt", SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(&[b'a'; 128]).unwrap();
+            zip.finish().unwrap();
+        }
+        let dest = dir.path().join("out");
+        let overrides = vec![(
+            "overrides/config/big.txt".to_owned(),
+            "config/big.txt".to_owned(),
+        )];
+        let err = extract_overrides_with_budget(&pack, &overrides, &dest, 64).unwrap_err();
+        assert!(matches!(err, ModpackError::Rejected(_)), "got {err:?}");
+        assert!(!dest.join("config/big.txt").exists());
+    }
+
+    #[test]
+    fn overrides_reject_symlink_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack = dir.path().join("sym.zip");
+        {
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&pack).unwrap());
+            zip.add_symlink(
+                "overrides/evil.txt",
+                "/etc/passwd",
+                SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.finish().unwrap();
+        }
+        let dest = dir.path().join("out");
+        let overrides = vec![("overrides/evil.txt".to_owned(), "evil.txt".to_owned())];
+        let err = extract_overrides_with_budget(&pack, &overrides, &dest, 4096).unwrap_err();
+        assert!(matches!(err, ModpackError::Rejected(_)), "got {err:?}");
+        assert!(!dest.join("evil.txt").exists());
+    }
 }
