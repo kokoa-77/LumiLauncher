@@ -26,12 +26,9 @@ jobs:
           - cache_key: windows-arm64
             runner: windows-11-arm
             targets: aarch64-pc-windows-msvc
-          - cache_key: macos-arm64
-            runner: macos-15
-            targets: aarch64-apple-darwin
-          - cache_key: macos-x64
-            runner: macos-15-intel
-            targets: x86_64-apple-darwin
+          - cache_key: macos-universal
+            runner: macos-26
+            targets: aarch64-apple-darwin x86_64-apple-darwin
           - cache_key: linux-x64
             runner: ubuntu-22.04
             targets: x86_64-unknown-linux-gnu
@@ -39,6 +36,7 @@ jobs:
             runner: ubuntu-22.04-arm
             targets: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,6 +76,8 @@ jobs:
         run: |
           if [ "${{ runner.os }}" = "Linux" ]; then
             export RUSTFLAGS="-C link-arg=-fuse-ld=lld"
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            export MACOSX_DEPLOYMENT_TARGET="11.0"
           fi
           for t in ${{ matrix.targets }}; do
             echo "Warming release build cache for target $t"

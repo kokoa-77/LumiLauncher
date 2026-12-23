@@ -1,0 +1,61 @@
+name: Lumi macOS Workspace Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'app/src-tauri/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'clippy.toml'
+      - 'deny.toml'
+      - 'scripts/release/New-TauriReleaseConfig.ps1'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/ci-macos.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'app/src-tauri/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'clippy.toml'
+      - 'deny.toml'
+      - 'scripts/release/New-TauriReleaseConfig.ps1'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/ci-macos.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-macos:
+    name: macOS Full Workspace Check (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show pinned Rust toolchain
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-ci-cross-macos-26
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Prepare minimal frontend dist stub for Tauri macro
+        run: mkdir -p app/dist
+
+      - name: Verify entire workspace (including launcher-app) compiles on macOS
+        run: cargo check --workspace --all-targets

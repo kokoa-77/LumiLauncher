@@ -13,6 +13,7 @@ on:
       - '**/*.md'
       - 'LICENSE'
       - 'docs/**'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,9 +23,80 @@ permissions:
   contents: read
 
 jobs:
+  detect-changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Classify changed files
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          emit_rust() {
+            echo "rust=$1" >> "$GITHUB_OUTPUT"
+            echo "Rust/workspace CI required: $1 ($2)"
+          }
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            emit_rust "true" "manual workflow_dispatch"
+            exit 0
+          fi
+
+          changed=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if git rev-parse --verify -q HEAD^2 >/dev/null; then
+              changed="$(git -c core.quotepath=false diff --no-renames --name-only HEAD^1 HEAD)"
+            elif [ -n "$PR_BASE_SHA" ] && git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              changed="$(git -c core.quotepath=false diff --no-renames --name-only "${PR_BASE_SHA}...HEAD")"
+            else
+              emit_rust "true" "PR base commit unavailable (fail-open)"
+              exit 0
+            fi
+          elif [ "$EVENT_NAME" = "push" ]; then
+            if [ -n "$PUSH_BEFORE" ] \
+              && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
+              && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              changed="$(git -c core.quotepath=false diff --no-renames --name-only "$PUSH_BEFORE" "$HEAD_SHA")"
+            else
+              emit_rust "true" "initial/force push or missing before commit (fail-open)"
+              exit 0
+            fi
+          else
+            emit_rust "true" "unhandled event: $EVENT_NAME (fail-open)"
+            exit 0
+          fi
+
+          if [ -z "$changed" ]; then
+            emit_rust "true" "empty diff (fail-open)"
+            exit 0
+          fi
+
+          printf 'Changed files:\n%s\n' "$changed"
+
+          if printf '%s\n' "$changed" | grep -Eq '^(crates/|app/src-tauri/|Cargo\.toml$|Cargo\.lock$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$|deny\.toml$|app/src/lib/bindings\.ts$|scripts/release/New-TauriReleaseConfig\.ps1$|\.github/workflows/(ci|release)\.yml$)'; then
+            emit_rust "true" "matched Rust/Tauri/workspace paths"
+          else
+            emit_rust "false" "frontend/scripts/other paths only"
+          fi
+
   repo-checks:
     name: Fast Repository, UI & License Gates
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,7 +137,10 @@ jobs:
 
   check-windows:
     name: Windows Rust Clippy & Tests
+    needs: detect-changes
+    if: needs.detect-changes.outputs.rust == 'true'
     runs-on: windows-2025
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
@@ -93,20 +168,18 @@ jobs:
       - name: Verify generated bindings and lockfiles are clean
         run: git diff --exit-code -- app/src/lib/bindings.ts Cargo.lock pnpm-lock.yaml
 
-  check-cross-platform:
-    name: Cross-Platform Full Workspace Check (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, macos-15]
-    runs-on: ${{ matrix.os }}
+  check-linux:
+    name: Linux Full Workspace Check (ubuntu-22.04)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.rust == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Install Linux Tauri system libraries
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -122,11 +195,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: lumi-ci-cross-${{ matrix.os }}
+          shared-key: lumi-ci-cross-ubuntu-22.04
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Prepare minimal frontend dist stub for Tauri macro
         run: mkdir -p app/dist
 
-      - name: Verify entire workspace (including launcher-app) compiles on ${{ matrix.os }}
+      - name: Verify entire workspace (including launcher-app) compiles on Linux
         run: cargo check --workspace --all-targets

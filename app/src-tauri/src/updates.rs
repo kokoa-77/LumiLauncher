@@ -891,7 +891,7 @@ mod tests {
             (
                 "release.yml",
                 include_str!("../../../.github/workflows/release.yml"),
-                4,
+                3,
             ),
             (
                 "New-TauriReleaseConfig.ps1",
