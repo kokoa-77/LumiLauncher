@@ -322,3 +322,58 @@ fn standalone_mixin_is_prioritized_ahead_of_liteloader_on_classpath() {
             .any(|c| c.contains("prioritized standalone Mixin ahead of LiteLoader"))
     );
 }
+
+#[test]
+fn detects_unpatched_lwjgl_freetype_versions_only() {
+    let ver = |name: &str| VersionJson {
+        libraries: vec![Library {
+            name: name.to_owned(),
+            ..Library::default()
+        }],
+        ..VersionJson::default()
+    };
+    assert_eq!(
+        vulnerable_lwjgl_freetype_version(&ver("org.lwjgl:lwjgl-freetype:3.3.3")),
+        Some("3.3.3".to_owned())
+    );
+    assert_eq!(
+        vulnerable_lwjgl_freetype_version(&ver("org.lwjgl:lwjgl-freetype:3.4.1")),
+        Some("3.4.1".to_owned())
+    );
+    assert_eq!(
+        vulnerable_lwjgl_freetype_version(&ver("org.lwjgl:lwjgl-freetype:3.3.3-mojang-2.15.0")),
+        None
+    );
+    assert_eq!(
+        vulnerable_lwjgl_freetype_version(&ver("org.lwjgl:lwjgl-freetype:3.4.2")),
+        None
+    );
+    assert_eq!(
+        vulnerable_lwjgl_freetype_version(&ver("org.lwjgl:lwjgl:3.3.3")),
+        None
+    );
+}
+
+#[test]
+fn extract_natives_skips_symlinks_and_enforces_budget() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let jar = dir.path().join("natives.jar");
+    {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+        let normal = zip::write::SimpleFileOptions::default();
+        zip.start_file("ok.dll", normal).unwrap();
+        zip.write_all(&[b'x'; 40]).unwrap();
+        zip.add_symlink("evil.dll", "/etc/passwd", normal).unwrap();
+        zip.finish().unwrap();
+    }
+    let dest = dir.path().join("out");
+    extract_natives_with_budget(&jar, &dest, &[], 128).unwrap();
+    assert!(dest.join("ok.dll").is_file());
+    assert!(!dest.join("evil.dll").exists());
+
+    let dest_over = dir.path().join("over");
+    let err = extract_natives_with_budget(&jar, &dest_over, &[], 16).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+    assert!(!dest_over.join("ok.dll").exists());
+}

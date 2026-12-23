@@ -782,6 +782,10 @@
       "empty": "还没有启动记录",
       "emptyHint": "启动一次游戏，这里会记下完整的输出。",
       "crashCopied": "已复制崩溃报告",
+      "copyModsPlain": "复制模组清单",
+      "copyModsMarkdown": "复制 Markdown",
+      "modsCopied": "已复制 {{n}} 个模组",
+      "playAgain": "再试一次",
       "recent": "最近启动",
       "today": "今天 {{time}}",
       "yesterday": "昨天 {{time}}",
@@ -2222,7 +2226,9 @@
     "ipc": "启动器内部出错了，重启启动器再试一次",
     "boundaryTitle": "这个页面出错了",
     "boundaryHint": "错误已记录到日志。可以重新加载，或者先回到首页。",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "copyDetail": "复制详情",
+    "copiedDetail": "已复制错误详情"
   },
   "import": {
     "title": "导入整合包",
@@ -2460,7 +2466,8 @@
       "duplicateModId": "模组重复",
       "missingDependency": "缺少前置",
       "incompatibleDependencyVersion": "版本不兼容",
-      "mixinConflict": "Mixin / 渲染冲突"
+      "mixinConflict": "Mixin / 渲染冲突",
+      "vulnerableNativeLibrary": "本地库安全风险"
     },
     "issue": {
       "javaTooOld": "这个版本需要 Java {{required}} 或更高版本，当前选中的是 Java {{actual}}",
@@ -2469,7 +2476,8 @@
       "duplicateModId": "检测到多个文件声明相同模组 ID「{{id}}」，建议仅保留所需版本并停用或移除多余文件（部分加载器会自动选用较新版本，但仍可能引发异常）",
       "missingDependency": "「{{mod}}」需要前置模组「{{dep}}」，但当前未启用",
       "incompatibleDependencyVersion": "「{{mod}}」要求 {{target}}（{{detail}}）",
-      "mixinConflict": "检测到「{{target}}」存在冲突：{{detail}}"
+      "mixinConflict": "检测到「{{target}}」存在冲突：{{detail}}",
+      "vulnerableNativeLibrary": "该外部关联实例使用了存在 Minecraft2Shell 安全漏洞的旧版 {{target}}（FreeType 漏洞，业界常关联引用 CVE-2026-10701）。因外部目录只读，Lumi 无法自动更新其清单，建议在原启动器刷新该版本或在 Lumi 中新建实例。"
     }
   },
   "drop": {
@@ -2611,6 +2619,8 @@
       "autoDetail": "当前将使用 {{version}}（{{vendor}}）",
       "unknownVendor": "未知厂商",
       "bit32": "32 位",
+      "securityWarning": "建议升级",
+      "securityWarningHint": "该 Java 版本受 CVE-2026-114938（Java4Shell）影响；Lumi 启动时会自动注入安全缓解参数，仍建议升级至最新补丁版。",
       "delete": "删除",
       "remove": "从列表移除",
       "note": "缺少兼容的 Java 时，将在启动游戏时自动下载。",

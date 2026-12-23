@@ -251,6 +251,102 @@ fn rejects_record_ids_that_are_not_ours() {
 }
 
 #[test]
+fn collects_fresh_hs_err_sanitizes_and_includes_in_diagnostic_zip() {
+    use std::io::{Cursor, Read};
+    use std::time::{Duration, SystemTime};
+
+    use crate::diagnostics;
+
+    let dir = tempfile::tempdir().unwrap();
+    let old_path = dir.path().join("hs_err_pid999.log");
+    std::fs::write(&old_path, "old hs_err").unwrap();
+    let old_time = SystemTime::now() - Duration::from_secs(120);
+    std::fs::File::options()
+        .write(true)
+        .open(&old_path)
+        .unwrap()
+        .set_modified(old_time)
+        .unwrap();
+
+    let mut writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
+    writer.started_wall = SystemTime::now() - Duration::from_secs(1);
+    let id = writer.id().to_owned();
+    let fresh_path = dir.path().join("hs_err_pid1234.log");
+    std::fs::write(
+        &fresh_path,
+        concat!(
+            "# A fatal error has been detected by the Java Runtime Environment:\n",
+            "# C  [nvoglv64.dll+0x12345]\n",
+            "USERNAME=Alice\n",
+            "COMPUTERNAME=GAMING-PC\n",
+            "ip=10.2.3.4\n",
+            "OS: Windows 10.0.22631.4\n",
+        ),
+    )
+    .unwrap();
+    let done = writer.finish(end(LaunchOutcome::Crashed));
+    assert!(done.has_hs_err, "应采集本次启动新生成的 hs_err 日志");
+
+    let archive = diagnostics::export(dir.path(), &id, None).unwrap();
+    let mut zip = zip::ZipArchive::new(Cursor::new(archive)).unwrap();
+    let mut hs_text = String::new();
+    zip.by_name("hs_err.log")
+        .unwrap()
+        .read_to_string(&mut hs_text)
+        .unwrap();
+    assert!(!hs_text.contains("Alice"), "{hs_text}");
+    assert!(!hs_text.contains("GAMING-PC"), "{hs_text}");
+    assert!(!hs_text.contains("10.2.3.4"), "{hs_text}");
+    assert!(!hs_text.contains("old hs_err"), "{hs_text}");
+    assert!(hs_text.contains("Windows 10.0.22631.4"), "{hs_text}");
+    assert!(hs_text.contains("nvoglv64.dll"), "{hs_text}");
+    let mut rec_json = String::new();
+    zip.by_name("record.json")
+        .unwrap()
+        .read_to_string(&mut rec_json)
+        .unwrap();
+    assert!(rec_json.contains("\"hasHsErr\": true"), "{rec_json}");
+}
+
+#[test]
+fn ignores_stale_hs_err_and_prunes_hs_err_files() {
+    use std::time::{Duration, SystemTime};
+
+    let dir = tempfile::tempdir().unwrap();
+    let old_path = dir.path().join("hs_err_pid111.log");
+    std::fs::write(&old_path, "stale").unwrap();
+    let mut writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();
+    writer.started_wall = SystemTime::now() + Duration::from_secs(60);
+    let done = writer.finish(end(LaunchOutcome::Crashed));
+    assert!(!done.has_hs_err, "早于本次启动的 hs_err 不应误采集");
+
+    let mut latest_id = String::new();
+    for i in 0..=KEEP {
+        let w = RecordWriter::begin(
+            dir.path(),
+            record(100.0 + f64::from(u32::try_from(i).unwrap())),
+        )
+        .unwrap();
+        let id = w.id().to_owned();
+        if i == 0 {
+            std::fs::write(
+                records_dir(dir.path()).join(format!("{id}.hs_err.log")),
+                "x",
+            )
+            .unwrap();
+            latest_id = id;
+        }
+        w.finish(end(LaunchOutcome::Exited));
+    }
+    assert!(
+        !records_dir(dir.path())
+            .join(format!("{latest_id}.hs_err.log"))
+            .exists(),
+        "超出 KEEP 的旧记录应同步清理 .hs_err.log"
+    );
+}
+
+#[test]
 fn collect_warning_skips_java_stacktrace_frames_and_keeps_exception_headers() {
     let dir = tempfile::tempdir().unwrap();
     let mut writer = RecordWriter::begin(dir.path(), record(1.0)).unwrap();

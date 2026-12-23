@@ -51,6 +51,35 @@ fn picks_collector(arg: &str) -> bool {
         .is_some_and(|rest| rest.ends_with("GC") && rest.len() > 2)
 }
 
+/// 为受 CVE-2026-114938（Java4Shell）影响的 x86-64 Java 17+ 运行时自动注入
+/// `-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics`。
+/// 若版本清单或用户自定义参数已显式设置 `UseBASE64Intrinsics`，则尊重现有配置不覆盖。
+pub fn append_java4shell_mitigation(
+    extra_jvm: &mut Vec<String>,
+    java: &lumi_java::JavaInstall,
+    version_jvm_args: &[String],
+) -> bool {
+    if !java.java4shell_vulnerable() {
+        return false;
+    }
+    let has_base64_flag = extra_jvm
+        .iter()
+        .chain(version_jvm_args.iter())
+        .any(|arg| arg.contains("UseBASE64Intrinsics"));
+    if has_base64_flag {
+        return false;
+    }
+    let has_unlock_diagnostic = extra_jvm
+        .iter()
+        .chain(version_jvm_args.iter())
+        .any(|arg| arg == "-XX:+UnlockDiagnosticVMOptions");
+    if !has_unlock_diagnostic {
+        extra_jvm.push("-XX:+UnlockDiagnosticVMOptions".to_owned());
+    }
+    extra_jvm.push("-XX:-UseBASE64Intrinsics".to_owned());
+    true
+}
+
 /// 把一行参数拆成数组：空白（包括全角空格）分隔，双引号或单引号包起来的部分里可以有空格。
 /// 反斜杠不当转义符（Windows 路径里全是反斜杠）。
 pub fn split_args(text: &str) -> Vec<String> {
@@ -151,5 +180,79 @@ mod tests {
         assert!(!picks_collector("-XX:+UseStringDeduplication"));
         assert!(!picks_collector("-XX:-UseG1GC"));
         assert!(!picks_collector("-XX:+UseGC"));
+    }
+
+    #[test]
+    fn java4shell_mitigation_targets_only_vulnerable_x64_and_respects_overrides() {
+        let make = |major, version: &str, arch| lumi_java::JavaInstall {
+            home: std::path::PathBuf::from("jdk"),
+            executable: std::path::PathBuf::from("jdk/bin/java"),
+            version: version.to_owned(),
+            major,
+            is_64bit: arch != lumi_java::JavaArch::X86,
+            arch,
+            origin: lumi_java::JavaOrigin::System,
+            vendor: None,
+        };
+
+        let mut args = vec!["-XX:+UseG1GC".to_owned()];
+        assert!(append_java4shell_mitigation(
+            &mut args,
+            &make(21, "21.0.12", lumi_java::JavaArch::X64),
+            &[],
+        ));
+        assert!(args.contains(&"-XX:+UnlockDiagnosticVMOptions".to_owned()));
+        assert!(args.contains(&"-XX:-UseBASE64Intrinsics".to_owned()));
+
+        let mut patched = Vec::new();
+        assert!(!append_java4shell_mitigation(
+            &mut patched,
+            &make(21, "21.0.13.1", lumi_java::JavaArch::X64),
+            &[],
+        ));
+        assert!(patched.is_empty());
+
+        let mut j8 = Vec::new();
+        assert!(!append_java4shell_mitigation(
+            &mut j8,
+            &make(8, "1.8.0_451", lumi_java::JavaArch::X64),
+            &[],
+        ));
+        assert!(j8.is_empty());
+
+        let mut arm = Vec::new();
+        assert!(!append_java4shell_mitigation(
+            &mut arm,
+            &make(21, "21.0.7", lumi_java::JavaArch::Arm64),
+            &[],
+        ));
+        assert!(arm.is_empty());
+
+        let mut custom = vec!["-XX:+UseBASE64Intrinsics".to_owned()];
+        assert!(!append_java4shell_mitigation(
+            &mut custom,
+            &make(17, "17.0.20", lumi_java::JavaArch::X64),
+            &[],
+        ));
+        assert_eq!(custom, ["-XX:+UseBASE64Intrinsics"]);
+
+        let mut from_manifest = Vec::new();
+        assert!(!append_java4shell_mitigation(
+            &mut from_manifest,
+            &make(25, "25.0.4", lumi_java::JavaArch::X64),
+            &["-XX:-UseBASE64Intrinsics".to_owned()],
+        ));
+        assert!(from_manifest.is_empty());
+
+        let mut diag_present = vec!["-XX:+UnlockDiagnosticVMOptions".to_owned()];
+        assert!(append_java4shell_mitigation(
+            &mut diag_present,
+            &make(17, "17.0.20", lumi_java::JavaArch::X64),
+            &[],
+        ));
+        assert_eq!(
+            diag_present,
+            ["-XX:+UnlockDiagnosticVMOptions", "-XX:-UseBASE64Intrinsics"]
+        );
     }
 }

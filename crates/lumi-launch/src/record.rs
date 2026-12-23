@@ -34,6 +34,8 @@ const MAX_LOG_BYTES: u64 = 64 * 1024 * 1024;
 const TAIL_ENTRIES: usize = 5000;
 /// 崩溃报告最多复制这么多（正常的崩溃报告几十 KB）
 const MAX_CRASH_REPORT: u64 = 4 * 1024 * 1024;
+/// JVM `hs_err_pid*.log` 最多复制这么多
+const MAX_HS_ERR_BYTES: u64 = 2 * 1024 * 1024;
 /// 游戏把崩溃报告写在实例的这个文件夹里
 const CRASH_REPORTS: &str = "crash-reports";
 
@@ -154,6 +156,9 @@ pub struct LaunchRecord {
     pub error_code: Option<String>,
     /// 有没有复制到崩溃报告
     pub has_crash_report: bool,
+    /// 有没有采集到本次启动产生的 JVM `hs_err_pid*.log`
+    #[serde(default)]
+    pub has_hs_err: bool,
     /// 游戏一共输出了几条
     pub log_lines: u32,
     /// 输出太长，中间省略了几条
@@ -195,6 +200,7 @@ impl LaunchRecord {
             error: None,
             error_code: None,
             has_crash_report: false,
+            has_hs_err: false,
             log_lines: 0,
             omitted_lines: 0,
         }
@@ -226,6 +232,7 @@ pub struct RecordWriter {
     /// 写满以后的最后几条（结束时补在文件末尾）
     tail: VecDeque<String>,
     started: Instant,
+    started_wall: std::time::SystemTime,
     max_bytes: u64,
     tail_cap: usize,
 }
@@ -245,6 +252,7 @@ impl RecordWriter {
             written: 0,
             tail: VecDeque::new(),
             started: Instant::now(),
+            started_wall: std::time::SystemTime::now(),
             max_bytes: MAX_LOG_BYTES,
             tail_cap: TAIL_ENTRIES,
         };
@@ -387,7 +395,7 @@ impl RecordWriter {
     fn finish_with_redactor(
         mut self,
         end: RecordEnd,
-        redact_report: impl FnOnce(&str) -> String,
+        redact_report: impl Fn(&str) -> String,
     ) -> LaunchRecord {
         if !self.tail.is_empty() {
             let note = LogLine {
@@ -413,7 +421,12 @@ impl RecordWriter {
         }
 
         if let Some(printed) = end.crash_report.as_deref() {
-            self.record.has_crash_report = self.copy_crash_report(printed, redact_report);
+            self.record.has_crash_report = self.copy_crash_report(printed, &redact_report);
+        }
+        if matches!(end.outcome, LaunchOutcome::Crashed | LaunchOutcome::Failed)
+            || end.exit_code.is_some_and(|c| c != 0)
+        {
+            self.record.has_hs_err = self.copy_hs_err(&redact_report);
         }
         self.record.ended_at = Some(end.ended_at);
         self.record.outcome = end.outcome;
@@ -454,6 +467,74 @@ impl RecordWriter {
             Ok(()) => true,
             Err(error) => {
                 tracing::warn!(%error, "复制崩溃报告失败");
+                false
+            }
+        }
+    }
+
+    fn copy_hs_err(&self, redact_report: impl Fn(&str) -> String) -> bool {
+        let cutoff = self
+            .started_wall
+            .checked_sub(std::time::Duration::from_secs(2))
+            .unwrap_or(self.started_wall);
+        let Ok(entries) = std::fs::read_dir(&self.instance_dir) else {
+            return false;
+        };
+        let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            let lower = name_str.to_ascii_lowercase();
+            if !(lower.starts_with("hs_err_pid") && lower.ends_with(".log")) {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            if !meta.file_type().is_file() {
+                continue;
+            }
+            let Ok(modified) = meta.modified() else {
+                continue;
+            };
+            if modified < cutoff {
+                continue;
+            }
+            if newest
+                .as_ref()
+                .is_none_or(|(best_time, _)| modified > *best_time)
+            {
+                newest = Some((modified, entry.path()));
+            }
+        }
+        let Some((_, source)) = newest else {
+            return false;
+        };
+        let text = match read_limited(&source, MAX_HS_ERR_BYTES) {
+            Ok(text) => text,
+            Err(error) => {
+                tracing::warn!(%error, file = %source.display(), "读取 hs_err 日志失败");
+                return false;
+            }
+        };
+        let home = std::env::var_os("USERPROFILE")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from);
+        let redacted = redact_report(&text);
+        let sanitized = lumi_foundation::redact::sanitize_diagnostic_text(
+            &redacted,
+            &lumi_foundation::redact::SanitizeOptions {
+                game_dir: Some(&self.instance_dir),
+                home_dir: home.as_deref(),
+                server_address: None,
+                strip_chat: false,
+            },
+        );
+        let target = self.dir.join(format!("{}.hs_err.log", self.record.id));
+        match write_atomic(&target, sanitized.as_bytes()) {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!(%error, "保存 hs_err 日志失败");
                 false
             }
         }
@@ -754,7 +835,7 @@ fn prune(dir: &Path, keep: usize) {
     let ids = record_ids(dir);
     let extra = ids.len().saturating_sub(keep);
     for id in &ids[..extra] {
-        for suffix in [".json", ".log", ".crash.txt"] {
+        for suffix in [".json", ".log", ".crash.txt", ".hs_err.log"] {
             let path = dir.join(format!("{id}{suffix}"));
             match std::fs::remove_file(&path) {
                 Ok(()) => {}

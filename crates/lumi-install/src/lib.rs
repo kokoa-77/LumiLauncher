@@ -14,6 +14,7 @@ pub use processors::{LoaderContext, LoaderProgress};
 pub use vanilla::{
     AssetIndex, ClasspathDiagSummary, InstallPhase, InstalledVersion, LibraryFile,
     inspect_classpath_conflicts, install_files, load_or_fetch_version, plan_libraries,
+    refresh_if_vulnerable_freetype, vulnerable_lwjgl_freetype_version,
 };
 
 use std::path::PathBuf;

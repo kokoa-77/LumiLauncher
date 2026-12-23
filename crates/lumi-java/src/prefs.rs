@@ -120,6 +120,8 @@ pub struct JavaEntry {
     pub chosen: bool,
     /// 这个大版本没选时，自动会用它
     pub auto: bool,
+    /// 该 Java 版本是否受已知高危漏洞（CVE-2026-114938）影响，建议升级
+    pub security_warning: bool,
 }
 
 /// 设置里的 Java 列表。
@@ -155,6 +157,7 @@ pub fn overview(installs: &[JavaInstall], prefs: &JavaPrefs, system_ignored: boo
                 location: install.home.to_string_lossy().into_owned(),
                 chosen,
                 auto,
+                security_warning: install.java4shell_vulnerable(),
             }
         })
         .collect();

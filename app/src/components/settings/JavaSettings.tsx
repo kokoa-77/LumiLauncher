@@ -9,7 +9,7 @@ import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
-import { Truncated } from "../ui/HoverCard";
+import { HoverHint, Truncated } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
 import { ListOption } from "../ui/ListOption";
 import { Notice } from "../ui/Notice";
@@ -207,6 +207,11 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
                         <>
                           <Tag>{t(`java.origin.${entry.origin}`)}</Tag>
                           {!entry.is64bit && <Tag tone="warning">{t("java.list.bit32")}</Tag>}
+                          {entry.securityWarning && (
+                            <HoverHint hint={t("java.list.securityWarningHint")}>
+                              <Tag tone="warning">{t("java.list.securityWarning")}</Tag>
+                            </HoverHint>
+                          )}
                         </>
                       }
                       action={

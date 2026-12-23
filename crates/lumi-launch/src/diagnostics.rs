@@ -97,6 +97,7 @@ fn reason_detail_opt(
     record: &LaunchRecord,
     log: Option<&str>,
     report: Option<&str>,
+    hs_err: Option<&str>,
 ) -> Option<CrashDiagnosis> {
     if !is_actionable_record(record) {
         return None;
@@ -104,6 +105,7 @@ fn reason_detail_opt(
     let text = [
         record.error.as_deref().unwrap_or_default(),
         report.unwrap_or_default(),
+        hs_err.unwrap_or_default(),
         log.unwrap_or_default(),
     ]
     .join("\n");
@@ -119,10 +121,14 @@ pub fn diagnose_detail(dir: &Path, id: &str) -> io::Result<CrashDiagnosis> {
     let record = read_record(dir, id)?;
     let log = read_text(dir, id, ".log", LOG_LIMIT, true)?;
     let report = read_text(dir, id, ".crash.txt", REPORT_LIMIT, false)?;
-    Ok(
-        reason_detail_opt(&record, log.as_deref(), report.as_deref())
-            .unwrap_or_else(|| CrashDiagnosis::unknown(None)),
+    let hs_err = read_text(dir, id, ".hs_err.log", LOG_LIMIT, false)?;
+    Ok(reason_detail_opt(
+        &record,
+        log.as_deref(),
+        report.as_deref(),
+        hs_err.as_deref(),
     )
+    .unwrap_or_else(|| CrashDiagnosis::unknown(None)))
 }
 
 #[derive(Debug, Clone, Default)]
@@ -145,7 +151,13 @@ pub fn export_with_context(
     let record = read_record(dir, id)?;
     let log = read_text(dir, id, ".log", LOG_LIMIT, true)?;
     let report = read_text(dir, id, ".crash.txt", REPORT_LIMIT, false)?;
-    let detail = reason_detail_opt(&record, log.as_deref(), report.as_deref());
+    let hs_err = read_text(dir, id, ".hs_err.log", LOG_LIMIT, false)?;
+    let detail = reason_detail_opt(
+        &record,
+        log.as_deref(),
+        report.as_deref(),
+        hs_err.as_deref(),
+    );
     let server = match &record.quick_play {
         Some(QuickPlayRecord::Server { address }) => Some(address.as_str()),
         _ => None,
@@ -236,6 +248,7 @@ pub fn export_with_context(
         "errorCode": record.error_code.as_deref().map(sanitize),
         "diagnosis": kind,
         "diagnosisDetail": diagnosis_detail,
+        "hasHsErr": record.has_hs_err,
         "patches": patches,
         "mods": mods,
     });
@@ -251,6 +264,11 @@ pub fn export_with_context(
     }
     if let Some(text) = report {
         zip.start_file("crash-report.txt", options)
+            .map_err(io::Error::other)?;
+        zip.write_all(sanitize(&text).as_bytes())?;
+    }
+    if let Some(text) = hs_err {
+        zip.start_file("hs_err.log", options)
             .map_err(io::Error::other)?;
         zip.write_all(sanitize(&text).as_bytes())?;
     }

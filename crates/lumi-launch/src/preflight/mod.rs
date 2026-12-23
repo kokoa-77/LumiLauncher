@@ -38,6 +38,7 @@ pub enum PreflightIssueKind {
     MissingDependency,
     IncompatibleDependencyVersion,
     MixinConflict,
+    VulnerableNativeLibrary,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -167,6 +168,20 @@ pub fn check_with(
         &fabric_overrides,
     );
     issues.extend(mod_issues);
+
+    // 3. 外部只读关联实例存在旧版 lwjgl-freetype（Minecraft2Shell）时给出风险警告
+    if instance.is_linked()
+        && let Some(ver) = version_info
+            .as_ref()
+            .and_then(lumi_install::vulnerable_lwjgl_freetype_version)
+    {
+        issues.push(PreflightIssue {
+            kind: PreflightIssueKind::VulnerableNativeLibrary,
+            mod_name: None,
+            target: format!("org.lwjgl:lwjgl-freetype:{ver}"),
+            detail: format!("lwjgl-freetype {ver}"),
+        });
+    }
 
     let elapsed_ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
     PreflightReport {

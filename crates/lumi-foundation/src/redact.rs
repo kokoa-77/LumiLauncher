@@ -177,6 +177,20 @@ static RFC1918_192_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 #[allow(clippy::expect_used)]
+static RFC1918_10_172_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b")
+        .expect("10/172 私网段正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static HS_ERR_ENV_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?im)^([ \t]*(?:USERNAME|USER|LOGNAME|COMPUTERNAME|USERDOMAIN|USERDOMAIN_ROAMINGPROFILE)[ \t]*=[ \t]*)([^\r\n]+)",
+    )
+    .expect("hs_err 环境变量脱敏正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
 static IPV6_CANDIDATE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r#"\[([0-9A-Fa-f:]{2,}(?:%[A-Za-z0-9_.\-]+)?)\]|(^|[\s=(,:;"'])([0-9A-Fa-f]{0,4}:[0-9A-Fa-f:]*:[0-9A-Fa-f:.]{0,15}(?:%[A-Za-z0-9_.\-]+)?)"#,
@@ -435,9 +449,25 @@ pub fn sanitize_diagnostic_text(text: &str, opts: &SanitizeOptions<'_>) -> Strin
             })
             .into_owned();
     }
+    if HS_ERR_ENV_RE.is_match(&out) {
+        out = HS_ERR_ENV_RE
+            .replace_all(&out, "${1}<redacted>")
+            .into_owned();
+    }
     if RFC1918_192_RE.is_match(&out) {
         out = RFC1918_192_RE
             .replace_all(&out, "<redacted-ip>")
+            .into_owned();
+    }
+    if RFC1918_10_172_RE.is_match(&out) {
+        out = RFC1918_10_172_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if is_non_loopback_ipv4(&caps[0]) {
+                    "<redacted-ip>".to_owned()
+                } else {
+                    caps[0].to_owned()
+                }
+            })
             .into_owned();
     }
     if IPV6_CANDIDATE_RE.is_match(&out) {
@@ -889,5 +919,42 @@ mod tests {
         let long_zh = "测试".repeat(200);
         let truncated = sanitize_telemetry_text(&long_zh, 256);
         assert_eq!(truncated.chars().count(), 256);
+    }
+
+    #[test]
+    fn sanitizes_hs_err_env_vars_and_rfc1918_10_172_without_breaking_versions() {
+        let raw = concat!(
+            "OS: Windows 10.0.22631.4, Java 26.0.2.1\n",
+            "Host: Intel(R) Core(TM) i7\n",
+            "USERNAME=Alice\n",
+            "  USER = bob\n",
+            "LOGNAME=bob\n",
+            "COMPUTERNAME=WORK-PC\n",
+            "USERDOMAIN=CORP\n",
+            "USERDOMAIN_ROAMINGPROFILE=CORP\n",
+            "node=10.0.1.5 alt=172.16.8.9 end=172.31.255.1\n",
+        );
+        let out = sanitize_diagnostic_text(raw, &SanitizeOptions::default());
+        for leaked in [
+            "Alice",
+            "bob",
+            "WORK-PC",
+            "CORP",
+            "10.0.1.5",
+            "172.16.8.9",
+            "172.31.255.1",
+        ] {
+            assert!(!out.contains(leaked), "hs_err 脱敏漏掉 {leaked}：{out}");
+        }
+        for kept in [
+            "Windows 10.0.22631.4",
+            "Java 26.0.2.1",
+            "Host: Intel(R) Core(TM) i7",
+            "USERNAME=<redacted>",
+            "COMPUTERNAME=<redacted>",
+            "USERDOMAIN=<redacted>",
+        ] {
+            assert!(out.contains(kept), "误伤非敏感文本 {kept}：{out}");
+        }
     }
 }

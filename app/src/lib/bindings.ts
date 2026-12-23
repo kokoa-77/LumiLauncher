@@ -1697,6 +1697,8 @@ export type JavaEntry = {
 	chosen: boolean,
 	/**  这个大版本没选时，自动会用它 */
 	auto: boolean,
+	/**  该 Java 版本是否受已知高危漏洞（CVE-2026-114938）影响，建议升级 */
+	securityWarning: boolean,
 };
 
 /**  这个 Java 是从哪来的（决定界面上能不能删、能不能移除）。 */
@@ -1909,6 +1911,8 @@ export type LaunchRecord = {
 	errorCode?: string | null,
 	/**  有没有复制到崩溃报告 */
 	hasCrashReport: boolean,
+	/**  有没有采集到本次启动产生的 JVM `hs_err_pid*.log` */
+	hasHsErr?: boolean,
 	/**  游戏一共输出了几条 */
 	logLines: number,
 	/**  输出太长，中间省略了几条 */
@@ -2711,7 +2715,7 @@ export type PreflightIssue = {
 	detail: string,
 };
 
-export type PreflightIssueKind = "javaTooOld" | "javaIncompatible" | "wrongLoader" | "duplicateModId" | "missingDependency" | "incompatibleDependencyVersion" | "mixinConflict";
+export type PreflightIssueKind = "javaTooOld" | "javaIncompatible" | "wrongLoader" | "duplicateModId" | "missingDependency" | "incompatibleDependencyVersion" | "mixinConflict" | "vulnerableNativeLibrary";
 
 export type PreflightReport = {
 	issues: PreflightIssue[],

@@ -105,6 +105,47 @@ impl JavaInstall {
     pub fn id(&self) -> String {
         java_id(&self.home)
     }
+
+    /// 判断当前 Java 是否受 CVE-2026-114938（Java4Shell）影响。
+    pub fn java4shell_vulnerable(&self) -> bool {
+        is_java4shell_vulnerable(self.major, &self.version, self.arch)
+    }
+}
+
+/// 解析版本字符串前导点分数字段（忽略 `+build`、`-ea`、`_xxx` 等后缀；缺段补 0）。
+fn parse_numeric_tuple(version: &str) -> (u32, u32, u32, u32) {
+    let core = version
+        .split(['+', '-', '_'])
+        .next()
+        .unwrap_or(version)
+        .trim();
+    let mut parts = core.split('.').map(|s| s.parse::<u32>().unwrap_or(0));
+    (
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    )
+}
+
+/// 判断某个 Java 运行时是否受 CVE-2026-114938（Java4Shell，OpenJDK 17+ x86-64 AVX-512 Base64 越界写）影响。
+pub fn is_java4shell_vulnerable(major: u32, version: &str, arch: JavaArch) -> bool {
+    if major < 17 {
+        return false;
+    }
+    let is_x64 =
+        arch == JavaArch::X64 || (arch == JavaArch::Unknown && cfg!(target_arch = "x86_64"));
+    if !is_x64 {
+        return false;
+    }
+    let (_, minor, sec, patch) = parse_numeric_tuple(version);
+    match major {
+        17 => (minor, sec, patch) < (0, 21, 1),
+        21 => (minor, sec, patch) < (0, 13, 1),
+        25 => (minor, sec, patch) < (0, 5, 1),
+        18..=20 | 22..=24 | 26 => true,
+        _ => false,
+    }
 }
 
 /// 比较目录用的写法：小写、统一成反斜杠、去掉末尾的斜杠
@@ -893,5 +934,21 @@ mod tests {
 
         let newer_non_lts = [java("30.0.1", true), java("28.0.1", true)];
         assert_eq!(select(&newer_non_lts, 27).unwrap().major, 28);
+    }
+
+    #[test]
+    fn detects_java4shell_affected_versions_and_architectures() {
+        assert!(!is_java4shell_vulnerable(8, "1.8.0_451", JavaArch::X64));
+        assert!(!is_java4shell_vulnerable(11, "11.0.25", JavaArch::X64));
+        assert!(is_java4shell_vulnerable(17, "17.0.20", JavaArch::X64));
+        assert!(!is_java4shell_vulnerable(17, "17.0.21.1", JavaArch::X64));
+        assert!(is_java4shell_vulnerable(21, "21.0.12", JavaArch::X64));
+        assert!(!is_java4shell_vulnerable(21, "21.0.13.1+1", JavaArch::X64));
+        assert!(is_java4shell_vulnerable(25, "25.0.4", JavaArch::X64));
+        assert!(!is_java4shell_vulnerable(25, "25.0.5.1", JavaArch::X64));
+        assert!(!is_java4shell_vulnerable(21, "21.0.7", JavaArch::Arm64));
+        assert!(!is_java4shell_vulnerable(21, "21.0.7", JavaArch::X86));
+        assert!(is_java4shell_vulnerable(22, "22.0.2", JavaArch::X64));
+        assert!(!is_java4shell_vulnerable(27, "27.0.0", JavaArch::X64));
     }
 }

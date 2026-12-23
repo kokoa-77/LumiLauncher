@@ -667,6 +667,7 @@ const record = (
   logWarnings: outcome === "crashed" ? ["Mixin transformation warning"] : [],
   error: null,
   hasCrashReport: false,
+  hasHsErr: false,
   errorCode: null,
   logLines: 3,
   omittedLines: 0,
@@ -1270,6 +1271,7 @@ function javaOverview() {
       ...j,
       chosen: javaDefaults.get(j.major) === j.id,
       auto: javas.find((other) => other.major === j.major)?.id === j.id,
+      securityWarning: false,
     })),
   };
 }

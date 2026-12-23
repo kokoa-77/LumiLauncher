@@ -73,6 +73,10 @@ pub(crate) fn library_fallback_urls(primary_base: Option<&str>, relative: &str) 
 }
 /// 从清单补版本描述文件的最大次数（原版 ← 加载器 ← 自定义，够用了）
 const MAX_FETCH_ROUNDS: usize = 4;
+/// 旧版原生库压缩包解压总字节上限（防压缩炸弹）
+const MAX_NATIVES_BYTES: u64 = 256 * 1024 * 1024;
+/// 启动前检查修补版 FreeType 清单的短超时上限（不拖慢离线/弱网启动）
+const FREETYPE_REFRESH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallPhase {
@@ -170,6 +174,109 @@ pub(super) fn read_local(game: &GameDir, id: &str) -> Result<VersionJson, MetaEr
         Ok(bytes) => VersionJson::parse(id, &bytes),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Err(MetaError::NotFound(id.to_owned())),
         Err(source) => Err(MetaError::Io { path, source }),
+    }
+}
+
+/// 判断版本描述中是否包含存在 Minecraft2Shell（FreeType 越界写，业界常关联引用 CVE-2026-10701）
+/// 风险的旧版 `org.lwjgl:lwjgl-freetype`。已打补丁或 `>= 3.4.2` 视为安全。
+pub fn vulnerable_lwjgl_freetype_version(version: &VersionJson) -> Option<String> {
+    for lib in &version.libraries {
+        let mut parts = lib.name.split(':');
+        let (Some(group), Some(artifact), Some(ver)) = (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        if group == "org.lwjgl"
+            && artifact == "lwjgl-freetype"
+            && is_unpatched_freetype_version(ver)
+        {
+            return Some(ver.to_owned());
+        }
+    }
+    None
+}
+
+fn is_unpatched_freetype_version(ver: &str) -> bool {
+    if let Some((_, suffix)) = ver.split_once('-') {
+        let lower = suffix.to_ascii_lowercase();
+        if lower.contains("patch") || lower.contains("2.15") {
+            return false;
+        }
+        if let Some(after) = lower.strip_prefix("mojang-") {
+            let mut segs = after.split('.').map(|s| s.parse::<u32>().unwrap_or(0));
+            let major = segs.next().unwrap_or(0);
+            let minor = segs.next().unwrap_or(0);
+            if (major, minor) >= (2, 15) {
+                return false;
+            }
+        }
+    }
+    let core = ver.split(['-', '+']).next().unwrap_or(ver).trim();
+    let mut segs = core.split('.').map(|s| s.parse::<u32>().unwrap_or(0));
+    let a = segs.next().unwrap_or(0);
+    let b = segs.next().unwrap_or(0);
+    let c = segs.next().unwrap_or(0);
+    (a, b, c) < (3, 4, 2)
+}
+
+fn resolve_base_version_id(game: &GameDir, version_id: &str) -> String {
+    let mut current = version_id.to_owned();
+    for _ in 0..MAX_FETCH_ROUNDS {
+        match read_local(game, &current) {
+            Ok(local) => match local.inherits_from {
+                Some(parent) if !parent.is_empty() && parent != current => current = parent,
+                _ => break,
+            },
+            Err(_) => break,
+        }
+    }
+    current
+}
+
+/// 当本地版本描述命中旧版 `lwjgl-freetype` 时，以短超时比对 Mojang 官方清单 SHA-1；
+/// 若官方已发布修补清单则原子更新本地 `<base>.json` 并重新合并返回，离线或超时绝不阻断启动。
+pub async fn refresh_if_vulnerable_freetype(
+    game: &GameDir,
+    version_id: &str,
+    version: &VersionJson,
+    client: &Client,
+) -> Option<VersionJson> {
+    let vuln_ver = vulnerable_lwjgl_freetype_version(version)?;
+    let base_id = resolve_base_version_id(game, version_id);
+    let work = async {
+        let manifest = fetch_manifest(client).await.ok()?;
+        let entry = manifest.find(&base_id)?;
+        let local_path = game.version_json(&base_id).ok()?;
+        if let (Some(expected_sha1), Ok(local_bytes)) =
+            (entry.sha1.as_deref(), std::fs::read(&local_path))
+        {
+            use sha1::{Digest, Sha1};
+            let actual_sha1 = lumi_net::to_hex(&Sha1::digest(&local_bytes));
+            if actual_sha1.eq_ignore_ascii_case(expected_sha1) {
+                return None;
+            }
+        }
+        let (_, raw) = fetch_version_json(client, entry).await.ok()?;
+        write_atomic(&local_path, &raw).ok()?;
+        let refreshed = resolve(version_id, |vid| read_local(game, vid)).ok()?;
+        tracing::info!(
+            version = version_id,
+            base = %base_id,
+            previous_freetype = %vuln_ver,
+            "已从官方清单刷新版本描述以获取修补后的 lwjgl-freetype"
+        );
+        Some(refreshed)
+    };
+    match tokio::time::timeout(FREETYPE_REFRESH_TIMEOUT, work).await {
+        Ok(result) => result,
+        Err(_) => {
+            tracing::warn!(
+                version = version_id,
+                previous_freetype = %vuln_ver,
+                "检查 lwjgl-freetype 官方修补清单超时，继续使用本地版本"
+            );
+            None
+        }
     }
 }
 
@@ -830,16 +937,31 @@ pub(super) async fn run_blocking<T: Send + 'static>(
         })?
 }
 
-/// 把旧版本的本地库压缩包解压到 natives 目录（跳过 META-INF 和排除项，路径经过安全校验）。
+/// 把旧版本的本地库压缩包解压到 natives 目录（跳过 META-INF、排除项与符号链接，路径与解压字节经过安全校验）。
 fn extract_natives(jar: &Path, dest: &Path, exclude: &[String]) -> io::Result<()> {
+    extract_natives_with_budget(jar, dest, exclude, MAX_NATIVES_BYTES)
+}
+
+fn extract_natives_with_budget(
+    jar: &Path,
+    dest: &Path,
+    exclude: &[String],
+    budget: u64,
+) -> io::Result<()> {
+    use std::io::Read;
     let file = std::fs::File::open(jar)?;
     let mut archive = zip::ZipArchive::new(file).map_err(io::Error::other)?;
+    let mut remaining = budget;
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(io::Error::other)?;
+        let entry = archive.by_index(i).map_err(io::Error::other)?;
         if entry.is_dir() {
             continue;
         }
         let name = decode_entry_name(entry.name_raw());
+        if entry.is_symlink() {
+            tracing::warn!(entry = %name, "本地库压缩包里包含符号链接，已跳过");
+            continue;
+        }
         if name.starts_with("META-INF/") || exclude.iter().any(|e| name.starts_with(e.as_str())) {
             continue;
         }
@@ -851,7 +973,19 @@ fn extract_natives(jar: &Path, dest: &Path, exclude: &[String]) -> io::Result<()
             std::fs::create_dir_all(parent)?;
         }
         let mut out = std::fs::File::create(&target)?;
-        io::copy(&mut entry, &mut out)?;
+        let mut limited = entry.take(remaining.saturating_add(1));
+        let written = io::copy(&mut limited, &mut out)?;
+        if written > remaining {
+            drop(out);
+            if let Err(rm_err) = std::fs::remove_file(&target) {
+                tracing::warn!(%rm_err, path = %target.display(), "清理超限临时本地库文件失败");
+            }
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "本地库解压体积超出安全上限",
+            ));
+        }
+        remaining -= written;
     }
     Ok(())
 }

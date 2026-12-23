@@ -784,6 +784,10 @@
       "empty": "No launch history yet",
       "emptyHint": "Launch the game to capture its full output here.",
       "crashCopied": "Crash report copied",
+      "copyModsPlain": "Copy mod list",
+      "copyModsMarkdown": "Copy Markdown",
+      "modsCopied": "Copied {{n}} mods",
+      "playAgain": "Play again",
       "recent": "Recent launches",
       "today": "Today at {{time}}",
       "yesterday": "Yesterday at {{time}}",
@@ -2226,6 +2230,8 @@
     "boundaryTitle": "This page ran into a problem",
     "boundaryHint": "The error was logged. Reload the page or go back to Home.",
     "reload": "Reload",
+    "copyDetail": "Copy details",
+    "copiedDetail": "Error details copied",
     "backend": {
       "accounts": {
         "not_found": "This account could not be found.",
@@ -2725,7 +2731,8 @@
       "duplicateModId": "Duplicate mod",
       "missingDependency": "Missing dependency",
       "incompatibleDependencyVersion": "Version mismatch",
-      "mixinConflict": "Mixin / Renderer conflict"
+      "mixinConflict": "Mixin / Renderer conflict",
+      "vulnerableNativeLibrary": "Native library vulnerability"
     },
     "issue": {
       "javaTooOld": "This version requires Java {{required}} or newer, but Java {{actual}} is selected",
@@ -2734,7 +2741,8 @@
       "duplicateModId": "Multiple files declare the mod ID “{{id}}”. Keep only the version you want and disable or remove duplicates (some loaders pick the newer build automatically, though issues can still happen).",
       "missingDependency": "“{{mod}}” requires “{{dep}}”, which isn't enabled",
       "incompatibleDependencyVersion": "“{{mod}}” requires {{target}} ({{detail}})",
-      "mixinConflict": "Conflict with “{{target}}”: {{detail}}"
+      "mixinConflict": "Conflict with “{{target}}”: {{detail}}",
+      "vulnerableNativeLibrary": "This linked external instance uses an unpatched {{target}} affected by Minecraft2Shell (FreeType vulnerability, often referenced with CVE-2026-10701). Because linked folders are read-only, refresh this version in its original launcher or recreate the instance in Lumi."
     }
   },
   "drop": {
@@ -2876,6 +2884,8 @@
       "autoDetail": "Currently selects {{version}} ({{vendor}})",
       "unknownVendor": "Unknown vendor",
       "bit32": "32-bit",
+      "securityWarning": "Update recommended",
+      "securityWarningHint": "This Java runtime is affected by CVE-2026-114938 (Java4Shell). Lumi injects a launch-time mitigation automatically, though upgrading to a patched build is still recommended.",
       "delete": "Delete",
       "remove": "Remove from list",
       "note": "Lumi downloads a compatible Java runtime at launch if needed.",

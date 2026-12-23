@@ -391,6 +391,17 @@ where
     }
 
     let mut version = load_or_fetch_version(ctx.game, &version_id, ctx.client).await?;
+    if !linked
+        && let Some(refreshed) = lumi_install::refresh_if_vulnerable_freetype(
+            ctx.game,
+            &version_id,
+            &version,
+            ctx.client,
+        )
+        .await
+    {
+        version = refreshed;
+    }
     if let Some(bundle) = &instance_patches {
         version =
             lumi_meta::patches::apply(version, bundle, &game_dir).map_err(InstallError::from)?;
@@ -483,6 +494,26 @@ where
         inventory.opened_jars()
     );
     let mut extra_jvm = extra_jvm_args(ctx.options.gc, java.major, &ctx.options.jvm_args);
+    let version_jvm_tokens: Vec<String> = installed
+        .version
+        .arguments
+        .as_ref()
+        .map(|a| {
+            a.jvm
+                .iter()
+                .flat_map(|arg| match arg {
+                    lumi_meta::Argument::Plain(s) => vec![s.clone()],
+                    lumi_meta::Argument::Conditional { value, .. } => value.values().to_vec(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if super::jvm::append_java4shell_mitigation(&mut extra_jvm, &java, &version_jvm_tokens) {
+        tracing::info!(
+            java_version = %java.version,
+            "检测到受 CVE-2026-114938 (Java4Shell) 影响的 Java 运行时，已自动注入 -XX:-UseBASE64Intrinsics 缓解参数"
+        );
+    }
     if lumi_platform::hal::needs_start_on_first_thread()
         && instance_patches.as_ref().is_some_and(|bundle| {
             bundle.patches.iter().any(|p| {

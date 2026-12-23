@@ -43,6 +43,10 @@ function issueSummary(issue: PreflightIssue, t: TFunction) {
         target: issue.target,
         detail: issue.detail,
       });
+    case "vulnerableNativeLibrary":
+      return t("preflight.issue.vulnerableNativeLibrary", {
+        target: issue.target,
+      });
   }
 }
 
@@ -63,7 +67,12 @@ export function PreflightDialog() {
   const instance = ask ? instances.find((i) => i.id === ask.instanceId) : undefined;
   const issues = ask?.report.issues ?? [];
   const hasJavaIssue = issues.some((i) => i.kind === "javaTooOld" || i.kind === "javaIncompatible");
-  const hasModIssue = issues.some((i) => i.kind !== "javaTooOld" && i.kind !== "javaIncompatible");
+  const hasModIssue = issues.some(
+    (i) =>
+      i.kind !== "javaTooOld" &&
+      i.kind !== "javaIncompatible" &&
+      i.kind !== "vulnerableNativeLibrary",
+  );
 
   return (
     <Dialog

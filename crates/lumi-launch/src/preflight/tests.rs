@@ -903,3 +903,47 @@ fn modern_26_4_java_25_flags_next_lts_and_preserves_17_ceiling() {
         .expect("Java 17 基准使用 Java 22 应保留 Java 17–21 上限");
     assert_eq!(issue_22.target, "Java 17–21");
 }
+
+#[test]
+fn linked_instance_warns_on_vulnerable_lwjgl_freetype_while_managed_does_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = GameDir::new(dir.path().join("lumi"));
+    let ext_root = dir.path().join("external");
+    let ext_ver = ext_root.join("versions/1.21.1");
+    std::fs::create_dir_all(&ext_ver).unwrap();
+    let ver_json = r#"{"id":"1.21.1","type":"release","mainClass":"net.minecraft.client.main.Main","javaVersion":{"majorVersion":21},"libraries":[{"name":"org.lwjgl:lwjgl-freetype:3.3.3"}]}"#;
+    std::fs::write(ext_ver.join("1.21.1.json"), ver_json).unwrap();
+
+    let mut linked_cfg = lumi_instance::InstanceConfig::new("Linked 1.21.1", "1.21.1", None);
+    linked_cfg.link = Some(lumi_instance::Link {
+        root: ext_root.clone(),
+        version: "1.21.1".to_owned(),
+        game_dir: ext_ver.clone(),
+        launcher: lumi_foundation::launcher::Launcher::Other,
+    });
+    let linked_inst = lumi_instance::register(&game, "linked-1211", &linked_cfg).unwrap();
+    let linked_report = check(&game, &linked_inst, Some(21));
+    assert!(
+        linked_report.issues.iter().any(|i| {
+            i.kind == PreflightIssueKind::VulnerableNativeLibrary
+                && i.target == "org.lwjgl:lwjgl-freetype:3.3.3"
+        }),
+        "expected VulnerableNativeLibrary warning: {:?}",
+        linked_report.issues
+    );
+
+    let managed_ver = game.version_dir("1.21.1").unwrap();
+    std::fs::create_dir_all(&managed_ver).unwrap();
+    std::fs::write(managed_ver.join("1.21.1.json"), ver_json).unwrap();
+    let managed_cfg = lumi_instance::InstanceConfig::new("Managed 1.21.1", "1.21.1", None);
+    let managed_inst = lumi_instance::register(&game, "managed-1211", &managed_cfg).unwrap();
+    let managed_report = check(&game, &managed_inst, Some(21));
+    assert!(
+        !managed_report
+            .issues
+            .iter()
+            .any(|i| i.kind == PreflightIssueKind::VulnerableNativeLibrary),
+        "managed instances auto-refresh on launch and should not emit linked warning: {:?}",
+        managed_report.issues
+    );
+}
