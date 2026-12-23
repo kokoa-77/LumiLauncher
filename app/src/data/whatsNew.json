@@ -1,21 +1,25 @@
 {
-  "version": "0.12.0",
-  "date": "2026-12-16",
+  "version": "0.12.1",
+  "date": "2026-12-23",
   "summary": {
-    "zh": "新增批量安装清单与依赖去重、联机国内外中转分池，以及英语界面与核心稳定性打磨。",
-    "en": "Added batch install cart with dependency deduplication, split global/China relay pools, plus English localization and stability refinements."
+    "zh": "安全加固与稳定性补丁：收紧解压与运行时安全边界，补齐崩溃诊断采集、双语更新说明与远程公告通道，并优化整合包导出外链缓存。",
+    "en": "Security and stability patch hardening archive extraction and runtime protections, adding crash log capture, bilingual release notes and remote announcements, and improving modpack export link caching."
   },
   "sections": [
     {
       "kind": "added",
       "items": [
         {
-          "zh": "发现页支持批量安装清单（购物车），自动合并与去重必需前置依赖。",
-          "en": "Discover now supports a batch install queue cart with automatic dependency deduplication."
+          "zh": "新增「本次更新内容」弹窗、设置页双语更新说明渲染，以及克制的远程官方公告条（默认静默，仅按需下发）。",
+          "en": "Added an in-app What's New dialog, bilingual release notes rendering in update settings, and a restrained remote announcement banner."
         },
         {
-          "zh": "联机功能拆分全球与国内中转节点池，开启「仅直连」时不再拉取中转列表。",
-          "en": "Multiplayer separates global and China relay pools and skips relay fetches in direct-only mode."
+          "zh": "报错提示新增一键复制详情，启动日志模组页签支持复制纯文本/Markdown 清单，并新增原地「再试一次」按钮。",
+          "en": "Added one-click error detail copy on error toasts, plain-text/Markdown mod list copy in launch logs, and an in-place Play Again button."
+        },
+        {
+          "zh": "启动失败或崩溃时自动采集新生成的 JVM hs_err_pid*.log，经双重脱敏后纳入启动记录与诊断包。",
+          "en": "Automatically captures fresh JVM hs_err_pid*.log crash logs into launch records and diagnostic bundles with double redaction."
         }
       ]
     },
@@ -23,12 +27,16 @@
       "kind": "changed",
       "items": [
         {
-          "zh": "崩溃诊断规则与失败启动记录摘要全面支持英文显示，并完善小窗口布局校验。",
-          "en": "Crash diagnosis rules and failed launch summaries are localized in English with compact-viewport layout checks."
+          "zh": "整合包导出支持复用已缓存的 Modrinth 与 CurseForge 外链，按每批 50 项分批匹配，单批失败保留已命中结果并支持重试。",
+          "en": "Modpack export caches matched Modrinth and CurseForge links, queries in batches of 50, preserves earlier hits on partial failure, and supports retrying unmatched lookups."
         },
         {
-          "zh": "优化菜单闲置合成清理与加载器徽章描边清晰度，降低后台开销。",
-          "en": "Refined idle menu compositor cleanup and loader badge stroke clarity to lower background overhead."
+          "zh": "实时日志 IPC 推送单批上限收紧为 200 行，防止刷屏模组拖卡界面（完整日志仍全量落盘）。",
+          "en": "Capped live log IPC batches at 200 lines per push to keep the UI responsive under heavy log spam while writing full logs to disk."
+        },
+        {
+          "zh": "Windows 安装器界面统一为黑曜石玻璃与蓝图网格视觉风格。",
+          "en": "Aligned the Windows setup UI with the obsidian glass and blueprint grid visual style."
         }
       ]
     },
@@ -36,8 +44,16 @@
       "kind": "fixed",
       "items": [
         {
-          "zh": "清理核心运行链路中多处被吞掉的错误返回，并收紧代码健康基线。",
-          "en": "Eliminated swallowed errors across core runtime paths and tightened the code health baseline."
+          "zh": "在整合包覆盖、原生库、备选 Java 与懒人包 ZIP 解压中强制执行运行时解压字节预算并显式拦截符号链接条目。",
+          "en": "Enforced runtime uncompressed byte budgets and explicit symlink rejection during modpack, native library, fallback Java, and bundle ZIP extraction."
+        },
+        {
+          "zh": "为受影响的 x64 Java 17+ 运行时自动注入 Java4Shell 缓解参数并在设置页提示；对受影响的 lwjgl-freetype 执行官方清单静默热刷新或关联实例预检提醒。",
+          "en": "Added automatic Java4Shell mitigation and settings warnings for affected x64 Java 17+ runtimes, plus silent Mojang manifest refresh and preflight warnings for affected lwjgl-freetype versions."
+        },
+        {
+          "zh": "忽略无害的 ResizeObserver 循环错误提示，并在未探测到 GPU 渲染器时对齐 gpu_tier 判定。",
+          "en": "Ignored benign ResizeObserver loop window errors and aligned gpu_tier derivation when the GPU renderer is unprobed."
         }
       ]
     }
