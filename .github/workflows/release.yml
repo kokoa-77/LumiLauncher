@@ -239,9 +239,9 @@ jobs:
     name: Build & Bundle macOS (universal)
     needs: [preflight, build-frontend]
     if: ${{ inputs.platforms == 'all' }}
-    # 单机 Apple Silicon（macos-26）一次完成 arm64 + x64 编译、lipo 合并与 DMG/updater 打包：
-    # 仅排一次 macOS 队，并与 Windows / Linux 构建真正并行
-    runs-on: macos-26
+    # 单机 macos-26-intel（4 vCPU / 14 GB RAM，独立 x64 池避开 ARM64 拥堵）一次完成 arm64 + x64 编译、
+    # lipo 合并与 DMG/updater 打包：仅排一次 macOS 队，并与 Windows / Linux 构建真正并行
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

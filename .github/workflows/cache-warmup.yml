@@ -27,7 +27,7 @@ jobs:
             runner: windows-11-arm
             targets: aarch64-pc-windows-msvc
           - cache_key: macos-universal
-            runner: macos-26
+            runner: macos-26-intel
             targets: aarch64-apple-darwin x86_64-apple-darwin
           - cache_key: linux-x64
             runner: ubuntu-22.04
