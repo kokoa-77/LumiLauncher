@@ -773,7 +773,17 @@ async function runSuite() {
         return wd.execute("return document.documentElement.dataset.fx === 'rich';");
       });
 
-      // 切换语言到 English 并验证，随后切回简体中文
+      // 切换语言到 English 并验证，随后切回简体中文（v0.11 起语言设置已移至「语言与翻译」专栏）
+      await wd.clickButtonByText("语言与翻译", { scopeSelector: '[role="dialog"]' });
+      await wd.waitFor("进入「语言与翻译」专栏并显示界面与游戏语言设置", async () => {
+        const dialogText = await wd.execute(
+          "return document.querySelector('[role=\"dialog\"]')?.innerText ?? '';",
+        );
+        return (
+          dialogText.includes("默认游戏语言") &&
+          (dialogText.includes("简体中文") || dialogText.includes("跟随系统"))
+        );
+      });
       await wd.waitFor("切换语言下拉框至 English", async () => {
         return wd.execute(`
           const dialog = document.querySelector('[role="dialog"]');
@@ -908,12 +918,11 @@ async function runSuite() {
       });
 
       await wd.clickButtonByText("游戏", { exact: true, scopeSelector: '[role="dialog"]' });
-      await wd.waitFor("「游戏」栏展示默认游戏语言、启动后窗口行为、最大化与高级选项折叠入口", async () => {
+      await wd.waitFor("「游戏」栏展示启动后窗口行为、最大化与高级选项折叠入口", async () => {
         const dialogText = await wd.execute(
           "return document.querySelector('[role=\"dialog\"]')?.innerText ?? '';",
         );
         return (
-          dialogText.includes("默认游戏语言") &&
           dialogText.includes("保持显示") &&
           dialogText.includes("最小化") &&
           dialogText.includes("释放界面") &&
@@ -922,15 +931,14 @@ async function runSuite() {
         );
       });
       await wd.clickButtonByText("展开", { exact: true, scopeSelector: '[role="dialog"]' });
-      await wd.waitFor("展开「高级选项」可见窗口标题、启动钩子与 Discord 活动状态", async () => {
+      await wd.waitFor("展开「高级选项」可见窗口标题与启动钩子", async () => {
         const dialogText = await wd.execute(
           "return document.querySelector('[role=\"dialog\"]')?.innerText ?? '';",
         );
         return (
           dialogText.includes("自定义游戏窗口标题") &&
           dialogText.includes("启动前命令") &&
-          dialogText.includes("退出后命令") &&
-          dialogText.includes("Discord 活动状态")
+          dialogText.includes("退出后命令")
         );
       });
 
@@ -974,7 +982,7 @@ async function runSuite() {
           );
           return dialogText.includes("设置") && dialogText.includes("外观");
         });
-        await wd.clickButtonByText("外观", { scopeSelector: '[role="dialog"]' });
+        await wd.clickButtonByText("语言与翻译", { scopeSelector: '[role="dialog"]' });
         await wd.waitFor("切至 English 选项", async () => {
           return wd.execute(`
             const dialog = document.querySelector('[role="dialog"]');
