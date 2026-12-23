@@ -26,10 +26,28 @@ export function userMessage(error: unknown): string {
   return error instanceof CommandError ? error.message : i18n.t("error.unexpected");
 }
 
+/** 格式化用于一键复制的错误详情文本。 */
+export function formatErrorDetails(error: unknown, context: string): string {
+  return `${context}：${describe(error)}`;
+}
+
 /** 上报一个错误：写日志并弹提示。`context` 说明是在做什么时出错的，只写进日志。 */
 export function reportError(error: unknown, context: string): void {
   logError(error, context);
-  toast.error(userMessage(error));
+  const details = formatErrorDetails(error, context);
+  toast.error(userMessage(error), {
+    action: {
+      label: i18n.t("error.copyDetail"),
+      onClick: () => {
+        navigator.clipboard
+          ?.writeText(details)
+          .then(() => toast.success(i18n.t("error.copiedDetail")))
+          .catch((copyFailure: unknown) => {
+            console.error("复制错误详情失败", copyFailure);
+          });
+      },
+    },
+  });
 }
 
 const BENIGN_RESIZE_OBSERVER_RE =

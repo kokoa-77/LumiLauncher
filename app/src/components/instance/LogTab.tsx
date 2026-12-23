@@ -56,6 +56,7 @@ import { isActive, useGameStore } from "@/stores/game";
 import { ActionChip } from "../ui/ActionChip";
 import { ListOption } from "../ui/ListOption";
 import { CrashAdvice, type RecoveryActions } from "./CrashAdvice";
+import { LogModCopyActions, PlayAgainButton } from "./LogModListCopy";
 import { RuntimeNoticeBanner } from "./RuntimeNoticeBanner";
 
 type View = "output" | "crash" | "mods";
@@ -399,6 +400,7 @@ function RecordDetail({
           </Tag>
         ))}
         <div className="ml-auto flex items-center gap-2">
+          {!live && <PlayAgainButton instanceId={instance.id} />}
           {canUpload && (
             <Button
               variant="secondary"
@@ -424,14 +426,20 @@ function RecordDetail({
               {t(exporting ? "diagnostics.exporting" : "diagnostics.export")}
             </Button>
           )}
-          <IconButton
-            label={view === "crash" ? t("detail.logTab.copyCrash") : t("detail.logTab.copyOutput")}
-            variant="secondary"
-            disabled={view === "mods" || (view === "output" ? shown.length === 0 : !crash)}
-            onClick={copy}
-          >
-            <Copy className="size-4" aria-hidden />
-          </IconButton>
+          {view === "mods" ? (
+            <LogModCopyActions mods={record.mods} />
+          ) : (
+            <IconButton
+              label={
+                view === "crash" ? t("detail.logTab.copyCrash") : t("detail.logTab.copyOutput")
+              }
+              variant="secondary"
+              disabled={view === "output" ? shown.length === 0 : !crash}
+              onClick={copy}
+            >
+              <Copy className="size-4" aria-hidden />
+            </IconButton>
+          )}
           <IconButton label={t("detail.logTab.reveal")} variant="secondary" onClick={reveal}>
             <FolderOpen className="size-4" aria-hidden />
           </IconButton>

@@ -9,7 +9,7 @@ vi.mock("./i18n", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: { error: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn() },
 }));
 
 vi.mock("./bindings", () => ({
@@ -92,19 +92,40 @@ describe("global error handlers", () => {
     });
 
     expect(preventDefault).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("error.unexpected");
+    expect(toast.error).toHaveBeenCalledWith(
+      "error.unexpected",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "error.copyDetail" }),
+      }),
+    );
     expect(commands.appLog).toHaveBeenCalledTimes(1);
     expect(reportFrontendError).toHaveBeenCalledWith("window_error", "window", err);
   });
 
-  it("reports unhandled rejections normally", () => {
+  it("reports unhandled rejections normally and supports copying error details", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
     const listeners = setupWindowListeners();
     const onRejection = listeners.get("unhandledrejection");
     const reason = new Error("async boom");
 
     onRejection?.({ reason });
 
-    expect(toast.error).toHaveBeenCalledWith("error.unexpected");
+    expect(toast.error).toHaveBeenCalledWith(
+      "error.unexpected",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "error.copyDetail" }),
+      }),
+    );
+    const toastOptions = vi.mocked(toast.error).mock.calls[0]?.[1];
+    const action = toastOptions?.action;
+    if (!action || typeof action !== "object" || !("onClick" in action)) {
+      throw new Error("expected toast error action with onClick");
+    }
+    action.onClick({} as React.MouseEvent<HTMLButtonElement>);
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("async boom"));
+    expect(toast.success).toHaveBeenCalledWith("error.copiedDetail");
     expect(commands.appLog).toHaveBeenCalledTimes(1);
     expect(reportFrontendError).toHaveBeenCalledWith("unhandled_rejection", "window", reason);
   });

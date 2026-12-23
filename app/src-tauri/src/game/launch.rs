@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex};
 use launcher_core::instance;
 use launcher_core::jobs::{JobMeta, JobSource, ProgressUnit};
 use launcher_core::launch::{
-    GameEvent, GameState, LaunchOptions, LaunchOutcome, LaunchTimings, LogLine, MemoryChoice,
-    PrepareContext, PrepareProgress, QuickPlay, QuickPlayRecord, RecordEnd, autocover, prepare,
-    run_game,
+    GameEvent, GameState, LaunchOptions, LaunchOutcome, LaunchTimings, LogLevel, LogLine,
+    MemoryChoice, PrepareContext, PrepareProgress, QuickPlay, QuickPlayRecord, RecordEnd,
+    autocover, prepare, run_game,
 };
 use launcher_core::net::DownloadPriority;
 use lumi_platform::winmem;
@@ -703,6 +703,25 @@ fn record_end(
     }
 }
 
+/// 单次 150ms 推送给前端的实时日志上限，避免极端刷屏模组卡死 WebView IPC。
+const MAX_IPC_LOG_BATCH: usize = 200;
+
+fn cap_ipc_log_batch(lines: Vec<LogLine>, max: usize) -> Vec<LogLine> {
+    if max == 0 || lines.len() <= max {
+        return lines;
+    }
+    let keep = max - 1;
+    let dropped = lines.len() - keep;
+    let mut capped = Vec::with_capacity(max);
+    capped.push(LogLine {
+        level: LogLevel::Warn,
+        thread: Some("Lumi".to_owned()),
+        message: format!("日志输出过快，本次界面刷新省略了 {dropped} 条（完整输出已写入日志文件）"),
+    });
+    capped.extend(lines.into_iter().skip(dropped));
+    capped
+}
+
 fn flush_logs(
     app: &AppHandle,
     instance_id: &str,
@@ -714,14 +733,15 @@ fn flush_logs(
         return;
     }
     records::append(recorder, &lines);
+    let ipc_lines = cap_ipc_log_batch(lines, MAX_IPC_LOG_BATCH);
     app.state::<AppState>()
         .sessions
-        .push_logs(instance_id, &lines);
+        .push_logs(instance_id, &ipc_lines);
     emit(
         app,
         GameLogBatch {
             instance_id: instance_id.to_owned(),
-            lines,
+            lines: ipc_lines,
         },
     );
 }
@@ -1024,5 +1044,25 @@ mod tests {
         assert!(link.link_play);
         assert_eq!(link.server_address, None);
         assert_eq!(link.memory_mb, Some(4096));
+    }
+
+    #[test]
+    fn cap_ipc_log_batch_keeps_tail_and_reports_dropped_count() {
+        let make = |i: usize| super::LogLine {
+            level: super::LogLevel::Info,
+            thread: Some("main".to_owned()),
+            message: format!("line-{i}"),
+        };
+        let small: Vec<_> = (0..5).map(make).collect();
+        assert_eq!(super::cap_ipc_log_batch(small.clone(), 5).len(), 5);
+        assert_eq!(super::cap_ipc_log_batch(small, 10)[0].message, "line-0");
+
+        let burst: Vec<_> = (0..250).map(make).collect();
+        let capped = super::cap_ipc_log_batch(burst, 200);
+        assert_eq!(capped.len(), 200);
+        assert_eq!(capped[0].level, super::LogLevel::Warn);
+        assert!(capped[0].message.contains("51"), "{}", capped[0].message);
+        assert_eq!(capped[1].message, "line-51");
+        assert_eq!(capped[199].message, "line-249");
     }
 }
