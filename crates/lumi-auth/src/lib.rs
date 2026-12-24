@@ -8,13 +8,19 @@ pub mod tokens;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use accounts::is_valid_player_name;
 use lumi_foundation::redact::Secret;
 use microsoft::VerifiedSession;
+
+/// 离线宽限启动授权的短有效窗口（与在线启动共用代次撤销锁与单次消费边界）。
+const OFFLINE_GRACE_AUTH_WINDOW: Duration = Duration::from_secs(10 * 60);
+/// 离线宽限启动传给游戏客户端的占位令牌（无任何真实凭据，仅用于单人与局域网）。
+pub const OFFLINE_GRACE_TOKEN: &str = "0";
 
 #[derive(Debug, thiserror::Error)]
 pub enum LaunchAuthorizationError {
@@ -56,7 +62,33 @@ impl LaunchAuthority {
             name: session.profile().name.clone(),
             uuid: session.profile().uuid,
             token: session.game_token().clone(),
+            offline_grace: false,
             valid_until: session.valid_until(),
+            authority: self.clone(),
+            generation,
+            used: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    /// 仅在已验证正版账号遇到网络/微软服务不可达且满足 30 天宽限与单人/局域网边界时，
+    /// 签发短窗口一次性离线宽限授权（占位令牌 `"0"`，绝不放行非法名称或 nil UUID）。
+    pub fn authorize_offline_grace(
+        &self,
+        generation: u64,
+        name: String,
+        uuid: Uuid,
+    ) -> Result<LaunchAccount, LaunchAuthorizationError> {
+        if uuid.is_nil() || !is_valid_player_name(&name) {
+            return Err(LaunchAuthorizationError::Revoked);
+        }
+        let valid_until = Instant::now() + OFFLINE_GRACE_AUTH_WINDOW;
+        check_session(generation, *self.lock(), valid_until)?;
+        Ok(LaunchAccount {
+            name,
+            uuid,
+            token: Secret::new(OFFLINE_GRACE_TOKEN.to_owned()),
+            offline_grace: true,
+            valid_until,
             authority: self.clone(),
             generation,
             used: Arc::new(AtomicBool::new(false)),
@@ -70,6 +102,7 @@ pub struct LaunchAccount {
     name: String,
     uuid: Uuid,
     token: Secret<String>,
+    offline_grace: bool,
     valid_until: Instant,
     authority: LaunchAuthority,
     generation: u64,
@@ -87,6 +120,10 @@ impl LaunchAccount {
 
     pub fn token(&self) -> &str {
         self.token.expose()
+    }
+
+    pub fn is_offline_grace(&self) -> bool {
+        self.offline_grace
     }
 
     pub fn ensure_current(
@@ -145,6 +182,7 @@ impl LaunchAccount {
             name: "Steve".to_owned(),
             uuid: Uuid::from_u128(7),
             token: Secret::new("fixture-game-token".to_owned()),
+            offline_grace: false,
             valid_until,
             authority: authority.clone(),
             generation: authority.generation(),
@@ -165,4 +203,56 @@ fn check_session(
         return Err(LaunchAuthorizationError::Expired);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_grace_authorization_shares_revocation_and_single_use_locks() {
+        let authority = LaunchAuthority::default();
+        let generation = authority.generation();
+        let uuid = Uuid::parse_str("54f2906a-88dd-444e-bcb3-c68132a30a57").unwrap();
+
+        // 拒绝 nil UUID 与非法玩家名
+        assert!(matches!(
+            authority.authorize_offline_grace(generation, "Steve".to_owned(), Uuid::nil()),
+            Err(LaunchAuthorizationError::Revoked)
+        ));
+        assert!(matches!(
+            authority.authorize_offline_grace(generation, "Not Valid!".to_owned(), uuid),
+            Err(LaunchAuthorizationError::Revoked)
+        ));
+
+        let account = authority
+            .authorize_offline_grace(generation, "Kokoa77".to_owned(), uuid)
+            .unwrap();
+        assert!(account.is_offline_grace());
+        assert_eq!(account.name(), "Kokoa77");
+        assert_eq!(account.uuid(), uuid);
+        assert_eq!(account.token(), "0");
+
+        // 仅允许单次消费
+        let cancel = CancellationToken::new();
+        assert_eq!(account.use_for_spawn(&cancel, || 42).unwrap(), 42);
+        assert!(matches!(
+            account.use_for_spawn(&cancel, || 99),
+            Err(LaunchAuthorizationError::Expired)
+        ));
+
+        // 代次撤销后立即失效
+        let fresh = authority
+            .authorize_offline_grace(generation, "Kokoa77".to_owned(), uuid)
+            .unwrap();
+        authority.revoke();
+        assert!(matches!(
+            fresh.ensure_current(&cancel),
+            Err(LaunchAuthorizationError::Revoked)
+        ));
+        assert!(matches!(
+            authority.authorize_offline_grace(generation, "Kokoa77".to_owned(), uuid),
+            Err(LaunchAuthorizationError::Revoked)
+        ));
+    }
 }

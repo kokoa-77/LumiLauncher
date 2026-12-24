@@ -391,6 +391,17 @@ impl DownloadEngine {
         Ok(h2)
     }
 
+    /// 沿用当前代理配置热重建三池 HTTP 客户端（丢弃卡死/半开连接，保留 DoH 主机避让冷却表）。
+    pub fn reset_pools(&self) -> Result<Client, HttpError> {
+        let proxy = self
+            .user_proxy
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let snap = self.proxy_watcher.snapshot();
+        self.rebuild_clients(&proxy, Some(&snap))
+    }
+
     /// 这次请求实际有没有走代理（错误归因用）：跟随系统但系统没开代理时算直连。
     pub fn effective_proxy_mode(&self) -> lumi_foundation::config::ProxyMode {
         let mode = self

@@ -8,7 +8,6 @@
       "app/src-tauri/src/accounts.rs": 2,
       "app/src-tauri/src/backups.rs": 1,
       "app/src-tauri/src/commands.rs": 2,
-      "app/src-tauri/src/downloads.rs": 1,
       "app/src-tauri/src/game/launch.rs": 3,
       "app/src-tauri/src/instances/export.rs": 1,
       "app/src-tauri/src/instances/mod.rs": 2,
@@ -58,7 +57,6 @@
       "crates/lumi-storage/src/cas.rs": 3
     },
     "ts": {
-      "app/src/components/account/SkinViewer3D.tsx": 1,
       "app/src/components/home/LumiHomeDeck.tsx": 2,
       "app/src/components/HomeBackdrop.tsx": 1,
       "app/src/components/HomeCharacterStage.tsx": 1,

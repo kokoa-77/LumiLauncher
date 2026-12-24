@@ -29,7 +29,6 @@ pub enum RootCauseKind {
 pub enum QuickFixAction {
     EnableDohAndRetry,
     SwitchOfficialCdnAndRetry,
-    EnableMirrorFallbackRetry,
     SwitchDirectAndRetry,
     LowerDiskPressureAndRetry,
     LowerConcurrencyAndRetry,

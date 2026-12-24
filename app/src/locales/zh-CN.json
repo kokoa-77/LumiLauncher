@@ -473,6 +473,24 @@
       "detail": "校验该版本的客户端、加载器、依赖库和游戏资源，并补全需要修复的文件。",
       "scope": "存档、已安装的模组和实例设置将保留。"
     },
+    "rescue": {
+      "timeline": "查看改动时间线 / 回滚",
+      "bisect": "二分排错抓凶",
+      "copySummary": "复制脱敏崩溃摘要",
+      "summaryCopied": "已复制脱敏崩溃摘要（不含本机路径与令牌）"
+    },
+    "summaryTemplate": {
+      "header": "Lumi Launcher 崩溃诊断摘要",
+      "env": "游戏环境：{{value}}",
+      "runtime": "运行配置：{{value}}",
+      "exitCode": "退出码 {{code}}",
+      "mods": "已装模组：启用 {{enabled}} / 共 {{total}} 个",
+      "modsAllEnabled": "已装模组：{{total}} 个",
+      "diagnosis": "诊断结论：{{value}}",
+      "advice": "排查建议：{{value}}",
+      "suspects": "疑似相关模组：{{value}}",
+      "evidence": "关键证据：{{value}}"
+    },
     "rules": {
       "gpu_driver_crash": "检测到 {{vendor}} OpenGL 驱动原生崩溃（{{driver}}），常见于核显驱动不兼容着色器或系统将当前 Java 分配到了核显。建议在 Windows 图形设置中将当前 java.exe 设为高性能独显、更新显卡驱动或改用版本推荐的 Java。",
       "gpu_driver_crash_generic": "检测到显卡驱动 OpenGL 原生崩溃，建议更新显卡驱动、调整光影设置或改用版本推荐的 Java。",
@@ -507,6 +525,8 @@
     },
     "failed": "{{name}} 启动失败",
     "crashed": "{{name}} 崩溃了",
+    "offlineGraceToast": "网络不可用，已以正版离线宽限模式启动（仅限单人世界与局域网）",
+    "offlineGraceHint": "正版离线宽限模式 · 仅限单人世界与局域网",
     "log": "查看日志",
     "stop": "结束",
     "dismiss": "收起"
@@ -566,7 +586,6 @@
     "quickFix": {
       "enableDohAndRetry": "开启 DoH 并重试",
       "switchOfficialCdnAndRetry": "切主/备用官方源重试",
-      "enableMirrorFallbackRetry": "允许官方失败后回落镜像",
       "switchDirectAndRetry": "改用直连重试",
       "lowerDiskPressureAndRetry": "降低写盘并发并重试",
       "lowerConcurrencyAndRetry": "降低网络并发并重试",
@@ -1807,20 +1826,11 @@
     "customDohPlaceholder": "留空仅使用内置默认组；例如 https://dns.quad9.net/dns-query",
     "customDohInvalid": "仅允许合法的公网 HTTPS 443 地址，拒绝 HTTP / 内网 IP / 回环地址",
     "customDohSaved": "自定义 DoH 地址已更新并热生效",
-    "sourcePolicy": "下载源路由策略",
-    "sourcePolicyHint": "始终强制校验官方哈希，节点返回异常内容会自动避让 10 分钟并回退官方源。",
-    "sourcePolicyMode": {
-      "officialOnly": "仅官方源",
-      "auto": "智能多源",
-      "mirrorFirst": "加速源优先"
-    },
     "customMirrorLabel": "自定义兼容下载镜像根（可选）",
     "customMirrorHint": "默认留空，100% 直连官方源。如填写自定义端点（格式：https://镜像域名/官方域名/原路径，例如 https://mirror.example.com/libraries.minecraft.net/<原路径>），所有文件仍强制校验官方 SHA-1/大小并在失配时自动退回官方源；Microsoft 凭据与 CurseForge Key 绝不经过该端点。",
     "customMirrorPlaceholder": "留空默认直连官方源（https://example.com）",
     "customMirrorInvalid": "请输入合法的公网 HTTPS 地址（禁止私网 IP 与非 443 端口）",
     "customMirrorSaved": "自定义下载端点已保存",
-    "modrinthFallback": "Modrinth 官方连败应急回退",
-    "modrinthFallbackHint": "默认关闭；仅当直连 Modrinth CDN 连续失败时启用加速应急（CurseForge 永远直连官方）。",
     "game": "游戏",
     "sync": "实例同步",
     "syncPage": {
@@ -2463,10 +2473,15 @@
     },
     "more": "还有 {{n}} 项改动",
     "note": "只动模组、光影和材质包，存档不受影响，随时能撤销。",
+    "suspectsLabel": "疑似相关模组",
+    "stillCrashingTitle": "回滚后仍崩溃，或想直接查清原因？",
+    "stillCrashingHint": "可用二分排错自动定位冲突模组，或前往实例日志页查看详情与导出诊断包。",
+    "startBisect": "一键启动二分抓凶",
+    "openCrashLog": "查看崩溃日志与导出",
     "later": "先不用",
     "openTimeline": "查看时间线",
     "restore": "回到改动前",
-    "restoreVerified": "回到能玩的状态",
+    "restoreVerified": "一键回到上次能玩的状态",
     "restored": "已经回去了（{{n}} 项改动）",
     "play": "启动游戏",
     "recovered": "「{{instance}}」上次「{{summary}}」没做完启动器就关了，已经退回改之前，需要的话再做一次",
@@ -3363,6 +3378,13 @@
     "searchPlaceholder": "搜索实验室工具…",
     "filterLabel": "按场景筛选实验室工具",
     "hallTitle": "全部工坊",
+    "groups": {
+      "rescueTitle": "常用急救",
+      "rescueSubtitle": "游戏崩了、存档坏了、按键冲突先用这里",
+      "rescueBadge": "常用急救",
+      "advancedTitle": "进阶工坊",
+      "advancedSubtitle": "联机比对、光影排查、坐标蓝图与跨版本迁徙工具"
+    },
     "emptySearchTitle": "没有匹配的实验室工具",
     "emptySearchHint": "试试换个关键词，或切换到「全部」分类浏览。",
     "statusReady": "已开放测试",

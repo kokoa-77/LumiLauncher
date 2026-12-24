@@ -61,22 +61,54 @@ fn missing_fields_fall_back_to_defaults() {
 
 #[test]
 fn old_download_settings_keep_their_values() {
-    // 加了「补件认领后移走」并移除了旧下载源字段：以前保存的设置能正常忽略旧键并保留其余值
+    // 加了「补件认领后移走」并移除了旧下载源/死配置字段：以前保存的设置能正常忽略旧键并保留其余值
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.json");
     std::fs::write(
         &path,
-        r#"{ "download": { "source": "official", "dohEnabled": false, "maxConcurrency": 8 } }"#,
+        r#"{
+            "download": {
+                "source": "official",
+                "sourcePolicy": "mirrorFirst",
+                "modrinthFallbackMirror": true,
+                "dohEnabled": false,
+                "maxConcurrency": 8
+            }
+        }"#,
     )
     .unwrap();
 
-    let download = SettingsStore::open(&path).get().download;
+    let loaded = SettingsStore::open(&path).get();
+    let download = &loaded.download;
     assert!(!download.doh_enabled);
     assert_eq!(download.max_concurrency, 8);
     assert!(!download.move_claimed_files, "默认复制，不移走");
     assert_eq!(download.preferred_platform, Platform::Modrinth);
     assert!(download.auto_dependencies, "默认自动装前置");
     assert_eq!(download.claim_folder, None);
+
+    // 重新序列化后不再输出已移除的死字段
+    let serialized = serde_json::to_string(&loaded).unwrap();
+    assert!(!serialized.contains("sourcePolicy"));
+    assert!(!serialized.contains("modrinthFallbackMirror"));
+
+    // 不经 migrate 直接反序列化（含旧快照 corpus 路径）也应无缝兼容
+    let direct: DownloadSettings = serde_json::from_str(
+        r#"{
+            "dohEnabled": true,
+            "maxConcurrency": 16,
+            "preferredPlatform": "modrinth",
+            "autoDependencies": true,
+            "appendChineseNameOnDownload": true,
+            "preserveLocalAffixesOnUpdate": true,
+            "claimFolder": null,
+            "proxy": { "mode": "system", "scheme": "http", "host": "127.0.0.1", "port": 7890 },
+            "sourcePolicy": "auto",
+            "modrinthFallbackMirror": true
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(direct.max_concurrency, 16);
 }
 
 #[test]

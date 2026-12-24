@@ -91,8 +91,11 @@ pub(crate) fn start_launch(
         server,
         memory_mb,
         record_quick_play,
-        link_play: _,
+        link_play,
     } = request;
+    let raw_server_requested = server
+        .as_deref()
+        .is_some_and(|addr| !addr.trim().is_empty());
     let selection = crate::accounts::preflight(state)?;
     let instance = load_instance(state, &instance_id)?;
     let game = state.game();
@@ -190,6 +193,12 @@ pub(crate) fn start_launch(
         let java_locator = state.java_locator();
         // 全局设置 + 这个实例自己的设置，没单独设的那组跟全局
         let resolved = instance::resolve(&settings.game, &instance.config.overrides);
+        let allow_offline_grace = allows_offline_grace(
+            link_play,
+            quick_play.as_ref(),
+            raw_server_requested,
+            &resolved.game_args,
+        );
         let hook_ctx = launcher_core::launch::hooks::HookContext {
             instance_id: instance.id.clone(),
             instance_name: instance.config.name.clone(),
@@ -222,7 +231,13 @@ pub(crate) fn start_launch(
             job.set_step("核验 Java 版游玩权限");
             tokio::select! {
                 _ = stop.cancelled() => Err(AppError::new("auth.cancelled", "已取消启动")),
-                result = crate::accounts::ready(&app, &state, &selection, &cancel) => result,
+                result = crate::accounts::ready(
+                    &app,
+                    &state,
+                    &selection,
+                    &cancel,
+                    allow_offline_grace,
+                ) => result,
             }
         };
         // 预检留下的模组清单（有就复用，没有就开始游戏时自己扫一份）
@@ -234,6 +249,11 @@ pub(crate) fn start_launch(
         let prepare_started = std::time::Instant::now();
         let prepared = async {
             let account = verify_account().await?;
+            if account.is_offline_grace()
+                && let Some(snapshot) = state.sessions.set_offline_grace(&instance_id, true)
+            {
+                emit(&app, SessionUpdated(snapshot));
+            }
             // 启动前钩子：非空时先执行，失败中止启动
             if !resolved.hooks.pre_launch.is_empty() {
                 job.set_step("执行启动前钩子");
@@ -279,11 +299,27 @@ pub(crate) fn start_launch(
                     launcher_core::auth::LaunchAuthorizationError::Expired,
                 )) => {
                     let refreshed = verify_account().await?;
-                    prepare_account(&refreshed, quick_play)
-                        .await
-                        .map_err(|e| state.capture_app_error(&job, "检查游戏文件", e))
+                    if let Some(snapshot) = state
+                        .sessions
+                        .set_offline_grace(&instance_id, refreshed.is_offline_grace())
+                    {
+                        emit(&app, SessionUpdated(snapshot));
+                    }
+                    let offline = refreshed.is_offline_grace();
+                    prepare_account(&refreshed, quick_play).await.map_err(|e| {
+                        let missing = is_offline_missing_files_error(&e);
+                        let captured = state.capture_app_error(&job, "检查游戏文件", e);
+                        map_offline_grace_prepare_error(offline, missing, captured)
+                    })
                 }
-                result => result.map_err(|e| state.capture_app_error(&job, "检查游戏文件", e)),
+                result => {
+                    let offline = account.is_offline_grace();
+                    result.map_err(|e| {
+                        let missing = is_offline_missing_files_error(&e);
+                        let captured = state.capture_app_error(&job, "检查游戏文件", e);
+                        map_offline_grace_prepare_error(offline, missing, captured)
+                    })
+                }
             }
         }
         .await;
@@ -868,6 +904,55 @@ pub fn launch_log(state: State<'_, AppState>, instance_id: String) -> Vec<LogLin
     state.sessions.log(&instance_id)
 }
 
+fn allows_offline_grace(
+    link_play: bool,
+    quick_play: Option<&QuickPlay>,
+    raw_server_requested: bool,
+    custom_game_args: &str,
+) -> bool {
+    !link_play
+        && !raw_server_requested
+        && !matches!(quick_play, Some(QuickPlay::Server(_)))
+        && !launcher_core::launch::has_multiplayer_custom_args(custom_game_args)
+}
+
+fn is_offline_missing_files_error(err: &launcher_core::launch::LaunchError) -> bool {
+    use launcher_core::install::InstallError;
+    use launcher_core::java::JavaError;
+    use launcher_core::launch::LaunchError;
+    use launcher_core::meta::MetaError;
+    use launcher_core::net::{DownloadError, HttpError};
+
+    match err {
+        LaunchError::Install(
+            InstallError::Download(DownloadError::Failed(_))
+            | InstallError::MissingLibrary(_)
+            | InstallError::Meta(MetaError::NotFound(_)),
+        ) => true,
+        LaunchError::Install(InstallError::Http(http)) => !matches!(http, HttpError::Cancelled),
+        LaunchError::Java(JavaError::Download(DownloadError::Failed(_))) => true,
+        LaunchError::Java(JavaError::Http(http)) => !matches!(http, HttpError::Cancelled),
+        _ => false,
+    }
+}
+
+fn map_offline_grace_prepare_error(
+    offline_grace: bool,
+    missing_files: bool,
+    error: AppError,
+) -> AppError {
+    if offline_grace && missing_files {
+        let mut mapped = AppError::new(
+            "launch.offline_missing_files",
+            "当前处于离线宽限模式，但该实例缺少部分游戏文件，请先联网启动一次补齐文件",
+        );
+        mapped.detail = error.detail;
+        mapped
+    } else {
+        error
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct ResolvedQuickPlay {
     launch: Option<QuickPlay>,
@@ -898,171 +983,5 @@ fn resolve_quick_play(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::resolve_preflight_java_major;
-    use launcher_core::java::{JavaArch, JavaInstall, JavaOrigin};
-    use std::path::PathBuf;
-
-    fn fake_java(home: &str, version: &str, major: u32) -> JavaInstall {
-        JavaInstall {
-            home: PathBuf::from(home),
-            executable: PathBuf::from(home).join("bin/java"),
-            version: version.to_owned(),
-            major,
-            is_64bit: true,
-            arch: JavaArch::X64,
-            origin: JavaOrigin::System,
-            vendor: Some("Adoptium".to_owned()),
-        }
-    }
-
-    #[test]
-    fn auto_java_missing_required_does_not_pick_unrelated_java_26() {
-        let installs = vec![fake_java("/opt/jdk-26", "26.0.2", 26)];
-        assert_eq!(resolve_preflight_java_major(None, &installs, 21), None);
-    }
-
-    #[test]
-    fn auto_java_with_matching_java_21_selects_21() {
-        let installs = vec![
-            fake_java("/opt/jdk-26", "26.0.2", 26),
-            fake_java("/opt/jdk-21", "21.0.7", 21),
-        ];
-        assert_eq!(resolve_preflight_java_major(None, &installs, 21), Some(21));
-    }
-
-    #[test]
-    fn pinned_java_26_is_reported_for_preflight() {
-        let j26 = fake_java("/opt/jdk-26", "26.0.2", 26);
-        let j26_id = j26.id();
-        let installs = vec![j26, fake_java("/opt/jdk-21", "21.0.7", 21)];
-        assert_eq!(
-            resolve_preflight_java_major(Some(&j26_id), &installs, 21),
-            Some(26)
-        );
-    }
-
-    #[test]
-    fn guards_server_quick_play_and_omits_ephemeral_link_records() {
-        let recorded =
-            super::resolve_quick_play("1.12.2", None, Some(" 127.0.0.1:25565 ".into()), true);
-        assert_eq!(
-            recorded.launch,
-            Some(launcher_core::launch::QuickPlay::Server(
-                "127.0.0.1:25565".into()
-            ))
-        );
-        assert_eq!(
-            recorded.record,
-            Some(launcher_core::launch::QuickPlayRecord::Server {
-                address: "127.0.0.1:25565".into()
-            })
-        );
-
-        // 1.21.1 与 1.12.2 联机临时回环服：启动仍直连，但记录永不保存该地址
-        for ver in ["1.21.1", "1.12.2"] {
-            let ephemeral =
-                super::resolve_quick_play(ver, None, Some(" 127.0.0.1:45678 ".into()), false);
-            assert_eq!(
-                ephemeral.launch,
-                Some(launcher_core::launch::QuickPlay::Server(
-                    "127.0.0.1:45678".into()
-                ))
-            );
-            assert_eq!(ephemeral.record, None);
-        }
-
-        assert_eq!(
-            super::resolve_quick_play("1.7.1", None, Some("127.0.0.1:25565".into()), true).launch,
-            None
-        );
-        assert_eq!(
-            super::resolve_quick_play("1.21.1", None, Some("   ".into()), true).launch,
-            None
-        );
-    }
-
-    #[test]
-    fn ephemeral_link_launch_writes_null_quick_play_on_disk() {
-        use launcher_core::launch::{LaunchOutcome, LaunchRecord, RecordEnd, RecordWriter, record};
-
-        let dir = tempfile::tempdir().expect("创建临时目录");
-        let resolved =
-            super::resolve_quick_play("1.21.1", None, Some("127.0.0.1:45678".into()), false);
-        assert!(resolved.launch.is_some());
-        assert!(resolved.record.is_none());
-
-        let started = LaunchRecord::start(
-            1_700_000_000_000.0,
-            "1.21.1".to_owned(),
-            None,
-            resolved.record,
-            &[],
-        );
-        let writer = RecordWriter::begin(dir.path(), started).expect("初始化启动记录");
-        let id = writer.id().to_owned();
-        let _done = writer.finish(RecordEnd {
-            ended_at: 1_700_000_005_000.0,
-            outcome: LaunchOutcome::Exited,
-            exit_code: Some(0),
-            reached_world: true,
-            reached_main_menu: true,
-            error: None,
-            crash_report: None,
-            timings: None,
-            log_warnings: Vec::new(),
-        });
-
-        let json_path = record::records_dir(dir.path()).join(format!("{id}.json"));
-        let raw = std::fs::read_to_string(&json_path).expect("读取启动记录 JSON");
-        let parsed: serde_json::Value = serde_json::from_str(&raw).expect("解析启动记录 JSON");
-        assert!(parsed["quickPlay"].is_null());
-        assert!(!raw.contains("127.0.0.1:45678"));
-    }
-
-    #[test]
-    fn link_play_auth_blocked_payload_redacts_ephemeral_loopback_address() {
-        let normal = super::build_launch_auth_blocked(&super::LaunchRequest {
-            instance_id: "inst-1".to_owned(),
-            world: None,
-            server: Some("play.lumi.example".to_owned()),
-            memory_mb: Some(4096),
-            record_quick_play: true,
-            link_play: false,
-        });
-        assert!(!normal.link_play);
-        assert_eq!(normal.server_address.as_deref(), Some("play.lumi.example"));
-
-        let link = super::build_launch_auth_blocked(&super::LaunchRequest {
-            instance_id: "inst-1".to_owned(),
-            world: None,
-            server: Some("127.0.0.1:45678".to_owned()),
-            memory_mb: Some(4096),
-            record_quick_play: false,
-            link_play: true,
-        });
-        assert!(link.link_play);
-        assert_eq!(link.server_address, None);
-        assert_eq!(link.memory_mb, Some(4096));
-    }
-
-    #[test]
-    fn cap_ipc_log_batch_keeps_tail_and_reports_dropped_count() {
-        let make = |i: usize| super::LogLine {
-            level: super::LogLevel::Info,
-            thread: Some("main".to_owned()),
-            message: format!("line-{i}"),
-        };
-        let small: Vec<_> = (0..5).map(make).collect();
-        assert_eq!(super::cap_ipc_log_batch(small.clone(), 5).len(), 5);
-        assert_eq!(super::cap_ipc_log_batch(small, 10)[0].message, "line-0");
-
-        let burst: Vec<_> = (0..250).map(make).collect();
-        let capped = super::cap_ipc_log_batch(burst, 200);
-        assert_eq!(capped.len(), 200);
-        assert_eq!(capped[0].level, super::LogLevel::Warn);
-        assert!(capped[0].message.contains("51"), "{}", capped[0].message);
-        assert_eq!(capped[1].message, "line-51");
-        assert_eq!(capped[199].message, "line-249");
-    }
-}
+#[path = "launch_tests.rs"]
+mod tests;

@@ -460,6 +460,42 @@ impl Doh {
         }
     }
 
+    /// 一键自愈切官方源重试时显式避让故障主机：
+    /// 1. 将最近一次分发给该主机的 IP 放入短期拉黑冷却表并驱逐其优选 POP；
+    /// 2. 清空该主机的 DNS 缓存以强制重新解析；
+    /// 3. 将该主机标记为降级冷却（120s），令官方互备 CDN 自动切至首位。
+    pub fn mark_host_degraded_for_retry(&self, host: &str) {
+        let key = normalize_host(host);
+        if key.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        let served = self
+            .last_served
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key);
+        if let Some(record) = served {
+            self.bad_ips
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert((key.clone(), record.ip), now + BAD_IP_COOLDOWN);
+            self.evict_preferred_if(&key, record.ip);
+        }
+        self.preferred_pops
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key);
+        self.cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key);
+        self.host_degraded_until
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, now + HOST_DEGRADED_DURATION);
+    }
+
     /// 注入官方多 `/24` 比测胜出的优选边缘 IP（严格经过 Gate 2 全局单播检查）。
     pub fn set_preferred_pop_ip(&self, host: &str, ip: IpAddr, ttl: Duration) -> bool {
         if !dns_wire::is_strictly_global_unicast(ip) {

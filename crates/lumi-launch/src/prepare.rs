@@ -15,7 +15,8 @@ use super::args::{LaunchArguments, LaunchSpec, QuickPlay, build_args, validate_v
 use super::jvm::{extra_jvm_args, split_args};
 use super::memory::MemoryChoice;
 use super::policy::{
-    JAVA_OPTION_ENV, LaunchParameterError, validate_custom_game, validate_custom_jvm, validate_env,
+    JAVA_OPTION_ENV, LaunchParameterError, has_multiplayer_game_args, validate_custom_game,
+    validate_custom_jvm, validate_env,
 };
 use super::session_pipe;
 use lumi_auth::{LaunchAccount, LaunchAuthorizationError};
@@ -243,8 +244,9 @@ impl PreparedLaunch {
 
     pub(super) fn redact_output<'a>(&self, text: &'a str) -> Cow<'a, str> {
         // JVM 崩溃和模组日志可能把令牌写在没有字段名的地方。
+        // 离线宽限使用公开占位令牌 `"0"`，不做字面全文本替换以免破坏日志时间戳、版本号和端口号。
         let token = self.account.token();
-        if !token.is_empty() && text.contains(token) {
+        if !self.account.is_offline_grace() && !token.is_empty() && text.contains(token) {
             redact(&text.replace(token, MASK)).into_owned().into()
         } else {
             redact(text)
@@ -299,6 +301,14 @@ where
     ctx.account.ensure_current(ctx.cancel)?;
     let custom_jvm = split_args(&ctx.options.jvm_args);
     let mut extra_game = split_args(&ctx.options.game_args);
+    if ctx.account.is_offline_grace()
+        && (matches!(quick_play, Some(QuickPlay::Server(_)))
+            || has_multiplayer_game_args(&extra_game))
+    {
+        return Err(LaunchError::Authorization(
+            LaunchAuthorizationError::Revoked,
+        ));
+    }
     validate_custom_jvm(&custom_jvm)?;
     validate_custom_game(&extra_game)?;
     validate_env(&ctx.options.env_vars)?;
@@ -395,6 +405,7 @@ where
 
     let mut version = load_or_fetch_version(ctx.game, &version_id, ctx.client).await?;
     if !linked
+        && !ctx.account.is_offline_grace()
         && let Some(refreshed) = lumi_install::refresh_if_vulnerable_freetype(
             ctx.game,
             &version_id,
@@ -825,5 +836,71 @@ mod default_language_tests {
             std::fs::read(inst.join("sound3/step/grass1.ogg")).unwrap(),
             b"ogg-bytes"
         );
+    }
+
+    #[test]
+    fn offline_grace_redact_output_preserves_zeroes_in_logs() {
+        let authority = lumi_auth::LaunchAuthority::default();
+        let uuid = uuid::Uuid::parse_str("54f2906a-88dd-444e-bcb3-c68132a30a57").unwrap();
+        let account = authority
+            .authorize_offline_grace(authority.generation(), "Kokoa77".to_owned(), uuid)
+            .unwrap();
+        let prepared = PreparedLaunch::fixture(
+            account,
+            PathBuf::from("java"),
+            Vec::new(),
+            PathBuf::from("game"),
+            Vec::new(),
+        );
+        let line = "[20:10:00] [Server thread/INFO]: Local game hosted on port 50120 (MC 1.20.4)";
+        assert_eq!(prepared.redact_output(line), line);
+    }
+
+    #[tokio::test]
+    async fn offline_grace_prepare_rejects_custom_multiplayer_game_args() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = GameDir::new(dir.path());
+        let client = lumi_net::build_client().unwrap();
+        let downloader = Downloader::new(client.clone(), 1);
+        let cancel = CancellationToken::new();
+        let authority = lumi_auth::LaunchAuthority::default();
+        let uuid = uuid::Uuid::parse_str("54f2906a-88dd-444e-bcb3-c68132a30a57").unwrap();
+        let account = authority
+            .authorize_offline_grace(authority.generation(), "Kokoa77".to_owned(), uuid)
+            .unwrap();
+        let locator = JavaLocator::for_game(game.root());
+
+        for raw_args in [
+            "--server play.example.com --port 25565",
+            "--quickPlayMultiplayer=play.example.com:25565",
+            "--quickPlayRealms 12345",
+        ] {
+            let options = LaunchOptions {
+                game_args: raw_args.to_owned(),
+                ..LaunchOptions::default()
+            };
+            let ctx = PrepareContext {
+                game: &game,
+                client: &client,
+                downloader: &downloader,
+                temp_root: dir.path(),
+                cancel: &cancel,
+                account: &account,
+                java: &locator,
+                memory: MemoryChoice::Manual(2048),
+                options: &options,
+                launcher_name: "Lumi",
+                launcher_version: "0.13.1",
+                prior_mod_inventory: None,
+            };
+            let err = prepare(&ctx, "1.21.1", None, |_| {}).await.unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    LaunchError::Authorization(LaunchAuthorizationError::Revoked)
+                ),
+                "prepare 在离线宽限下必须拦截 {raw_args}，实际：{err:?}"
+            );
+        }
     }
 }

@@ -17,8 +17,8 @@ pub use link::{
 };
 use network::default_true;
 pub use network::{
-    ConcurrencyMode, DiskWriteMode, DownloadSettings, DownloadSourcePolicy, MeteredPolicy,
-    ProxyMode, ProxyScheme, ProxySettings, SegmentMode, validate_public_https_url,
+    ConcurrencyMode, DiskWriteMode, DownloadSettings, MeteredPolicy, ProxyMode, ProxyScheme,
+    ProxySettings, SegmentMode, validate_public_https_url,
 };
 pub use patch::PROTECTED as PROTECTED_SETTINGS;
 pub use store::{SettingsError, SettingsSnapshot, SettingsStore, SettingsUpdate};
@@ -639,8 +639,6 @@ impl Settings {
             .custom_mirror_root
             .take()
             .and_then(|u| validate_public_https_url(&u));
-        self.download.source_policy = DownloadSourcePolicy::OfficialOnly;
-        self.download.modrinth_fallback_mirror = false;
         self.appearance.ui_scale_percent = UI_SCALE_STEPS
             .into_iter()
             .min_by_key(|&step| step.abs_diff(self.appearance.ui_scale_percent))

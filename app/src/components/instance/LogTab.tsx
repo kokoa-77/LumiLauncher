@@ -447,7 +447,12 @@ function RecordDetail({
       </div>
 
       {canDiagnose && (
-        <CrashAdvice instanceId={instance.id} recordId={record.id} actions={recovery} />
+        <CrashAdvice
+          instanceId={instance.id}
+          recordId={record.id}
+          record={record}
+          actions={recovery}
+        />
       )}
 
       {runtimeNotices.length > 0 && (

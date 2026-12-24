@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use super::policy::{
-    LaunchParameterError, validate_custom_game, validate_custom_jvm, validate_version_game,
-    validate_version_jvm,
+    LaunchParameterError, has_multiplayer_game_args, validate_custom_game, validate_custom_jvm,
+    validate_version_game, validate_version_jvm,
 };
 use lumi_auth::LaunchAccount;
 use lumi_foundation::paths::GameDir;
@@ -74,6 +74,12 @@ pub(super) fn build_args(
     base_env: &Environment,
 ) -> Result<LaunchArguments, LaunchParameterError> {
     let version = &spec.installed.version;
+    if spec.account.is_offline_grace()
+        && (matches!(spec.quick_play, Some(QuickPlay::Server(_)))
+            || has_multiplayer_game_args(&spec.extra_game_args))
+    {
+        return Err(LaunchParameterError::CustomGame);
+    }
     validate_custom_game(&spec.extra_game_args)?;
     validate_custom_jvm(&spec.extra_jvm_args)?;
     validate_version(version, base_env, spec.resolution, spec.quick_play.as_ref())?;
@@ -173,7 +179,11 @@ pub(super) fn build_args(
         args.push("-DLWJGL_DISABLE_XRANDR=true".to_owned());
     }
     let token = spec.account.token();
-    if token.is_empty() || args.iter().any(|arg| arg.contains(token)) {
+    // 离线宽限使用不含敏感凭据的占位令牌 `"0"`，避免与 `-Xmx4096M` / 版本号等正常 JVM 参数中的字符 `'0'` 误撞；
+    // `policy::validate_version_jvm` 依然严格禁止 JVM 参数出现 `${auth_access_token}` / `${auth_session}`。
+    if token.is_empty()
+        || (!spec.account.is_offline_grace() && args.iter().any(|arg| arg.contains(token)))
+    {
         return Err(LaunchParameterError::Version);
     }
 
@@ -915,5 +925,85 @@ mod tests {
         ] {
             assert_eq!(parse_server_host_port(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn offline_grace_builds_valid_args_and_preserves_security_boundaries() {
+        let installed = installed();
+        let game = GameDir::new("D:/mc");
+        let authority = LaunchAuthority::default();
+        let uuid = uuid::Uuid::parse_str("54f2906a-88dd-444e-bcb3-c68132a30a57").unwrap();
+        let account = authority
+            .authorize_offline_grace(authority.generation(), "Kokoa77".to_owned(), uuid)
+            .unwrap();
+
+        // 单人启动正常生成参数，使用已验证的 name/uuid 与占位 token "0"（不被 -Xmx4096M 中的 '0' 误拒）
+        let spec = LaunchSpec {
+            installed: &installed,
+            game: &game,
+            game_directory: PathBuf::from("D:/mc"),
+            account: &account,
+            max_memory_mb: 4096,
+            launcher_name: "Lumi",
+            launcher_version: "0.13.1",
+            resolution: None,
+            quick_play: Some(QuickPlay::World("SingleWorld".to_owned())),
+            extra_jvm_args: vec![],
+            extra_game_args: vec![],
+        };
+        let built = build_args(&spec, &windows()).unwrap();
+        let game_args = built.game.expose();
+        assert_eq!(value_after(game_args, "--username"), Some("Kokoa77"));
+        assert_eq!(
+            value_after(game_args, "--uuid"),
+            Some("54f2906a88dd444ebcb3c68132a30a57")
+        );
+        assert_eq!(value_after(game_args, "--accessToken"), Some("0"));
+        assert_eq!(
+            value_after(game_args, "--quickPlaySingleplayer"),
+            Some("SingleWorld")
+        );
+
+        // 离线宽限绝不允许直连多人服务器（含 QuickPlay::Server 与自定义游戏参数 --server/--quickPlayMultiplayer/--quickPlayRealms）
+        let mut server_spec = spec.clone();
+        server_spec.quick_play = Some(QuickPlay::Server("play.example.com".to_owned()));
+        assert_eq!(
+            build_args(&server_spec, &windows()).unwrap_err(),
+            LaunchParameterError::CustomGame
+        );
+        for custom_mp in [
+            vec!["--server".to_owned(), "play.example.com".to_owned()],
+            vec!["--server=play.example.com".to_owned()],
+            vec![
+                "--quickPlayMultiplayer".to_owned(),
+                "1.2.3.4:25565".to_owned(),
+            ],
+            vec!["-quickplaymultiplayer=play.example.com".to_owned()],
+            vec!["--quickPlayRealms".to_owned(), "12345".to_owned()],
+            vec!["--quickplayrealms=12345".to_owned()],
+        ] {
+            let mut mp_spec = spec.clone();
+            mp_spec.quick_play = None;
+            mp_spec.extra_game_args = custom_mp.clone();
+            assert_eq!(
+                build_args(&mp_spec, &windows()).unwrap_err(),
+                LaunchParameterError::CustomGame,
+                "离线宽限必须拦截自定义多人参数 {custom_mp:?}"
+            );
+        }
+
+        // 依然严格拦截自定义身份覆盖与自定义认证 JVM 参数
+        let mut spoof_spec = spec.clone();
+        spoof_spec.extra_game_args = vec!["--username=Fake".to_owned()];
+        assert_eq!(
+            build_args(&spoof_spec, &windows()).unwrap_err(),
+            LaunchParameterError::CustomGame
+        );
+        let mut authlib_spec = spec;
+        authlib_spec.extra_jvm_args = vec!["-javaagent:authlib-injector.jar".to_owned()];
+        assert_eq!(
+            build_args(&authlib_spec, &windows()).unwrap_err(),
+            LaunchParameterError::CustomJvm
+        );
     }
 }

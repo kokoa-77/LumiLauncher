@@ -59,6 +59,25 @@ pub(super) fn validate_custom_game(args: &[String]) -> Result<(), LaunchParamete
     }
 }
 
+/// 判断自定义游戏参数是否包含直连多人服务器或 Realms 的参数
+/// （`--server`、`--quickPlayMultiplayer`、`--quickPlayRealms`，兼容单短横、大小写与 `=value`）。
+pub fn has_multiplayer_game_args(args: &[String]) -> bool {
+    args.iter().any(|arg| {
+        let trimmed = arg.trim_start();
+        if !trimmed.starts_with('-') {
+            return false;
+        }
+        let name = trimmed
+            .trim_start_matches('-')
+            .split(|c: char| c == '=' || c.is_whitespace())
+            .next()
+            .unwrap_or_default();
+        name.eq_ignore_ascii_case("server")
+            || name.eq_ignore_ascii_case("quickPlayMultiplayer")
+            || name.eq_ignore_ascii_case("quickPlayRealms")
+    })
+}
+
 pub(super) fn validate_version_game(args: &[&str]) -> Result<(), LaunchParameterError> {
     // 1.6 以前与 Beta/Alpha 远古版本（如 b1.7.3、a1.2.6、rd-132211）使用位置认证前缀：
     // `<玩家名> <会话令牌> [--gameDir ... --assetsDir ...]`。
@@ -684,5 +703,31 @@ mod tests {
             validate_version_game(&bad_user_props),
             Err(LaunchParameterError::Version)
         );
+    }
+
+    #[test]
+    fn detects_multiplayer_custom_game_args_in_all_flag_forms() {
+        for blocked in [
+            vec!["--server".to_owned(), "play.example.com".to_owned()],
+            vec!["-server".to_owned(), "play.example.com".to_owned()],
+            vec!["--SERVER=play.example.com".to_owned()],
+            vec![
+                "--quickPlayMultiplayer".to_owned(),
+                "1.2.3.4:25565".to_owned(),
+            ],
+            vec!["--quickplaymultiplayer=play.example.com".to_owned()],
+            vec!["--quickPlayRealms".to_owned(), "12345".to_owned()],
+            vec!["-QUICKPLAYREALMS=12345".to_owned()],
+        ] {
+            assert!(has_multiplayer_game_args(&blocked), "应拦截 {blocked:?}");
+        }
+        for allowed in [
+            vec!["--fullscreen".to_owned()],
+            vec!["--quickPlaySingleplayer".to_owned(), "MyWorld".to_owned()],
+            vec!["--width=1280".to_owned(), "--height=720".to_owned()],
+            vec!["server".to_owned()],
+        ] {
+            assert!(!has_multiplayer_game_args(&allowed), "不应误杀 {allowed:?}");
+        }
     }
 }

@@ -473,6 +473,24 @@
       "detail": "Verify the client, mod loader, libraries, and assets for this version and restore any files that need repair.",
       "scope": "Repair keeps your worlds, installed mods, and instance settings."
     },
+    "rescue": {
+      "timeline": "View timeline / rollback",
+      "bisect": "Bisect crash hunter",
+      "copySummary": "Copy redacted crash summary",
+      "summaryCopied": "Copied redacted crash summary (no local paths or tokens)"
+    },
+    "summaryTemplate": {
+      "header": "Lumi Launcher Crash Summary",
+      "env": "Environment: {{value}}",
+      "runtime": "Runtime: {{value}}",
+      "exitCode": "Exit code {{code}}",
+      "mods": "Mods: {{enabled}} enabled / {{total}} total",
+      "modsAllEnabled": "Mods: {{total}}",
+      "diagnosis": "Diagnosis: {{value}}",
+      "advice": "Suggested next step: {{value}}",
+      "suspects": "Suspected mods: {{value}}",
+      "evidence": "Key evidence: {{value}}"
+    },
     "rules": {
       "gpu_driver_crash": "Detected a native {{vendor}} OpenGL driver crash ({{driver}}). This is commonly caused by shader incompatibility with integrated GPU drivers or Java running on an integrated GPU. Set java.exe to High Performance in Windows Graphics settings, update your GPU driver, or switch to a recommended Java version.",
       "gpu_driver_crash_generic": "Detected a native graphics driver OpenGL crash. Update your GPU driver, adjust shader settings, or try the recommended Java runtime.",
@@ -507,6 +525,8 @@
     },
     "failed": "{{name}} failed to launch",
     "crashed": "{{name}} crashed",
+    "offlineGraceToast": "Network unavailable. Launched in verified offline grace mode (Singleplayer & LAN only).",
+    "offlineGraceHint": "Verified offline grace mode · Singleplayer & LAN only",
     "log": "View log",
     "stop": "Stop",
     "dismiss": "Dismiss"
@@ -566,7 +586,6 @@
     "quickFix": {
       "enableDohAndRetry": "Enable DoH & retry",
       "switchOfficialCdnAndRetry": "Switch official CDN & retry",
-      "enableMirrorFallbackRetry": "Allow mirror fallback & retry",
       "switchDirectAndRetry": "Switch to direct & retry",
       "lowerDiskPressureAndRetry": "Lower disk writers & retry",
       "lowerConcurrencyAndRetry": "Lower concurrency & retry",
@@ -1809,20 +1828,11 @@
     "customDohPlaceholder": "Leave blank for built-in defaults, e.g. https://dns.quad9.net/dns-query",
     "customDohInvalid": "Only valid public HTTPS (port 443) URLs are allowed; HTTP and private/loopback IPs are rejected.",
     "customDohSaved": "Custom DoH endpoint updated",
-    "sourcePolicy": "Download source routing",
-    "sourcePolicyHint": "Always anchored to official hashes; any invalid mirror response is cooled down for 10 min and falls back to official.",
-    "sourcePolicyMode": {
-      "officialOnly": "Official only",
-      "auto": "Auto",
-      "mirrorFirst": "Mirror first"
-    },
     "customMirrorLabel": "Custom compatible mirror root (optional)",
     "customMirrorHint": "Leave blank to use official sources directly. When set (format: <root>/<official-host>/<path>, e.g. https://mirror.example.com/libraries.minecraft.net/<path>), every file verifies official SHA-1/size and falls back automatically on mismatch; Microsoft auth and CurseForge keys never traverse it.",
     "customMirrorPlaceholder": "Leave blank for official sources (https://example.com)",
     "customMirrorInvalid": "Enter a valid public HTTPS URL without private IPs or custom ports.",
     "customMirrorSaved": "Custom download endpoint saved",
-    "modrinthFallback": "Modrinth emergency fallback on failure",
-    "modrinthFallbackHint": "Off by default; only used as fallback when Modrinth CDN fails repeatedly (CurseForge always uses official edges).",
     "game": "Game",
     "sync": "Instance sync",
     "syncPage": {
@@ -2493,6 +2503,7 @@
         "instance_busy": "A task is using this game folder. Wait for it to finish in the Task Center, then launch the game again.",
         "log_upload_empty": "This launch record has no log content to upload.",
         "log_upload_failed": "Could not upload the log to mclo.gs. Check your connection and try again.",
+        "offline_missing_files": "Currently in offline grace mode, but some game files for this instance are missing. Connect to the internet and launch once to download them.",
         "record_read_failed": "Could not read the launch record.",
         "record_reveal_failed": "Could not open the folder containing the launch record."
       },
@@ -2734,10 +2745,15 @@
     },
     "more": "More changes: {{n}}",
     "note": "This rolls back mods, shaders, and resource packs and keeps your worlds intact. You can undo the rollback anytime.",
+    "suspectsLabel": "Suspected mods",
+    "stillCrashingTitle": "Still crashing or want to pinpoint the cause?",
+    "stillCrashingHint": "Use bisect to isolate the conflicting mod automatically, or open the instance log to inspect and export diagnostics.",
+    "startBisect": "Launch bisect hunter",
+    "openCrashLog": "Open crash log & export",
     "later": "Later",
     "openTimeline": "Open timeline",
     "restore": "Roll back changes",
-    "restoreVerified": "Restore working setup",
+    "restoreVerified": "Restore last working setup",
     "restored": "Rolled back changes ({{n}})",
     "play": "Play",
     "recovered": "Lumi closed before “{{summary}}” finished for “{{instance}}”. The changes were rolled back. You can try again.",
@@ -3634,6 +3650,13 @@
     "searchPlaceholder": "Search Lab studios…",
     "filterLabel": "Filter Lab studios by category",
     "hallTitle": "All Studios",
+    "groups": {
+      "rescueTitle": "Quick Rescue",
+      "rescueSubtitle": "Start here for crashes, corrupted saves, or keybind conflicts",
+      "rescueBadge": "Quick Rescue",
+      "advancedTitle": "Advanced Workshops",
+      "advancedSubtitle": "Multiplayer diff, shader checks, coordinate & schematic tools, and migrations"
+    },
     "emptySearchTitle": "No matching Lab studios",
     "emptySearchHint": "Try another keyword or switch back to the All category.",
     "statusReady": "Open Beta",

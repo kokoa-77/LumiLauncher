@@ -4,7 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use launcher_core::auth::accounts::{AccountError, AccountStore, AccountView, VerifyError};
+use launcher_core::auth::accounts::{
+    Account, AccountError, AccountStore, AccountView, OFFLINE_GRACE_DAYS, VerifyError,
+    offline_grace_eligible,
+};
 use launcher_core::auth::microsoft::{self, AuthError, VerifiedSession};
 use launcher_core::auth::skin;
 use launcher_core::auth::tokens::{MemoryVault, SystemVault, TokenVault, VaultError};
@@ -13,7 +16,6 @@ use launcher_core::redact::Secret;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
 pub(crate) use crate::accounts_auth::ensure_verified_session;
 use crate::accounts_skins::spawn_profile_asset_refresh;
@@ -482,11 +484,57 @@ pub(crate) fn preflight(state: &AppState) -> Result<LaunchSelection, AppError> {
     })
 }
 
+/// 仅纯网络或微软服务不可达故障才允许尝试正版 30 天离线宽限降级；
+/// 任何明确拒权、封禁、失效或格式异常错误一律 100% 硬拦截。
+pub(crate) fn is_offline_grace_trigger(error: AuthError) -> bool {
+    matches!(error, AuthError::Unavailable | AuthError::Timeout)
+}
+
+fn has_valid_refresh_token(token: Option<&Secret<String>>) -> bool {
+    token.is_some_and(|secret| {
+        let raw = secret.expose();
+        !raw.is_empty() && raw.bytes().all(|byte| byte.is_ascii_graphic())
+    })
+}
+
+/// 在联网刷新失败后按 4 条硬门槛评估是否签发离线宽限启动授权：
+/// 1. 仅单人与局域网（`allow_offline_grace`）且错误为 `Unavailable | Timeout`；
+/// 2. 系统凭据库仍存有合法 `refresh_token`；
+/// 3. 账号为本机已验证 Microsoft 正版账号且在 30 天有效宽限期内（防御时钟回拨/未来时间）；
+/// 4. 授权代次未被切换/撤销且具备有效非 nil UUID。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn try_authorize_offline_grace(
+    authority: &LaunchAuthority,
+    selection_generation: u64,
+    account: &Account,
+    refresh_token: Option<&Secret<String>>,
+    allow_offline_grace: bool,
+    refresh_error: AuthError,
+    now_ms: f64,
+) -> Result<LaunchAccount, AppError> {
+    if !allow_offline_grace || !is_offline_grace_trigger(refresh_error) {
+        return Err(refresh_error.into());
+    }
+    if !has_valid_refresh_token(refresh_token) {
+        return Err(VerifyError::Relogin.into());
+    }
+    let Some(uuid) = account.verified_uuid() else {
+        return Err(VerifyError::Relogin.into());
+    };
+    if !offline_grace_eligible(account, now_ms, OFFLINE_GRACE_DAYS) {
+        return Err(refresh_error.into());
+    }
+    authority
+        .authorize_offline_grace(selection_generation, account.name.clone(), uuid)
+        .map_err(|error| AppError::from(launcher_core::launch::LaunchError::Authorization(error)))
+}
+
 pub(crate) async fn ready(
     app: &AppHandle,
     state: &AppState,
     selection: &LaunchSelection,
     cancel: &CancellationToken,
+    allow_offline_grace: bool,
 ) -> Result<LaunchAccount, AppError> {
     let accounts = &state.accounts;
     if let Some(warm) = accounts.take_warm_session(&selection.id, selection.generation) {
@@ -510,13 +558,51 @@ pub(crate) async fn ready(
     if account.id != selection.id {
         return Err(VerifyError::Changed.into());
     }
-    let expected_uuid = Uuid::parse_str(&account.uuid).map_err(|_| VerifyError::Relogin)?;
+    let expected_uuid = account.verified_uuid().ok_or(VerifyError::Relogin)?;
     let refresh_token = vault_load(&accounts.vault, &account.id)
         .await?
         .ok_or(VerifyError::Relogin)?;
 
     let client = state.auth_http_client();
-    let session = microsoft::refresh_with_client(&client, &refresh_token, cancel, |_| {}).await?;
+    let session = match microsoft::refresh_with_client(&client, &refresh_token, cancel, |_| {})
+        .await
+    {
+        Ok(session) => session,
+        Err(auth_err) => {
+            if cancel.is_cancelled() {
+                return Err(AuthError::Cancelled.into());
+            }
+            if accounts.authority.generation() != selection.generation
+                || accounts.store.get(&account.id).is_none()
+            {
+                return Err(VerifyError::Changed.into());
+            }
+            let now_ms = launcher_core::now_millis() as f64;
+            let offline = try_authorize_offline_grace(
+                &accounts.authority,
+                selection.generation,
+                &account,
+                Some(&refresh_token),
+                allow_offline_grace,
+                auth_err,
+                now_ms,
+            )?;
+            let code = AppError::from(auth_err).code;
+            tracing::info!(
+                account_id = %account.id,
+                reason = %code,
+                "Microsoft 认证服务不可达，已为 30 天宽限期内的正版账号签发单人/局域网离线启动授权"
+            );
+            accounts.set_health(
+                app,
+                &account.id,
+                AccountHealthStatus::NetworkError,
+                account.last_verified_at.or(Some(account.added_at)),
+                Some(code),
+            );
+            return Ok(offline);
+        }
+    };
     if session.profile().uuid != expected_uuid {
         return Err(VerifyError::Relogin.into());
     }
@@ -529,6 +615,9 @@ pub(crate) async fn ready(
         return Err(VerifyError::Changed.into());
     }
     vault_save(&accounts.vault, &account.id, session.refresh_token()).await?;
+    if let Err(error) = accounts.store.record_verified_at(&account.id) {
+        tracing::warn!(%error, account_id = %account.id, "更新正版账号最近核验时间失败");
+    }
     spawn_profile_asset_refresh(
         app.clone(),
         client,
@@ -702,5 +791,168 @@ mod tests {
         accounts.finish_onboarding().unwrap();
         assert!(!marker.exists());
         assert!(!accounts.onboarding_required(accounts.store.snapshot().onboarded));
+    }
+
+    fn verified_account_fixture(last_verified_at: Option<f64>, added_at: f64) -> Account {
+        let dir = tempfile::tempdir().unwrap();
+        let verified_json = match last_verified_at {
+            Some(ts) => format!(r#","lastVerifiedAt":{ts}"#),
+            None => String::new(),
+        };
+        std::fs::write(
+            dir.path().join("accounts.json"),
+            format!(
+                r#"{{"schemaVersion":3,"selected":"acc-1","onboarded":true,"accounts":[{{"id":"acc-1","kind":"microsoft","name":"Kokoa77","uuid":"54f2906a-88dd-444e-bcb3-c68132a30a57","addedAt":{added_at}{verified_json}}}]}}"#
+            ),
+        )
+        .unwrap();
+        AccountStore::open(dir.path(), true).current().unwrap()
+    }
+
+    #[test]
+    fn offline_grace_allows_singleplayer_within_30_days_on_network_outage() {
+        let authority = LaunchAuthority::default();
+        let generation = authority.generation();
+        let base = 1_700_000_000_000.0;
+        let day = 86_400_000.0;
+        let account = verified_account_fixture(Some(base), base - 60.0 * day);
+        let token = Secret::new("valid-ms-refresh-token".to_owned());
+
+        for outage in [AuthError::Unavailable, AuthError::Timeout] {
+            let launched = try_authorize_offline_grace(
+                &authority,
+                generation,
+                &account,
+                Some(&token),
+                true,
+                outage,
+                base + 29.0 * day,
+            )
+            .expect("30 天内断网单人启动应允许离线宽限");
+            assert!(launched.is_offline_grace());
+            assert_eq!(launched.name(), "Kokoa77");
+            assert_eq!(launched.token(), "0");
+        }
+    }
+
+    #[test]
+    fn offline_grace_blocks_expired_missing_token_multiplayer_clock_rollback_and_all_denials() {
+        let authority = LaunchAuthority::default();
+        let generation = authority.generation();
+        let base = 1_700_000_000_000.0;
+        let day = 86_400_000.0;
+        let account = verified_account_fixture(Some(base), base - 60.0 * day);
+        let token = Secret::new("valid-ms-refresh-token".to_owned());
+
+        // 1. 超过 30 天宽限期拒绝
+        let expired = try_authorize_offline_grace(
+            &authority,
+            generation,
+            &account,
+            Some(&token),
+            true,
+            AuthError::Unavailable,
+            base + 30.0 * day + 1.0,
+        )
+        .unwrap_err();
+        assert_eq!(expired.code, "auth.verify_failed");
+
+        // 2. 系统时钟回拨（now < last_verified_at）拒绝
+        let rollback = try_authorize_offline_grace(
+            &authority,
+            generation,
+            &account,
+            Some(&token),
+            true,
+            AuthError::Unavailable,
+            base - 5_000.0,
+        )
+        .unwrap_err();
+        assert_eq!(rollback.code, "auth.verify_failed");
+
+        // 3. 凭据库无 refresh_token 或空白无效 token 拒绝
+        let no_token = try_authorize_offline_grace(
+            &authority,
+            generation,
+            &account,
+            None,
+            true,
+            AuthError::Unavailable,
+            base + day,
+        )
+        .unwrap_err();
+        assert_eq!(no_token.code, "auth.relogin");
+        let empty_token = Secret::new("  ".to_owned());
+        let bad_token = try_authorize_offline_grace(
+            &authority,
+            generation,
+            &account,
+            Some(&empty_token),
+            true,
+            AuthError::Unavailable,
+            base + day,
+        )
+        .unwrap_err();
+        assert_eq!(bad_token.code, "auth.relogin");
+
+        // 4. 多人服务器 / Lumi Link（allow_offline_grace = false）拒绝
+        let multiplayer = try_authorize_offline_grace(
+            &authority,
+            generation,
+            &account,
+            Some(&token),
+            false,
+            AuthError::Unavailable,
+            base + day,
+        )
+        .unwrap_err();
+        assert_eq!(multiplayer.code, "auth.verify_failed");
+
+        // 5. 微软返回任何明确拒权/封禁/失效/畸形响应一律 100% 硬拦截
+        for hard_denial in [
+            AuthError::NoJavaLicense,
+            AuthError::NoJavaProfile,
+            AuthError::ReloginRequired,
+            AuthError::XboxAccountBanned,
+            AuthError::XboxProfileRequired,
+            AuthError::XboxRegionBlocked,
+            AuthError::XboxChildAccount,
+            AuthError::AccountRestricted,
+            AuthError::AppAccessDenied,
+            AuthError::InvalidResponse,
+            AuthError::RateLimited,
+            AuthError::Denied,
+            AuthError::Cancelled,
+        ] {
+            let err = try_authorize_offline_grace(
+                &authority,
+                generation,
+                &account,
+                Some(&token),
+                true,
+                hard_denial,
+                base + day,
+            )
+            .unwrap_err();
+            assert_eq!(
+                err.code,
+                AppError::from(hard_denial).code,
+                "{hard_denial:?} 必须硬拦截，绝不能降级放行"
+            );
+        }
+
+        // 6. 授权代次被撤销（切换/删除账号）拒绝
+        authority.revoke();
+        let revoked = try_authorize_offline_grace(
+            &authority,
+            generation,
+            &account,
+            Some(&token),
+            true,
+            AuthError::Unavailable,
+            base + day,
+        )
+        .unwrap_err();
+        assert_eq!(revoked.code, "auth.account_changed");
     }
 }

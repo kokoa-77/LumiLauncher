@@ -1202,7 +1202,6 @@ export type DownloadSettings = {
 	claimFolder: string | null,
 	/**  网络代理设置：跟随系统 / 直连 / 自定义 HTTP 或 SOCKS5 */
 	proxy: ProxySettings,
-	sourcePolicy?: DownloadSourcePolicy,
 	concurrencyMode?: ConcurrencyMode,
 	segmentMode?: SegmentMode,
 	maxSegmentsPerFile?: number,
@@ -1218,12 +1217,7 @@ export type DownloadSettings = {
 	customDohUrl?: string | null,
 	/**  用户自定义的公网 HTTPS 下载端点（受三道闸防 SSRF；仅在开启社区兼容编译特性时生效） */
 	customMirrorRoot?: string | null,
-	/**  Modrinth 官方连败应急回退开关（默认关；CurseForge 永远直连） */
-	modrinthFallbackMirror?: boolean,
 };
-
-/**  下载源策略（固定直连官方源 `OfficialOnly`） */
-export type DownloadSourcePolicy = "officialOnly" | "auto" | "mirrorFirst";
 
 /**  拖进来的东西和这个实例对不对得上 */
 export type DropCheck = {
@@ -2962,7 +2956,7 @@ export type ProxyTestResult = {
 	error: string | null,
 };
 
-export type QuickFixAction = "enableDohAndRetry" | "switchOfficialCdnAndRetry" | "enableMirrorFallbackRetry" | "switchDirectAndRetry" | "lowerDiskPressureAndRetry" | "lowerConcurrencyAndRetry" | "openDateTimeSettings" | "openStorageClean" | "openProxySettings" | "openDiagnostics";
+export type QuickFixAction = "enableDohAndRetry" | "switchOfficialCdnAndRetry" | "switchDirectAndRetry" | "lowerDiskPressureAndRetry" | "lowerConcurrencyAndRetry" | "openDateTimeSettings" | "openStorageClean" | "openProxySettings" | "openDiagnostics";
 
 export type QuickFixResult = {
 	applied: boolean,
@@ -3214,6 +3208,8 @@ export type SessionSnapshot = {
 	error: string | null,
 	/**  这一次的启动记录编号（「日志」页签据此知道哪一条是正在运行的） */
 	recordId: string | null,
+	/**  本次启动是否使用「已验证正版账号 30 天断网离线宽限」模式（仅单人与局域网） */
+	offlineGrace?: boolean,
 };
 
 /**  游戏会话状态变了（启动中 → 加载中 → 主菜单 → 进入世界 → 退出 / 崩溃）。 */

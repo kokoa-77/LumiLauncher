@@ -235,6 +235,16 @@ impl AppState {
         Some(next)
     }
 
+    /// 沿用当前代理设置仅重建 HTTP 下载连接池（保留 DoH 刚刚标记的故障主机避让与冷却状态）。
+    pub fn reset_http_pools(&self) -> Result<(), HttpError> {
+        let next = self.engine.reset_pools()?;
+        *self.client.write().unwrap_or_else(|e| e.into_inner()) = next.clone();
+        self.curseforge.set_client(next.clone());
+        self.telemetry.set_client(next.clone());
+        self.link.update_general_client(next);
+        Ok(())
+    }
+
     /// 热同步设置页修改的下载调优参数到全局下载引擎。
     pub fn apply_download_settings(&self, cfg: &DownloadSettings) {
         self.engine.apply_settings(cfg);

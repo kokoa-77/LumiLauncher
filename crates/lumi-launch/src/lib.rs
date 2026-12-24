@@ -23,10 +23,16 @@ pub mod stats;
 pub use args::QuickPlay;
 pub use log::{LogLevel, LogLine, LogParser, decode_line};
 pub use memory::MemoryChoice;
-pub use policy::LaunchParameterError;
+pub use policy::{LaunchParameterError, has_multiplayer_game_args};
 pub use prepare::{
     LaunchError, LaunchOptions, PrepareContext, PrepareProgress, PreparedLaunch, prepare,
 };
+
+/// 判断原始自定义游戏参数字符串是否包含多人直连或 Realms 参数（与启动拆参完全一致）。
+pub fn has_multiplayer_custom_args(raw_game_args: &str) -> bool {
+    let parsed = jvm::split_args(raw_game_args);
+    policy::has_multiplayer_game_args(&parsed)
+}
 pub use record::{
     LaunchOutcome, LaunchRecord, LaunchTimings, QuickPlayRecord, RecordEnd, RecordLog, RecordWriter,
 };

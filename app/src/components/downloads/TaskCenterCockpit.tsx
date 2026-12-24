@@ -127,8 +127,20 @@ const SpeedSparkline = memo(function SpeedSparkline({
   );
 });
 
+const QUICK_FIX_LABEL_KEYS: Record<QuickFixAction, string> = {
+  enableDohAndRetry: "tasks.quickFix.enableDohAndRetry",
+  switchOfficialCdnAndRetry: "tasks.quickFix.switchOfficialCdnAndRetry",
+  switchDirectAndRetry: "tasks.quickFix.switchDirectAndRetry",
+  lowerDiskPressureAndRetry: "tasks.quickFix.lowerDiskPressureAndRetry",
+  lowerConcurrencyAndRetry: "tasks.quickFix.lowerConcurrencyAndRetry",
+  openDateTimeSettings: "tasks.quickFix.openDateTimeSettings",
+  openStorageClean: "tasks.quickFix.openStorageClean",
+  openProxySettings: "tasks.quickFix.openProxySettings",
+  openDiagnostics: "tasks.quickFix.openDiagnostics",
+};
+
 function fixActionLabel(action: QuickFixAction, t: (k: string) => string): string {
-  return t(`tasks.quickFix.${action}`);
+  return t(QUICK_FIX_LABEL_KEYS[action]);
 }
 
 function DiagnosisCard({
@@ -148,7 +160,10 @@ function DiagnosisCard({
     setBusy(true);
     try {
       const res = unwrap(await commands.netApplyQuickFix(action, failedJobId));
-      if (res.message) toast.success(res.message);
+      if (res.message) {
+        if (res.applied) toast.success(res.message);
+        else toast.warning(res.message);
+      }
       if (res.openSettingsSection) {
         openSettings(res.openSettingsSection as SettingsSection, res.focusSettingId ?? null);
         onApplied();
@@ -159,6 +174,8 @@ function DiagnosisCard({
       setBusy(false);
     }
   };
+
+  const secondaryFix = diagnosis.secondaryFix;
 
   return (
     <Notice
@@ -183,14 +200,14 @@ function DiagnosisCard({
           >
             {fixActionLabel(diagnosis.primaryFix, t)}
           </Button>
-          {diagnosis.secondaryFix && (
+          {secondaryFix && (
             <Button
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => void runFix(diagnosis.secondaryFix as QuickFixAction)}
+              onClick={() => void runFix(secondaryFix)}
             >
-              {fixActionLabel(diagnosis.secondaryFix, t)}
+              {fixActionLabel(secondaryFix, t)}
             </Button>
           )}
         </>

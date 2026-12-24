@@ -21,6 +21,9 @@ pub struct SessionSnapshot {
     pub error: Option<String>,
     /// 这一次的启动记录编号（「日志」页签据此知道哪一条是正在运行的）
     pub record_id: Option<String>,
+    /// 本次启动是否使用「已验证正版账号 30 天断网离线宽限」模式（仅单人与局域网）
+    #[serde(default)]
+    pub offline_grace: bool,
 }
 
 struct Session {
@@ -65,6 +68,7 @@ impl Sessions {
                     started_at: now,
                     error: None,
                     record_id: None,
+                    offline_grace: false,
                 },
                 stop: stop.clone(),
                 log: VecDeque::new(),
@@ -116,6 +120,18 @@ impl Sessions {
         let mut sessions = self.lock();
         let session = sessions.get_mut(instance_id)?;
         session.snapshot.record_id = Some(record_id.to_owned());
+        Some(session.snapshot.clone())
+    }
+
+    /// 标记本次会话是否处于正版离线宽限模式
+    pub fn set_offline_grace(
+        &self,
+        instance_id: &str,
+        offline_grace: bool,
+    ) -> Option<SessionSnapshot> {
+        let mut sessions = self.lock();
+        let session = sessions.get_mut(instance_id)?;
+        session.snapshot.offline_grace = offline_grace;
         Some(session.snapshot.clone())
     }
 

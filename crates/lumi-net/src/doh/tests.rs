@@ -547,3 +547,33 @@ async fn system_lookup_prioritized_puts_fresh_ips_before_bad_ips() {
     assert_eq!(addrs[0].ip(), fresh_ip);
     assert_eq!(addrs[1].ip(), bad_ip);
 }
+
+#[test]
+fn mark_host_degraded_for_retry_blacklists_last_ip_and_promotes_official_fallback() {
+    let doh = Doh::new(true).unwrap();
+    let host = "maven.neoforged.net";
+    let bad_ip: IpAddr = "151.101.1.10".parse().unwrap();
+    doh.last_served.lock().unwrap().insert(
+        host.to_owned(),
+        ServedRecord {
+            ip: bad_ip,
+            provider_id: Some("cf_secondary"),
+        },
+    );
+    assert!(doh.set_preferred_pop_ip(host, bad_ip, Duration::from_secs(60)));
+    assert!(!doh.is_host_degraded(host));
+
+    doh.mark_host_degraded_for_retry(host);
+
+    assert!(doh.is_host_degraded(host));
+    assert_eq!(doh.preferred_pop_ip(host), None);
+    assert!(doh.all_ips_bad(host, &[bad_ip]));
+    let candidates = crate::official_fallback_urls(
+        "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml",
+        Some(&doh),
+    );
+    assert_eq!(
+        candidates.first().map(String::as_str),
+        Some("https://neoforged.forgecdn.net/releases/net/neoforged/neoforge/maven-metadata.xml")
+    );
+}

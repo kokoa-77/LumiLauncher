@@ -60,7 +60,6 @@ const settings: Settings = {
   telemetryEnabled: true,
   download: {
     dohEnabled: true,
-    sourcePolicy: "officialOnly",
     concurrencyMode: "auto",
     maxConcurrency: 32,
     segmentMode: "auto",
@@ -73,7 +72,6 @@ const settings: Settings = {
     localReuseEnabled: true,
     customDohUrl: null,
     customMirrorRoot: null,
-    modrinthFallbackMirror: false,
     moveClaimedFiles: false,
     preferredPlatform: "modrinth",
     autoDependencies: true,

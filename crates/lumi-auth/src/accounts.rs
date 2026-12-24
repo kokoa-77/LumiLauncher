@@ -14,6 +14,9 @@ use lumi_foundation::fs::{AtomicWriteError, ReadJsonError, read_json, write_json
 
 pub const ACCOUNTS_FILE: &str = "accounts.json";
 const SCHEMA: u32 = 3;
+/// 已在本机验证过的正版 Microsoft 账号在纯断网/服务不可达时的离线宽限天数（仅单人与局域网）。
+pub const OFFLINE_GRACE_DAYS: u64 = 30;
+const MS_PER_DAY: f64 = 86_400_000.0;
 
 /// 账户种类。启动器只保存和接受官方 Microsoft 账户；文件里若有无法识别的未知条目，读取时直接忽略。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +49,9 @@ pub struct Account {
     #[serde(default)]
     pub capes: Vec<AccountCape>,
     pub added_at: f64,
+    /// 最近一次在线通过 Microsoft + Mojang 正版核验的 Unix 毫秒时间戳；老数据为空时以 `added_at` 兜底。
+    #[serde(default)]
+    pub last_verified_at: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -83,9 +89,39 @@ impl Account {
         Uuid::parse_str(&self.uuid).unwrap_or_default()
     }
 
-    fn verified_uuid(&self) -> Option<Uuid> {
-        Uuid::parse_str(&self.uuid).ok()
+    pub fn verified_uuid(&self) -> Option<Uuid> {
+        Uuid::parse_str(&self.uuid).ok().filter(|u| !u.is_nil())
     }
+}
+
+pub(crate) fn is_valid_player_name(name: &str) -> bool {
+    (1..=16).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
+/// 判断已在本机验证过的正版账号是否处于离线宽限有效期内：
+/// - 必须为 Microsoft 正版账号、具备合法非 nil UUID 与合法玩家名；
+/// - 基准时间取 `last_verified_at`（老数据缺省时以 `added_at` 兜底）；
+/// - 必须满足 `0 <= now_ms - verified_at <= grace_days * 86_400_000`，同时防御系统时钟回拨与异常未来时间。
+pub fn offline_grace_eligible(account: &Account, now_ms: f64, grace_days: u64) -> bool {
+    if account.kind != AccountKind::Microsoft
+        || account.verified_uuid().is_none()
+        || !is_valid_player_name(&account.name)
+        || grace_days == 0
+        || !now_ms.is_finite()
+        || now_ms <= 0.0
+    {
+        return false;
+    }
+    let verified_at = account.last_verified_at.unwrap_or(account.added_at);
+    if !verified_at.is_finite() || verified_at <= 0.0 {
+        return false;
+    }
+    let elapsed = now_ms - verified_at;
+    let max_grace_ms = (grace_days as f64) * MS_PER_DAY;
+    elapsed.is_finite() && max_grace_ms.is_finite() && elapsed >= 0.0 && elapsed <= max_grace_ms
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -321,6 +357,7 @@ impl AccountStore {
         capes: Option<Vec<AccountCape>>,
     ) -> Result<(String, bool), AccountError> {
         let profile = session.profile();
+        let now = lumi_foundation::now_millis() as f64;
         let mut file = self.lock();
         let mut next = file.clone();
         let existing = next
@@ -340,6 +377,7 @@ impl AccountStore {
                 if let Some(capes) = capes {
                     account.capes = capes;
                 }
+                account.last_verified_at = Some(now);
                 account.id.clone()
             }
             None => {
@@ -351,7 +389,8 @@ impl AccountStore {
                     uuid: profile.uuid.hyphenated().to_string(),
                     skin,
                     capes: capes.unwrap_or_default(),
-                    added_at: lumi_foundation::now_millis() as f64,
+                    added_at: now,
+                    last_verified_at: Some(now),
                 });
                 id
             }
@@ -359,6 +398,26 @@ impl AccountStore {
         next.selected = Some(id.clone());
         self.save(&mut file, next)?;
         Ok((id, new_account))
+    }
+
+    /// 原子记录账号最近一次通过在线官方验证的时间戳。
+    pub fn record_verified_at(&self, account_id: &str) -> Result<(), AccountError> {
+        self.record_verified_at_ms(account_id, lumi_foundation::now_millis() as f64)
+    }
+
+    pub fn record_verified_at_ms(&self, account_id: &str, now_ms: f64) -> Result<(), AccountError> {
+        if !now_ms.is_finite() || now_ms <= 0.0 {
+            return Ok(());
+        }
+        let mut file = self.lock();
+        let mut next = file.clone();
+        let account = next
+            .accounts
+            .iter_mut()
+            .find(|account| account.id == account_id)
+            .ok_or(AccountError::NotFound)?;
+        account.last_verified_at = Some(now_ms);
+        self.save(&mut file, next)
     }
 
     /// 用于兼容旧调用路径；内部会按先落凭据后写元信息的顺序完成保存。
@@ -369,6 +428,7 @@ impl AccountStore {
         vault: &dyn TokenVault,
     ) -> Result<(), VerifyError> {
         let profile = session.profile();
+        let now = lumi_foundation::now_millis() as f64;
         let existing_id = {
             let file = self.lock();
             file.accounts
@@ -395,6 +455,7 @@ impl AccountStore {
                 } else if profile.skin_url.is_none() {
                     account.skin = None;
                 }
+                account.last_verified_at = Some(now);
             }
             None => {
                 next.accounts.push(Account {
@@ -404,7 +465,8 @@ impl AccountStore {
                     uuid: profile.uuid.hyphenated().to_string(),
                     skin,
                     capes: Vec::new(),
-                    added_at: lumi_foundation::now_millis() as f64,
+                    added_at: now,
+                    last_verified_at: Some(now),
                 });
             }
         }
@@ -490,16 +552,15 @@ impl AccountStore {
             return Err(VerifyError::Changed);
         }
         vault.save(&expected.id, session.refresh_token())?;
-        if current.name != session.profile().name {
-            let mut next = file.clone();
-            let account = next
-                .accounts
-                .iter_mut()
-                .find(|account| account.id == expected.id)
-                .ok_or(VerifyError::Changed)?;
-            account.name.clone_from(&session.profile().name);
-            self.save(&mut file, next)?;
-        }
+        let mut next = file.clone();
+        let account = next
+            .accounts
+            .iter_mut()
+            .find(|account| account.id == expected.id)
+            .ok_or(VerifyError::Changed)?;
+        account.name.clone_from(&session.profile().name);
+        account.last_verified_at = Some(lumi_foundation::now_millis() as f64);
+        self.save(&mut file, next)?;
         Ok(())
     }
 
@@ -705,5 +766,123 @@ mod tests {
         let saved = store.get("fixed-target-id").unwrap();
         assert_eq!(saved.skin, Some(cached_skin));
         assert_eq!(saved.capes, cached_capes);
+        assert!(saved.last_verified_at.is_some());
+    }
+
+    #[test]
+    fn offline_grace_eligibility_enforces_window_uuid_and_clock_rollback() {
+        let base = 1_700_000_000_000.0;
+        let day = MS_PER_DAY;
+        let account = Account {
+            id: "acc-1".to_owned(),
+            kind: AccountKind::Microsoft,
+            name: "Kokoa77".to_owned(),
+            uuid: "54f2906a-88dd-444e-bcb3-c68132a30a57".to_owned(),
+            skin: None,
+            capes: Vec::new(),
+            added_at: base - 100.0 * day,
+            last_verified_at: Some(base),
+        };
+
+        // 0 天、15 天、恰好 30 天边界均放行
+        assert!(offline_grace_eligible(&account, base, OFFLINE_GRACE_DAYS));
+        assert!(offline_grace_eligible(
+            &account,
+            base + 15.0 * day,
+            OFFLINE_GRACE_DAYS
+        ));
+        assert!(offline_grace_eligible(
+            &account,
+            base + 30.0 * day,
+            OFFLINE_GRACE_DAYS
+        ));
+
+        // 超过 30 天 1 毫秒即拒绝
+        assert!(!offline_grace_eligible(
+            &account,
+            base + 30.0 * day + 1.0,
+            OFFLINE_GRACE_DAYS
+        ));
+
+        // 防御系统时钟往回调（now < verified_at）与被篡改的未来时间
+        assert!(!offline_grace_eligible(
+            &account,
+            base - 1_000.0,
+            OFFLINE_GRACE_DAYS
+        ));
+        let mut future_verified = account.clone();
+        future_verified.last_verified_at = Some(base + 365.0 * day);
+        assert!(!offline_grace_eligible(
+            &future_verified,
+            base,
+            OFFLINE_GRACE_DAYS
+        ));
+
+        // 老数据缺少 last_verified_at 时以 added_at 兜底
+        let mut legacy = account.clone();
+        legacy.added_at = base;
+        legacy.last_verified_at = None;
+        assert!(offline_grace_eligible(
+            &legacy,
+            base + 29.0 * day,
+            OFFLINE_GRACE_DAYS
+        ));
+        assert!(!offline_grace_eligible(
+            &legacy,
+            base + 31.0 * day,
+            OFFLINE_GRACE_DAYS
+        ));
+
+        // 无效 UUID、nil UUID、非法玩家名、非正版账号、NaN 全部拒绝
+        let mut bad_uuid = account.clone();
+        bad_uuid.uuid = "not-a-uuid".to_owned();
+        assert!(!offline_grace_eligible(&bad_uuid, base, OFFLINE_GRACE_DAYS));
+
+        let mut nil_uuid = account.clone();
+        nil_uuid.uuid = Uuid::nil().hyphenated().to_string();
+        assert!(!offline_grace_eligible(&nil_uuid, base, OFFLINE_GRACE_DAYS));
+
+        let mut bad_name = account.clone();
+        bad_name.name = "Bad Name!".to_owned();
+        assert!(!offline_grace_eligible(&bad_name, base, OFFLINE_GRACE_DAYS));
+
+        let mut unsupported = account.clone();
+        unsupported.kind = AccountKind::Unsupported;
+        assert!(!offline_grace_eligible(
+            &unsupported,
+            base,
+            OFFLINE_GRACE_DAYS
+        ));
+
+        assert!(!offline_grace_eligible(
+            &account,
+            f64::NAN,
+            OFFLINE_GRACE_DAYS
+        ));
+        assert!(!offline_grace_eligible(&account, base, 0));
+    }
+
+    #[test]
+    fn record_verified_at_persists_atomically_across_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = AccountStore::open(dir.path(), true);
+        let uuid = Uuid::parse_str("54f2906a-88dd-444e-bcb3-c68132a30a57").unwrap();
+        let profile = super::super::microsoft::MinecraftProfile {
+            uuid,
+            name: "Steve".to_owned(),
+            skin_url: None,
+            slim: false,
+            capes: Vec::new(),
+        };
+        let session = VerifiedSession::for_test(profile);
+        let (id, _) = store
+            .upsert_session_metadata("acc-persist", &session, None, None)
+            .unwrap();
+        let stamped = 1_750_000_000_000.0;
+        store.record_verified_at_ms(&id, stamped).unwrap();
+
+        let reopened = AccountStore::open(dir.path(), true);
+        let loaded = reopened.get(&id).unwrap();
+        assert_eq!(loaded.last_verified_at, Some(stamped));
     }
 }

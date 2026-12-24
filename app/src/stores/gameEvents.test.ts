@@ -5,6 +5,16 @@ const handlers = vi.hoisted(() => ({}) as Record<string, (event: { payload?: unk
 const failing = vi.hoisted(() => new Set<string>());
 const stopped = vi.hoisted(() => [] as string[]);
 const logError = vi.hoisted(() => vi.fn());
+const toastInfo = vi.hoisted(() => vi.fn());
+
+vi.mock("sonner", () => ({
+  toast: {
+    info: toastInfo,
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+  },
+}));
 
 vi.mock("@/lib/bindings", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/bindings")>();
@@ -57,6 +67,7 @@ afterEach(() => {
   failing.clear();
   stopped.length = 0;
   logError.mockClear();
+  toastInfo.mockClear();
   gameEvents.resetReconcileForTest();
 });
 
@@ -155,5 +166,42 @@ describe("窗口回到前台时和后端对账", () => {
     expect(commands.jobsList).toHaveBeenCalledTimes(1);
     await reconcile?.(t0 + 5_000);
     expect(commands.jobsList).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("正版离线宽限模式温和提示", () => {
+  it("同一次运行仅提示一次，新的启动会再次提示，非离线宽限或已退出不提示", async () => {
+    useGameStore.setState({
+      refreshInstances: vi.fn(async () => {}),
+      refreshRecentWorlds: vi.fn(async () => {}),
+    });
+    const stop = await initGameEvents();
+
+    const base = {
+      instanceId: "inst-1",
+      startedAt: 1000,
+      error: null,
+      recordId: "rec-1",
+      offlineGrace: true,
+    };
+
+    handlers.sessionUpdated?.({ payload: { ...base, state: { kind: "starting" } } });
+    handlers.sessionUpdated?.({ payload: { ...base, state: { kind: "loading" } } });
+    handlers.sessionUpdated?.({ payload: { ...base, state: { kind: "inWorld" } } });
+    expect(toastInfo).toHaveBeenCalledTimes(1);
+
+    // 非离线宽限或已退出状态不重复提示
+    handlers.sessionUpdated?.({ payload: { ...base, state: { kind: "exited" } } });
+    handlers.sessionUpdated?.({
+      payload: { ...base, startedAt: 1500, offlineGrace: false, state: { kind: "starting" } },
+    });
+    expect(toastInfo).toHaveBeenCalledTimes(1);
+
+    // 新一次离线宽限启动再次提示一次
+    handlers.sessionUpdated?.({
+      payload: { ...base, startedAt: 2000, state: { kind: "starting" } },
+    });
+    expect(toastInfo).toHaveBeenCalledTimes(2);
+    stop();
   });
 });

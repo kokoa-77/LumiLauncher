@@ -1,8 +1,14 @@
+import { Crosshair, ScrollText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { unwrap } from "@/lib/api";
-import { commands, type RollbackOffer } from "@/lib/bindings";
+import { type CrashDiagnosis, commands, type RollbackOffer } from "@/lib/bindings";
+import {
+  hasActionableCrashDiagnosis,
+  resolveCrashDiagnosisHeadline,
+  resolveCrashDiagnosisHint,
+} from "@/lib/crashDiagnosis";
 import { formatDateTime } from "@/lib/format";
 import { logError, reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
@@ -13,6 +19,7 @@ import { SpotArt } from "./art/SpotArt";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { HoverHint } from "./ui/HoverCard";
+import { Notice } from "./ui/Notice";
 import { Tag } from "./ui/Tag";
 
 /** 弹窗里最多列几项改动，多的折成「还有 N 项」（不做长列表） */
@@ -20,23 +27,35 @@ const MAX_SHOWN = 8;
 
 interface Pending {
   instanceId: string;
+  recordId: string | null;
   offer: RollbackOffer;
 }
 
 /**
- * 「永不玩坏」：游戏崩溃后，如果和「能玩的时候」比改过东西，问一句要不要回去。
- * 回去只动模组 / 光影 / 材质包；拿掉的文件留在内容仓库里，可以在改动历史里撤销。
+ * 「永不玩坏」三阶梯崩溃急救弹窗：
+ * 1) 按需拉取本次崩溃的说人话诊断与嫌犯模组（加载失败或无诊断时静默降级，不挡回滚）；
+ * 2) 展示改动清单并提供「一键回到上次能玩的状态」与时间线入口；
+ * 3) 提供「查看崩溃日志与导出」与「一键启动二分抓凶」直达入口。
  */
 export function CrashRollbackDialog() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const sessions = useGameStore((s) => s.sessions);
   const instances = useGameStore((s) => s.instances);
   const launch = useGameStore((s) => s.launch);
   const bumpContent = useGameStore((s) => s.bumpContent);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [diagnosis, setDiagnosis] = useState<CrashDiagnosis | null>(null);
   const [busy, setBusy] = useState(false);
   // 每次崩溃只问一次（按实例 + 那次启动的开始时间区分）
   const asked = useRef<Record<string, number | null>>({});
+
+  const pendingInstanceId = pending?.instanceId ?? null;
+  const recordsVersion = useGameStore((s) =>
+    pendingInstanceId ? (s.recordsVersion[pendingInstanceId] ?? 0) : 0,
+  );
+  const activeRecordId =
+    pending?.recordId ??
+    (pendingInstanceId ? (sessions[pendingInstanceId]?.recordId ?? null) : null);
 
   useEffect(() => {
     for (const session of Object.values(sessions)) {
@@ -44,12 +63,14 @@ export function CrashRollbackDialog() {
       if (asked.current[session.instanceId] === session.startedAt) continue;
       asked.current[session.instanceId] = session.startedAt;
       const instanceId = session.instanceId;
+      const recordId = session.recordId ?? null;
       void (async () => {
         const autoOpenLog = useAppStore.getState().settings?.game.autoOpenCrashLog ?? true;
         try {
           const offer = unwrap(await commands.contentCrashOffer(instanceId));
           if (offer) {
-            setPending({ instanceId, offer });
+            setDiagnosis(null);
+            setPending({ instanceId, recordId, offer });
           } else if (autoOpenLog) {
             void useGameStore.getState().openLog(instanceId);
           }
@@ -64,8 +85,35 @@ export function CrashRollbackDialog() {
     }
   }, [sessions]);
 
+  // 弹窗打开后按需拉取当前崩溃会话记录的诊断结论；launchRecordSaved 刷新 recordsVersion 时同步更新
+  useEffect(() => {
+    void recordsVersion;
+    if (!pendingInstanceId || !activeRecordId) {
+      setDiagnosis(null);
+      return;
+    }
+    let cancelled = false;
+    commands
+      .launchRecordDiagnosis(pendingInstanceId, activeRecordId)
+      .then(unwrap)
+      .then((result) => {
+        if (!cancelled) setDiagnosis(result);
+      })
+      .catch((error: unknown) => {
+        // 诊断失败时静默降级，不阻断回滚主流程
+        logError(error, "读取崩溃急救诊断");
+        if (!cancelled) setDiagnosis(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingInstanceId, activeRecordId, recordsVersion]);
+
   const close = () => {
-    if (!busy) setPending(null);
+    if (!busy) {
+      setPending(null);
+      setDiagnosis(null);
+    }
   };
 
   const restore = async () => {
@@ -76,6 +124,7 @@ export function CrashRollbackDialog() {
       const count = unwrap(await commands.contentRestoreSnapshot(instanceId));
       bumpContent();
       setPending(null);
+      setDiagnosis(null);
       playLumiSound("rollback");
       toast.success(t("safety.restored", { n: count }), {
         action: { label: t("safety.play"), onClick: () => void launch(instanceId) },
@@ -87,10 +136,47 @@ export function CrashRollbackDialog() {
     }
   };
 
+  const openTimeline = () => {
+    if (!pending) return;
+    const targetId = pending.instanceId;
+    setPending(null);
+    setDiagnosis(null);
+    void router.navigate(`/instances/${encodeURIComponent(targetId)}?tab=content&timeline=1`);
+  };
+
+  const openCrashLog = () => {
+    if (!pending) return;
+    const targetId = pending.instanceId;
+    const targetRecordId = activeRecordId;
+    setPending(null);
+    setDiagnosis(null);
+    void router.navigate(
+      targetRecordId
+        ? `/instances/${encodeURIComponent(targetId)}?tab=log&record=${encodeURIComponent(targetRecordId)}`
+        : `/instances/${encodeURIComponent(targetId)}?tab=log`,
+    );
+  };
+
+  const openBisect = () => {
+    if (!pending) return;
+    const targetId = pending.instanceId;
+    setPending(null);
+    setDiagnosis(null);
+    void router.navigate(`/lab/bisect?instance=${encodeURIComponent(targetId)}`);
+  };
+
   const offer = pending?.offer;
-  const name = instances.find((i) => i.id === pending?.instanceId)?.name ?? pending?.instanceId;
+  const instance = instances.find((i) => i.id === pending?.instanceId);
+  const name = instance?.name ?? pending?.instanceId;
   const shown = offer?.changes.slice(0, MAX_SHOWN) ?? [];
   const hidden = offer?.changes.slice(MAX_SHOWN) ?? [];
+  const showDiagnosis = hasActionableCrashDiagnosis(diagnosis);
+  const diagnosisHeadline =
+    showDiagnosis && diagnosis ? resolveCrashDiagnosisHeadline(diagnosis, i18n.language, t) : null;
+  const diagnosisHint =
+    showDiagnosis && diagnosis
+      ? resolveCrashDiagnosisHint(diagnosis, i18n.language, !instance?.linked, t)
+      : null;
 
   return (
     <Dialog
@@ -101,18 +187,7 @@ export function CrashRollbackDialog() {
       footer={
         <>
           {pending && (
-            <Button
-              variant="ghost"
-              disabled={busy}
-              className="mr-auto"
-              onClick={() => {
-                const targetId = pending.instanceId;
-                setPending(null);
-                void router.navigate(
-                  `/instances/${encodeURIComponent(targetId)}?tab=content&timeline=1`,
-                );
-              }}
-            >
+            <Button variant="ghost" disabled={busy} className="mr-auto" onClick={openTimeline}>
               {t("safety.openTimeline")}
             </Button>
           )}
@@ -127,7 +202,36 @@ export function CrashRollbackDialog() {
     >
       {offer && (
         <div className="flex flex-col gap-3">
-          <SpotArt kind="rollback" className="size-24 self-center" />
+          {showDiagnosis && diagnosis && diagnosisHeadline && (
+            <Notice
+              tone="danger"
+              role="status"
+              title={diagnosisHeadline}
+              footer={
+                diagnosis.suspects.length > 0 ? (
+                  <>
+                    <span className="self-center text-fg-muted text-xs">
+                      {t("safety.suspectsLabel")}
+                    </span>
+                    {diagnosis.suspects.map((suspect) => (
+                      <Tag key={suspect}>{suspect}</Tag>
+                    ))}
+                  </>
+                ) : undefined
+              }
+            >
+              {diagnosisHint && <p className="select-text">{diagnosisHint}</p>}
+              {diagnosis.evidence && (
+                <p className="mt-1 line-clamp-2 select-text break-all font-mono text-fg-muted text-xs">
+                  {diagnosis.evidence}
+                </p>
+              )}
+            </Notice>
+          )}
+          <SpotArt
+            kind="rollback"
+            className={showDiagnosis ? "size-20 self-center" : "size-24 self-center"}
+          />
           <p className="text-fg-muted text-sm">
             {t(offer.verified ? "safety.introVerified" : "safety.intro", {
               name,
@@ -163,6 +267,22 @@ export function CrashRollbackDialog() {
             )}
           </ul>
           <p className="text-fg-muted text-xs">{t("safety.note")}</p>
+          <div className="lumi-mat-card flex flex-wrap items-center justify-between gap-3 rounded-panel p-3.5">
+            <div className="min-w-44 flex-1">
+              <p className="font-medium text-fg text-sm">{t("safety.stillCrashingTitle")}</p>
+              <p className="mt-0.5 text-fg-muted text-xs">{t("safety.stillCrashingHint")}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" disabled={busy} onClick={openCrashLog}>
+                <ScrollText className="size-4" aria-hidden />
+                {t("safety.openCrashLog")}
+              </Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={openBisect}>
+                <Crosshair className="size-4" aria-hidden />
+                {t("safety.startBisect")}
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </Dialog>

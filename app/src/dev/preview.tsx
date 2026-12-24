@@ -754,7 +754,6 @@ let settings = {
   },
   download: {
     dohEnabled: true,
-    sourcePolicy: "officialOnly",
     concurrencyMode: "auto",
     maxConcurrency: 32,
     segmentMode: "auto",
@@ -767,7 +766,6 @@ let settings = {
     localReuseEnabled: true,
     customDohUrl: null,
     customMirrorRoot: null,
-    modrinthFallbackMirror: false,
     moveClaimedFiles: false,
     preferredPlatform: "modrinth",
     autoDependencies: true,
@@ -947,6 +945,7 @@ function fakeLaunch(instanceId: string) {
     startedAt,
     error: null,
     recordId: null,
+    offlineGrace: false,
   });
   const jobId = `job-launch-${startedAt}`;
   const job = (state: string) => ({

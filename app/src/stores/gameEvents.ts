@@ -33,6 +33,16 @@ export function isActive(session: SessionSnapshot | undefined): boolean {
 
 /** 复制实例的任务 → 复制出来的实例 ID（复制完提示里「去看看」用） */
 const copyTargets = new Map<string, string>();
+/** 已提示过「正版离线宽限模式」的运行会话（按实例 + 启动时间去重，每次启动仅提示一次） */
+const offlineGraceNotified = new Map<string, number | null>();
+
+function maybeNotifyOfflineGrace(session: SessionSnapshot): void {
+  if (!session.offlineGrace || !isActive(session)) return;
+  const seen = offlineGraceNotified.get(session.instanceId);
+  if (offlineGraceNotified.has(session.instanceId) && seen === session.startedAt) return;
+  offlineGraceNotified.set(session.instanceId, session.startedAt);
+  toast.info(i18n.t("capsule.offlineGraceToast"));
+}
 
 export function rememberCopy(jobId: string, instanceId: string): void {
   copyTargets.set(jobId, instanceId);
@@ -220,6 +230,7 @@ export async function reconcileOnFocus(now = Date.now()): Promise<void> {
     const merged = mergeFromBackend(store.getState().sessions, sessions.value, (s) => s.instanceId);
     sessionChanges = merged.changed;
     if (sessionChanges > 0) store.setState({ sessions: merged.next });
+    for (const session of sessions.value) maybeNotifyOfflineGrace(session);
   } else {
     logError(sessions.reason, "回到前台时读取游戏会话");
   }
@@ -232,9 +243,10 @@ export async function reconcileOnFocus(now = Date.now()): Promise<void> {
     .catch((error: unknown) => console.error("写入启动器日志失败", error));
 }
 
-/** 测试用：清掉对账节流的计时 */
+/** 测试用：清掉对账节流的计时与离线宽限提示去重状态 */
 export function resetReconcileForTest() {
   lastReconcileAt = Number.NEGATIVE_INFINITY;
+  offlineGraceNotified.clear();
 }
 
 /** 订阅后端事件并读取初始状态。返回取消订阅的函数。 */
@@ -313,6 +325,7 @@ export async function initGameEvents(): Promise<() => void> {
     sessionUpdated: () =>
       events.sessionUpdated.listen(({ payload }) => {
         store.setState((s) => ({ sessions: { ...s.sessions, [payload.instanceId]: payload } }));
+        maybeNotifyOfflineGrace(payload);
         // 启动后「上次游玩」变了，首页顺序要更新
         if (payload.state.kind === "starting") void store.getState().refreshInstances();
         // 游戏退出后天数、游玩时长、截图都会变

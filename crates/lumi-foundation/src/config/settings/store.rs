@@ -68,6 +68,8 @@ pub(super) fn migrate(mut value: serde_json::Value) -> serde_json::Value {
     }
     if let Some(download) = value.get_mut("download").and_then(|v| v.as_object_mut()) {
         download.remove("source");
+        download.remove("sourcePolicy");
+        download.remove("modrinthFallbackMirror");
         if !download.contains_key("concurrencyMode") {
             let max_conc = download
                 .get("maxConcurrency")

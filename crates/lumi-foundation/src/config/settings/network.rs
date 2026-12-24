@@ -5,17 +5,6 @@ use super::{
     DEFAULT_SEGMENTS_PER_FILE, Platform,
 };
 
-/// 下载源策略（固定直连官方源 `OfficialOnly`）
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(rename_all = "camelCase")]
-pub enum DownloadSourcePolicy {
-    #[default]
-    OfficialOnly,
-    Auto,
-    MirrorFirst,
-}
-
 /// 并发调度模式
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -214,8 +203,6 @@ pub struct DownloadSettings {
 
     // ── 扩展下载配置字段（均带 #[serde(default)] 保持向后兼容）──
     #[serde(default)]
-    pub source_policy: DownloadSourcePolicy,
-    #[serde(default)]
     pub concurrency_mode: ConcurrencyMode,
     #[serde(default)]
     pub segment_mode: SegmentMode,
@@ -241,9 +228,6 @@ pub struct DownloadSettings {
     /// 用户自定义的公网 HTTPS 下载端点（受三道闸防 SSRF；仅在开启社区兼容编译特性时生效）
     #[serde(default)]
     pub custom_mirror_root: Option<String>,
-    /// Modrinth 官方连败应急回退开关（默认关；CurseForge 永远直连）
-    #[serde(default)]
-    pub modrinth_fallback_mirror: bool,
 }
 
 impl Default for DownloadSettings {
@@ -258,7 +242,6 @@ impl Default for DownloadSettings {
             preserve_local_affixes_on_update: true,
             claim_folder: None,
             proxy: ProxySettings::default(),
-            source_policy: DownloadSourcePolicy::OfficialOnly,
             concurrency_mode: ConcurrencyMode::Auto,
             segment_mode: SegmentMode::Auto,
             max_segments_per_file: DEFAULT_SEGMENTS_PER_FILE,
@@ -270,7 +253,6 @@ impl Default for DownloadSettings {
             local_reuse_enabled: true,
             custom_doh_url: None,
             custom_mirror_root: None,
-            modrinth_fallback_mirror: false,
         }
     }
 }

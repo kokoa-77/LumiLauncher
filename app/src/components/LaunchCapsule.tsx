@@ -73,6 +73,11 @@ export function LaunchCapsule() {
     else title = t(`capsule.state.${kind}`, { name });
   }
 
+  const subtitle =
+    session?.error ??
+    jobProgressLabel(progress?.message ?? null, t) ??
+    (session?.offlineGrace && !failed ? t("capsule.offlineGraceHint") : null);
+
   return (
     <AnimatePresence>
       {session && (
@@ -112,11 +117,7 @@ export function LaunchCapsule() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-sm">{title}</p>
-                {(session.error || progress?.message) && (
-                  <p className="truncate text-fg-muted text-xs">
-                    {session.error ?? jobProgressLabel(progress?.message ?? null, t)}
-                  </p>
-                )}
+                {subtitle && <p className="truncate text-fg-muted text-xs">{subtitle}</p>}
               </div>
               <Button
                 variant="ghost"

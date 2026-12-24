@@ -23,6 +23,7 @@ use launcher_core::net::{
 use launcher_core::paths::GameDir;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
+#[cfg(target_os = "windows")]
 use tauri_plugin_opener::OpenerExt;
 
 use crate::discover::ServerJoin;
@@ -442,6 +443,114 @@ pub struct QuickFixResult {
     pub retried_job_id: Option<String>,
 }
 
+/// 读取触发本次一键修复的目标故障主机（优先匹配失败任务回执与任务诊断，再回退当前活跃诊断）。
+fn failed_host_for_quick_fix(state: &AppState, job_id: Option<&str>) -> Option<String> {
+    if let Some(jid) = job_id {
+        let from_receipt = state
+            .failure_receipts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(jid)
+            .and_then(|(_, diag, _)| diag.as_ref()?.host.clone());
+        if from_receipt.is_some() {
+            return from_receipt;
+        }
+        let from_job = state
+            .jobs
+            .find(jid)
+            .and_then(|(snap, _)| snap.diagnosis.and_then(|d| d.host));
+        if from_job.is_some() {
+            return from_job;
+        }
+    }
+    state
+        .engine
+        .runtime_metrics()
+        .active_diagnosis
+        .and_then(|d| d.host)
+}
+
+/// 综合配置/网络动作结果与自动重试结果，真实反映 `applied` 与面向用户的中文提示（绝不虚报成功）。
+fn finalize_retry_quick_fix(
+    base_message: &str,
+    settings_changed: bool,
+    action_applied: bool,
+    retry_outcome: Option<Result<String, AppError>>,
+) -> (bool, String, Option<String>) {
+    match retry_outcome {
+        Some(Ok(new_id)) => (
+            true,
+            format!("{base_message}，已重新开始下载"),
+            Some(new_id),
+        ),
+        Some(Err(err)) => {
+            if settings_changed {
+                (
+                    true,
+                    format!(
+                        "{base_message}，但自动重试失败：{}，请手动点击重试",
+                        err.message
+                    ),
+                    None,
+                )
+            } else {
+                (
+                    false,
+                    format!("{base_message}，但自动重试失败：{}", err.message),
+                    None,
+                )
+            }
+        }
+        None => {
+            if settings_changed || action_applied {
+                (true, format!("{base_message}，请重试下载"), None)
+            } else {
+                (
+                    false,
+                    format!("{base_message}，当前没有可自动重试的失败任务"),
+                    None,
+                )
+            }
+        }
+    }
+}
+
+/// 汇总系统「日期与时间」设置跳转结果（不吞错，失败时如实返回 `applied = false`）。
+fn date_time_quick_fix_result(open_res: Result<(), String>) -> QuickFixResult {
+    match open_res {
+        Ok(()) => QuickFixResult {
+            applied: true,
+            message: "已打开系统日期与时间设置".to_owned(),
+            open_settings_section: None,
+            focus_setting_id: None,
+            retried_job_id: None,
+        },
+        Err(error) => {
+            tracing::warn!(%error, "打开系统日期与时间设置失败");
+            QuickFixResult {
+                applied: false,
+                message: "无法自动打开系统日期与时间设置，请手动前往系统设置核对日期与时区"
+                    .to_owned(),
+                open_settings_section: None,
+                focus_setting_id: None,
+                retried_job_id: None,
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn open_system_date_time_settings(app: &AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url("ms-settings:dateandtime", None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn open_system_date_time_settings(_app: &AppHandle) -> Result<(), String> {
+    Err("当前操作系统暂不支持一键拉起系统日期设置页面".to_owned())
+}
+
 /// 驾驶舱诊断卡一键自愈执行器：自动调优配置，并在有可恢复失败任务时直接重跑失败项。
 #[tauri::command]
 #[specta::specta]
@@ -451,84 +560,165 @@ pub async fn net_apply_quick_fix(
     action: QuickFixAction,
     job_id: Option<String>,
 ) -> Result<QuickFixResult, AppError> {
-    if quick_fix_changes_settings(action) {
+    let diag_host = failed_host_for_quick_fix(&state, job_id.as_deref());
+    let settings_changed = if quick_fix_changes_settings(action) {
         crate::settings::update(&app, &state, |s| {
             quick_fix_settings(action, s);
             Ok(())
-        })?;
-    }
-    let mut should_retry = false;
-    let mut section: Option<String> = None;
-    let mut focus: Option<String> = None;
-    let message: String;
+        })?
+        .changed
+    } else {
+        false
+    };
 
-    match action {
-        QuickFixAction::EnableDohAndRetry => {
-            state.engine.metrics().set_diagnosis(None);
-            should_retry = true;
-            message = "已开启 DoH 防污染解析并准备重试".to_owned();
-        }
+    let (base_message, action_applied) = match action {
+        QuickFixAction::EnableDohAndRetry => (
+            if settings_changed {
+                "已开启 DoH 防污染解析"
+            } else {
+                "DoH 防污染解析已处于开启状态"
+            },
+            settings_changed,
+        ),
         QuickFixAction::SwitchDirectAndRetry => {
-            state.engine.metrics().set_diagnosis(None);
-            should_retry = true;
-            message = "已切换为直连并重建连接池".to_owned();
+            let pool_reset_ok = if settings_changed {
+                true
+            } else {
+                match state.reset_http_pools() {
+                    Ok(()) => true,
+                    Err(error) => {
+                        tracing::warn!(%error, "一键切换直连时重建连接池失败");
+                        false
+                    }
+                }
+            };
+            let msg = if settings_changed {
+                "已切换为直连并重建连接池"
+            } else if pool_reset_ok {
+                "当前已是直连，已重建官方连接池"
+            } else {
+                "当前已是直连，但重建连接池失败"
+            };
+            (msg, settings_changed || pool_reset_ok)
         }
         QuickFixAction::SwitchOfficialCdnAndRetry => {
-            state.engine.metrics().set_diagnosis(None);
-            should_retry = true;
-            message = "已标记故障节点避让并重试下载".to_owned();
+            if let Some(host) = diag_host.as_deref() {
+                state.engine.doh().mark_host_degraded_for_retry(host);
+            }
+            let pool_reset_ok = match state.reset_http_pools() {
+                Ok(()) => true,
+                Err(error) => {
+                    tracing::warn!(%error, "一键切换官方源时重建连接池失败");
+                    false
+                }
+            };
+            let msg = if settings_changed {
+                if pool_reset_ok {
+                    "已清除自定义下载端点并重建官方连接池"
+                } else {
+                    "已清除自定义下载端点并切回官方源"
+                }
+            } else if diag_host.is_some() {
+                if pool_reset_ok {
+                    "已避让当前故障节点并重建官方连接池"
+                } else {
+                    "已标记当前故障节点避让"
+                }
+            } else if pool_reset_ok {
+                "已重建直连官方连接池"
+            } else {
+                "重建直连官方连接池失败"
+            };
+            (
+                msg,
+                settings_changed || diag_host.is_some() || pool_reset_ok,
+            )
         }
-        QuickFixAction::LowerDiskPressureAndRetry => {
-            state.engine.metrics().set_diagnosis(None);
-            should_retry = true;
-            message = "已将并发磁盘写入降至 2 路并关闭大文件分段".to_owned();
-        }
-        QuickFixAction::LowerConcurrencyAndRetry => {
-            state.engine.metrics().set_diagnosis(None);
-            should_retry = true;
-            message = "已收敛全局并发与分段数，避开限流阈值".to_owned();
-        }
+        QuickFixAction::LowerDiskPressureAndRetry => (
+            if settings_changed {
+                "已将并发磁盘写入降至 2 路并关闭大文件分段"
+            } else {
+                "并发磁盘写入已处于低压力配置"
+            },
+            settings_changed,
+        ),
+        QuickFixAction::LowerConcurrencyAndRetry => (
+            if settings_changed {
+                "已收敛全局并发与分段数，避开限流阈值"
+            } else {
+                "全局并发与分段数已处于低并发配置"
+            },
+            settings_changed,
+        ),
         QuickFixAction::OpenDateTimeSettings => {
-            let _ = app
-                .opener()
-                .open_url("ms-settings:dateandtime", None::<&str>);
-            message = "已尝试打开 Windows 日期与时间设置".to_owned();
+            return Ok(date_time_quick_fix_result(open_system_date_time_settings(
+                &app,
+            )));
         }
         QuickFixAction::OpenStorageClean => {
-            section = Some("worlds".to_owned());
-            focus = Some("storage".to_owned());
-            message = "已定位到存储清理设置".to_owned();
+            return Ok(QuickFixResult {
+                applied: true,
+                message: "已定位到存储清理设置".to_owned(),
+                open_settings_section: Some("worlds".to_owned()),
+                focus_setting_id: Some("storage".to_owned()),
+                retried_job_id: None,
+            });
         }
         QuickFixAction::OpenProxySettings => {
-            section = Some("download".to_owned());
-            focus = Some("proxy".to_owned());
-            message = "已定位到网络代理设置".to_owned();
+            return Ok(QuickFixResult {
+                applied: true,
+                message: "已定位到网络代理设置".to_owned(),
+                open_settings_section: Some("download".to_owned()),
+                focus_setting_id: Some("proxy".to_owned()),
+                retried_job_id: None,
+            });
         }
         QuickFixAction::OpenDiagnostics => {
-            section = Some("download".to_owned());
-            focus = Some("netdiag".to_owned());
-            message = "已定位到网络连通性诊断".to_owned();
+            return Ok(QuickFixResult {
+                applied: true,
+                message: "已定位到网络连通性诊断".to_owned(),
+                open_settings_section: Some("download".to_owned()),
+                focus_setting_id: Some("netdiag".to_owned()),
+                retried_job_id: None,
+            });
         }
-        QuickFixAction::EnableMirrorFallbackRetry => {
-            section = Some("download".to_owned());
-            focus = Some("netdiag".to_owned());
-            message = "已定位到网络连通性诊断".to_owned();
-        }
-    }
+    };
 
-    let retried_job_id = if should_retry && let Some(jid) = job_id {
-        jobs_retry_failed(app.clone(), jid).await.ok()
+    let retry_outcome = if let Some(jid) = job_id {
+        match jobs_retry_failed(app.clone(), jid.clone()).await {
+            Ok(new_id) => Some(Ok(new_id)),
+            Err(err) => {
+                tracing::warn!(
+                    job_id = %jid,
+                    action = ?action,
+                    code = %err.code,
+                    error = %err.message,
+                    "一键修复后自动重试任务失败"
+                );
+                Some(Err(err))
+            }
+        }
     } else {
         None
     };
 
+    let (applied, message, retried_job_id) = finalize_retry_quick_fix(
+        base_message,
+        settings_changed,
+        action_applied,
+        retry_outcome,
+    );
+
+    if applied || retried_job_id.is_some() {
+        state.engine.metrics().set_diagnosis(None);
+    }
     emit_metrics_snapshot(&app, &state);
 
     Ok(QuickFixResult {
-        applied: true,
+        applied,
         message,
-        open_settings_section: section,
-        focus_setting_id: focus,
+        open_settings_section: None,
+        focus_setting_id: None,
         retried_job_id,
     })
 }
@@ -538,6 +728,7 @@ fn quick_fix_changes_settings(action: QuickFixAction) -> bool {
     matches!(
         action,
         QuickFixAction::EnableDohAndRetry
+            | QuickFixAction::SwitchOfficialCdnAndRetry
             | QuickFixAction::SwitchDirectAndRetry
             | QuickFixAction::LowerDiskPressureAndRetry
             | QuickFixAction::LowerConcurrencyAndRetry
@@ -549,6 +740,7 @@ fn quick_fix_settings(action: QuickFixAction, settings: &mut Settings) {
     let download = &mut settings.download;
     match action {
         QuickFixAction::EnableDohAndRetry => download.doh_enabled = true,
+        QuickFixAction::SwitchOfficialCdnAndRetry => download.custom_mirror_root = None,
         QuickFixAction::SwitchDirectAndRetry => download.proxy.mode = ProxyMode::Direct,
         QuickFixAction::LowerDiskPressureAndRetry => {
             download.disk_write_mode = DiskWriteMode::Manual;
@@ -561,12 +753,10 @@ fn quick_fix_settings(action: QuickFixAction, settings: &mut Settings) {
             download.segment_mode = SegmentMode::Auto;
             download.max_segments_per_file = download.max_segments_per_file.min(4);
         }
-        QuickFixAction::SwitchOfficialCdnAndRetry
-        | QuickFixAction::OpenDateTimeSettings
+        QuickFixAction::OpenDateTimeSettings
         | QuickFixAction::OpenStorageClean
         | QuickFixAction::OpenProxySettings
-        | QuickFixAction::OpenDiagnostics
-        | QuickFixAction::EnableMirrorFallbackRetry => {}
+        | QuickFixAction::OpenDiagnostics => {}
     }
 }
 
@@ -763,13 +953,114 @@ mod tests {
             QuickFixAction::OpenStorageClean,
             QuickFixAction::OpenProxySettings,
             QuickFixAction::OpenDiagnostics,
-            QuickFixAction::SwitchOfficialCdnAndRetry,
-            QuickFixAction::EnableMirrorFallbackRetry,
         ] {
+            assert!(!quick_fix_changes_settings(action), "{action:?}");
             let mut s = launcher_core::config::Settings::default();
             quick_fix_settings(action, &mut s);
             assert_eq!(s, launcher_core::config::Settings::default(), "{action:?}");
         }
+    }
+
+    #[test]
+    fn switch_official_cdn_clears_custom_mirror_and_is_noop_when_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path().join("settings.json"));
+
+        // 无自定义镜像时：不改动任何持久化设置（changed == false）
+        let unchanged = store
+            .update(|s| {
+                quick_fix_settings(QuickFixAction::SwitchOfficialCdnAndRetry, s);
+                Ok::<_, SettingsError>(())
+            })
+            .unwrap();
+        assert!(!unchanged.changed);
+        assert_eq!(unchanged.current.settings.download.custom_mirror_root, None);
+
+        // 配置了自定义镜像时：真正清除并切回纯官方源（changed == true）
+        store
+            .patch(&serde_json::json!({
+                "download": { "customMirrorRoot": "https://mirror.example.org/mc" }
+            }))
+            .unwrap();
+        assert_eq!(
+            store.get().download.custom_mirror_root.as_deref(),
+            Some("https://mirror.example.org/mc")
+        );
+        let cleared = store
+            .update(|s| {
+                quick_fix_settings(QuickFixAction::SwitchOfficialCdnAndRetry, s);
+                Ok::<_, SettingsError>(())
+            })
+            .unwrap();
+        assert!(cleared.changed);
+        assert_eq!(cleared.current.settings.download.custom_mirror_root, None);
+        assert_eq!(
+            SettingsStore::open(store.path())
+                .get()
+                .download
+                .custom_mirror_root,
+            None
+        );
+    }
+
+    #[test]
+    fn finalize_retry_quick_fix_reflects_failures_and_applied_honestly() {
+        // 1. 重试成功：applied 为 true 且带回新 job_id
+        let (applied, msg, retried) =
+            finalize_retry_quick_fix("已重建直连官方连接池", false, true, Some(Ok("j-2".into())));
+        assert!(applied);
+        assert_eq!(retried.as_deref(), Some("j-2"));
+        assert!(msg.contains("已重新开始下载"));
+
+        // 2. 未改动任何设置且重试失败：applied 必须为 false，消息包含真实失败原因
+        let err = AppError::new("jobs.not_found", "找不到这个任务，可能已经清掉了");
+        let (applied, msg, retried) =
+            finalize_retry_quick_fix("已重建直连官方连接池", false, true, Some(Err(err)));
+        assert!(!applied);
+        assert_eq!(retried, None);
+        assert!(msg.contains("自动重试失败"));
+        assert!(msg.contains("找不到这个任务"));
+
+        // 3. 已改动持久化设置但重试失败：applied 为 true（设置生效），同时如实告知重试失败原因
+        let err = AppError::new("jobs.not_retryable", "这个任务不能重试，请重新操作一次");
+        let (applied, msg, retried) = finalize_retry_quick_fix(
+            "已清除自定义下载端点并重建官方连接池",
+            true,
+            true,
+            Some(Err(err)),
+        );
+        assert!(applied);
+        assert_eq!(retried, None);
+        assert!(msg.contains("自动重试失败"));
+        assert!(msg.contains("这个任务不能重试"));
+
+        // 4. 无 job_id：既没改设置也没做网络动作时 applied 必须为 false
+        let (applied, msg, retried) =
+            finalize_retry_quick_fix("DoH 防污染解析已处于开启状态", false, false, None);
+        assert!(!applied);
+        assert_eq!(retried, None);
+        assert!(msg.contains("没有可自动重试的失败任务"));
+
+        // 5. 无 job_id 但真的改了设置或重建了连接池：applied 为 true，不撒谎说已重试
+        let (applied, msg, retried) =
+            finalize_retry_quick_fix("已开启 DoH 防污染解析", true, true, None);
+        assert!(applied);
+        assert_eq!(retried, None);
+        assert!(msg.contains("请重试下载"));
+        assert!(!msg.contains("已重新开始下载"));
+    }
+
+    #[test]
+    fn open_date_time_quick_fix_surfaces_opener_failure() {
+        let ok = date_time_quick_fix_result(Ok(()));
+        assert!(ok.applied);
+        assert!(ok.message.contains("日期与时间"));
+
+        let failed = date_time_quick_fix_result(Err("Access denied".to_owned()));
+        assert!(!failed.applied);
+        assert!(failed.message.contains("无法自动打开"));
+        assert_eq!(failed.open_settings_section, None);
+        assert_eq!(failed.retried_job_id, None);
     }
 
     #[test]

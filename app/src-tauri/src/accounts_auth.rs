@@ -331,6 +331,9 @@ pub(crate) async fn ensure_verified_session(
         return Err(VerifyError::Changed.into());
     }
     vault_save(&accounts.vault, &account.id, session.refresh_token()).await?;
+    if let Err(error) = accounts.store.record_verified_at(&account.id) {
+        tracing::warn!(%error, account_id = %account.id, "更新正版账号最近核验时间失败");
+    }
     spawn_profile_asset_refresh(
         app.clone(),
         client,
