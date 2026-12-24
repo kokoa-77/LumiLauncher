@@ -15,11 +15,8 @@ import { toast } from "sonner";
 import { BisectActiveBanner } from "@/components/instance/content/BisectActiveBanner";
 import { ContentActionModals } from "@/components/instance/content/ContentActionModals";
 import { ContentListHeader } from "@/components/instance/content/ContentListHeader";
-import type {
-  InspectingModDeps,
-  ModTitleInfo,
-  PendingModImpact,
-} from "@/components/instance/ModImpactDialog";
+import type { ModRelationTarget } from "@/components/instance/content/ModRelationDialog";
+import type { ModTitleInfo, PendingModImpact } from "@/components/instance/ModImpactDialog";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HoverHint } from "@/components/ui/HoverCard";
@@ -90,7 +87,7 @@ export function ContentTab({
 
   const [items, setItems] = useState<ContentItem[] | null>(null);
   const [modDeps, setModDeps] = useState<Record<string, ModDepInfo>>({});
-  const [inspectingDeps, setInspectingDeps] = useState<InspectingModDeps | null>(null);
+  const [inspectingDeps, setInspectingDeps] = useState<ModRelationTarget | null>(null);
   const [pendingImpact, setPendingImpact] = useState<PendingModImpact | null>(null);
   const [impactBusy, setImpactBusy] = useState(false);
   const [refreshingLocal, setRefreshingLocal] = useState(false);
@@ -745,15 +742,12 @@ export function ContentTab({
                   onToggle={(enabled) => void toggle(item, enabled)}
                   onToggleLock={() => void toggleLock(item)}
                   onSwitchVersion={() => setSwitchingItem(item)}
-                  onInspectDeps={() => {
-                    const info = modDeps[item.fileName];
-                    if (info)
-                      setInspectingDeps({
-                        fileName: item.fileName,
-                        title: item.titleZh ?? item.title,
-                        info,
-                      });
-                  }}
+                  onInspectDeps={() =>
+                    setInspectingDeps({
+                      fileName: item.fileName,
+                      title: item.titleZh ?? item.title,
+                    })
+                  }
                   onUpdate={() => {
                     const update = updates[item.fileName];
                     if (update) void runUpdate([update]);

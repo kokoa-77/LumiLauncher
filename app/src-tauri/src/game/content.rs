@@ -9,7 +9,7 @@ use launcher_core::content::modrinth::{
 use launcher_core::content::{
     BatchResolveItem, BatchResolveResult, ContentItem, ContentKind, ContentSource,
     FileNamingOptions, HistoryView, ImpactAction, InstanceContent, ModDepsGraph, ModImpactReport,
-    RollbackOffer, SearchSort, TimelineView, UpdateCheckResult, UpdateInfo,
+    ModRelationsView, RollbackOffer, SearchSort, TimelineView, UpdateCheckResult, UpdateInfo,
 };
 use launcher_core::instance::{Instance, LoaderKind};
 use launcher_core::jobs::{JobSource, JobState, ProgressUnit};
@@ -963,5 +963,22 @@ pub async fn content_mod_impact(
     tauri::async_runtime::spawn_blocking(move || content.analyze_mod_impact(&file_names, action))
         .await
         .map_err(|e| AppError::new("content.impact_failed", "分析模组影响失败").with_detail(e))?
+        .map_err(AppError::from)
+}
+
+/// 按需探测单个模组（`.jar` / `.jar.disabled`）的 Jar-in-Jar 嵌套子模组与依赖/冲突关系详情。
+#[tauri::command]
+#[specta::specta]
+pub async fn content_mod_relations(
+    state: State<'_, AppState>,
+    instance_id: String,
+    file_name: String,
+) -> Result<ModRelationsView, AppError> {
+    let content = content_of(&state, &instance_id)?;
+    tauri::async_runtime::spawn_blocking(move || content.mod_relations(&file_name))
+        .await
+        .map_err(|e| {
+            AppError::new("content.relations_failed", "读取模组嵌套与依赖关系失败").with_detail(e)
+        })?
         .map_err(AppError::from)
 }

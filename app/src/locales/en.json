@@ -43,6 +43,9 @@
     "signOut": "Sign out",
     "confirmSignOut": "Confirm",
     "refreshSession": "Refresh",
+    "quickSwitchTitle": "Quick switch account",
+    "quickSwitchHint": "Right-click to switch accounts",
+    "switchedToast": "Switched to account “{{name}}”",
     "reopenBrowser": "Reopen browser",
     "copyUrl": "Copy sign-in link",
     "copiedUrl": "Link copied",
@@ -772,8 +775,29 @@
       "enter": "Connect",
       "enterServer": "Connect to {{name}}",
       "empty": "No servers yet",
-      "emptyHint": "Click Add in Discover, or add a server from the in-game Multiplayer menu.",
-      "find": "Find servers"
+      "emptyHint": "Click Add in Discover, or use Add server above to add one directly.",
+      "find": "Find servers",
+      "add": "Add server",
+      "addTitle": "Add multiplayer server",
+      "editTitle": "Edit multiplayer server",
+      "editServer": "Edit {{name}}",
+      "removeServer": "Remove {{name}}",
+      "nameLabel": "Server name",
+      "namePlaceholder": "e.g. Survival SMP",
+      "addressLabel": "Server address",
+      "addressPlaceholder": "e.g. play.example.com or 127.0.0.1:25565",
+      "addressHint": "Supports domain, IPv4/IPv6, and optional custom port (default 25565).",
+      "addBtn": "Add",
+      "saveBtn": "Save",
+      "errorEmptyName": "Enter a server name.",
+      "errorBadAddress": "Enter a valid server address without spaces.",
+      "addedToast": "Added server “{{name}}”",
+      "updatedToast": "Saved server “{{name}}”",
+      "removedToast": "Removed server “{{name}}”",
+      "removeConfirmTitle": "Remove server?",
+      "removeConfirmHint": "This will remove “{{name}}” ({{address}}) from this instance's multiplayer list. Other instances won't be affected.",
+      "removeConfirmBtn": "Remove",
+      "linkedReadonly": "Linked external instances are read-only. Edit the server list in the original launcher."
     },
     "screenshots": {
       "openFolder": "Open screenshots folder",
@@ -1099,6 +1123,40 @@
       "confirmRemoveAnyway": "Remove anyway",
       "confirmRemoveOnly": "Remove selected only",
       "confirmRemoveWithOrphans": "Remove & clean ({{n}})"
+    },
+    "relations": {
+      "viewEntry": "Dependencies & nested",
+      "embeddedBadge": "{{n}} nested",
+      "embeddedBadgeHint": "Bundles {{n}} embedded Jar-in-Jar sub-mods or libraries. Click to inspect.",
+      "dialogTitle": "Dependencies & nested · {{name}}",
+      "loadFailed": "Could not read mod metadata",
+      "retry": "Retry",
+      "modId": "Mod ID",
+      "loaderLibrary": "Library",
+      "provides": "Provides:",
+      "conflictAlertTitle": "{{n}} conflict declaration(s) matched in this instance",
+      "conflictAlertHint": "Mods declared incompatible with this mod are present in this instance. Review the conflicts below to avoid crashes.",
+      "searchPlaceholder": "Filter nested mods, dependencies, or conflicts…",
+      "embeddedTitle": "Embedded Jar-in-Jar mods ({{n}})",
+      "embeddedEmpty": "No embedded Jar-in-Jar sub-mods or libraries found in this archive.",
+      "breaksTitle": "Conflicts / breaks ({{n}})",
+      "breaksStatus": {
+        "conflictActive": "Conflict active",
+        "conflictDisabled": "Installed (disabled)",
+        "conflictClear": "Not installed"
+      },
+      "dependsTitle": "Dependencies ({{n}})",
+      "dependsEmpty": "No dependencies declared in mod metadata.",
+      "required": "Required",
+      "optional": "Optional",
+      "status": {
+        "matchedEnabled": "Satisfied",
+        "matchedDisabled": "Installed (disabled)",
+        "builtin": "Built-in / Loader",
+        "missing": "Missing",
+        "missingOptional": "Not installed"
+      },
+      "requiredByEmpty": "No other installed mods in this instance depend on this mod."
     }
   },
   "discover": {
@@ -2251,7 +2309,23 @@
     "cardTheme": "Card theme",
     "export": "Export PNG card",
     "exported": "Weekly play card saved",
-    "localNote": "All play stats are stored locally on this device and never uploaded."
+    "localNote": "All play stats are stored locally on this device and never uploaded.",
+    "heatmap": {
+      "title": "Play activity heatmap",
+      "rangeLabel": "Heatmap range",
+      "range12w": "12 weeks",
+      "range1y": "Past year",
+      "empty": "No play activity in this period",
+      "emptyHint": "Calendar tiles light up locally by day as you play.",
+      "noPlay": "No play",
+      "weekdayMon": "Mon",
+      "weekdayWed": "Wed",
+      "weekdayFri": "Fri",
+      "summary": "{{days}} active days · {{duration}} total",
+      "ariaLabel": "Play activity heatmap, {{days}} active days, {{duration}} total",
+      "less": "Less",
+      "more": "More"
+    }
   },
   "error": {
     "unexpected": "Something went wrong. The error was logged.",
@@ -2483,8 +2557,14 @@
       },
       "server": {
         "bad_address": "Enter a valid server address.",
+        "duplicate_address": "This server address is already in the list.",
+        "empty_name": "Server name cannot be empty.",
         "list_corrupt": "Lumi could not read the server list file. It left the file as it was.",
-        "list_failed": "Could not read or save the server list."
+        "list_failed": "Could not read or save the server list.",
+        "not_found": "This server entry could not be found."
+      },
+      "servers": {
+        "linked_readonly": "Linked external instances are read-only. Edit the server list in the original launcher."
       },
       "settings": {
         "export_failed": "Could not export the settings file.",
@@ -2695,9 +2775,14 @@
       "search": "Search Discover",
       "worlds": "Continue playing",
       "instances": "Instances",
+      "accounts": "Accounts",
       "pages": "Pages and settings",
       "actions": "Actions"
     },
+    "accountActiveBadge": "Active",
+    "switchAccountSubtitle": "Switch account",
+    "accountCurrentHint": "Currently active Microsoft account",
+    "accountSwitchPreviewHint": "Press Enter to switch to this Microsoft account",
     "hint": {
       "move": "↑↓ Select",
       "run": "Enter Run",
@@ -4059,6 +4144,19 @@
         "allMatchedNotice": "The recommended local instance matches all enabled host mods.",
         "hostVersionTag": "Host: {{ver}}",
         "guestVersionTag": "Local: {{ver}}",
+        "queueReadyTitle": "{{count}} missing mods available on official platforms",
+        "queueReadyBody": "Add missing mods to the install queue and resolve downloads from Modrinth or CurseForge. Multiplayer never transfers mod files over P2P.",
+        "queueMixedBody": "Queue {{resolvable}} mods with official platform IDs for batch install. {{manual}} local or unknown-source mods must be obtained manually.",
+        "queueInstallBtn": "Queue & Install ({{count}})",
+        "openDiscoverQueueBtn": "Open Queue in Discover",
+        "inCartTag": "Queued",
+        "manualOnlyTitle": "Local or unknown-source mods require manual download",
+        "manualOnlyBody": "These {{count}} missing mods have no Modrinth or CurseForge project ID. Lumi never transfers mod files over P2P or fabricates download links; ask the host where to obtain them manually.",
+        "manualSourceTag": "Local / unknown",
+        "manualSourceHint": "Local or unknown-source mod must be obtained manually (missing Modrinth and CurseForge project IDs; no download link will be fabricated).",
+        "queuedToast": "Added {{count}} missing mods to the install queue",
+        "alreadyQueuedToast": "All {{count}} missing mods are already in the install queue; preparing install plan",
+        "queueLimitToast": "Added {{added}} missing mods; {{skipped}} skipped because the install queue limit ({{max}}) was reached",
         "clientOnlyNote": "For reference only: visual or client-side mods are often optional. Note that the tunnel forwards TCP only, so UDP voice chat mods cannot work."
       }
     },

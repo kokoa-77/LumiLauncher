@@ -218,6 +218,8 @@ export const commands = {
 	contentModDeps: (instanceId: string) => typedError<ModDepsGraph, AppError>(__TAURI_INVOKE("content_mod_deps", { instanceId })),
 	/**  停用或卸载指定模组前的依赖影响分析（被依赖预警 + 卸载后将失去依赖方的孤儿前置列表）。 */
 	contentModImpact: (instanceId: string, fileNames: string[], action: ImpactAction) => typedError<ModImpactReport, AppError>(__TAURI_INVOKE("content_mod_impact", { instanceId, fileNames, action })),
+	/**  按需探测单个模组（`.jar` / `.jar.disabled`）的 Jar-in-Jar 嵌套子模组与依赖/冲突关系详情。 */
+	contentModRelations: (instanceId: string, fileName: string) => typedError<ModRelationsView, AppError>(__TAURI_INVOKE("content_mod_relations", { instanceId, fileName })),
 	/**
 	 *  一次启用 / 停用好几个：要么全改、要么一个不改。返回真的改了的那些，
 	 *  界面上的「撤销」就是拿它反过来再调一次。
@@ -259,8 +261,16 @@ export const commands = {
 	worldsDatapacksSetEnabled: (instanceId: string, folder: string, fileName: string, enabled: boolean) => typedError<string, AppError>(__TAURI_INVOKE("worlds_datapacks_set_enabled", { instanceId, folder, fileName, enabled })),
 	/**  将单个世界里的数据包移入系统回收站（外部关联启动器目录拒绝删除）。 */
 	worldsDatapacksRemove: (instanceId: string, folder: string, fileName: string) => typedError<null, AppError>(__TAURI_INVOKE("worlds_datapacks_remove", { instanceId, folder, fileName })),
+	/**  向指定实例的 `servers.dat` 新增一条多人服务器（拒绝外部关联只读实例），返回更新后的列表。 */
+	instancesServersAdd: (instanceId: string, name: string, address: string) => typedError<ServerEntryView[], AppError>(__TAURI_INVOKE("instances_servers_add", { instanceId, name, address })),
+	/**  按原地址修改指定实例 `servers.dat` 中的已有服务器条目（无损保留图标与 NBT 标签），返回更新后的列表。 */
+	instancesServersUpdate: (instanceId: string, oldAddress: string, name: string, address: string) => typedError<ServerEntryView[], AppError>(__TAURI_INVOKE("instances_servers_update", { instanceId, oldAddress, name, address })),
+	/**  从指定实例的 `servers.dat` 删除匹配地址的服务器（拒绝外部关联只读实例），返回更新后的列表。 */
+	instancesServersRemove: (instanceId: string, address: string) => typedError<ServerEntryView[], AppError>(__TAURI_INVOKE("instances_servers_remove", { instanceId, address })),
 	/**  纯本地生成近 7 个自然日的游玩统计周报（不联网）。 */
 	statsWeeklyReport: (utcOffsetMinutes: number) => __TAURI_INVOKE<WeeklyReport>("stats_weekly_report", { utcOffsetMinutes }),
+	/**  纯本地聚合近 `days` 个自然日（`0` 默认 365，范围 `1..=366`）的游玩热力图数据（不联网）。 */
+	statsPlayHeatmap: (days: number, utcOffsetMinutes: number) => __TAURI_INVOKE<PlayHeatmapDay[]>("stats_play_heatmap", { days, utcOffsetMinutes }),
 	gameDirInfo: () => __TAURI_INVOKE<GameDirInfo>("game_dir_info"),
 	/**  弹出系统的「选择文件夹」窗口换游戏目录。用户取消时返回 `None`。 */
 	gameDirChoose: () => typedError<GameDirInfo | null, AppError>(__TAURI_INVOKE("game_dir_choose")),
@@ -1003,6 +1013,17 @@ export type ConnectionKind =
 /**  暂未识别状态 */
 "unknown";
 
+/**  依赖或冲突条目在当前实例中的匹配状态。 */
+export type ConstraintStatus = 
+/**  当前实例中有已启用的本地模组匹配该 ID（`depends` 表示已满足，`breaks` 表示存在冲突） */
+"matchedEnabled" | 
+/**  当前实例中仅存在已停用的本地模组匹配该 ID */
+"matchedDisabled" | 
+/**  内置运行时或加载器标识（`minecraft` / `java` / `fabricloader` / `forge` / `neoforge` 等） */
+"builtin" | 
+/**  当前实例中未找到匹配的本地模组 */
+"missing";
+
 /**  实例里的一项内容。 */
 export type ContentItem = {
 	kind: ContentKind,
@@ -1283,6 +1304,16 @@ export type DropProblem =
 
 /**  画面效果。流畅：过渡更短、不做位移和缩放动画、首页封面不铺满整窗，给低配电脑用。 */
 export type EffectsMode = "auto" | "lite" | "rich";
+
+/**  单个内嵌 Jar-in-Jar 子模组或库信息。 */
+export type EmbeddedModInfo = {
+	modId: string | null,
+	name: string,
+	version: string | null,
+	loader: string | null,
+	/**  在外层 JAR 中的相对路径（例如 `META-INF/jars/mixinextras.jar`）；多模块同包声明时为 `None` */
+	jarPath: string | null,
+};
 
 export type EndpointProbe = {
 	/**  稳定标识，前端按它查本地化显示名 */
@@ -2235,6 +2266,17 @@ export type MigrationSimulationReport = {
 	readyToClone: boolean,
 };
 
+/**  模组清单中声明的一条依赖或冲突约束，附带同实例匹配到的本地模组。 */
+export type ModDepConstraint = {
+	id: string,
+	versionRange: string | null,
+	side: string | null,
+	optional: boolean,
+	status: ConstraintStatus,
+	/**  当前实例中匹配到该 ID 的本地模组（按启用优先、标题升序排好） */
+	matchedMods: DepRef[],
+};
+
 /**  单个模组在实例中的正/反向依赖信息。 */
 export type ModDepInfo = {
 	/**  哪些本地模组依赖它 */
@@ -2243,6 +2285,8 @@ export type ModDepInfo = {
 	requires: DepRef[],
 	/**  是否由启动器作为依赖自动安装 */
 	autoDependency: boolean,
+	/**  内嵌 Jar-in-Jar 子模组/库数量（0 表示无内嵌，复用已有缓存零额外读盘） */
+	embeddedCount: number,
 };
 
 /**  整个实例的模组反向依赖图（键为启用态文件名 `file_name`）。 */
@@ -2303,6 +2347,26 @@ export type ModPreset = {
 	/**  记录处于启用状态的模组基础文件名（不含 `.disabled` 后缀）。 */
 	enabledFiles: string[],
 	updatedAtMs: number | null,
+};
+
+/**  单个模组按需探测得到的 Jar-in-Jar 嵌套与依赖/冲突关系详情。 */
+export type ModRelationsView = {
+	fileName: string,
+	enabled: boolean,
+	modId: string | null,
+	name: string | null,
+	version: string | null,
+	loader: string | null,
+	/**  本模组额外声明提供的别名 ID（如 Fabric `provides`） */
+	provides: string[],
+	/**  内嵌的 Jar-in-Jar 子模组与库列表 */
+	embedded: EmbeddedModInfo[],
+	/**  清单声明的依赖约束（必选在前、可选在后；附带实例内满足状态） */
+	depends: ModDepConstraint[],
+	/**  清单声明的不兼容/冲突约束（附带实例内匹配到的冲突模组） */
+	breaks: ModDepConstraint[],
+	/**  当前实例中反向依赖本模组的其他本地模组 */
+	requiredBy: DepRef[],
 };
 
 /**  用户对单条模组的处理动作（支持在预检页逐条覆写默认策略）。 */
@@ -2687,6 +2751,16 @@ export type PlatformTags = {
 export type PlayEntityStat = {
 	name: string,
 	seconds: number | null,
+	sessions: number,
+};
+
+/**  游玩日历热力图的单日聚合数据（纯本地统计，不联网）。 */
+export type PlayHeatmapDay = {
+	/**  本地自然日（`YYYY-MM-DD`） */
+	date: string,
+	/**  当日累计游玩时长（秒） */
+	playSecs: number | null,
+	/**  当日游玩次数 */
 	sessions: number,
 };
 

@@ -18,8 +18,11 @@ use lumi_foundation::fs::{read_json, write_json_atomic};
 
 const DEPS_CACHE_FILE: &str = "mod-deps.json";
 /// 解析规则升级时递增，自动失效旧缓存并重扫 JAR。
-const DEPS_CACHE_VERSION: u32 = 3;
+const DEPS_CACHE_VERSION: u32 = 4;
 const MAX_CACHE_ENTRIES: usize = 2000;
+
+mod relations;
+pub use relations::{ConstraintStatus, EmbeddedModInfo, ModDepConstraint, ModRelationsView};
 
 /// 依赖关系引用的一个本地模组。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -42,6 +45,8 @@ pub struct ModDepInfo {
     pub requires: Vec<DepRef>,
     /// 是否由启动器作为依赖自动安装
     pub auto_dependency: bool,
+    /// 内嵌 Jar-in-Jar 子模组/库数量（0 表示无内嵌，复用已有缓存零额外读盘）
+    pub embedded_count: u32,
 }
 
 /// 整个实例的模组反向依赖图（键为启用态文件名 `file_name`）。
@@ -104,6 +109,9 @@ pub(crate) struct JarDepMeta {
     /// 模组清单明确声明为库（Fabric `modmenu.badges: ["library"]` 或 Forge/NeoForge `FMLModType: LIBRARY/GAMELIBRARY`）
     #[serde(default)]
     pub is_library: bool,
+    /// 内嵌 Jar-in-Jar 子模组/库数量（与 `ModRelationsView.embedded.len()` 保持同一事实源）
+    #[serde(default)]
+    pub embedded_count: u32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -160,7 +168,7 @@ fn normalize_mod_id(raw: &str) -> Option<String> {
 }
 
 /// 过滤 Minecraft / 加载器 / Java 运行时内置 ID，避免把它们当成外部模组依赖。
-fn is_builtin_mod_id(id: &str) -> bool {
+pub(super) fn is_builtin_mod_id(id: &str) -> bool {
     matches!(
         id,
         "minecraft"
@@ -227,39 +235,43 @@ pub(crate) fn read_jar_deps(file: &Path) -> JarDepMeta {
         required.remove(own);
     }
 
+    let embedded_count =
+        u32::try_from(relations::extract_embedded(&probe).len()).unwrap_or(u32::MAX);
+
     JarDepMeta {
         provided_ids: provided.into_iter().collect(),
         required_ids: required.into_iter().collect(),
         is_library: probe.is_language_provider_or_library,
+        embedded_count,
     }
 }
 
-struct ModNode {
-    file_name: String,
-    title: String,
-    version: Option<String>,
-    size: u64,
-    enabled: bool,
-    locked: bool,
-    project_id: Option<String>,
-    auto_dependency: bool,
-    dep_projects: Vec<String>,
-    jar_meta: JarDepMeta,
+pub(super) struct ModNode {
+    pub(super) file_name: String,
+    pub(super) title: String,
+    pub(super) version: Option<String>,
+    pub(super) size: u64,
+    pub(super) enabled: bool,
+    pub(super) locked: bool,
+    pub(super) project_id: Option<String>,
+    pub(super) auto_dependency: bool,
+    pub(super) dep_projects: Vec<String>,
+    pub(super) jar_meta: JarDepMeta,
 }
 
-struct ResolvedGraph {
-    nodes: Vec<ModNode>,
+pub(super) struct ResolvedGraph {
+    pub(super) nodes: Vec<ModNode>,
     /// `by_file[lowercase(file_name)] -> index`
-    by_file: HashMap<String, usize>,
+    pub(super) by_file: HashMap<String, usize>,
     /// `requires[i]` = 模组 `i` 直接依赖的本地模组下标集合
-    requires: Vec<BTreeSet<usize>>,
+    pub(super) requires: Vec<BTreeSet<usize>>,
     /// `required_by[i]` = 直接依赖模组 `i` 的本地模组下标集合
-    required_by: Vec<BTreeSet<usize>>,
+    pub(super) required_by: Vec<BTreeSet<usize>>,
 }
 
 impl InstanceContent {
     /// 扫描实例 `mods/` 构建离线反向依赖图（带持久化缓存，毫秒级返回）。
-    fn build_mod_graph(&self) -> Result<ResolvedGraph, ContentError> {
+    pub(super) fn build_mod_graph(&self) -> Result<ResolvedGraph, ContentError> {
         let records = self.load_records();
         let locks = self.load_locks();
         let id_cache = IdentityCache::load(self.store.root());
@@ -402,6 +414,7 @@ impl InstanceContent {
                     required_by: req_by,
                     requires: reqs,
                     auto_dependency: node.auto_dependency,
+                    embedded_count: node.jar_meta.embedded_count,
                 },
             );
         }

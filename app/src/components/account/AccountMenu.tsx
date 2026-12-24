@@ -1,15 +1,27 @@
 import { Check, LogIn, LogOut, Plus, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import type { AccountHealthStatus, AccountView } from "@/lib/bindings";
+import { useEscapeLayer } from "@/lib/layerStack";
 import { duration, ease, spring } from "@/lib/motion";
+import { reportError } from "@/lib/report";
 import { useAccountStore, useCurrentAccount, useSkin } from "@/stores/accounts";
 import { LumiIcon } from "../art/LumiIcon";
 import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
 import { HoverHint } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
+import { ListOption } from "../ui/ListOption";
 import { Tag } from "../ui/Tag";
 import { Tooltip } from "../ui/Tooltip";
 
@@ -44,6 +56,8 @@ export function AccountMenu({
 }) {
   const { t } = useTranslation();
   const current = useCurrentAccount();
+  const accounts = useAccountStore((s) => s.accounts);
+  const select = useAccountStore((s) => s.select);
   const skin = useSkin(current);
   const open = useAccountStore((s) => s.menuOpen);
   const setOpen = useAccountStore((s) => s.setMenuOpen);
@@ -53,8 +67,11 @@ export function AccountMenu({
   const needsAttention = Boolean(
     current && (healthStatus === "needsRelogin" || healthStatus === "networkError"),
   );
+  const canQuickSwitch = Boolean(current && accounts.length >= 2);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const quickMenuRef = useRef<HTMLDivElement>(null);
 
   const handleRefreshSession = async () => {
     if (!current || refreshing) return;
@@ -69,6 +86,12 @@ export function AccountMenu({
       setRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    if (open || accounts.length < 2) setQuickOpen(false);
+  }, [open, accounts.length]);
+
+  useEscapeLayer(quickOpen, () => setQuickOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -86,6 +109,93 @@ export function AccountMenu({
     };
   }, [open, setOpen]);
 
+  useEffect(() => {
+    if (!quickOpen) return;
+    const raf = requestAnimationFrame(() => {
+      quickMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')?.focus();
+    });
+    const onDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setQuickOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("mousedown", onDown);
+    };
+  }, [quickOpen]);
+
+  const handleTriggerClick = () => {
+    setQuickOpen(false);
+    if (current) setOpen(!open);
+    else setAddOpen(true);
+  };
+
+  const handleTriggerContextMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    if (!current) {
+      setAddOpen(true);
+      return;
+    }
+    if (accounts.length >= 2) {
+      if (open) setOpen(false);
+      setQuickOpen((prev) => !prev);
+      return;
+    }
+    setQuickOpen(false);
+    setOpen(!open);
+  };
+
+  const handleQuickSelect = (account: AccountView) => {
+    setQuickOpen(false);
+    if (!current || account.id === current.id) return;
+    void select(account.id)
+      .then(() => {
+        if (useAccountStore.getState().selected === account.id) {
+          toast.success(t("account.switchedToast", { name: account.name }));
+        }
+      })
+      .catch((error: unknown) => reportError(error, "切换账户"));
+  };
+
+  const handleQuickKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const buttons = Array.from(
+      quickMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [],
+    );
+    if (buttons.length === 0) return;
+    const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      buttons[(idx + 1 + buttons.length) % buttons.length]?.focus();
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      buttons[(idx - 1 + buttons.length) % buttons.length]?.focus();
+      return;
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      buttons[0]?.focus();
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      buttons[buttons.length - 1]?.focus();
+      return;
+    }
+    if (event.key === "Tab") {
+      setQuickOpen(false);
+      return;
+    }
+    if (!event.ctrlKey && !event.altKey && !event.metaKey && /^[1-9]$/.test(event.key)) {
+      const target = accounts[Number(event.key) - 1];
+      if (target) {
+        event.preventDefault();
+        handleQuickSelect(target);
+      }
+    }
+  };
+
   const name = current?.name ?? t("account.signInShort");
   const triggerAriaLabel = current
     ? needsAttention
@@ -95,18 +205,22 @@ export function AccountMenu({
   const tooltipLabel = current
     ? needsAttention
       ? `${name} · ${t("home.dock.needsAuth")}`
-      : `${name} · ${t("account.menu")}`
+      : canQuickSwitch
+        ? `${name} · ${t("account.quickSwitchHint")}`
+        : `${name} · ${t("account.menu")}`
     : t("account.signInShort");
+  const expanded = open || quickOpen;
 
   const triggerButton = iconOnly ? (
     <button
       type="button"
       aria-label={triggerAriaLabel}
       aria-haspopup="dialog"
-      aria-expanded={open}
-      onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
+      aria-expanded={expanded}
+      onClick={handleTriggerClick}
+      onContextMenu={handleTriggerContextMenu}
       className={`lumi-melted-icon group/avatar relative grid size-9 place-items-center rounded-pill ${
-        open ? "is-active" : ""
+        expanded ? "is-active" : ""
       } ${
         current
           ? ""
@@ -140,13 +254,22 @@ export function AccountMenu({
       )}
     </button>
   ) : (
-    <HoverHint hint={current && needsAttention ? t("home.dock.needsAuth") : undefined}>
+    <HoverHint
+      hint={
+        current && needsAttention
+          ? t("home.dock.needsAuth")
+          : canQuickSwitch
+            ? t("account.quickSwitchHint")
+            : undefined
+      }
+    >
       <button
         type="button"
         aria-label={triggerAriaLabel}
         aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
+        aria-expanded={expanded}
+        onClick={handleTriggerClick}
+        onContextMenu={handleTriggerContextMenu}
         className={`relative flex h-9 items-center rounded-pill transition-colors duration-(--motion-press) ${
           current
             ? immersive
@@ -194,6 +317,40 @@ export function AccountMenu({
         triggerButton
       )}
       <AnimatePresence>
+        {quickOpen && current && canQuickSwitch && (
+          <m.div
+            ref={quickMenuRef}
+            role="menu"
+            aria-label={t("account.quickSwitchTitle")}
+            onKeyDown={handleQuickKeyDown}
+            className="absolute top-full right-0 z-(--z-popover) mt-1.5 w-60 origin-top-right overflow-hidden rounded-panel lumi-mat-float p-1.5 text-fg"
+            initial={{ opacity: 0, scale: 0.96, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
+            exit={{
+              opacity: 0,
+              scale: 0.98,
+              transition: { duration: duration.press, ease: ease.in },
+              pointerEvents: "none",
+            }}
+          >
+            <p className="px-2.5 pt-1 pb-1.5 text-fg-muted text-xs">
+              {t("account.quickSwitchTitle")}
+            </p>
+            <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+              {accounts.map((account, index) => (
+                <QuickSwitchOption
+                  key={account.id}
+                  account={account}
+                  selected={account.id === current.id}
+                  shortcut={index < 9 ? index + 1 : undefined}
+                  onSelect={() => handleQuickSelect(account)}
+                />
+              ))}
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
         {open && current && (
           <m.div
             role="dialog"
@@ -240,6 +397,39 @@ export function AccountMenu({
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function QuickSwitchOption({
+  account,
+  selected,
+  shortcut,
+  onSelect,
+}: {
+  account: AccountView;
+  selected: boolean;
+  shortcut?: number;
+  onSelect: () => void;
+}) {
+  const skin = useSkin(account);
+  const status = useAccountStore((s) => s.health[account.id]?.status);
+  return (
+    <ListOption
+      role="menuitemradio"
+      selected={selected}
+      shape="panel-inner"
+      className="px-2 py-1.5"
+      onClick={onSelect}
+    >
+      <PlayerHead name={account.name} skin={skin} className="size-6" />
+      <span className={`min-w-0 flex-1 truncate text-sm ${selected ? "font-medium" : ""}`}>
+        {account.name}
+      </span>
+      <span className={`size-1.5 shrink-0 rounded-pill ${healthDotClass(status)}`} aria-hidden />
+      {!selected && shortcut !== undefined && (
+        <span className="shrink-0 font-mono text-2xs text-fg-muted lumi-num">{shortcut}</span>
+      )}
+    </ListOption>
   );
 }
 

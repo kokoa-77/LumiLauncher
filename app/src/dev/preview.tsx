@@ -2834,6 +2834,26 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     ],
     topWorlds: [{ name: DEMO_WORLD_FOLDER, seconds: 12_600, sessions: 6 }],
   }),
+  stats_play_heatmap: (args) => {
+    const rawDays = Number(args.days ?? 365);
+    const days = rawDays <= 0 ? 365 : Math.min(366, Math.max(1, Math.floor(rawDays)));
+    const offsetMin = Number(args.utcOffsetMinutes ?? -new Date().getTimezoneOffset());
+    const offsetMs = Math.max(-840, Math.min(840, Math.trunc(offsetMin))) * 60_000;
+    const msPerDay = 86_400_000;
+    const todayDay = Math.floor((now + offsetMs) / msPerDay);
+    const startDay = todayDay - (days - 1);
+    return Array.from({ length: days }, (_, idx) => {
+      const day = startDay + idx;
+      const d = new Date(day * msPerDay);
+      const yyyy = String(d.getUTCFullYear()).padStart(4, "0");
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const pattern = (idx * 17 + (day % 7) * 5) % 11;
+      const sessions = pattern < 4 ? 0 : pattern < 8 ? 1 : pattern < 10 ? 2 : 3;
+      const playSecs = sessions === 0 ? 0 : sessions * (1_200 + ((idx * 313) % 2_400));
+      return { date: `${yyyy}-${mm}-${dd}`, playSecs, sessions };
+    });
+  },
   content_list: (args) =>
     args.kind === "mod"
       ? mods.map((title, i) => {
@@ -3276,6 +3296,86 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     joinedServers = [{ name: String(args.name), address }, ...joinedServers];
     return true;
   },
+  instances_servers_add: (args) => {
+    const inst = instances.find((i) => i.id === args.instanceId);
+    if (inst?.linked) {
+      throw {
+        code: "servers.linked_readonly",
+        message: "外部关联启动器目录禁止修改服务器列表，请在原启动器中编辑",
+        detail: null,
+      };
+    }
+    const name = String(args.name ?? "").trim();
+    const address = String(args.address ?? "").trim();
+    if (!name) {
+      throw { code: "server.empty_name", message: "服务器名称不能为空", detail: null };
+    }
+    if (!address || /\s/.test(address) || address.includes("..")) {
+      throw { code: "server.bad_address", message: `服务器地址不对：${address}`, detail: null };
+    }
+    if (joinedServers.some((s) => s.address.toLowerCase() === address.toLowerCase())) {
+      throw {
+        code: "server.duplicate_address",
+        message: `列表中已经存在相同的服务器地址：${address}`,
+        detail: null,
+      };
+    }
+    joinedServers = [{ name, address }, ...joinedServers];
+    return joinedServers.map((s) => ({ ...s }));
+  },
+  instances_servers_update: (args) => {
+    const inst = instances.find((i) => i.id === args.instanceId);
+    if (inst?.linked) {
+      throw {
+        code: "servers.linked_readonly",
+        message: "外部关联启动器目录禁止修改服务器列表，请在原启动器中编辑",
+        detail: null,
+      };
+    }
+    const oldAddress = String(args.oldAddress ?? "").trim();
+    const name = String(args.name ?? "").trim();
+    const address = String(args.address ?? "").trim();
+    if (!name) {
+      throw { code: "server.empty_name", message: "服务器名称不能为空", detail: null };
+    }
+    if (!address || /\s/.test(address) || address.includes("..")) {
+      throw { code: "server.bad_address", message: `服务器地址不对：${address}`, detail: null };
+    }
+    const targetIdx = joinedServers.findIndex(
+      (s) => s.address.toLowerCase() === oldAddress.toLowerCase(),
+    );
+    if (targetIdx < 0) {
+      throw { code: "server.not_found", message: `找不到服务器条目：${oldAddress}`, detail: null };
+    }
+    if (
+      joinedServers.some(
+        (s, idx) => idx !== targetIdx && s.address.toLowerCase() === address.toLowerCase(),
+      )
+    ) {
+      throw {
+        code: "server.duplicate_address",
+        message: `列表中已经存在相同的服务器地址：${address}`,
+        detail: null,
+      };
+    }
+    joinedServers = joinedServers.map((s, idx) => (idx === targetIdx ? { name, address } : s));
+    return joinedServers.map((s) => ({ ...s }));
+  },
+  instances_servers_remove: (args) => {
+    const inst = instances.find((i) => i.id === args.instanceId);
+    if (inst?.linked) {
+      throw {
+        code: "servers.linked_readonly",
+        message: "外部关联启动器目录禁止修改服务器列表，请在原启动器中编辑",
+        detail: null,
+      };
+    }
+    const address = String(args.address ?? "")
+      .trim()
+      .toLowerCase();
+    joinedServers = joinedServers.filter((s) => s.address.toLowerCase() !== address);
+    return joinedServers.map((s) => ({ ...s }));
+  },
   instances_screenshots: (args) => (args.instanceId === DEMO_INSTANCE_ID ? screenshots : []),
   instances_open_screenshots: () => null,
   instances_screenshot_set_cover: () => null,
@@ -3461,8 +3561,137 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     ],
   }),
   content_restore_timeline_node: () => 2,
-  content_mod_deps: () => ({ items: {} }),
+  content_mod_deps: () => ({
+    items: {
+      "balm.jar": {
+        requiredBy: [{ fileName: "waystones.jar", title: "Waystones", enabled: true }],
+        requires: [],
+        autoDependency: true,
+        embeddedCount: 0,
+      },
+      "waystones.jar": {
+        requiredBy: [],
+        requires: [{ fileName: "balm.jar", title: "Balm", enabled: true }],
+        autoDependency: false,
+        embeddedCount: 0,
+      },
+      "architectury-api.jar": {
+        requiredBy: [],
+        requires: [],
+        autoDependency: true,
+        embeddedCount: 2,
+      },
+      "iris-shaders.jar": {
+        requiredBy: [],
+        requires: [{ fileName: "sodium.jar", title: "Sodium", enabled: true }],
+        autoDependency: false,
+        embeddedCount: 1,
+      },
+    },
+  }),
   content_mod_impact: () => ({ dependentWarnings: [], orphans: [] }),
+  content_mod_relations: (args) => {
+    const fileName = String(args.fileName ?? "architectury-api.jar").replace(/\.disabled$/, "");
+    if (fileName === "architectury-api.jar") {
+      return {
+        fileName,
+        enabled: true,
+        modId: "architectury",
+        name: "Architectury API",
+        version: "13.0.8",
+        loader: "neoforge",
+        provides: ["architectury-api"],
+        embedded: [
+          {
+            modId: "mixinextras",
+            name: "MixinExtras",
+            version: "0.4.1",
+            loader: "library",
+            jarPath: "META-INF/jarjar/mixinextras-neoforge-0.4.1.jar",
+          },
+          {
+            modId: "architectury_loom_runtime",
+            name: "Architectury Runtime Bridge",
+            version: "13.0.8",
+            loader: "neoforge",
+            jarPath: "META-INF/jarjar/architectury-bridge-13.0.8.jar",
+          },
+        ],
+        depends: [
+          {
+            id: "neoforge",
+            versionRange: "[21.1,)",
+            side: "both",
+            optional: false,
+            status: "builtin",
+            matchedMods: [],
+          },
+        ],
+        breaks: [],
+        requiredBy: [],
+      };
+    }
+    return {
+      fileName,
+      enabled: fileName !== "jade.jar",
+      modId: fileName.replace(/\.jar$/, "").replace(/-/g, "_"),
+      name: fileName.replace(/\.jar$/, ""),
+      version: "1.0.0",
+      loader: "neoforge",
+      provides: [],
+      embedded:
+        fileName === "iris-shaders.jar"
+          ? [
+              {
+                modId: "glsl_transformer",
+                name: "GLSL Transformer",
+                version: "2.0.1",
+                loader: "library",
+                jarPath: "META-INF/jarjar/glsl-transformer-2.0.1.jar",
+              },
+            ]
+          : [],
+      depends: [
+        ...(fileName === "waystones.jar"
+          ? [
+              {
+                id: "balm",
+                versionRange: ">=21.0.0",
+                side: "both",
+                optional: false,
+                status: "matchedEnabled",
+                matchedMods: [{ fileName: "balm.jar", title: "Balm", enabled: true }],
+              },
+            ]
+          : []),
+        {
+          id: "neoforge",
+          versionRange: "[21.1,)",
+          side: "both",
+          optional: false,
+          status: "builtin",
+          matchedMods: [],
+        },
+      ],
+      breaks:
+        fileName === "iris-shaders.jar"
+          ? [
+              {
+                id: "optifine",
+                versionRange: "*",
+                side: "client",
+                optional: false,
+                status: "missing",
+                matchedMods: [],
+              },
+            ]
+          : [],
+      requiredBy:
+        fileName === "balm.jar"
+          ? [{ fileName: "waystones.jar", title: "Waystones", enabled: true }]
+          : [],
+    };
+  },
   game_dir_choose: () => null,
   modpack_pick: () => null,
   modpack_versions: () => [

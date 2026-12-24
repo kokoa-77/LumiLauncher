@@ -10,8 +10,10 @@ use lumi_instance::META_DIR;
 
 const STATS_FILE: &str = "play-stats.json";
 const STATS_SCHEMA_VERSION: u32 = 1;
-const MAX_RETAINED_SESSIONS: usize = 2000;
+const MAX_RETAINED_SESSIONS: usize = 5000;
 const MS_PER_DAY: i64 = 86_400_000;
+pub const DEFAULT_HEATMAP_DAYS: u32 = 365;
+pub const MAX_HEATMAP_DAYS: u32 = 366;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +77,19 @@ pub struct WeeklyReport {
     pub daily: Vec<DailyPlayBucket>,
     pub top_instances: Vec<PlayEntityStat>,
     pub top_worlds: Vec<PlayEntityStat>,
+}
+
+/// 游玩日历热力图的单日聚合数据（纯本地统计，不联网）。
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PlayHeatmapDay {
+    /// 本地自然日（`YYYY-MM-DD`）
+    pub date: String,
+    /// 当日累计游玩时长（秒）
+    pub play_secs: f64,
+    /// 当日游玩次数
+    pub sessions: u32,
 }
 
 fn stats_path(game_root: &Path) -> PathBuf {
@@ -265,6 +280,70 @@ pub fn weekly_report_named(
     }
 }
 
+fn normalize_heatmap_days(days: u32) -> u32 {
+    if days == 0 {
+        DEFAULT_HEATMAP_DAYS
+    } else {
+        days.clamp(1, MAX_HEATMAP_DAYS)
+    }
+}
+
+/// 读取本地游玩统计并按自然日聚合最近 `days` 天（`0` 视为默认 365，结果限 `1..=366`）。
+/// 返回按日期升序排列的连续自然日列表，无游玩记录的日期为 `play_secs = 0.0, sessions = 0`。
+pub fn play_heatmap(
+    game_root: &Path,
+    now_ms: f64,
+    days: u32,
+    utc_offset_minutes: i32,
+) -> Vec<PlayHeatmapDay> {
+    let span = i64::from(normalize_heatmap_days(days));
+    let offset_ms = i64::from(utc_offset_minutes.clamp(-840, 840)) * 60_000;
+    let local_now_ms = now_ms as i64 + offset_ms;
+    let today_day = local_now_ms.div_euclid(MS_PER_DAY);
+    let start_day = today_day - (span - 1);
+
+    let mut buckets: Vec<PlayHeatmapDay> = (start_day..=today_day)
+        .map(|day| {
+            let (y, m, d) = civil_from_days(day);
+            PlayHeatmapDay {
+                date: format!("{y:04}-{m:02}-{d:02}"),
+                play_secs: 0.0,
+                sessions: 0,
+            }
+        })
+        .collect();
+
+    let file: StatsFile = match read_json(&stats_path(game_root)) {
+        Ok(Some(existing)) => existing,
+        Ok(None) => StatsFile::default(),
+        Err(error) => {
+            tracing::warn!(%error, "读取游玩统计失败，暂按空数据生成热力图");
+            StatsFile::default()
+        }
+    };
+
+    for item in file.sessions {
+        if !item.duration_secs.is_finite()
+            || item.duration_secs <= 0.0
+            || !item.ended_at_ms.is_finite()
+        {
+            continue;
+        }
+        let local_end = item.ended_at_ms as i64 + offset_ms;
+        let item_day = local_end.div_euclid(MS_PER_DAY);
+        if item_day < start_day || item_day > today_day {
+            continue;
+        }
+        let idx = (item_day - start_day) as usize;
+        if let Some(bucket) = buckets.get_mut(idx) {
+            bucket.play_secs += item.duration_secs;
+            bucket.sessions = bucket.sessions.saturating_add(1);
+        }
+    }
+
+    buckets
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,5 +460,95 @@ mod tests {
             })
             .collect();
         assert_eq!(backups.len(), 1);
+    }
+
+    #[test]
+    fn play_heatmap_aggregates_by_local_calendar_day_and_clamps_range() {
+        let root = tempfile::tempdir().unwrap();
+        // UTC 2024-03-01 01:00:00（闰年 2024-02-29 的次日）
+        let now_ms = 1_709_254_800_000.0;
+        // 落在 UTC 2024-02-29 22:00:00：
+        // - UTC+0 时区属于 2024-02-29
+        // - UTC+8 时区属于 2024-03-01 06:00:00
+        let leap_eve_ms = now_ms - 3.0 * 3_600_000.0;
+        append_session(
+            root.path(),
+            PlaySessionRecord {
+                instance_id: "inst-1".to_owned(),
+                instance_name: "Lumi".to_owned(),
+                world: None,
+                started_at_ms: leap_eve_ms - 1_800_000.0,
+                ended_at_ms: leap_eve_ms,
+                duration_secs: 1800.0,
+            },
+        );
+        append_session(
+            root.path(),
+            PlaySessionRecord {
+                instance_id: "inst-1".to_owned(),
+                instance_name: "Lumi".to_owned(),
+                world: None,
+                started_at_ms: now_ms - 600_000.0,
+                ended_at_ms: now_ms,
+                duration_secs: 600.0,
+            },
+        );
+        // 400 天前的老记录不应进入 365/366 窗口
+        append_session(
+            root.path(),
+            PlaySessionRecord {
+                instance_id: "inst-old".to_owned(),
+                instance_name: "Old".to_owned(),
+                world: None,
+                started_at_ms: now_ms - 400.0 * MS_PER_DAY as f64 - 300_000.0,
+                ended_at_ms: now_ms - 400.0 * MS_PER_DAY as f64,
+                duration_secs: 300.0,
+            },
+        );
+
+        // 默认 0 -> 365 天，超出 366 -> 夹紧到 366 天
+        assert_eq!(play_heatmap(root.path(), now_ms, 0, 0).len(), 365);
+        assert_eq!(play_heatmap(root.path(), now_ms, 999, 0).len(), 366);
+
+        // UTC+0：最近 3 天应为 2024-02-28、2024-02-29、2024-03-01
+        let utc_days = play_heatmap(root.path(), now_ms, 3, 0);
+        assert_eq!(
+            utc_days,
+            vec![
+                PlayHeatmapDay {
+                    date: "2024-02-28".to_owned(),
+                    play_secs: 0.0,
+                    sessions: 0,
+                },
+                PlayHeatmapDay {
+                    date: "2024-02-29".to_owned(),
+                    play_secs: 1800.0,
+                    sessions: 1,
+                },
+                PlayHeatmapDay {
+                    date: "2024-03-01".to_owned(),
+                    play_secs: 600.0,
+                    sessions: 1,
+                },
+            ]
+        );
+
+        // UTC+8（+480 分钟）：两次游玩均落在 2024-03-01
+        let cst_days = play_heatmap(root.path(), now_ms, 2, 480);
+        assert_eq!(
+            cst_days,
+            vec![
+                PlayHeatmapDay {
+                    date: "2024-02-29".to_owned(),
+                    play_secs: 0.0,
+                    sessions: 0,
+                },
+                PlayHeatmapDay {
+                    date: "2024-03-01".to_owned(),
+                    play_secs: 2400.0,
+                    sessions: 2,
+                },
+            ]
+        );
     }
 }

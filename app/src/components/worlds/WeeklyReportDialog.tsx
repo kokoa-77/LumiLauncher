@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { BarChart3, Clock, Download, Globe, Layers } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -14,6 +14,10 @@ import { commands, type WeeklyReport } from "@/lib/bindings";
 import { readCanvasColors } from "@/lib/canvasPalette";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
+
+const PlayHeatmapCard = lazy(async () => ({
+  default: (await import("@/components/PlayHeatmapCard")).PlayHeatmapCard,
+}));
 
 type ReportTheme = "dark" | "light";
 
@@ -230,102 +234,121 @@ export function WeeklyReportDialog() {
         <div className="flex h-48 items-center justify-center">
           <LightSpinner className="size-6 text-accent" />
         </div>
-      ) : report.sessionCount === 0 ? (
-        <EmptyState icon={BarChart3} title={t("weekly.empty")} hint={t("weekly.emptyHint")} />
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-panel lumi-mat-well p-3">
-              <p className="flex items-center gap-1.5 text-fg-muted text-xs">
-                <Clock className="size-4" aria-hidden />
-                {t("weekly.total")}
-              </p>
-              <p className="mt-1 font-semibold text-lg tabular-nums">
-                {formatDuration(report.totalSeconds ?? 0, t)}
-              </p>
-            </div>
-            <div className="rounded-panel lumi-mat-well p-3">
-              <p className="flex items-center gap-1.5 text-fg-muted text-xs">
-                <Layers className="size-4" aria-hidden />
-                {t("weekly.sessionTitle")}
-              </p>
-              <p className="mt-1 font-semibold text-lg tabular-nums">
-                {t("weekly.sessions", { n: report.sessionCount })}
-              </p>
-            </div>
-            <div className="rounded-panel lumi-mat-well p-3">
-              <p className="flex items-center gap-1.5 text-fg-muted text-xs">
-                <Globe className="size-4" aria-hidden />
-                {t("weekly.longest")}
-              </p>
-              <p className="mt-1 font-semibold text-lg tabular-nums">
-                {formatDuration(report.longestSessionSecs ?? 0, t)}
-              </p>
-            </div>
-          </div>
+          {report.sessionCount === 0 ? (
+            <EmptyState icon={BarChart3} title={t("weekly.empty")} hint={t("weekly.emptyHint")} />
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-panel lumi-mat-well p-3">
+                  <p className="flex items-center gap-1.5 text-fg-muted text-xs">
+                    <Clock className="size-4" aria-hidden />
+                    {t("weekly.total")}
+                  </p>
+                  <p className="mt-1 font-semibold text-lg tabular-nums">
+                    {formatDuration(report.totalSeconds ?? 0, t)}
+                  </p>
+                </div>
+                <div className="rounded-panel lumi-mat-well p-3">
+                  <p className="flex items-center gap-1.5 text-fg-muted text-xs">
+                    <Layers className="size-4" aria-hidden />
+                    {t("weekly.sessionTitle")}
+                  </p>
+                  <p className="mt-1 font-semibold text-lg tabular-nums">
+                    {t("weekly.sessions", { n: report.sessionCount })}
+                  </p>
+                </div>
+                <div className="rounded-panel lumi-mat-well p-3">
+                  <p className="flex items-center gap-1.5 text-fg-muted text-xs">
+                    <Globe className="size-4" aria-hidden />
+                    {t("weekly.longest")}
+                  </p>
+                  <p className="mt-1 font-semibold text-lg tabular-nums">
+                    {formatDuration(report.longestSessionSecs ?? 0, t)}
+                  </p>
+                </div>
+              </div>
 
-          <div className="rounded-panel lumi-mat-well p-4">
-            <div className="grid h-36 grid-cols-7 items-end gap-2">
-              {report.daily.map((day) => {
-                const secs = day.seconds ?? 0;
-                const pct = secs > 0 ? Math.max(8, Math.round((secs / maxDaySeconds) * 100)) : 4;
-                return (
-                  <div
-                    key={day.dateLabel}
-                    className="flex h-full flex-col items-center justify-end gap-1.5"
-                  >
-                    <div className="flex w-full flex-1 items-end justify-center">
-                      <HoverHint hint={formatDuration(secs, t)} className="flex h-full items-end">
-                        <div
-                          style={{ height: `${pct}%` }}
-                          aria-label={`${day.dateLabel}: ${formatDuration(secs, t)}`}
-                          className={`w-6 rounded-t-badge ${secs > 0 ? "bg-accent" : "bg-line"}`}
-                        />
-                      </HoverHint>
-                    </div>
-                    <span className="text-2xs text-fg-muted tabular-nums">{day.dateLabel}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+              <div className="rounded-panel lumi-mat-well p-4">
+                <div className="grid h-36 grid-cols-7 items-end gap-2">
+                  {report.daily.map((day) => {
+                    const secs = day.seconds ?? 0;
+                    const pct =
+                      secs > 0 ? Math.max(8, Math.round((secs / maxDaySeconds) * 100)) : 4;
+                    return (
+                      <div
+                        key={day.dateLabel}
+                        className="flex h-full flex-col items-center justify-end gap-1.5"
+                      >
+                        <div className="flex w-full flex-1 items-end justify-center">
+                          <HoverHint
+                            hint={formatDuration(secs, t)}
+                            className="flex h-full items-end"
+                          >
+                            <div
+                              style={{ height: `${pct}%` }}
+                              aria-label={`${day.dateLabel}: ${formatDuration(secs, t)}`}
+                              className={`w-6 rounded-t-badge ${secs > 0 ? "bg-accent" : "bg-line"}`}
+                            />
+                          </HoverHint>
+                        </div>
+                        <span className="text-2xs text-fg-muted tabular-nums">{day.dateLabel}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-panel lumi-mat-card p-3">
-              <p className="mb-2 font-medium text-fg-muted text-xs">{t("weekly.topInstance")}</p>
-              {report.topInstances.length === 0 ? (
-                <p className="text-fg-muted text-xs">-</p>
-              ) : (
-                <ul className="space-y-1">
-                  {report.topInstances.map((item) => (
-                    <li key={item.name} className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-medium">{item.name}</span>
-                      <span className="shrink-0 text-fg-muted tabular-nums">
-                        {formatDuration(item.seconds ?? 0, t)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className="rounded-panel lumi-mat-card p-3">
-              <p className="mb-2 font-medium text-fg-muted text-xs">{t("weekly.topWorld")}</p>
-              {report.topWorlds.length === 0 ? (
-                <p className="text-fg-muted text-xs">-</p>
-              ) : (
-                <ul className="space-y-1">
-                  {report.topWorlds.map((item) => (
-                    <li key={item.name} className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-medium">{item.name}</span>
-                      <span className="shrink-0 text-fg-muted tabular-nums">
-                        {formatDuration(item.seconds ?? 0, t)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-panel lumi-mat-card p-3">
+                  <p className="mb-2 font-medium text-fg-muted text-xs">
+                    {t("weekly.topInstance")}
+                  </p>
+                  {report.topInstances.length === 0 ? (
+                    <p className="text-fg-muted text-xs">-</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {report.topInstances.map((item) => (
+                        <li
+                          key={item.name}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="truncate font-medium">{item.name}</span>
+                          <span className="shrink-0 text-fg-muted tabular-nums">
+                            {formatDuration(item.seconds ?? 0, t)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="rounded-panel lumi-mat-card p-3">
+                  <p className="mb-2 font-medium text-fg-muted text-xs">{t("weekly.topWorld")}</p>
+                  {report.topWorlds.length === 0 ? (
+                    <p className="text-fg-muted text-xs">-</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {report.topWorlds.map((item) => (
+                        <li
+                          key={item.name}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="truncate font-medium">{item.name}</span>
+                          <span className="shrink-0 text-fg-muted tabular-nums">
+                            {formatDuration(item.seconds ?? 0, t)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+          <Suspense fallback={null}>
+            <PlayHeatmapCard open={open} />
+          </Suspense>
           <p className="text-center text-fg-muted text-xs">{t("weekly.localNote")}</p>
         </div>
       )}

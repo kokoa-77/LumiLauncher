@@ -62,4 +62,42 @@ describe("useInstallCart", () => {
     expect(store.add("inst-a", makeEntry("mod-overflow"))).toBe(false);
     expect((useInstallCart.getState().itemsByInstance["inst-a"] ?? []).length).toBe(MAX_CART_ITEMS);
   });
+
+  it("batch-adds entries atomically with deduplication and capacity limits", () => {
+    const store = useInstallCart.getState();
+    expect(store.addMany("", [makeEntry("sodium")])).toEqual({
+      added: 0,
+      duplicates: 0,
+      skippedLimit: 0,
+      entries: [],
+    });
+
+    store.add("inst-a", makeEntry("sodium"));
+    const first = store.addMany("inst-a", [
+      makeEntry("sodium"),
+      makeEntry("iris"),
+      makeEntry("iris"),
+      makeEntry("lithium", "curseForge"),
+    ]);
+    expect(first.added).toBe(2);
+    expect(first.duplicates).toBe(2);
+    expect(first.skippedLimit).toBe(0);
+    expect(first.entries.map((i) => `${i.source}:${i.projectId}`)).toEqual([
+      "modrinth:sodium",
+      "modrinth:iris",
+      "curseForge:lithium",
+    ]);
+    expect(
+      (useInstallCart.getState().itemsByInstance["inst-a"] ?? []).map(
+        (i) => `${i.source}:${i.projectId}`,
+      ),
+    ).toEqual(["modrinth:sodium", "modrinth:iris", "curseForge:lithium"]);
+
+    const bulk = Array.from({ length: MAX_CART_ITEMS }, (_, idx) => makeEntry(`extra-${idx}`));
+    const overflow = store.addMany("inst-a", bulk);
+    expect(overflow.added).toBe(MAX_CART_ITEMS - 3);
+    expect(overflow.skippedLimit).toBe(3);
+    expect(overflow.entries).toHaveLength(MAX_CART_ITEMS - 3);
+    expect((useInstallCart.getState().itemsByInstance["inst-a"] ?? []).length).toBe(MAX_CART_ITEMS);
+  });
 });

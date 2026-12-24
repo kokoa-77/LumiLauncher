@@ -446,3 +446,185 @@ edge_mod=[{modId="curios",mandatory=true}]
             .contains(&"quilted_helper".to_owned())
     );
 }
+
+#[test]
+fn mod_relations_probes_jij_depends_breaks_disabled_and_rejects_traversal() {
+    let dir = tempfile::tempdir().unwrap();
+    let content = InstanceContent::new(dir.path(), dir.path().join(STORE_DIR));
+    let mods = dir.path().join("mods");
+
+    // 1. 内嵌两个子 JAR（一个正常 Fabric 子模块，一个仅含 MANIFEST 的纯库）
+    let sub_a = make_zip_bytes(&[(
+        "fabric.mod.json",
+        br#"{"id":"fabric-api-base","name":"Fabric API Base","version":"0.4.42"}"#,
+    )]);
+    let sub_lib = make_zip_bytes(&[(
+        "META-INF/MANIFEST.MF",
+        b"Manifest-Version: 1.0\r\nAutomatic-Module-Name: com.example.jankson\r\nImplementation-Version: 1.2.3\r\n",
+    )]);
+    make_jar(
+        &mods.join("hero-mod.jar"),
+        &[
+            (
+                "fabric.mod.json",
+                br#"{
+                    "id": "hero_mod",
+                    "name": "Hero Mod",
+                    "version": "2.1.0",
+                    "provides": ["hero-alias"],
+                    "jars": [
+                        {"file": "META-INF/jars/fabric-api-base.jar"},
+                        {"file": "META-INF/jars/jankson-1.2.3.jar"}
+                    ],
+                    "depends": {
+                        "fabricloader": ">=0.16.0",
+                        "balm": ">=21.0",
+                        "disabled_lib": "*",
+                        "missing_core": ">=1.0"
+                    },
+                    "recommends": {
+                        "opt_hud": "*"
+                    },
+                    "breaks": {
+                        "bad_compat": "<2.0",
+                        "absent_conflict": "*"
+                    }
+                }"#,
+            ),
+            ("META-INF/jars/fabric-api-base.jar", &sub_a),
+            ("META-INF/jars/jankson-1.2.3.jar", &sub_lib),
+        ],
+    );
+
+    // 同实例其他模组：balm（已启用）、disabled_lib（已停用）、bad_compat（已启用，触发冲突）、addon（反向依赖 hero_mod）
+    make_jar(
+        &mods.join("balm.jar"),
+        &[(
+            "fabric.mod.json",
+            br#"{"id":"balm","name":"Balm","version":"21.0.9"}"#,
+        )],
+    );
+    make_jar(
+        &mods.join("disabled-lib.jar.disabled"),
+        &[(
+            "fabric.mod.json",
+            br#"{"id":"disabled_lib","name":"Disabled Lib","version":"1.0"}"#,
+        )],
+    );
+    make_jar(
+        &mods.join("bad-compat.jar"),
+        &[(
+            "fabric.mod.json",
+            br#"{"id":"bad_compat","name":"Bad Compat","version":"1.2"}"#,
+        )],
+    );
+    make_jar(
+        &mods.join("hero-addon.jar"),
+        &[(
+            "fabric.mod.json",
+            br#"{"id":"hero_addon","name":"Hero Addon","depends":{"hero_mod":"*"}}"#,
+        )],
+    );
+
+    // NeoForge JarJar 去重测试：metadata.json 的 artifact 与嵌套 JAR 的 mods.toml 同源，不应重复计数
+    let flywheel_inner = make_zip_bytes(&[(
+        "META-INF/neoforge.mods.toml",
+        br#"
+[[mods]]
+modId="flywheel"
+displayName="Flywheel"
+version="1.0.1"
+"#,
+    )]);
+    make_jar(
+        &mods.join("create.jar.disabled"),
+        &[
+            (
+                "META-INF/neoforge.mods.toml",
+                br#"
+[[mods]]
+modId="create"
+displayName="Create"
+version="6.0.0"
+"#,
+            ),
+            (
+                "META-INF/jarjar/metadata.json",
+                br#"{"jars":[{"identifier":{"group":"dev.engine_room","artifact":"flywheel-neoforge"},"path":"META-INF/jarjar/flywheel-neoforge-1.0.1.jar"}]}"#,
+            ),
+            ("META-INF/jarjar/flywheel-neoforge-1.0.1.jar", &flywheel_inner),
+        ],
+    );
+
+    // 1. 验证 mod_deps() 顺带返回 embedded_count，且与 mod_relations() 严格一致
+    let deps_graph = content.mod_deps().unwrap();
+    assert_eq!(
+        deps_graph.items.get("hero-mod.jar").unwrap().embedded_count,
+        2
+    );
+    assert_eq!(
+        deps_graph.items.get("create.jar").unwrap().embedded_count,
+        1
+    );
+    assert_eq!(deps_graph.items.get("balm.jar").unwrap().embedded_count, 0);
+
+    // 2. 验证 hero-mod.jar 的完整嵌套、依赖与冲突交叉比对
+    let rel = content.mod_relations("hero-mod.jar").unwrap();
+    assert!(rel.enabled);
+    assert_eq!(rel.mod_id.as_deref(), Some("hero_mod"));
+    assert_eq!(rel.name.as_deref(), Some("Hero Mod"));
+    assert_eq!(rel.version.as_deref(), Some("2.1.0"));
+    assert_eq!(rel.loader.as_deref(), Some("fabric"));
+    assert_eq!(rel.provides, vec!["hero-alias"]);
+    assert_eq!(rel.embedded.len(), 2);
+    assert!(rel.embedded.iter().any(|e| {
+        e.mod_id.as_deref() == Some("fabric-api-base")
+            && e.version.as_deref() == Some("0.4.42")
+            && e.jar_path.as_deref() == Some("META-INF/jars/fabric-api-base.jar")
+    }));
+    assert!(rel.embedded.iter().any(|e| {
+        e.mod_id.as_deref() == Some("com.example.jankson") && e.version.as_deref() == Some("1.2.3")
+    }));
+
+    let find_dep = |id: &str| rel.depends.iter().find(|d| d.id == id).unwrap();
+    assert_eq!(find_dep("balm").status, ConstraintStatus::MatchedEnabled);
+    assert_eq!(find_dep("balm").matched_mods[0].file_name, "balm.jar");
+    assert_eq!(
+        find_dep("disabled_lib").status,
+        ConstraintStatus::MatchedDisabled
+    );
+    assert_eq!(find_dep("missing_core").status, ConstraintStatus::Missing);
+    assert_eq!(find_dep("fabricloader").status, ConstraintStatus::Builtin);
+    assert!(find_dep("opt_hud").optional);
+    assert_eq!(find_dep("opt_hud").status, ConstraintStatus::Missing);
+
+    let bad = rel.breaks.iter().find(|b| b.id == "bad_compat").unwrap();
+    assert_eq!(bad.status, ConstraintStatus::MatchedEnabled);
+    assert_eq!(bad.matched_mods[0].file_name, "bad-compat.jar");
+    let absent = rel
+        .breaks
+        .iter()
+        .find(|b| b.id == "absent_conflict")
+        .unwrap();
+    assert_eq!(absent.status, ConstraintStatus::Missing);
+
+    assert_eq!(rel.required_by.len(), 1);
+    assert_eq!(rel.required_by[0].file_name, "hero-addon.jar");
+
+    // 3. 停用模组（无论传 `create.jar` 还是 `create.jar.disabled`）均可探测，且 JarJar 不重复计数
+    let create_rel = content.mod_relations("create.jar").unwrap();
+    assert!(!create_rel.enabled);
+    assert_eq!(create_rel.file_name, "create.jar");
+    assert_eq!(create_rel.embedded.len(), 1);
+    assert_eq!(create_rel.embedded[0].mod_id.as_deref(), Some("flywheel"));
+    assert_eq!(create_rel.embedded[0].name, "Flywheel");
+    assert_eq!(
+        content.mod_relations("create.jar.disabled").unwrap(),
+        create_rel
+    );
+
+    // 4. 拦截路径穿越与非模组扩展名
+    assert!(content.mod_relations("../evil.jar").is_err());
+    assert!(content.mod_relations("notes.txt").is_err());
+    assert!(content.mod_relations("not-exist.jar").is_err());
+}

@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FolderSearch,
   Heart,
+  Layers,
   Link2,
   Lock,
   LockOpen,
@@ -43,6 +44,13 @@ import { useFavorites, useIsFavorite } from "@/stores/favorites";
 /** 另一个平台（判断「已收藏」时两边都要比） */
 const otherSource = (source: ContentSource): ContentSource =>
   source === "modrinth" ? "curseForge" : "modrinth";
+
+/** 支持按需探测依赖与 Jar-in-Jar 嵌套关系的模组包（含 `.disabled`） */
+function isModArchive(item: ContentItem): boolean {
+  return (
+    item.kind === "mod" && !item.isFolder && /\.(jar|litemod)(\.disabled)?$/i.test(item.fileName)
+  );
+}
 
 /** 这一项是怎么认出来的（第二行小字） */
 function sourceKey(item: ContentItem) {
@@ -159,8 +167,8 @@ function useRowMenu(
       ? [
           {
             key: "deps",
-            label: t("content.deps.viewDeps"),
-            icon: Link2,
+            label: t("content.relations.viewEntry"),
+            icon: Layers,
             onSelect: onInspectDeps,
           },
         ]
@@ -277,14 +285,15 @@ export function ContentRow({
 }: RowProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const hasDeps = !!depInfo && (depInfo.requiredBy.length > 0 || depInfo.requires.length > 0);
+  const canInspectRelations = isModArchive(item);
+  const embeddedCount = depInfo?.embeddedCount ?? 0;
   const menu = useRowMenu(
     instanceId,
     item,
     locked,
     onToggleLock,
     onSwitchVersion,
-    hasDeps ? onInspectDeps : undefined,
+    canInspectRelations ? onInspectDeps : undefined,
   );
   const depTitle = (d: { fileName: string; title: string }) =>
     titleByFile[d.fileName]?.display ?? d.title;
@@ -397,6 +406,24 @@ export function ContentRow({
           {item.fromPack && <Tag>{t("content.fromPack")}</Tag>}
           <span aria-hidden>·</span>
           <span className="shrink-0">{t(`content.source.${sourceKey(item)}`)}</span>
+          {embeddedCount > 0 && (
+            <HoverHint
+              hint={t("content.relations.embeddedBadgeHint", { n: embeddedCount })}
+              className="inline-flex shrink-0 items-center"
+            >
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onInspectDeps();
+                }}
+                className="inline-flex items-center gap-1 rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text transition-opacity duration-(--motion-press) hover:opacity-85"
+              >
+                <Layers className="size-3 shrink-0" aria-hidden />
+                {t("content.relations.embeddedBadge", { n: embeddedCount })}
+              </button>
+            </HoverHint>
+          )}
           {depInfo && depInfo.requiredBy.length > 0 && (
             <HoverHint
               hint={[
@@ -471,6 +498,19 @@ export function ContentRow({
           )}
           {t("content.update")}
         </Button>
+      )}
+      {canInspectRelations && (
+        <IconButton
+          label={t("content.relations.viewEntry")}
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            onInspectDeps();
+          }}
+          className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          <Layers className="size-4" aria-hidden />
+        </IconButton>
       )}
       {!item.isFolder && !locked && (
         <IconButton

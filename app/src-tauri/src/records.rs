@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use launcher_core::content::{ContentKind, InstanceContent};
 use launcher_core::instance::Instance;
 use launcher_core::launch::record::{self, read_crash_report, read_log};
-use launcher_core::launch::stats::{self, WeeklyReport};
+use launcher_core::launch::stats::{self, PlayHeatmapDay, WeeklyReport};
 use launcher_core::launch::{LaunchRecord, LogLine, QuickPlayRecord, RecordEnd, RecordLog};
 use launcher_core::launch::{PreparedLaunch, RecordWriter};
 use tauri::{AppHandle, State};
@@ -137,6 +137,17 @@ pub fn stats_weekly_report(state: State<'_, AppState>, utc_offset_minutes: i32) 
             .map(|inst| (inst.id, inst.config.name))
             .collect();
     stats::weekly_report_named(state.game().root(), now(), utc_offset_minutes, &live_names)
+}
+
+/// 纯本地聚合近 `days` 个自然日（`0` 默认 365，范围 `1..=366`）的游玩热力图数据（不联网）。
+#[tauri::command]
+#[specta::specta]
+pub fn stats_play_heatmap(
+    state: State<'_, AppState>,
+    days: u32,
+    utc_offset_minutes: i32,
+) -> Vec<PlayHeatmapDay> {
+    stats::play_heatmap(state.game().root(), now(), days, utc_offset_minutes)
 }
 
 fn instance_dir(state: &AppState, instance_id: &str) -> Result<PathBuf, AppError> {

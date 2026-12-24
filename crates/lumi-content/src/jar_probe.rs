@@ -75,6 +75,8 @@ pub struct JarProbe {
     pub service_providers: Vec<String>,
     pub manifest_entries: BTreeMap<String, String>,
     pub embedded_probes: Vec<JarProbe>,
+    /// 当本探针源自外层 JAR 的嵌套 Jar-in-Jar 时，记录其在外层压缩包内的相对路径。
+    pub archive_entry: Option<String>,
     /// 各清单格式声明的图标路径（键：`neoforge` / `forge` / `mcmod` / `quilt` / `fabric`），读图标字节用。
     pub icon_paths: BTreeMap<String, String>,
 }
@@ -434,7 +436,7 @@ fn probe_archive_with_depth<R: Read + Seek>(
 
     // 有限深度探索 JiJ 嵌套 JAR（比如 Fabric `jars` 或 Forge/NeoForge `jarjar`）
     if depth == 0 {
-        let mut extra_indices: Vec<usize> = nested_jar_indices.iter().map(|(i, _)| *i).collect();
+        let mut extra_indices: Vec<(usize, String)> = nested_jar_indices;
         if !nested_paths_from_meta.is_empty() {
             let wanted: HashSet<String> = nested_paths_from_meta
                 .iter()
@@ -444,26 +446,27 @@ fn probe_archive_with_depth<R: Read + Seek>(
                 if extra_indices.len() >= MAX_NESTED_JARS {
                     break;
                 }
-                if extra_indices.contains(&idx) {
+                if extra_indices.iter().any(|(i, _)| *i == idx) {
                     continue;
                 }
                 if let Ok(entry) = archive.by_index(idx) {
-                    let norm = decode_entry_name(entry.name_raw())
+                    let display_path = decode_entry_name(entry.name_raw())
                         .trim_start_matches('/')
-                        .replace('\\', "/")
-                        .to_ascii_lowercase();
+                        .replace('\\', "/");
+                    let norm = display_path.to_ascii_lowercase();
                     if wanted.contains(&norm) {
-                        extra_indices.push(idx);
+                        extra_indices.push((idx, display_path));
                     }
                 }
             }
         }
 
-        for idx in extra_indices {
+        for (idx, entry_path) in extra_indices {
             if let Ok(mut entry) = archive.by_index(idx)
                 && let Ok(bytes) = read_capped(&mut entry, MAX_NESTED_JAR_BYTES)
-                && let Ok(sub) = probe_reader(Cursor::new(bytes), depth + 1)
+                && let Ok(mut sub) = probe_reader(Cursor::new(bytes), depth + 1)
             {
+                sub.archive_entry = Some(entry_path);
                 if let Some(sub_id) = &sub.mod_id
                     && !probe
                         .embedded_ids

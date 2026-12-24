@@ -455,7 +455,11 @@ impl From<launcher_core::saves::servers::ServersError> for AppError {
     fn from(error: launcher_core::saves::servers::ServersError) -> Self {
         use launcher_core::saves::servers::ServersError;
         let code = match &error {
+            ServersError::EmptyName => "server.empty_name",
             ServersError::BadAddress(_) => "server.bad_address",
+            ServersError::DuplicateAddress(_) => "server.duplicate_address",
+            ServersError::NotFound(_) => "server.not_found",
+            ServersError::UnsafePath(_) => "path.unsafe",
             ServersError::Corrupt(_) => "server.list_corrupt",
             _ => "server.list_failed",
         };

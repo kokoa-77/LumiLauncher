@@ -192,6 +192,10 @@ export function LinkGuestRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
   const selectedIsMatched = Boolean(
     snapshot.matchedInstance && effectiveInstanceId === snapshot.matchedInstance.instanceId,
   );
+  const matchedInstanceName = useMemo(() => {
+    if (!snapshot.matchedInstance) return "";
+    return instances.find((item) => item.id === snapshot.matchedInstance?.instanceId)?.name ?? "";
+  }, [instances, snapshot.matchedInstance]);
   const hasActionableDiff =
     selectedIsMatched && snapshot.matchedInstance
       ? hasActionableModDiff(snapshot.matchedInstance.diff)
@@ -317,6 +321,8 @@ export function LinkGuestRoomCard({ snapshot }: { snapshot: LinkSnapshot }) {
             <LinkManifestDiffPanel
               manifest={snapshot.manifest}
               diff={snapshot.matchedInstance.diff}
+              instanceId={snapshot.matchedInstance.instanceId}
+              instanceName={matchedInstanceName}
             />
           ) : (
             <Notice tone="info">{t("link.guest.manualInstanceNotice")}</Notice>

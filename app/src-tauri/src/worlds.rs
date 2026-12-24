@@ -743,6 +743,104 @@ pub fn worlds_datapacks_remove(
         .map_err(|e| AppError::new("datapacks.remove_failed", "删除数据包失败").with_detail(e))
 }
 
+// ---------- 实例级多人服务器增删改 ----------
+
+fn ensure_editable_server_instance(
+    instance: &launcher_core::instance::Instance,
+) -> Result<(), AppError> {
+    if instance.config.link.is_some() {
+        return Err(AppError::new(
+            "servers.linked_readonly",
+            "外部关联启动器目录禁止修改服务器列表，请在原启动器中编辑",
+        ));
+    }
+    Ok(())
+}
+
+fn editable_server_dir(
+    state: &AppState,
+    instance_id: &str,
+) -> Result<std::path::PathBuf, AppError> {
+    let game = state.game();
+    let instance = launcher_core::instance::load(&game, instance_id)?
+        .ok_or_else(|| AppError::new("instance.not_found", "找不到这个实例，可能已经被删除"))?;
+    ensure_editable_server_instance(&instance)?;
+    Ok(instance.game_dir(&game)?)
+}
+
+fn server_views(dir: &std::path::Path) -> Vec<crate::discover::ServerEntryView> {
+    saves::servers::list(dir)
+        .into_iter()
+        .map(|s| crate::discover::ServerEntryView {
+            name: s.name,
+            address: s.address,
+        })
+        .collect()
+}
+
+/// 向指定实例的 `servers.dat` 新增一条多人服务器（拒绝外部关联只读实例），返回更新后的列表。
+#[tauri::command]
+#[specta::specta]
+pub async fn instances_servers_add(
+    state: State<'_, AppState>,
+    instance_id: String,
+    name: String,
+    address: String,
+) -> Result<Vec<crate::discover::ServerEntryView>, AppError> {
+    let dir = editable_server_dir(&state, &instance_id)?;
+    let list = tauri::async_runtime::spawn_blocking(move || {
+        saves::servers::add_checked(&dir, &name, &address)?;
+        Ok::<_, launcher_core::saves::servers::ServersError>(server_views(&dir))
+    })
+    .await
+    .map_err(|e| AppError::new("server.list_failed", "添加服务器失败").with_detail(e))??;
+    tracing::info!(instance = %instance_id, "已新增实例多人服务器");
+    Ok(list)
+}
+
+/// 按原地址修改指定实例 `servers.dat` 中的已有服务器条目（无损保留图标与 NBT 标签），返回更新后的列表。
+#[tauri::command]
+#[specta::specta]
+pub async fn instances_servers_update(
+    state: State<'_, AppState>,
+    instance_id: String,
+    old_address: String,
+    name: String,
+    address: String,
+) -> Result<Vec<crate::discover::ServerEntryView>, AppError> {
+    let dir = editable_server_dir(&state, &instance_id)?;
+    let list = tauri::async_runtime::spawn_blocking(move || {
+        saves::servers::update(&dir, &old_address, &name, &address, None)?;
+        Ok::<_, launcher_core::saves::servers::ServersError>(server_views(&dir))
+    })
+    .await
+    .map_err(|e| AppError::new("server.list_failed", "修改服务器失败").with_detail(e))??;
+    tracing::info!(instance = %instance_id, "已更新实例多人服务器");
+    Ok(list)
+}
+
+/// 从指定实例的 `servers.dat` 删除匹配地址的服务器（拒绝外部关联只读实例），返回更新后的列表。
+#[tauri::command]
+#[specta::specta]
+pub async fn instances_servers_remove(
+    state: State<'_, AppState>,
+    instance_id: String,
+    address: String,
+) -> Result<Vec<crate::discover::ServerEntryView>, AppError> {
+    if address.trim().is_empty() {
+        return Err(AppError::new("server.bad_address", "服务器地址不能为空"));
+    }
+    let dir = editable_server_dir(&state, &instance_id)?;
+    let list = tauri::async_runtime::spawn_blocking(move || {
+        saves::servers::remove(&dir, &address)?;
+        Ok::<_, launcher_core::saves::servers::ServersError>(server_views(&dir))
+    })
+    .await
+    .map_err(|e| AppError::new("server.list_failed", "删除服务器失败").with_detail(e))??;
+    tracing::info!(instance = %instance_id, "已删除实例多人服务器");
+    Ok(list)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -758,5 +856,28 @@ mod tests {
             "我的世界_冒险_1.png"
         );
         assert_eq!(sanitize_card_file_name("  ...  "), "lumi-world-card.png");
+    }
+
+    #[test]
+    fn linked_instance_is_rejected_for_server_edits() {
+        let mut normal_cfg = launcher_core::instance::InstanceConfig::new("Normal", "1.21.1", None);
+        let normal = launcher_core::instance::Instance {
+            id: "normal".into(),
+            config: normal_cfg.clone(),
+        };
+        assert!(ensure_editable_server_instance(&normal).is_ok());
+
+        normal_cfg.link = Some(launcher_core::instance::Link {
+            root: std::path::PathBuf::from("external/.minecraft"),
+            version: "1.21.1".into(),
+            game_dir: std::path::PathBuf::from("external/.minecraft/versions/1.21.1"),
+            launcher: launcher_core::external::Launcher::Pcl,
+        });
+        let linked = launcher_core::instance::Instance {
+            id: "linked".into(),
+            config: normal_cfg,
+        };
+        let err = ensure_editable_server_instance(&linked).unwrap_err();
+        assert_eq!(err.code, "servers.linked_readonly");
     }
 }

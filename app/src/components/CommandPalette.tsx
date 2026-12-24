@@ -14,20 +14,25 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 import { LumiIcon, type LumiIconName } from "@/components/art/LumiIcon";
 import { InstanceThumb } from "@/components/discover/TargetPicker";
-import type { InstanceSummary, ThemeMode, WorldView } from "@/lib/bindings";
+import { PlayerHead } from "@/components/PlayerHead";
+import type { AccountView, InstanceSummary, ThemeMode, WorldView } from "@/lib/bindings";
 import { instanceSubtitle } from "@/lib/format";
 import { useEscapeLayer, useOverlayBlurLock } from "@/lib/layerStack";
 import { duration, ease, spring } from "@/lib/motion";
+import { reportError } from "@/lib/report";
 import { accentStyle, applyAccent } from "@/lib/themeEngine";
+import { useAccountStore, useCurrentAccount } from "@/stores/accounts";
 import { type SettingsSection, useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { Segmented } from "./ui/Segmented";
+import { Tag } from "./ui/Tag";
 
-type Group = "worlds" | "instances" | "pages" | "actions" | "search";
+type Group = "worlds" | "instances" | "accounts" | "pages" | "actions" | "search";
 type ScopeFilter = "all" | "worlds" | "instances" | "pages" | "actions";
-const GROUPS: Group[] = ["worlds", "instances", "pages", "actions", "search"];
+const GROUPS: Group[] = ["worlds", "instances", "accounts", "pages", "actions", "search"];
 const SCOPES: ScopeFilter[] = ["all", "worlds", "instances", "pages", "actions"];
 
 interface Command {
@@ -35,10 +40,12 @@ interface Command {
   group: Group;
   title: string;
   subtitle?: string;
+  badge?: ReactNode;
   keywords?: string;
   icon: ReactNode;
   preview?:
     | { kind: "instance"; instance: InstanceSummary; world: WorldView | undefined }
+    | { kind: "account"; account: AccountView; skin: string | null; active: boolean }
     | { kind: "swatch"; hue: number; chroma: number; label: string };
   run: () => void;
 }
@@ -62,6 +69,11 @@ export function CommandPalette() {
   const instances = useGameStore((s) => s.instances);
   const recent = useGameStore((s) => s.recentWorlds);
   const launch = useGameStore((s) => s.launch);
+  const accounts = useAccountStore((s) => s.accounts);
+  const currentAccount = useCurrentAccount();
+  const selectAccount = useAccountStore((s) => s.select);
+  const skins = useAccountStore((s) => s.skins);
+  const loadSkin = useAccountStore((s) => s.loadSkin);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<ScopeFilter>("all");
   const [active, setActive] = useState(0);
@@ -76,6 +88,13 @@ export function CommandPalette() {
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    for (const account of accounts) {
+      if (account.skinHash) loadSkin(account);
+    }
+  }, [open, accounts, loadSkin]);
 
   const close = () => setOpen(false);
 
@@ -95,6 +114,10 @@ export function CommandPalette() {
     };
 
     const q = query.trim();
+    const orderedAccounts = [
+      ...accounts.filter((account) => account.id !== currentAccount?.id),
+      ...accounts.filter((account) => account.id === currentAccount?.id),
+    ];
     const list: Command[] = [
       ...(recent ?? [])
         .filter((r) => r.quickPlay)
@@ -127,6 +150,35 @@ export function CommandPalette() {
         preview: { kind: "instance" as const, instance, world: worldOf.get(instance.id) },
         run: go(`/instances/${encodeURIComponent(instance.id)}`),
       })),
+      ...orderedAccounts.map((account) => {
+        const isCurrent = currentAccount?.id === account.id;
+        const skinUrl = account.skinHash ? skins[account.skinHash] || null : null;
+        return {
+          id: `account:${account.id}`,
+          group: "accounts" as const,
+          title: account.name,
+          subtitle: isCurrent ? undefined : t("palette.switchAccountSubtitle"),
+          badge: isCurrent ? <Tag tone="accent">{t("palette.accountActiveBadge")}</Tag> : undefined,
+          keywords: `account switch user player zhanghao qiehuan qiezhanghao 账号 账户 切换 切账号 ${account.name}`,
+          icon: <PlayerHead name={account.name} skin={skinUrl} className="size-6" />,
+          preview: {
+            kind: "account" as const,
+            account,
+            skin: skinUrl,
+            active: isCurrent,
+          },
+          run: () => {
+            if (isCurrent) return;
+            void selectAccount(account.id)
+              .then(() => {
+                if (useAccountStore.getState().selected === account.id) {
+                  toast.success(t("account.switchedToast", { name: account.name }));
+                }
+              })
+              .catch((error: unknown) => reportError(error, "切换账户"));
+          },
+        };
+      }),
       {
         id: "page:home",
         group: "pages",
@@ -340,7 +392,12 @@ export function CommandPalette() {
         : []),
     ];
 
-    const scoped = scope === "all" ? list : list.filter((c) => c.group === scope);
+    const scoped =
+      scope === "all"
+        ? list
+        : scope === "actions"
+          ? list.filter((c) => c.group === "actions" || c.group === "accounts")
+          : list.filter((c) => c.group === scope);
     const needle = q.toLowerCase();
     const matched = needle
       ? scoped.filter(
@@ -355,6 +412,10 @@ export function CommandPalette() {
     scope,
     instances,
     recent,
+    accounts,
+    currentAccount,
+    selectAccount,
+    skins,
     t,
     navigate,
     openSettings,
@@ -498,6 +559,7 @@ export function CommandPalette() {
                           {command.icon}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{command.title}</span>
+                        {command.badge}
                         {command.subtitle && (
                           <span className="max-w-[35%] shrink-0 truncate text-fg-muted text-xs">
                             {command.subtitle}
@@ -523,6 +585,14 @@ export function CommandPalette() {
                         world={currentCmd.preview.world}
                         className="aspect-video w-full rounded-row lumi-image-lift"
                       />
+                    ) : currentCmd.preview?.kind === "account" ? (
+                      <div className="grid h-20 w-full place-items-center rounded-row lumi-mat-card">
+                        <PlayerHead
+                          name={currentCmd.preview.account.name}
+                          skin={currentCmd.preview.skin}
+                          className="size-12"
+                        />
+                      </div>
                     ) : currentCmd.preview?.kind === "swatch" ? (
                       <div
                         className="accent-scope h-20 w-full rounded-row bg-accent lumi-image-lift"
@@ -534,14 +604,27 @@ export function CommandPalette() {
                       </div>
                     )}
                     <div className="space-y-1">
-                      <span className="inline-block rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text">
-                        {t(`palette.group.${currentCmd.group}`)}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-block rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text">
+                          {t(`palette.group.${currentCmd.group}`)}
+                        </span>
+                        {currentCmd.preview?.kind === "account" && currentCmd.preview.active && (
+                          <Tag tone="accent">{t("palette.accountActiveBadge")}</Tag>
+                        )}
+                      </div>
                       <p className="font-medium text-fg text-sm leading-snug">{currentCmd.title}</p>
-                      {currentCmd.subtitle && (
+                      {currentCmd.preview?.kind === "account" ? (
                         <p className="text-fg-muted text-xs leading-relaxed">
-                          {currentCmd.subtitle}
+                          {currentCmd.preview.active
+                            ? t("palette.accountCurrentHint")
+                            : t("palette.accountSwitchPreviewHint")}
                         </p>
+                      ) : (
+                        currentCmd.subtitle && (
+                          <p className="text-fg-muted text-xs leading-relaxed">
+                            {currentCmd.subtitle}
+                          </p>
+                        )
                       )}
                     </div>
                   </div>

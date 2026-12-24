@@ -9,21 +9,27 @@ import {
   Map as MapIcon,
   MonitorUp,
   NotebookPen,
+  Pencil,
   Play,
+  Plus,
   RefreshCw,
   Share2,
+  Trash2,
   Users,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 import { useBackgroundItems } from "@/components/backgroundItems";
+import type { ServerEditTarget } from "@/components/instance/ServerEditDialog";
 import { ServerIcon, ServerStatusLine, useServerStatus } from "@/components/ServerStatus";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { HoverHint } from "@/components/ui/HoverCard";
+import { HoverHint, Truncated } from "@/components/ui/HoverCard";
 import { IconButton } from "@/components/ui/IconButton";
 import { Menu } from "@/components/ui/Menu";
+import { Notice } from "@/components/ui/Notice";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Tag } from "@/components/ui/Tag";
 import { VirtualGrid } from "@/components/VirtualGrid";
@@ -54,6 +60,12 @@ const DatapacksDialog = lazy(async () => ({
 }));
 const WorldAlbumDialog = lazy(async () => ({
   default: (await import("@/components/worlds/WorldAlbumDialog")).WorldAlbumDialog,
+}));
+const ServerEditDialog = lazy(async () => ({
+  default: (await import("@/components/instance/ServerEditDialog")).ServerEditDialog,
+}));
+const ServerRemoveDialog = lazy(async () => ({
+  default: (await import("@/components/instance/ServerEditDialog")).ServerRemoveDialog,
 }));
 
 /**
@@ -246,33 +258,65 @@ function WorldCard({
 function ServerRow({
   server,
   busy,
+  readonly,
   refresh,
   onEnter,
+  onEdit,
+  onRemove,
 }: {
   server: ServerEntryView;
   busy: boolean;
+  readonly: boolean;
   /** 点了「重新测一下」的次数 */
   refresh: number;
   onEnter: () => void;
+  onEdit: () => void;
+  onRemove: () => void;
 }) {
   const { t } = useTranslation();
   const status = useServerStatus(server.address, refresh);
+  const displayName = server.name || server.address;
   return (
-    <div className="flex items-center gap-3 rounded-panel-inner px-2 py-2 transition-colors duration-(--motion-press) hover:bg-surface-hover">
-      <ServerIcon status={status} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">{server.name || server.address}</p>
-        <ServerStatusLine status={status} address={server.address} className="max-w-full" />
+    <div className="group flex flex-col gap-1 rounded-panel-inner px-2 py-2 transition-colors duration-(--motion-press) hover:bg-surface-hover">
+      <div className="flex items-center gap-2.5">
+        <ServerIcon status={status} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm">{displayName}</p>
+          <ServerStatusLine status={status} address={server.address} className="max-w-full" />
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          aria-label={t("detail.servers.enterServer", { name: displayName })}
+          onClick={onEnter}
+        >
+          {t("detail.servers.enter")}
+        </Button>
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        aria-label={t("detail.servers.enterServer", { name: server.name || server.address })}
-        onClick={onEnter}
-      >
-        {t("detail.servers.enter")}
-      </Button>
+      {!readonly && (
+        <div className="flex items-center gap-1 pl-11">
+          <Truncated
+            text={server.address}
+            className="mr-auto min-w-0 truncate font-mono text-2xs text-fg-muted"
+          />
+          <IconButton
+            label={t("detail.servers.editServer", { name: displayName })}
+            size="sm"
+            onClick={onEdit}
+          >
+            <Pencil className="size-4" aria-hidden />
+          </IconButton>
+          <IconButton
+            label={t("detail.servers.removeServer", { name: displayName })}
+            size="sm"
+            danger
+            onClick={onRemove}
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </IconButton>
+        </div>
+      )}
     </div>
   );
 }
@@ -297,7 +341,10 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
   const [shareOf, setShareOf] = useState<ShareCardTarget | null>(null);
   const [datapacksOf, setDatapacksOf] = useState<DatapacksTarget | null>(null);
   const [albumOf, setAlbumOf] = useState<WorldAlbumTarget | null>(null);
+  const [serverEdit, setServerEdit] = useState<ServerEditTarget | null>(null);
+  const [serverRemoving, setServerRemoving] = useState<ServerEntryView | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const isLinked = Boolean(instance.linked);
   const createShortcut = useGameStore((s) => s.createShortcut);
 
   useEffect(() => {
@@ -414,23 +461,38 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
         )}
       </section>
 
-      <aside className="flex min-h-0 flex-col self-start rounded-panel lumi-mat-card max-h-full">
-        <header className="flex items-center gap-2 px-4 pt-4 pb-2">
+      <aside className="flex max-h-full min-h-0 flex-col self-start rounded-panel lumi-mat-card">
+        <header className="flex items-center gap-1 px-4 pt-4 pb-2">
           <SectionTitle
             title={t("detail.servers.title")}
             count={servers && servers.length > 0 ? servers.length : null}
           />
-          {servers && servers.length > 0 && (
-            <IconButton
-              label={t("server.refresh")}
-              size="sm"
-              className="ml-auto"
-              onClick={() => setRefresh((n) => n + 1)}
-            >
-              <RefreshCw className="size-4" aria-hidden />
-            </IconButton>
-          )}
+          <div className="ml-auto flex items-center gap-1">
+            {!isLinked && (
+              <IconButton
+                label={t("detail.servers.add")}
+                size="sm"
+                onClick={() => setServerEdit({ mode: "add" })}
+              >
+                <Plus className="size-4" aria-hidden />
+              </IconButton>
+            )}
+            {servers && servers.length > 0 && (
+              <IconButton
+                label={t("server.refresh")}
+                size="sm"
+                onClick={() => setRefresh((n) => n + 1)}
+              >
+                <RefreshCw className="size-4" aria-hidden />
+              </IconButton>
+            )}
+          </div>
         </header>
+        {isLinked && (
+          <div className="px-3 pb-2">
+            <Notice tone="info">{t("detail.servers.linkedReadonly")}</Notice>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto px-2">
           {servers?.length === 0 && (
             <div className="px-2 pt-1 pb-3">
@@ -438,17 +500,31 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
               <p className="mt-1 text-fg-muted text-xs">{t("detail.servers.emptyHint")}</p>
             </div>
           )}
-          {servers?.map((server) => (
+          {servers?.map((server, idx) => (
             <ServerRow
-              key={server.address}
+              key={`${server.address}-${idx}`}
               server={server}
               busy={running}
+              readonly={isLinked}
               refresh={refresh}
               onEnter={() => void launch(instance.id, undefined, server.address)}
+              onEdit={() => !isLinked && setServerEdit({ mode: "edit", server })}
+              onRemove={() => !isLinked && setServerRemoving(server)}
             />
           ))}
         </div>
-        <footer className="border-line border-t p-2">
+        <footer className="flex flex-col gap-1 border-line border-t p-2">
+          {!isLinked && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start"
+              onClick={() => setServerEdit({ mode: "add" })}
+            >
+              <Plus className="size-4" aria-hidden />
+              {t("detail.servers.add")}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -480,7 +556,7 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
         <Suspense fallback={null}>
           <DatapacksDialog
             instanceId={instance.id}
-            linked={instance.linked !== null}
+            linked={isLinked}
             world={datapacksOf}
             onClose={() => setDatapacksOf(null)}
           />
@@ -492,6 +568,36 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
             instanceId={instance.id}
             world={albumOf}
             onClose={() => setAlbumOf(null)}
+          />
+        </Suspense>
+      )}
+      {serverEdit && !isLinked && (
+        <Suspense fallback={null}>
+          <ServerEditDialog
+            instanceId={instance.id}
+            readonly={isLinked}
+            target={serverEdit}
+            onClose={() => setServerEdit(null)}
+            onSaved={(next, mode, displayName) => {
+              setServers(next);
+              setRefresh((n) => n + 1);
+              toast.success(
+                t(mode === "add" ? "detail.servers.addedToast" : "detail.servers.updatedToast", {
+                  name: displayName,
+                }),
+              );
+            }}
+          />
+        </Suspense>
+      )}
+      {serverRemoving && !isLinked && (
+        <Suspense fallback={null}>
+          <ServerRemoveDialog
+            instanceId={instance.id}
+            readonly={isLinked}
+            server={serverRemoving}
+            onClose={() => setServerRemoving(null)}
+            onRemoved={(next) => setServers(next)}
           />
         </Suspense>
       )}

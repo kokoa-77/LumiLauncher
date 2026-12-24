@@ -44,7 +44,8 @@ use tokio_util::sync::CancellationToken;
 
 pub use claim::{ClaimSession, ManualFile};
 pub use deps::{
-    DepRef, DependentWarning, ImpactAction, ModDepInfo, ModDepsGraph, ModImpactReport, OrphanDep,
+    ConstraintStatus, DepRef, DependentWarning, EmbeddedModInfo, ImpactAction, ModDepConstraint,
+    ModDepInfo, ModDepsGraph, ModImpactReport, ModRelationsView, OrphanDep,
 };
 pub use filename::FileNamingOptions;
 pub use identify::IdentitySource;
