@@ -1,29 +1,33 @@
 {
-  "version": "0.13.0",
+  "version": "0.13.1",
   "date": "2026-12-24",
   "summary": {
-    "zh": "公开测试版（Public Beta）：新增截图画廊 4 合 1 与本地玻璃风明信片、发现页官方策展开源配方与粘贴链接直达，并补齐模组筛选、优先 IPv4、删实例存档预警与首页置顶等高频体验打磨。",
-    "en": "Public Beta: adds the 4-in-1 screenshot gallery with local glass postcards, curated open-source Modrinth bundles and paste-URL navigation in Discover, plus pack origin tags, size/locked filters, per-instance Prefer IPv4, delete-instance world warnings, and home switcher pinning."
+    "zh": "公开测试版迭代更新：零视觉牺牲根治首页、实例库与发现内容切页掉帧，新增已验正版 30 天断网离线宽限、微光一键崩溃救援、实例多人服务器管理、联机缺模组一键入队、快捷切号、游玩日历热力图、Jar-in-Jar 依赖详情与显式单模组版本锁定。",
+    "en": "Public Beta update: eliminates page-transition jank across Home, Instances, and Discover with zero visual downgrade; adds 30-day offline grace for verified Microsoft accounts, unified crash rescue, per-instance multiplayer server CRUD, one-click Lumi Link missing-mod queueing, quick account switching, a local play heatmap, Jar-in-Jar relation inspection, and direct mod version locking."
   },
   "sections": [
     {
       "kind": "added",
       "items": [
         {
-          "zh": "截图画廊升级 4 合 1：支持一键复制原图、设为实例或世界封面、多选批量移入回收站，以及纯本地 Canvas 合成 Lumi 玻璃风明信片分享卡（零上云）。",
-          "en": "Upgraded the screenshot gallery with one-click image copy, set-as-cover for instances or worlds, multi-select move to Recycle Bin, and local Canvas glass postcard sharing (no cloud upload)."
+          "zh": "已验正版账号 30 天离线宽限：当网络断开或 Microsoft 认证服务暂时不可达时，已在本地验证且凭据有效的正版账号可在 30 天宽限期内离线启动已就绪的单人世界与局域网（微软明确拒权/封禁或直连多人服/联机仍严格拦截）。",
+          "en": "30-day offline grace for verified accounts: when offline or Microsoft auth services are temporarily unreachable, locally verified accounts with a stored refresh token can launch ready singleplayer worlds and LAN play within 30 days (multiplayer servers, Lumi Link, and explicit auth denials remain strictly enforced)."
         },
         {
-          "zh": "发现页新增 3 套开源 Modrinth 策展配方（极速提帧、光影视觉、录屏创作），并支持粘贴 Modrinth / CurseForge 链接直达项目详情（含 CurseForge slug 反查）。",
-          "en": "Added 3 curated open-source Modrinth bundles (FPS boost, shader visuals, creator replay) and paste-to-open navigation for Modrinth and CurseForge project URLs (including CurseForge slug resolution)."
+          "zh": "微光一键崩溃救援：崩溃弹窗与日志页统一串起说人话诊断、嫌犯模组标记、一键回滚上次可玩快照、一键跳转二分排错抓凶与一键复制脱敏崩溃摘要。",
+          "en": "Unified crash rescue: connects plain-language crash diagnosis, suspect mod tags, one-click rollback to the last playable snapshot, direct jump to mod bisecting, and one-click redacted crash summary copying across the crash dialog and log view."
         },
         {
-          "zh": "实例内容页新增「整合包自带」标记、按文件大小排序与「仅看已锁定」筛选；首页快速切换器与「⋯」菜单支持置顶常用单人世界与多人服务器。",
-          "en": "Added Pack origin tags, sort by file size, and Locked-only filtering in instance content, plus pinning for favorite singleplayer worlds and multiplayer servers in the Home switcher and menu."
+          "zh": "实例级多人服务器增删改、联机缺模组一键入队与快捷切号：自有实例世界页支持安全编辑 servers.dat（外部关联只读保护）；Lumi Link 房客缺失模组可一键加入批量清单走官方源安装；顶栏头像右键与 Ctrl+K 支持快速切换账号。",
+          "en": "Per-instance server CRUD, Lumi Link missing-mod queueing, and quick account switching: edit servers.dat safely on managed instances (read-only on linked instances), queue official missing mods directly into the batch installer from Lumi Link, and switch accounts via avatar right-click or Ctrl+K."
         },
         {
-          "zh": "实例设置「游戏 → 网络」新增「优先使用 IPv4」开关（按需注入 -Djava.net.preferIPv4Stack=true）；删除自管实例前自动预警所含单人存档名称与数量。",
-          "en": "Added a per-instance Prefer IPv4 toggle under Game → Network (passes -Djava.net.preferIPv4Stack=true when unset) and a singleplayer world warning before deleting managed instances."
+          "zh": "游玩日历热力图与 Jar-in-Jar 模组关系详情：本地游玩周报内嵌纯 SVG 近 12 周 / 近一年游玩热力图；模组行展示「内嵌 N 个」徽章与按需弹窗查看内嵌子模组、依赖状态与冲突声明。",
+          "en": "Local play heatmap and Jar-in-Jar mod relation inspector: embedded pure-SVG 12-week / 1-year activity heatmap inside the weekly report, plus clickable embedded-mod badges and an on-demand relation dialog showing nested jars, dependencies, and breaks."
+        },
+        {
+          "zh": "显式单模组版本锁定：模组行新增一键锁定/解锁按钮与常驻高亮「已锁定」标签，多选工具条支持批量锁定/解锁，切换版本弹窗支持勾选「切换后锁定此版本」。",
+          "en": "Direct mod version locking: adds inline lock/unlock controls with a persistent Locked badge, batch lock/unlock in multi-select, and a 'Lock this version after switching' option in the version switcher."
         }
       ]
     },
@@ -31,12 +35,12 @@
       "kind": "changed",
       "items": [
         {
-          "zh": "从 v0.12.0 直接升级的用户同样包含 v0.12.1 已落地的双语更新说明、远程公告条、崩溃日志 hs_err 采集脱敏、实时日志 IPC 限流与整合包导出外链缓存。",
-          "en": "Users upgrading directly from v0.12.0 also receive v0.12.1's bilingual release notes, remote announcement banner, redacted hs_err crash capture, live log IPC capping, and modpack export link caching."
+          "zh": "零视觉牺牲根治切页掉帧：拆断全局路由投影冲突、淡出期免模糊回读、按需空闲预加载实例库与发现页、裁剪闲置卡片动效与虚拟列表首帧重排，在保持静息画面 100% 不变的前提下显著提升切页帧率。",
+          "en": "Zero-visual-loss page-transition smoothness: removes global route projection contention, skips exiting backdrop readbacks, idle-preloads Instances and Discover, and eliminates idle card motion overhead and virtual list mount spikes while keeping resting visuals unchanged."
         },
         {
-          "zh": "同步端到端测试至最新「语言与翻译」及「关于」设置布局，并完成双尺寸（1200×800 / 940×600）真实开发版视觉基线刷新与发布版内存基准验证。",
-          "en": "Aligned desktop E2E tests with the current Language & Translation and About settings layout, refreshed 1200×800 and 940×600 visual baselines, and verified release memory benchmarks."
+          "zh": "移除发现页占屏的「官方策展开源配方」条（完整保留粘贴 Modrinth / CurseForge 链接直达），移除游玩周报底栏冗余明暗主题切换条（导出自动跟随当前主题），并移除未使用的预留 crate crates/lumi-plugin 且静态禁止 WASM 插件运行时。",
+          "en": "Removed the space-heavy curated bundles bar in Discover (keeping paste-URL navigation), simplified the weekly report footer so exports follow the active theme, and removed the unused crates/lumi-plugin crate while forbidding WASM plugin runtimes."
         }
       ]
     },
@@ -44,12 +48,12 @@
       "kind": "fixed",
       "items": [
         {
-          "zh": "继承并保持 v0.12.1 的解压字节预算、符号链接拦截、Java4Shell 缓解参数与 lwjgl-freetype 官方清单热刷新等全部安全防护。",
-          "en": "Includes all v0.12.1 security protections: ZIP extraction byte budgets, symlink rejection, Java4Shell mitigation flags, and lwjgl-freetype official manifest refresh."
+          "zh": "修复下载驾驶舱一键自愈动作与死配置：清理未消费的下载源路由死字段、移除名不副实的镜像回落假按钮、为切换官方 CDN 接入真实坏端点清理/故障节点降级与连接池重建，并如实回报重试结果不再吞错。",
+          "en": "Made download Quick Fix actions honest and removed dead settings: cleaned up unused routing fields, removed the misleading mirror fallback action, wired real custom-endpoint clearing, host degradation, and HTTP pool resets for official CDN retries, and surfaced retry failures honestly."
         },
         {
-          "zh": "修复首页快速切换器置顶按钮与选中勾章的位置避让，以及无 localStorage 环境下置顶模块读取的容错。",
-          "en": "Refined Home switcher pin button placement to avoid overlapping the selection badge and guarded pin storage reads when localStorage is unavailable."
+          "zh": "优化日志页崩溃诊断卡片紧凑排版（按病因收敛救援按钮、单行截断可展开证据行），加固崩溃摘要脱敏正则覆盖 Java jar:file:/ 路径与各类凭据格式，并强化发版后的官网同步提示。",
+          "en": "Compacted the log-view crash advice card (showing mod rescue buttons only when relevant and making evidence expandable), hardened crash summary redaction for Java jar:file:/ paths and credentials, and improved release website-sync workflow warnings."
         }
       ]
     }
