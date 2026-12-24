@@ -235,18 +235,38 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  build-macos:
-    name: Build & Bundle macOS (universal)
+  compile-macos:
+    name: Compile macOS (${{ matrix.arch }})
     needs: [preflight, build-frontend]
     if: ${{ inputs.platforms == 'all' }}
-    # 单机 macos-26-intel（4 vCPU / 14 GB RAM，独立 x64 池避开 ARM64 拥堵）一次完成 arm64 + x64 编译、
-    # lipo 合并与 DMG/updater 打包：仅排一次 macOS 队，并与 Windows / Linux 构建真正并行
+    # 两台 macos-26-intel 真并行编译 arm64 / x64（7 秒秒分配、各独享 4 vCPU / 14 GB RAM 与独立缓存），
+    # 彻底消除单机串行编两套架构的 2 倍耗时瓶颈
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x64
+            target: x86_64-apple-darwin
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
+    env:
+      CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+      CARGO_HTTP_MULTIPLEXING: 'false'
+      CARGO_HTTP_TIMEOUT: '60'
+      CARGO_NET_RETRY: '5'
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Reclaim macOS runner CPU & disk I/O
+        run: |
+          sudo defaults -currentHost write /Library/Preferences/com.apple.powerlogd SMCMonitorCadence 0 || true
+          sudo killall PerfPowerServices 2>/dev/null || true
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
 
       - uses: pnpm/action-setup@v6
 
@@ -255,12 +275,12 @@ jobs:
           node-version: '24'
           cache: 'pnpm'
 
-      - name: Add Rust targets (aarch64 + x86_64)
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Add Rust target (${{ matrix.target }})
+        run: rustup target add ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: lumi-release-macos-universal
+          shared-key: lumi-release-macos-${{ matrix.arch }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/download-artifact@v8
@@ -271,20 +291,17 @@ jobs:
       - name: Install Tauri CLI workspace dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build Universal macOS binary, DMG & updater bundle
+      - name: Compile macOS release binary (${{ matrix.arch }})
         env:
           CARGO_PROFILE_RELEASE_LTO: ${{ inputs.full_lto && 'fat' || 'false' }}
           SIGN_RELEASE: ${{ inputs.sign }}
           LUMI_UPDATER_PUBKEY: ${{ vars.LUMI_UPDATER_PUBKEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           LUMI_MICROSOFT_CLIENT_ID: ${{ vars.LUMI_MICROSOFT_CLIENT_ID }}
           LUMI_MICROSOFT_CALLBACK_PATH: ${{ vars.LUMI_MICROSOFT_CALLBACK_PATH }}
           LUMI_TELEMETRY_ENDPOINT: ${{ vars.LUMI_TELEMETRY_ENDPOINT }}
           MCL_CURSEFORGE_KEY: ${{ secrets.MCL_CURSEFORGE_KEY }}
         run: |
           set -euo pipefail
-          df -h /
           node -e '
             const fs = require("fs");
             const signed = process.env.SIGN_RELEASE === "true";
@@ -307,13 +324,97 @@ jobs:
             }
             fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify(cfg, null, 2));
           '
-          pnpm --dir app tauri build --ci --bundles dmg,app --config "$RUNNER_TEMP/lumi-release.conf.json" --target universal-apple-darwin -- --locked
+          pnpm --dir app tauri build --ci --no-bundle --config "$RUNNER_TEMP/lumi-release.conf.json" --target ${{ matrix.target }} -- --locked
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lumi-macos-bin-${{ matrix.arch }}
+          path: target/${{ matrix.target }}/release/launcher-app
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  build-macos:
+    name: Bundle macOS (universal)
+    needs: [preflight, build-frontend, compile-macos]
+    if: ${{ inputs.platforms == 'all' }}
+    # 零 Rust 编译：仅合并双架构二进制与打包 DMG / updater，约 1.5 分钟完成
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: lumi-frontend-dist
+          path: app/dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: lumi-macos-bin-arm64
+          path: target/aarch64-apple-darwin/release
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: lumi-macos-bin-x64
+          path: target/x86_64-apple-darwin/release
+
+      - name: Install Tauri CLI workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Combine Universal binary with lipo & bundle DMG + updater
+        env:
+          SIGN_RELEASE: ${{ inputs.sign }}
+          LUMI_UPDATER_PUBKEY: ${{ vars.LUMI_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x target/aarch64-apple-darwin/release/launcher-app target/x86_64-apple-darwin/release/launcher-app
+          mkdir -p target/universal-apple-darwin/release
           universal_bin="target/universal-apple-darwin/release/launcher-app"
+          lipo -create \
+            target/aarch64-apple-darwin/release/launcher-app \
+            target/x86_64-apple-darwin/release/launcher-app \
+            -output "$universal_bin"
+          chmod +x "$universal_bin"
           lipo -info "$universal_bin"
           archs="$(lipo -archs "$universal_bin")"
           printf '%s\n' "$archs" | grep -qw arm64
           printf '%s\n' "$archs" | grep -qw x86_64
+
+          node -e '
+            const fs = require("fs");
+            const signed = process.env.SIGN_RELEASE === "true";
+            const cfg = { build: { beforeBuildCommand: "" } };
+            if (signed) {
+              const pubkey = (process.env.LUMI_UPDATER_PUBKEY || "").trim();
+              if (!pubkey) throw new Error("Missing LUMI_UPDATER_PUBKEY");
+              cfg.bundle = { createUpdaterArtifacts: true };
+              cfg.plugins = {
+                updater: {
+                  pubkey,
+                  requireSignedVersion: true,
+                  endpoints: [
+                    "https://lumilauncher.org/download/latest.json",
+                    "https://lumilauncher.pages.dev/download/latest-pages.json",
+                    "https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"
+                  ]
+                }
+              };
+            }
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify(cfg, null, 2));
+          '
+          pnpm --dir app tauri bundle --ci --bundles dmg,app --config "$RUNNER_TEMP/lumi-release.conf.json" --target universal-apple-darwin
 
       - name: Collect & verify macOS artifacts
         env:

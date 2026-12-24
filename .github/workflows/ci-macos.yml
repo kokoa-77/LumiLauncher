@@ -41,10 +41,21 @@ jobs:
     name: macOS Full Workspace Check (macos-26-intel)
     runs-on: macos-26-intel
     timeout-minutes: 30
+    env:
+      CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+      CARGO_HTTP_MULTIPLEXING: 'false'
+      CARGO_HTTP_TIMEOUT: '60'
+      CARGO_NET_RETRY: '5'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Reclaim macOS runner CPU & disk I/O
+        run: |
+          sudo defaults -currentHost write /Library/Preferences/com.apple.powerlogd SMCMonitorCadence 0 || true
+          sudo killall PerfPowerServices 2>/dev/null || true
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
 
       - name: Show pinned Rust toolchain
         run: rustup show
@@ -58,4 +69,4 @@ jobs:
         run: mkdir -p app/dist
 
       - name: Verify entire workspace (including launcher-app) compiles on macOS
-        run: cargo check --workspace --all-targets
+        run: cargo check --workspace --all-targets --locked

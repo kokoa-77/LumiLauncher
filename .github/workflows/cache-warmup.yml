@@ -26,9 +26,12 @@ jobs:
           - cache_key: windows-arm64
             runner: windows-11-arm
             targets: aarch64-pc-windows-msvc
-          - cache_key: macos-universal
+          - cache_key: macos-arm64
             runner: macos-26-intel
-            targets: aarch64-apple-darwin x86_64-apple-darwin
+            targets: aarch64-apple-darwin
+          - cache_key: macos-x64
+            runner: macos-26-intel
+            targets: x86_64-apple-darwin
           - cache_key: linux-x64
             runner: ubuntu-22.04
             targets: x86_64-unknown-linux-gnu
@@ -37,10 +40,22 @@ jobs:
             targets: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    env:
+      CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+      CARGO_HTTP_MULTIPLEXING: 'false'
+      CARGO_HTTP_TIMEOUT: '60'
+      CARGO_NET_RETRY: '5'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Reclaim macOS runner CPU & disk I/O
+        if: runner.os == 'macOS'
+        run: |
+          sudo defaults -currentHost write /Library/Preferences/com.apple.powerlogd SMCMonitorCadence 0 || true
+          sudo killall PerfPowerServices 2>/dev/null || true
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
 
       - name: Install Linux Tauri system libraries & lld linker
         if: runner.os == 'Linux'
