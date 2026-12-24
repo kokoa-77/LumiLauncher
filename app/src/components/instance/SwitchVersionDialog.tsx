@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
@@ -20,6 +21,7 @@ import { formatSince } from "@/lib/discover";
 import { formatCount, formatSize } from "@/lib/format";
 import { reportError } from "@/lib/report";
 import { useContentUpdatesStore } from "@/stores/contentUpdates";
+import { useGameStore } from "@/stores/game";
 
 const RichText = lazy(() => import("@/components/discover/RichText"));
 
@@ -52,7 +54,9 @@ export function SwitchVersionDialog({
 }) {
   const { t } = useTranslation();
   const invalidateUpdates = useContentUpdatesStore((s) => s.invalidate);
+  const bumpContent = useGameStore((s) => s.bumpContent);
   const [compatOnly, setCompatOnly] = useState(true);
+  const [lockAfterSwitch, setLockAfterSwitch] = useState(item?.locked ?? false);
   const [versions, setVersions] = useState<ContentVersion[] | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [changelogs, setChangelogs] = useState<Record<string, string>>({});
@@ -64,6 +68,10 @@ export function SwitchVersionDialog({
   const itemKind = item?.kind ?? "mod";
   const loaderSlug =
     itemKind === "mod" ? (instance.loader?.split(" ")[0]?.toLowerCase() ?? null) : null;
+
+  useEffect(() => {
+    setLockAfterSwitch(item?.locked ?? false);
+  }, [item]);
 
   useEffect(() => {
     if (!item || !platform || !projectId) {
@@ -130,8 +138,15 @@ export function SwitchVersionDialog({
       pageUrl: v.pageUrl,
     };
     try {
+      if (lockAfterSwitch !== item.locked) {
+        unwrap(
+          await commands.contentSetLocked(instance.id, item.kind, item.fileName, lockAfterSwitch),
+        );
+        bumpContent();
+      }
       unwrap(await commands.contentSwitchVersion(instance.id, update));
       invalidateUpdates(instance.id);
+      bumpContent();
       toast.success(
         t("content.switchStarted", {
           name: item.titleZh ?? item.title,
@@ -156,6 +171,23 @@ export function SwitchVersionDialog({
       title={t("content.switchTitle", { name: displayName })}
       footer={
         <>
+          <div className="mr-auto flex items-center gap-2">
+            <Checkbox
+              checked={lockAfterSwitch}
+              disabled={switching !== null}
+              onChange={(checked) => setLockAfterSwitch(checked)}
+              label={t("content.switchLockAfter")}
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={switching !== null}
+              onClick={() => setLockAfterSwitch((v) => !v)}
+              className="cursor-pointer text-fg-muted text-xs transition-colors duration-(--motion-press) hover:text-fg disabled:pointer-events-none disabled:opacity-45"
+            >
+              {t("content.switchLockAfter")}
+            </button>
+          </div>
           <Button variant="secondary" onClick={() => setCompatOnly((v) => !v)}>
             {compatOnly ? t("content.switchShowAll") : t("content.switchOnlyCompat")}
           </Button>

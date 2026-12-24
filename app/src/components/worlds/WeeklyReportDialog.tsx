@@ -8,7 +8,6 @@ import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HoverHint } from "@/components/ui/HoverCard";
 import { LightSpinner } from "@/components/ui/LightSpinner";
-import { Segmented } from "@/components/ui/Segmented";
 import { unwrap } from "@/lib/api";
 import { commands, type WeeklyReport } from "@/lib/bindings";
 import { readCanvasColors } from "@/lib/canvasPalette";
@@ -18,8 +17,6 @@ import { useAppStore } from "@/stores/app";
 const PlayHeatmapCard = lazy(async () => ({
   default: (await import("@/components/PlayHeatmapCard")).PlayHeatmapCard,
 }));
-
-type ReportTheme = "dark" | "light";
 
 function formatDuration(totalSeconds: number, t: TFunction): string {
   const mins = Math.max(0, Math.round(totalSeconds / 60));
@@ -38,7 +35,6 @@ export function WeeklyReportDialog() {
   const open = useAppStore((s) => s.weeklyReportOpen);
   const setOpen = useAppStore((s) => s.setWeeklyReportOpen);
   const [report, setReport] = useState<WeeklyReport | null>(null);
-  const [theme, setTheme] = useState<ReportTheme>("dark");
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -79,7 +75,8 @@ export function WeeklyReportDialog() {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // 周报卡的配色在 tokens.css（--report-*），按卡片选的深浅算成画布能用的颜色
+      // 周报卡的配色在 tokens.css（--report-*），自动跟随启动器当前已解析明暗主题
+      const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
       const { bg, surface, line, fg, muted, accent } = readCanvasColors(theme, {
         bg: "var(--report-bg)",
         surface: "var(--report-surface)",
@@ -204,20 +201,6 @@ export function WeeklyReportDialog() {
       wide
       footer={
         <>
-          {report && report.sessionCount > 0 && (
-            <div className="mr-auto flex items-center gap-2">
-              <Segmented<ReportTheme>
-                label={t("weekly.cardTheme")}
-                size="sm"
-                value={theme}
-                onChange={setTheme}
-                options={[
-                  { value: "dark", label: t("shareCard.themeDark") },
-                  { value: "light", label: t("shareCard.themeLight") },
-                ]}
-              />
-            </div>
-          )}
           {report && report.sessionCount > 0 && (
             <Button variant="secondary" disabled={exporting} onClick={() => void exportCard()}>
               <Download className="size-4" aria-hidden />

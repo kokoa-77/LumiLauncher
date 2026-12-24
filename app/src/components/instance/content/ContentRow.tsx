@@ -153,7 +153,7 @@ function useRowMenu(
           },
         ]
       : []),
-    ...(!item.isFolder
+    ...(!item.isFolder && !running
       ? [
           {
             key: "lock",
@@ -399,8 +399,31 @@ export function ContentRow({
             </span>
           )}
           {item.locked && (
-            <HoverHint hint={t("content.lockedHint")} className="inline-flex shrink-0 items-center">
-              <Lock className="size-3 text-accent" aria-label={t("content.lockedHint")} />
+            <HoverHint
+              hint={locked ? t("content.lockedHint") : t("content.lockedBadgeClickHint")}
+              className="inline-flex shrink-0 items-center"
+            >
+              {locked ? (
+                <Tag tone="accent" className="gap-1">
+                  <Lock className="size-3 shrink-0" aria-hidden />
+                  {t("content.lockedBadge")}
+                </Tag>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleLock();
+                  }}
+                  aria-label={t("content.unlockVersion")}
+                  className="inline-flex cursor-pointer items-center transition-opacity duration-(--motion-press) hover:opacity-85"
+                >
+                  <Tag tone="accent" className="gap-1">
+                    <Lock className="size-3 shrink-0" aria-hidden />
+                    {t("content.lockedBadge")}
+                  </Tag>
+                </button>
+              )}
             </HoverHint>
           )}
           {item.fromPack && <Tag>{t("content.fromPack")}</Tag>}
@@ -510,6 +533,25 @@ export function ContentRow({
           className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Layers className="size-4" aria-hidden />
+        </IconButton>
+      )}
+      {!item.isFolder && !locked && (
+        <IconButton
+          label={item.locked ? t("content.unlockVersion") : t("content.lockVersion")}
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleLock();
+          }}
+          className={
+            item.locked ? "" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+          }
+        >
+          {item.locked ? (
+            <Lock className="size-4 text-accent" aria-hidden />
+          ) : (
+            <LockOpen className="size-4" aria-hidden />
+          )}
         </IconButton>
       )}
       {!item.isFolder && !locked && (

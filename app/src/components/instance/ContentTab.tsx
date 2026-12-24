@@ -14,7 +14,10 @@ import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { BisectActiveBanner } from "@/components/instance/content/BisectActiveBanner";
 import { ContentActionModals } from "@/components/instance/content/ContentActionModals";
-import { ContentListHeader } from "@/components/instance/content/ContentListHeader";
+import {
+  applyManyContentLocked,
+  ContentListHeader,
+} from "@/components/instance/content/ContentListHeader";
 import type { ModRelationTarget } from "@/components/instance/content/ModRelationDialog";
 import type { ModTitleInfo, PendingModImpact } from "@/components/instance/ModImpactDialog";
 import { Button } from "@/components/ui/Button";
@@ -40,6 +43,7 @@ import {
   contentFilterOptions,
   loadSort,
   originsIn,
+  orphanFilesOf,
   saveSort,
   toggleSelection,
   viewContent,
@@ -112,27 +116,17 @@ export function ContentTab({
   const loadId = useRef(0);
   const depsLoadId = useRef(0);
 
-  const titleByFile = useMemo(() => {
-    const map: Record<string, ModTitleInfo> = {};
-    for (const item of items ?? []) {
-      map[item.fileName] = {
-        display: item.titleZh ?? item.title,
-        raw: item.title,
-      };
-    }
-    return map;
-  }, [items]);
-
-  const orphanSet = useMemo(() => {
-    const set = new Set<string>();
-    if (kind !== "mod") return set;
-    for (const [fileName, info] of Object.entries(modDeps)) {
-      if (info.requiredBy.length === 0 && info.autoDependency) {
-        set.add(fileName);
-      }
-    }
-    return set;
-  }, [kind, modDeps]);
+  const titleByFile = useMemo(
+    () =>
+      Object.fromEntries(
+        (items ?? []).map((item) => [
+          item.fileName,
+          { display: item.titleZh ?? item.title, raw: item.title },
+        ]),
+      ) as Record<string, ModTitleInfo>,
+    [items],
+  );
+  const orphanSet = useMemo(() => orphanFilesOf(kind, modDeps), [kind, modDeps]);
 
   const refreshDeps = useCallback(async () => {
     if (kind !== "mod") {
@@ -447,6 +441,25 @@ export function ContentTab({
     );
   };
 
+  const setManyLocked = async (nextLocked: boolean) => {
+    const targets = chosen.filter((i) => !i.isFolder && i.locked !== nextLocked);
+    if (targets.length === 0) return;
+    setBatchBusy(true);
+    const updated = await applyManyContentLocked(id, kind, targets, nextLocked);
+    setBatchBusy(false);
+    if (updated.size === 0) return;
+    setItems(
+      (list) =>
+        list?.map((i) => (updated.has(i.fileName) ? { ...i, locked: nextLocked } : i)) ?? null,
+    );
+    invalidateUpdates(id);
+    bumpContent();
+    setSelected(new Set());
+    toast.success(
+      t(nextLocked ? "content.batch.locked" : "content.batch.unlocked", { n: updated.size }),
+    );
+  };
+
   // 批量启用 / 停用：停用模组前检查是否仍被其他已启用模组依赖
   const setManyEnabled = async (enabled: boolean) => {
     const targetItems = chosen.filter((i) => i.enabled !== enabled);
@@ -712,6 +725,7 @@ export function ContentTab({
               }
               onBatchEnable={() => void setManyEnabled(true)}
               onBatchDisable={() => void setManyEnabled(false)}
+              onBatchSetLocked={(nextLocked) => void setManyLocked(nextLocked)}
               onBatchUpdate={() => {
                 void runUpdate(chosenUpdates);
                 setSelected(new Set());

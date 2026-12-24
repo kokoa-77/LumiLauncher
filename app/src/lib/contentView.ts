@@ -1,5 +1,5 @@
 // 实例内容页的排序、筛选、搜索（纯函数，方便测试）。
-import type { ContentItem, UpdateInfo } from "./bindings";
+import type { ContentItem, ContentKind, ModDepInfo, UpdateInfo } from "./bindings";
 import { logError } from "./report";
 
 export type ContentSort = "name" | "nameDesc" | "fileName" | "modified" | "size";
@@ -105,6 +105,18 @@ export function viewContent(
       return matches(item, query);
     })
     .sort(compare[options.sort]);
+}
+
+/** 从离线依赖图中提取可清理的孤儿前置文件名集合（仅模组页签有效） */
+export function orphanFilesOf(kind: ContentKind, modDeps: Record<string, ModDepInfo>): Set<string> {
+  const set = new Set<string>();
+  if (kind !== "mod") return set;
+  for (const [fileName, info] of Object.entries(modDeps)) {
+    if (info.requiredBy.length === 0 && info.autoDependency) {
+      set.add(fileName);
+    }
+  }
+  return set;
 }
 
 /**
