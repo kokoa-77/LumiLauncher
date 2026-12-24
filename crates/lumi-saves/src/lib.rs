@@ -521,6 +521,16 @@ pub fn screenshot_path(
     lumi_foundation::fs::safe_join(&instance_dir.join("screenshots"), valid)
 }
 
+#[cfg(windows)]
+fn remove_screenshot_file(path: &Path, name: &str) -> Result<(), String> {
+    trash::delete(path).map_err(|err| format!("将截图 {name} 移入回收站失败：{err}"))
+}
+
+#[cfg(not(windows))]
+fn remove_screenshot_file(path: &Path, name: &str) -> Result<(), String> {
+    std::fs::remove_file(path).map_err(|err| format!("删除截图 {name} 失败：{err}"))
+}
+
 /// 批量将截图移入系统回收站（去重、校验单文件名并拒绝符号链接）。
 pub fn trash_screenshots(instance_dir: &Path, names: &[String]) -> Result<u32, String> {
     let mut seen = std::collections::HashSet::new();
@@ -539,7 +549,7 @@ pub fn trash_screenshots(instance_dir: &Path, names: &[String]) -> Result<u32, S
         if meta.file_type().is_symlink() || !meta.is_file() {
             return Err(format!("拒绝删除非常规截图文件：{name}"));
         }
-        trash::delete(&path).map_err(|err| format!("将截图 {name} 移入回收站失败：{err}"))?;
+        remove_screenshot_file(&path, name)?;
         deleted += 1;
     }
     Ok(deleted)
