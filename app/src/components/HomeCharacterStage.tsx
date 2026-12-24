@@ -1,5 +1,5 @@
 import { ArrowDown, Box, LogIn, Shirt, Sparkles, UserRound } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SkinPuppet } from "@/components/account/SkinPuppet";
 import { PlayerHead } from "@/components/PlayerHead";
@@ -8,7 +8,11 @@ import { HoverHint } from "@/components/ui/HoverCard";
 import { subscribeAmbient } from "@/lib/ambientClock";
 import type { AccountView, TimeOfDay, Weather } from "@/lib/bindings";
 import type { CharacterLight, LauncherActivity } from "@/lib/character/brain";
-import { type CharacterScene, useCharacter } from "@/lib/character/useCharacter";
+import {
+  type CharacterDriver,
+  type CharacterScene,
+  useCharacter,
+} from "@/lib/character/useCharacter";
 import { playLumiSound } from "@/lib/sound";
 import { useAccountStore, useCape, useCurrentAccount, useSkin } from "@/stores/accounts";
 import { useEffectsLevel } from "@/stores/app";
@@ -64,10 +68,13 @@ const stagePos =
  */
 export function HomeCharacterStage({
   dimmed = false,
+  exiting = false,
   world = null,
 }: {
   /** 正在启动当前实例 */
   dimmed?: boolean;
+  /** 首页正在退场（切往其他路由）：立刻冻结人物渲染与环境光效，保留当前帧淡出 */
+  exiting?: boolean;
   /** 首页选中的世界（时刻、天气） */
   world?: { timeOfDay: TimeOfDay; weather: Weather } | null;
 }) {
@@ -77,7 +84,7 @@ export function HomeCharacterStage({
   const inviteSparkleRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
-    if (account) return;
+    if (account || exiting) return;
     const el = inviteSparkleRef.current;
     if (!el) return;
     return subscribeAmbient((elapsed) => {
@@ -87,7 +94,7 @@ export function HomeCharacterStage({
       const deg = -6 + 18 * wave;
       el.style.transform = `scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1) rotate(${deg.toFixed(2)}deg)`;
     });
-  }, [account]);
+  }, [account, exiting]);
 
   if (!account) {
     return (
@@ -130,7 +137,7 @@ export function HomeCharacterStage({
     );
   }
 
-  return <CharacterStage account={account} launching={dimmed} world={world} />;
+  return <CharacterStage account={account} launching={dimmed} exiting={exiting} world={world} />;
 }
 
 /** 舞台背光：白天跟主色走，黎明、黄昏带上天色，夜里暗一点（火把自己会亮） */
@@ -144,10 +151,12 @@ const STAGE_GLOW: Record<CharacterLight, string> = {
 function CharacterStage({
   account,
   launching,
+  exiting,
   world,
 }: {
   account: AccountView;
   launching: boolean;
+  exiting: boolean;
   world: { timeOfDay: TimeOfDay; weather: Weather } | null;
 }) {
   const { t } = useTranslation();
@@ -164,8 +173,11 @@ function CharacterStage({
   const shadowRef = useRef<HTMLDivElement>(null);
   const workshopTimer = useRef<number | undefined>(undefined);
   const pressAt = useRef<{ x: number; y: number } | null>(null);
+  const exitingRef = useRef(exiting);
+  exitingRef.current = exiting;
 
   useEffect(() => {
+    if (exiting) return;
     const el = shadowRef.current;
     if (!el) return;
     return subscribeAmbient((elapsed) => {
@@ -174,7 +186,7 @@ function CharacterStage({
       const scale = 1 - 0.07 * wave;
       el.style.transform = `scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
     });
-  }, []);
+  }, [exiting]);
 
   // 启动器在干什么：启动中 > 游戏中 > 下载中
   const starting = useGameStore((s) =>
@@ -201,10 +213,26 @@ function CharacterStage({
 
   const { driver, scene } = useCharacter({
     anchor: figureRef,
-    hovered,
+    hovered: hovered && !exiting,
     activity,
     world: world ? { timeOfDay: world.timeOfDay, weather: world.weather } : null,
   });
+
+  // 首页退场第 0 帧立即切断渲染端帧回调（冻结 2D 木偶 DOM 变换与 3D WebGL 绘制，保持当前帧平滑淡出）
+  const gatedDriver = useMemo<CharacterDriver>(
+    () => ({
+      current: () => driver.current(),
+      click: (hop) => {
+        if (!exitingRef.current) driver.click(hop);
+      },
+      onFrame: (listener) =>
+        driver.onFrame((out, live) => {
+          if (exitingRef.current) return;
+          listener(out, live);
+        }),
+    }),
+    [driver],
+  );
 
   const skinDialogOpen = useAccountStore((s) => s.skinFor !== null);
   const canUse3D = fx !== "lite" && Boolean(skin);
@@ -298,7 +326,7 @@ function CharacterStage({
                 <SkinPuppet
                   skin={skin}
                   model={account.skinModel}
-                  driver={driver}
+                  driver={gatedDriver}
                   className="h-44 w-22 xl:h-52 xl:w-26"
                 />
               }
@@ -309,8 +337,9 @@ function CharacterStage({
                 model={account.skinModel}
                 width={wide ? 156 : 132}
                 height={wide ? 196 : 168}
+                still={exiting}
                 autoRotate={false}
-                driver={driver}
+                driver={gatedDriver}
               />
             </Suspense>
           </div>
@@ -343,7 +372,7 @@ function CharacterStage({
               <SkinPuppet
                 skin={skin}
                 model={account.skinModel}
-                driver={driver}
+                driver={gatedDriver}
                 torch={scene.item === "torch"}
                 className="h-44 w-22 xl:h-52 xl:w-26"
               />

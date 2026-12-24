@@ -10,13 +10,10 @@ import {
   Search,
 } from "lucide-react";
 import { AnimatePresence, LayoutGroup, m } from "motion/react";
-import { memo, useEffect, useMemo, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { groupNames } from "@/components/GroupDialog";
 import { InstanceTile, type InstanceViewMode } from "@/components/InstanceTile";
-import { DeleteDialog } from "@/components/instance/CopyDeleteDialogs";
-import { NewInstanceDialog } from "@/components/NewInstanceDialog";
 import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -39,9 +36,24 @@ import { playLumiSound } from "@/lib/sound";
 import { useFolderStore } from "@/stores/folders";
 import { useGameStore } from "@/stores/game";
 
+const NewInstanceDialog = lazy(async () => ({
+  default: (await import("@/components/NewInstanceDialog")).NewInstanceDialog,
+}));
+const DeleteDialog = lazy(async () => ({
+  default: (await import("@/components/instance/CopyDeleteDialogs")).DeleteDialog,
+}));
+
 type View = InstanceViewMode;
 const VIEW_KEY = "mcl.instancesView";
-const VIRTUAL_THRESHOLD = 30;
+const VIRTUAL_THRESHOLD = 20;
+// 外层卡片 li 仅使用 layout style 隔离，不加 paint 避免裁切 28px 悬停阴影与 -1px 追光边框
+const TILE_CONTAIN_STYLE = { contain: "layout style" } as const;
+
+function groupNames(instances: { group: string | null }[]): string[] {
+  const names = new Set<string>();
+  for (const instance of instances) if (instance.group) names.add(instance.group);
+  return [...names].sort((a, b) => a.localeCompare(b, "zh-CN"));
+}
 
 function savedView(): View {
   try {
@@ -133,6 +145,7 @@ const TileList = memo(function TileList({
   worldOf,
   pinnedSection,
   layoutKey,
+  reorderMotion,
   onDelete,
 }: {
   items: InstanceSummary[];
@@ -141,6 +154,8 @@ const TileList = memo(function TileList({
   /** 是「置顶」那一块：进实例页的封面动画给这一份 */
   pinnedSection: boolean;
   layoutKey: string;
+  /** 静态首帧用普通 li 零投影注册；用户搜索/筛选/切视图/置顶重排时再启用 layout="position" */
+  reorderMotion: boolean;
   onDelete: (instance: InstanceSummary) => void;
 }) {
   const listClass =
@@ -148,12 +163,31 @@ const TileList = memo(function TileList({
       ? "grid grid-cols-1 gap-2.5 lg:grid-cols-2"
       : "grid grid-cols-[repeat(auto-fill,minmax(264px,1fr))] gap-4";
 
+  if (!reorderMotion) {
+    return (
+      <ul className={listClass}>
+        {items.map((instance) => (
+          <li key={instance.id} style={TILE_CONTAIN_STYLE}>
+            <InstanceTile
+              instance={instance}
+              world={worldOf.get(instance.id)}
+              view={view}
+              shared={pinnedSection || instance.pinnedAt === null}
+              onDelete={onDelete}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <ul className={listClass}>
       <AnimatePresence mode="popLayout" initial={false}>
         {items.map((instance) => (
           <m.li
             key={instance.id}
+            style={TILE_CONTAIN_STYLE}
             layout="position"
             layoutDependency={layoutKey}
             initial={{ opacity: 0, scale: 0.96 }}
@@ -290,7 +324,9 @@ export function InstancesPage() {
   );
   const recent = useGameStore((s) => s.recentWorlds);
   const [params, setParams] = useSearchParams();
-  const [creating, setCreating] = useState(() => params.get("new") === "1");
+  const initialNew = params.get("new") === "1";
+  const [creating, setCreating] = useState(initialNew);
+  const [creatingLoaded, setCreatingLoaded] = useState(initialNew);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   useEffect(() => {
@@ -303,9 +339,25 @@ export function InstancesPage() {
   }, [query]);
   const [groupFilter, setGroupFilter] = useState<string>("__all__");
   const [view, setView] = useState<View>(savedView);
+  const [reorderMotion, setReorderMotion] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dissolving, setDissolving] = useState<string | null>(null);
+  const [groupDialogLoaded, setGroupDialogLoaded] = useState(false);
   const [deleting, setDeleting] = useState<InstanceSummary | null>(null);
+  const openCreate = () => {
+    setCreatingLoaded(true);
+    setCreating(true);
+  };
+  const openRename = (group: string | null) => {
+    if (!group) return;
+    setGroupDialogLoaded(true);
+    setRenaming(group);
+  };
+  const openDissolve = (group: string | null) => {
+    if (!group) return;
+    setGroupDialogLoaded(true);
+    setDissolving(group);
+  };
   const worldOf = useMemo(
     () => new Map((recent ?? []).map((r) => [r.instanceId, r.world])),
     [recent],
@@ -367,10 +419,17 @@ export function InstancesPage() {
       ]),
     [view, importingCount, sections],
   );
+  const initialLayoutKeyRef = useRef(layoutKey);
+  useEffect(() => {
+    if (!reorderMotion && layoutKey !== initialLayoutKeyRef.current) {
+      setReorderMotion(true);
+    }
+  }, [layoutKey, reorderMotion]);
 
   // 命令面板「新建实例」带过来的 ?new=1：打开窗口后从地址里去掉，返回时不会再弹
   useEffect(() => {
     if (params.get("new") !== "1") return;
+    setCreatingLoaded(true);
     setCreating(true);
     const next = new URLSearchParams(params);
     next.delete("new");
@@ -378,6 +437,7 @@ export function InstancesPage() {
   }, [params, setParams]);
 
   const changeView = (next: View) => {
+    setReorderMotion(true);
     setView(next);
     try {
       localStorage.setItem(VIEW_KEY, next);
@@ -392,7 +452,7 @@ export function InstancesPage() {
       <div className="flex flex-col gap-4">
         <header className="flex h-9 items-center gap-3">
           <h1 className="mr-auto font-semibold text-2xl tracking-tight">{t("instances.title")}</h1>
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button variant="primary" onClick={openCreate}>
             <Plus className="size-4" aria-hidden />
             {t("instances.create")}
           </Button>
@@ -405,7 +465,11 @@ export function InstancesPage() {
             />
             <TextInput
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onFocus={() => setReorderMotion(true)}
+              onChange={(event) => {
+                setReorderMotion(true);
+                setQuery(event.target.value);
+              }}
               placeholder={t("instances.search")}
               aria-label={t("instances.search")}
               className="pl-10"
@@ -424,7 +488,9 @@ export function InstancesPage() {
                   label={option.label}
                   count={option.count}
                   selected={option.value === groupFilter}
+                  onPointerDown={() => setReorderMotion(true)}
                   onClick={() => {
+                    setReorderMotion(true);
                     if (option.value !== groupFilter) playLumiSound("tick");
                     setGroupFilter((cur) =>
                       cur === option.value && option.value !== "__all__" ? "__all__" : option.value,
@@ -434,7 +500,7 @@ export function InstancesPage() {
               ))}
             </div>
           )}
-          <div className="ml-auto">
+          <div className="ml-auto" onPointerDown={() => setReorderMotion(true)}>
             <Segmented<View>
               label={t("instances.view")}
               value={view}
@@ -464,7 +530,7 @@ export function InstancesPage() {
           hint={t("instances.emptyHint")}
           action={
             <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button variant="primary" onClick={openCreate}>
                 <Plus className="size-4" aria-hidden />
                 {t("instances.create")}
               </Button>
@@ -517,7 +583,7 @@ export function InstancesPage() {
           />
         </div>
       ) : (
-        <LayoutGroup>
+        <LayoutGroup inherit={false}>
           <div className="flex flex-col gap-6">
             {sections.map((section) => {
               // 单选具体分组且只剩该组自身时，隐藏重复的 SectionTitle（分组菜单仍可从「全部」下操作）
@@ -525,13 +591,8 @@ export function InstancesPage() {
                 groupFilter !== "__all__" &&
                 !section.pinned &&
                 sections.filter((s) => !s.pinned).length === 1;
-              return (
-                <m.section
-                  key={section.key}
-                  layout="position"
-                  layoutDependency={layoutKey}
-                  className="flex flex-col gap-3"
-                >
+              const body = (
+                <>
                   {(section.title || section.pinned) && !hideRedundantHeader && (
                     <div className="flex h-8 items-center gap-2">
                       {section.pinned && <Pin className="size-4 text-fg-muted" aria-hidden />}
@@ -549,13 +610,13 @@ export function InstancesPage() {
                               key: "rename",
                               label: t("instances.group.rename"),
                               icon: Pencil,
-                              onSelect: () => setRenaming(section.group),
+                              onSelect: () => openRename(section.group),
                             },
                             {
                               key: "dissolve",
                               label: t("instances.group.dissolve"),
                               icon: FolderMinus,
-                              onSelect: () => setDissolving(section.group),
+                              onSelect: () => openDissolve(section.group),
                             },
                           ]}
                         />
@@ -568,31 +629,59 @@ export function InstancesPage() {
                     worldOf={worldOf}
                     pinnedSection={section.pinned}
                     layoutKey={layoutKey}
+                    reorderMotion={reorderMotion}
                     onDelete={setDeleting}
                   />
+                </>
+              );
+
+              if (!reorderMotion) {
+                return (
+                  <section key={section.key} className="flex flex-col gap-3">
+                    {body}
+                  </section>
+                );
+              }
+
+              return (
+                <m.section
+                  key={section.key}
+                  layout="position"
+                  layoutDependency={layoutKey}
+                  className="flex flex-col gap-3"
+                >
+                  {body}
                 </m.section>
               );
             })}
           </div>
         </LayoutGroup>
       )}
-      <NewInstanceDialog open={creating} onClose={() => setCreating(false)} />
+      {creatingLoaded && (
+        <Suspense fallback={null}>
+          <NewInstanceDialog open={creating} onClose={() => setCreating(false)} />
+        </Suspense>
+      )}
       {deleting && (
-        <DeleteDialog
-          instance={deleting}
-          open
-          onClose={() => setDeleting(null)}
-          onDeleted={() => setDeleting(null)}
+        <Suspense fallback={null}>
+          <DeleteDialog
+            instance={deleting}
+            open
+            onClose={() => setDeleting(null)}
+            onDeleted={() => setDeleting(null)}
+          />
+        </Suspense>
+      )}
+      {groupDialogLoaded && (
+        <GroupActions
+          renaming={renaming}
+          dissolving={dissolving}
+          onClose={() => {
+            setRenaming(null);
+            setDissolving(null);
+          }}
         />
       )}
-      <GroupActions
-        renaming={renaming}
-        dissolving={dissolving}
-        onClose={() => {
-          setRenaming(null);
-          setDissolving(null);
-        }}
-      />
     </div>
   );
 }

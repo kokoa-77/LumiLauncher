@@ -114,30 +114,73 @@ export interface SolvedAccent {
 }
 
 const STEP = 0.005;
+const SOLVE_CACHE = new Map<string, SolvedAccent>();
+const SOLVE_CACHE_MAX = 512;
+const WHITE_LUM = relativeLuminance(WHITE);
+const LIGHT_SURFACE_LUMS = lightSurfaces.map(relativeLuminance);
+const DARK_SURFACE_LUMS = darkSurfaces.map(relativeLuminance);
+
+function contrastFromLums(la: number, lb: number): number {
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
 
 /** 由色相和彩度算出浅色、深色两套主色亮度。黄、青这类天生很亮的颜色会自动压暗（浅色主题）或提亮（深色主题）。 */
 export function solveAccent(hue: number, chroma: number): SolvedAccent {
   const h = ((hue % 360) + 360) % 360;
-  const at = (l: number): Oklch => ({ l, c: fitChroma(l, h, chroma), h });
-  const lightScore = (l: number) =>
-    Math.min(contrast(at(l), WHITE), ...lightSurfaces.map((bg) => contrast(at(l), bg)));
-  const darkScore = (l: number) =>
-    Math.min(contrast(at(l), darkOnAccent(h)), ...darkSurfaces.map((bg) => contrast(at(l), bg)));
+  const cacheKey = `${h}|${chroma}`;
+  const cached = SOLVE_CACHE.get(cacheKey);
+  if (cached) return cached;
+
+  const darkOnAccentLum = relativeLuminance(darkOnAccent(h));
+  const lightEval = (l: number) => {
+    const c = fitChroma(l, h, chroma);
+    const lum = relativeLuminance({ l, c, h });
+    let score = contrastFromLums(lum, WHITE_LUM);
+    for (const bgLum of LIGHT_SURFACE_LUMS) {
+      const ratio = contrastFromLums(lum, bgLum);
+      if (ratio < score) score = ratio;
+    }
+    return { c, score };
+  };
+  const darkEval = (l: number) => {
+    const c = fitChroma(l, h, chroma);
+    const lum = relativeLuminance({ l, c, h });
+    let score = contrastFromLums(lum, darkOnAccentLum);
+    for (const bgLum of DARK_SURFACE_LUMS) {
+      const ratio = contrastFromLums(lum, bgLum);
+      if (ratio < score) score = ratio;
+    }
+    return { c, score };
+  };
 
   let lightL = 0.58;
-  while (lightScore(lightL) < MIN_CONTRAST && lightL > 0.25) lightL -= STEP;
+  let lightRes = lightEval(lightL);
+  while (lightRes.score < MIN_CONTRAST && lightL > 0.25) {
+    lightL -= STEP;
+    lightRes = lightEval(lightL);
+  }
   let darkL = 0.76;
-  while (darkScore(darkL) < MIN_CONTRAST && darkL < 0.95) darkL += STEP;
+  let darkRes = darkEval(darkL);
+  while (darkRes.score < MIN_CONTRAST && darkL < 0.95) {
+    darkL += STEP;
+    darkRes = darkEval(darkL);
+  }
 
-  return {
+  const solved: SolvedAccent = {
     hue: h,
     lightL,
-    lightC: fitChroma(lightL, h, chroma),
+    lightC: lightRes.c,
     darkL,
-    darkC: fitChroma(darkL, h, chroma),
-    lightContrast: lightScore(lightL),
-    darkContrast: darkScore(darkL),
+    darkC: darkRes.c,
+    lightContrast: lightRes.score,
+    darkContrast: darkRes.score,
   };
+  if (SOLVE_CACHE.size >= SOLVE_CACHE_MAX) {
+    const oldest = SOLVE_CACHE.keys().next().value;
+    if (oldest !== undefined) SOLVE_CACHE.delete(oldest);
+  }
+  SOLVE_CACHE.set(cacheKey, solved);
+  return solved;
 }
 
 /** sRGB（0–255）→ OKLCH */

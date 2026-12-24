@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useReducedMotionConfig } from "motion/react";
+import { useIsPresent, useReducedMotionConfig } from "motion/react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HomeHero, type HomeHeroTarget } from "@/components/HomeHero";
@@ -23,7 +23,9 @@ import {
   toggleHomePin,
   worldPinKey,
 } from "@/lib/homePins";
+import { scheduleIdle } from "@/lib/idle";
 import { HOME_STAGE, HOME_STAGE_CONTENT } from "@/lib/layout";
+import { logError } from "@/lib/report";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
 import { isActive, useGameStore } from "@/stores/game";
 
@@ -32,6 +34,29 @@ const NewInstanceDialog = lazy(() =>
 );
 
 const HOME_TARGET_KEY = "mcl.homeTarget";
+const EXTRA_COVERS_TTL_MS = 60_000;
+const EXTRA_COVERS_CACHE_MAX = 32;
+const extraCoversCache = new Map<string, { urls: string[]; at: number }>();
+let instancesChunkPreloaded = false;
+
+function readCachedExtraCovers(key: string): string[] | null {
+  const hit = extraCoversCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > EXTRA_COVERS_TTL_MS) {
+    extraCoversCache.delete(key);
+    return null;
+  }
+  return hit.urls;
+}
+
+function writeCachedExtraCovers(key: string, urls: string[]): void {
+  if (extraCoversCache.has(key)) extraCoversCache.delete(key);
+  else if (extraCoversCache.size >= EXTRA_COVERS_CACHE_MAX) {
+    const oldest = extraCoversCache.keys().next().value;
+    if (oldest !== undefined) extraCoversCache.delete(oldest);
+  }
+  extraCoversCache.set(key, { urls, at: Date.now() });
+}
 
 function readSavedTarget(): HomeTarget | null {
   try {
@@ -178,20 +203,49 @@ export function HomePage() {
 
   const heroId = hero?.id ?? null;
   const backdropFolder = backdropWorld?.folder ?? null;
-  const [extraCovers, setExtraCovers] = useState<string[]>([]);
+  const isPresent = useIsPresent();
+  const extraCoversKey =
+    heroId &&
+    backdropFolder &&
+    !isVideo &&
+    imageKind !== "custom" &&
+    imageUrl &&
+    imageKind !== "icon"
+      ? `${heroId}::${backdropFolder}::${imageUrl}`
+      : null;
+  const [extraCovers, setExtraCovers] = useState<string[]>(() =>
+    extraCoversKey ? (readCachedExtraCovers(extraCoversKey) ?? []) : [],
+  );
   const [slideIndex, setSlideIndex] = useState(0);
+
+  // 首页稳定展示后在空闲时段预热实例库 chunk，保证 Ctrl+2 / 菜单跳转首帧零懒加载停顿
+  useEffect(() => {
+    if (!loaded || instancesChunkPreloaded || import.meta.env.MODE === "test") return;
+    let cancelIdle: (() => void) | null = null;
+    const timer = window.setTimeout(() => {
+      cancelIdle = scheduleIdle(() => {
+        if (instancesChunkPreloaded) return;
+        instancesChunkPreloaded = true;
+        void import("@/pages/InstancesPage").catch((error: unknown) =>
+          logError(error, "空闲预加载实例库"),
+        );
+      }, 1500);
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+      cancelIdle?.();
+    };
+  }, [loaded]);
 
   useEffect(() => {
     setSlideIndex(0);
-    if (
-      !heroId ||
-      !backdropFolder ||
-      isVideo ||
-      imageKind === "custom" ||
-      !imageUrl ||
-      imageKind === "icon"
-    ) {
+    if (!extraCoversKey || !heroId || !backdropFolder) {
       setExtraCovers([]);
+      return;
+    }
+    const cached = readCachedExtraCovers(extraCoversKey);
+    if (cached) {
+      setExtraCovers(cached);
       return;
     }
     let alive = true;
@@ -211,12 +265,13 @@ export function HomePage() {
           if (item?.url) urls.push(item.url);
         }
       }
+      writeCachedExtraCovers(extraCoversKey, urls);
       setExtraCovers(urls);
     });
     return () => {
       alive = false;
     };
-  }, [heroId, backdropFolder, imageKind, imageUrl, isVideo]);
+  }, [extraCoversKey, heroId, backdropFolder]);
 
   const coverPool = useMemo(() => {
     if (!imageUrl || imageKind === "icon" || isVideo || imageKind === "custom") return [];
@@ -287,6 +342,7 @@ export function HomePage() {
         dynamicCover={dynamicCover}
         onToggleDynamicCover={toggleDynamicCover}
         onNextCover={nextCover}
+        exiting={!isPresent}
       />
     );
   }

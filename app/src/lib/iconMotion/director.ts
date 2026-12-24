@@ -85,6 +85,14 @@ function isLive(animation: Animation | undefined): animation is Animation {
   return !!animation && (animation.playState === "running" || animation.playState === "paused");
 }
 
+/** 宿主是否直接包含可动图标（纯 DOM 选择器零布局回流，先过滤无图标卡片/大容器再量尺寸） */
+function hasOwnIcon(host: Element): boolean {
+  for (const svg of host.querySelectorAll<SVGElement>('svg.lucide, svg[class*="lumi-kinetic-"]')) {
+    if (svg.closest(HOST) === host && !svg.closest("[data-icon-still]")) return true;
+  }
+  return false;
+}
+
 function hostOf(node: EventTarget | null): Element | null {
   if (!(node instanceof Element)) return null;
   const host = node.closest(HOST);
@@ -92,7 +100,10 @@ function hostOf(node: EventTarget | null): Element | null {
   if ((host as HTMLButtonElement).disabled || host.getAttribute("aria-disabled") === "true") {
     return null;
   }
-  if (!host.hasAttribute("data-icon-host")) {
+  // 卡片（如 InstanceTile 的 role="button"）或纯文字按钮没有直接归属的图标，直接跳过，避免同步 getBoundingClientRect
+  if (!hasOwnIcon(host)) return null;
+  // 侧栏固定 40×40 导航项与显式标注宿主免去同步布局测量，确保点击切页第 0 帧零强制回流
+  if (!host.hasAttribute("data-icon-host") && !host.hasAttribute("data-rail-to")) {
     const rect = host.getBoundingClientRect();
     if (rect.width > MAX_HOST_WIDTH || rect.height > MAX_HOST_HEIGHT) return null;
   }
@@ -101,27 +112,20 @@ function hostOf(node: EventTarget | null): Element | null {
 
 /** 宿主里「属于它自己」的图标（不算嵌在里面另一个可点元素里的） */
 function iconsOf(host: Element): { svg: SVGElement; motion: IconMotion }[] {
-  const out: { svg: SVGElement; motion: IconMotion }[] = [];
-  for (const svg of host.querySelectorAll<SVGElement>("svg")) {
-    if (out.length >= MAX_ICONS) break;
+  const candidates: { svg: SVGElement; motion: IconMotion }[] = [];
+  for (const svg of host.querySelectorAll<SVGElement>('svg.lucide, svg[class*="lumi-kinetic-"]')) {
+    if (candidates.length >= MAX_ICONS) break;
     if (svg.closest(HOST) !== host || svg.closest("[data-icon-still]")) continue;
-    // 只认 lucide 和自绘图标；插画、头像里的 svg 不动
-    const classes = svg.classList;
-    const isIcon =
-      classes.contains("lucide") || [...classes].some((c) => c.startsWith("lumi-kinetic-"));
-    if (!isIcon) continue;
-    const motion = motionFor(classes);
+    const motion = motionFor(svg.classList);
     if (motion === "none") continue;
-    // 叠在一起换着显示的图标（菜单按钮的「⋯」和「×」）：看不见的那个不动
-    if (
-      typeof svg.checkVisibility === "function" &&
-      !svg.checkVisibility({ opacityProperty: true })
-    ) {
-      continue;
-    }
-    out.push({ svg, motion: motion ?? DEFAULT_MOTION });
+    candidates.push({ svg, motion: motion ?? DEFAULT_MOTION });
   }
-  return out;
+  // 仅当同一按钮内叠放多个切换图标（如菜单按钮的「⋯」和「×」）时才调用 checkVisibility，单图标按钮免同步样式回流
+  if (candidates.length <= 1) return candidates;
+  return candidates.filter(
+    ({ svg }) =>
+      typeof svg.checkVisibility !== "function" || svg.checkVisibility({ opacityProperty: true }),
+  );
 }
 
 /** 图标里每个部件和它的动作（`:scope` 是图标本身） */

@@ -2,7 +2,8 @@ import { m } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LightField } from "@/components/art/LightField";
 import { subscribeAmbient } from "@/lib/ambientClock";
-import type { HeroTone } from "@/lib/cover";
+import type { HeroChrome, HeroTone } from "@/lib/cover";
+import { scheduleIdle } from "@/lib/idle";
 import { duration, ease } from "@/lib/motion";
 import { type Backdrop, useEffectsLevel } from "@/stores/app";
 import { WorldPicture } from "./WorldPicture";
@@ -10,6 +11,18 @@ import { WorldPicture } from "./WorldPicture";
 const SceneBackground = lazy(async () => ({
   default: (await import("@/components/art/SceneBackground")).SceneBackground,
 }));
+
+const prewarmedBlurUrls = new Set<string>();
+const PREWARM_CACHE_MAX = 32;
+
+function rememberPrewarmedBlur(url: string) {
+  if (prewarmedBlurUrls.has(url)) return;
+  if (prewarmedBlurUrls.size >= PREWARM_CACHE_MAX) {
+    const oldest = prewarmedBlurUrls.values().next().value;
+    if (oldest !== undefined) prewarmedBlurUrls.delete(oldest);
+  }
+  prewarmedBlurUrls.add(url);
+}
 
 function sameBackdrop(a: Backdrop | null, b: Backdrop | null): boolean {
   return (
@@ -119,19 +132,24 @@ export function HomeBackdrop({
   backdrop,
   ready,
   heroTone = null,
+  heroChrome,
   launching = false,
   receded = false,
 }: {
   backdrop: Backdrop | null;
   ready: boolean;
-  /** 首页舞台上这张图偏亮还是偏暗；离开首页（receded）时不用，背景只是模糊的底 */
+  /** 首页舞台上这张图偏亮还是偏暗；在 HomeBackdrop 上保持稳定，避免退场 340ms 期间暗纱闪变 */
   heroTone?: HeroTone | null;
+  /** 侧栏与标题栏右上暗角增强探针 */
+  heroChrome?: HeroChrome;
   launching?: boolean;
   receded?: boolean;
 }) {
   const animated = useEffectsLevel() === "rich";
   const systemPaused = useSystemPaused();
   const width = useWindowWidth();
+  const backdropRootRef = useRef<HTMLDivElement>(null);
+  const scaleStageRef = useRef<HTMLDivElement>(null);
 
   const [activeLayer, setActiveLayer] = useState<Backdrop | null>(backdrop);
   const [activeLoaded, setActiveLoaded] = useState(false);
@@ -176,26 +194,103 @@ export function HomeBackdrop({
 
   const effectiveBackdrop = incomingLayer && incomingReady ? incomingLayer : activeLayer;
   const hasPhoto = Boolean(effectiveBackdrop && effectiveBackdrop.kind !== "icon");
-  // 仅在首次离开首页进入二级页后按需加载 128px 预模糊小图（本地协议 < 5ms），首页直启游戏零多余位图解码
-  const [blurMounted, setBlurMounted] = useState(receded);
-  const [blurLoaded, setBlurLoaded] = useState(false);
+  const blurSource =
+    activeLayer && !activeLayer.isVideo && activeLayer.kind !== "icon" ? activeLayer.url : null;
+  const blurSrc = blurSource ? blurredUrl(blurSource) : null;
+  // 首页封面展示稳定 1.5s 后在空闲期静默预热单张 480px 预模糊图（<0.5 MB），切离首页第 0 帧即就绪且零后端解码争抢；
+  // 首页 1.5s 内直启游戏则自动取消，保持首启零多余解码。
+  const [blurMounted, setBlurMounted] = useState(() =>
+    Boolean(receded || (blurSrc && prewarmedBlurUrls.has(blurSrc))),
+  );
+  const [blurLoaded, setBlurLoaded] = useState(() =>
+    Boolean(blurSrc && prewarmedBlurUrls.has(blurSrc)),
+  );
   useEffect(() => {
     if (receded && !blurMounted) setBlurMounted(true);
   }, [receded, blurMounted]);
-  const blurSource = activeLayer && !activeLayer.isVideo ? activeLayer.url : null;
   useEffect(() => {
-    if (blurSource) setBlurLoaded(false);
-  }, [blurSource]);
-  // 离开首页退场过渡结束后仅卸载重型视频解码器（省 80–150 MB 帧缓冲）；静态背景保留挂载避免往返切页重解码顿挫
+    if (!blurSrc) {
+      setBlurLoaded(false);
+      return;
+    }
+    const alreadyWarm = prewarmedBlurUrls.has(blurSrc);
+    setBlurLoaded(alreadyWarm);
+    if (alreadyWarm && !blurMounted) setBlurMounted(true);
+  }, [blurSrc, blurMounted]);
+
+  useEffect(() => {
+    if (!blurSrc || receded || launching || !activeLoaded || prewarmedBlurUrls.has(blurSrc)) return;
+    let cancelled = false;
+    let cancelIdle: (() => void) | null = null;
+    const timer = window.setTimeout(() => {
+      cancelIdle = scheduleIdle(() => {
+        if (cancelled) return;
+        const img = new Image();
+        img.decoding = "async";
+        const markReady = () => {
+          if (cancelled) return;
+          rememberPrewarmedBlur(blurSrc);
+          setBlurMounted(true);
+          setBlurLoaded(true);
+        };
+        img.onload = () => {
+          if (typeof img.decode === "function") {
+            void img.decode().then(markReady, markReady);
+          } else {
+            markReady();
+          }
+        };
+        img.src = blurSrc;
+      }, 1000);
+    }, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      cancelIdle?.();
+    };
+  }, [blurSrc, receded, launching, activeLoaded]);
+
+  // 离开首页退场过渡结束后仅卸载重型视频解码器并静默归零视差（避免 T=150ms 硬弹）；静态背景保留挂载避免往返顿挫
   const [recededSettled, setRecededSettled] = useState(receded);
   useEffect(() => {
     if (!receded) {
       setRecededSettled(false);
       return;
     }
-    const timer = window.setTimeout(() => setRecededSettled(true), animated ? 380 : 60);
+    const timer = window.setTimeout(
+      () => {
+        setRecededSettled(true);
+        const root = backdropRootRef.current;
+        if (root) {
+          root.style.setProperty("--cam-x", "0");
+          root.style.setProperty("--cam-y", "0");
+        }
+      },
+      animated ? 380 : 60,
+    );
     return () => window.clearTimeout(timer);
   }, [receded, animated]);
+
+  // 仅在退场/推镜过渡期间临时启用 will-change: transform，静息即释放显存层
+  const prevScaleStateRef = useRef<{ receded: boolean; launching: boolean }>({
+    receded,
+    launching,
+  });
+  useEffect(() => {
+    const el = scaleStageRef.current;
+    const prev = prevScaleStateRef.current;
+    prevScaleStateRef.current = { receded, launching };
+    if (!el || !animated || (prev.receded === receded && prev.launching === launching)) return;
+    el.style.willChange = "transform";
+    const timer = window.setTimeout(() => {
+      if (scaleStageRef.current) scaleStageRef.current.style.willChange = "";
+    }, 380);
+    return () => {
+      window.clearTimeout(timer);
+      if (scaleStageRef.current) scaleStageRef.current.style.willChange = "";
+    };
+  }, [receded, launching, animated]);
+
   const videoPaused = receded || systemPaused;
   const keepSharpLayer = !activeLayer?.isVideo || !recededSettled;
   const heroBreatheRef = useRef<HTMLDivElement>(null);
@@ -233,10 +328,13 @@ export function HomeBackdrop({
 
   return (
     <m.div
+      ref={backdropRootRef}
       aria-hidden
       className="pointer-events-none absolute inset-0 overflow-hidden"
       data-home-backdrop={effectiveBackdrop?.kind ?? "default"}
-      data-hero-tone={!receded && hasPhoto && heroTone ? heroTone : undefined}
+      data-hero-tone={hasPhoto && heroTone ? heroTone : undefined}
+      data-hero-rail={hasPhoto && heroTone && heroChrome?.rail === "bright" ? "bright" : undefined}
+      data-hero-bar={hasPhoto && heroTone && heroChrome?.bar === "bright" ? "bright" : undefined}
       // 离开首页：光点和封面呼吸停在当前一帧（不跳回原位），内容板的模糊不必每帧重算
       data-receded={receded || undefined}
       initial={animated ? { opacity: 0 } : false}
@@ -250,6 +348,7 @@ export function HomeBackdrop({
       }}
     >
       <div
+        ref={scaleStageRef}
         className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
         style={{
           transform: receded
@@ -328,12 +427,15 @@ export function HomeBackdrop({
               运行时不再做 CSS 模糊和滤镜；视频封面没有预模糊版本，只压暗
             */}
             {/* 外层后退时缩到 97%：这几层各往外多铺 3%，窗口边上不会露出一圈没模糊、没压色的图 */}
-            {!activeLayer.isVideo && (receded || blurMounted) && (
+            {blurSrc && (receded || blurMounted) && (
               <img
                 alt=""
                 decoding="async"
-                src={blurredUrl(activeLayer.url)}
-                onLoad={() => setBlurLoaded(true)}
+                src={blurSrc}
+                onLoad={() => {
+                  rememberPrewarmedBlur(blurSrc);
+                  setBlurLoaded(true);
+                }}
                 className={`absolute -inset-[3%] h-[106%] w-[106%] max-w-none object-cover transition-opacity duration-(--motion-page) ease-out ${
                   receded && blurLoaded ? "opacity-100" : "opacity-0"
                 }`}

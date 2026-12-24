@@ -1,5 +1,21 @@
-import { AnimatePresence, LayoutGroup, m, useReducedMotionConfig } from "motion/react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  AnimatePresence,
+  m,
+  useIsPresent,
+  usePresenceData,
+  useReducedMotionConfig,
+  type Variants,
+} from "motion/react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useOutlet } from "react-router";
 import { LightField } from "@/components/art/LightField";
@@ -11,8 +27,9 @@ import { TitleBar } from "@/components/TitleBar";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { commands, events } from "@/lib/bindings";
-import { useHeroChrome, useHeroTone } from "@/lib/cover";
-import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
+import { type HeroTone, useHeroChrome, useHeroTone } from "@/lib/cover";
+import { duration, ease, pageVariants, type RouteDirection, routeDirection } from "@/lib/motion";
+import { armCoverMorphSync } from "@/lib/routeMorph";
 import {
   attachWindowShell,
   getWindowMotion,
@@ -26,6 +43,73 @@ import { useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { useLinkStore } from "@/stores/link";
+
+const BOARD_CONTAIN_STYLE = { contain: "layout style" } as const;
+
+function parseInstanceDetailId(pathname: string): string | null {
+  const match = /^\/instances\/([^/]+)$/.exec(pathname);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+/**
+ * 路由过渡舞台：
+ * - 退场第 0 帧立刻挂载 `data-route-exiting="true"`（临时关闭退场浮层实时模糊，避免在动态背景上逐帧 readback）；
+ * - 仅在切页动画进行中临时挂载 `will-change: transform, opacity`，落地即撤除，零常驻显存占坑；
+ * - 独立承载首页的 `data-hero-tone`，退场期间保持冻结不闪色，非首页完全隔离。
+ */
+function RouteStage({
+  direction,
+  variants,
+  immersive,
+  heroTone,
+  children,
+}: {
+  direction: RouteDirection;
+  variants: Variants;
+  immersive: boolean;
+  heroTone: HeroTone | null;
+  children: ReactNode;
+}) {
+  const isPresent = useIsPresent();
+  const exitDirection = usePresenceData() as RouteDirection | undefined;
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <m.div
+      ref={stageRef}
+      custom={isPresent ? direction : (exitDirection ?? direction)}
+      variants={variants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      data-route-exiting={isPresent ? undefined : "true"}
+      data-hero-tone={immersive && heroTone ? heroTone : undefined}
+      style={BOARD_CONTAIN_STYLE}
+      onAnimationStart={() => {
+        if (stageRef.current) stageRef.current.style.willChange = "transform, opacity";
+      }}
+      onAnimationComplete={() => {
+        if (stageRef.current) stageRef.current.style.willChange = "";
+      }}
+      className={
+        immersive
+          ? "absolute inset-0 origin-center overflow-hidden"
+          : "absolute inset-[56px_20px_20px_68px] origin-center overflow-hidden rounded-dialog border border-transparent"
+      }
+    >
+      {immersive ? (
+        children
+      ) : (
+        <div className="lumi-board-scroll size-full overflow-y-auto">{children}</div>
+      )}
+    </m.div>
+  );
+}
 
 // 首次运行引导：只有全新安装用得到，按需加载
 const Onboarding = lazy(async () => ({
@@ -98,17 +182,43 @@ export function AppShell() {
         (session) => session.state.kind === "starting" || session.state.kind === "loading",
       ),
   );
-  // 明暗跟着首页那张图算；只在首页舞台（immersive）挂到外壳上，离开首页不再给模糊背景压暗调
+  // 明暗跟着首页那张图算；下沉到 HomeBackdrop / 首页舞台 / 顶侧栏轻容器，避免切页第 0 帧改动根容器属性引发全树样式重算
   const heroUrl = backdrop && backdrop.kind !== "icon" ? backdrop.url : null;
   const heroTone = useHeroTone(heroUrl);
   // 封面在侧栏或标题栏右上角区域过亮时适当加深局部暗角以保证图标可读性
   const heroChrome = useHeroChrome(heroUrl);
   const previousPath = useRef(location.pathname);
   const direction = routeDirection(previousPath.current, location.pathname);
+  // 从实例详情页返回实例库时同步预置那 1 张实例卡的共享封面变形，避免全列表常驻 layoutId
+  if (location.pathname === "/instances" && previousPath.current !== location.pathname) {
+    const returningId = parseInstanceDetailId(previousPath.current);
+    if (returningId) armCoverMorphSync(returningId);
+  }
   useEffect(() => {
     previousPath.current = location.pathname;
   }, [location.pathname]);
   const variants = useMemo(() => pageVariants(reduceMotion), [reduceMotion]);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const boardInitial = useMemo(
+    () => ({ opacity: 0, scale: reduceMotion ? 1 : 0.955 }),
+    [reduceMotion],
+  );
+  const boardAnimate = useMemo(
+    () => ({
+      opacity: 1,
+      scale: 1,
+      transition: reduceMotion ? { duration: 0 } : { duration: 0.26, ease: ease.smooth },
+    }),
+    [reduceMotion],
+  );
+  const boardExit = useMemo(
+    () => ({
+      opacity: 0,
+      scale: reduceMotion ? 1 : 0.97,
+      transition: reduceMotion ? { duration: 0 } : { duration: 0.16, ease: ease.in },
+    }),
+    [reduceMotion],
+  );
 
   // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3/4/5 侧栏快速切换
   useEffect(() => {
@@ -187,9 +297,6 @@ export function AppShell() {
     <div
       ref={attachWindowShell}
       className={`relative flex size-full flex-col overflow-hidden bg-bg ${windowShellClass} ${windowMotionClass}`}
-      data-hero-tone={immersive && heroTone ? heroTone : undefined}
-      data-hero-rail={immersive && heroTone && heroChrome.rail === "bright" ? "bright" : undefined}
-      data-hero-bar={immersive && heroTone && heroChrome.bar === "bright" ? "bright" : undefined}
     >
       <AnimatePresence>
         {!onboarding && (
@@ -197,6 +304,7 @@ export function AppShell() {
             backdrop={backdrop}
             ready={homeReady}
             heroTone={heroTone}
+            heroChrome={heroChrome}
             launching={launching}
             receded={!immersive}
           />
@@ -226,29 +334,29 @@ export function AppShell() {
         </>
       ) : (
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
-          <TitleBar launching={launching} />
-          <SideRail immersive={immersive} launching={launching} />
+          <div className="contents" data-hero-tone={immersive && heroTone ? heroTone : undefined}>
+            <TitleBar launching={launching} />
+            <SideRail immersive={immersive} launching={launching} />
+          </div>
           <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-            {/* 玻璃内容板独立作底层兄弟节点，绝不包裹路由 AnimatePresence，杜绝嵌套退场引发的空白页 */}
+            {/* 玻璃内容板独立作底层兄弟节点，非首页间切页保持引用稳定零重算，仅在进出动画期挂载 will-change */}
             <AnimatePresence initial={false}>
               {!immersive && (
                 <m.div
+                  ref={boardRef}
                   key="board"
                   data-board
                   aria-hidden
+                  style={BOARD_CONTAIN_STYLE}
                   className="lumi-mat-panel pointer-events-none absolute inset-[56px_20px_20px_68px] origin-center rounded-dialog"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.955 }}
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    transition: reduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.26, ease: ease.smooth },
+                  initial={boardInitial}
+                  animate={boardAnimate}
+                  exit={boardExit}
+                  onAnimationStart={() => {
+                    if (boardRef.current) boardRef.current.style.willChange = "transform, opacity";
                   }}
-                  exit={{
-                    opacity: 0,
-                    scale: reduceMotion ? 1 : 0.97,
-                    transition: reduceMotion ? { duration: 0 } : { duration: 0.16, ease: ease.in },
+                  onAnimationComplete={() => {
+                    if (boardRef.current) boardRef.current.style.willChange = "";
                   }}
                 />
               )}
@@ -273,30 +381,18 @@ export function AppShell() {
               <AnnouncementBanner immersive={immersive} stackedBelowWarning={translocationWarn} />
             </Suspense>
 
-            {/* 唯一一层路由出口：首页与非首页各自锁定独立几何定位；非首页外层严格圆角裁切，内层独立滚动防滚动条破角 */}
-            <LayoutGroup id="app-pages">
-              <AnimatePresence initial={false} custom={direction}>
-                <m.div
-                  key={location.pathname}
-                  custom={direction}
-                  variants={variants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  className={
-                    immersive
-                      ? "absolute inset-0 origin-center overflow-hidden"
-                      : "absolute inset-[56px_20px_20px_68px] origin-center overflow-hidden rounded-dialog border border-transparent"
-                  }
-                >
-                  {immersive ? (
-                    outlet
-                  ) : (
-                    <div className="lumi-board-scroll size-full overflow-y-auto">{outlet}</div>
-                  )}
-                </m.div>
-              </AnimatePresence>
-            </LayoutGroup>
+            {/* 唯一一层路由出口：移除全局 LayoutGroup 避免子页面 layoutId 触发整页 demoteTransforms 与全树回流 */}
+            <AnimatePresence initial={false} custom={direction}>
+              <RouteStage
+                key={location.pathname}
+                direction={direction}
+                variants={variants}
+                immersive={immersive}
+                heroTone={heroTone}
+              >
+                {outlet}
+              </RouteStage>
+            </AnimatePresence>
           </main>
         </div>
       )}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SkinModel } from "@/lib/bindings";
 import type { CharacterDriver } from "@/lib/character/useCharacter";
+import { scheduleIdle } from "@/lib/idle";
 import { logError } from "@/lib/report";
 import { useGameStore } from "@/stores/game";
 import { createLumiRig, type LumiRig } from "./lumiRig";
@@ -11,6 +12,75 @@ export type SkinLighting = "studio" | "daylight" | "twilight";
 
 type SkinViewModule = typeof import("skinview3d");
 type SkinViewerInstance = import("skinview3d").SkinViewer;
+
+/** 延迟销毁队列：把路由退场中段（T=150ms）的 WebGL 上下文强清推迟到切页动画落地之后；新建上下文前先排空，杜绝双上下文并存 */
+const pendingDisposals = new Set<() => void>();
+
+function flushPendingDisposals(): void {
+  for (const run of [...pendingDisposals]) {
+    run();
+  }
+}
+
+function disposeViewerNow(viewer: SkinViewerInstance, canvas: HTMLCanvasElement): void {
+  // 补全上游 skinview3d.dispose() 遗漏的 4 步显存强清：EffectComposer RT + 几何/材质/贴图 + 强丢上下文 + 归零画布
+  const withComposer = viewer as unknown as {
+    composer?: {
+      renderTarget1?: { depthTexture?: { dispose?: () => void }; dispose?: () => void };
+      renderTarget2?: { depthTexture?: { dispose?: () => void }; dispose?: () => void };
+      dispose?: () => void;
+    };
+  };
+  withComposer.composer?.renderTarget1?.depthTexture?.dispose?.();
+  withComposer.composer?.renderTarget1?.dispose?.();
+  withComposer.composer?.renderTarget2?.depthTexture?.dispose?.();
+  withComposer.composer?.renderTarget2?.dispose?.();
+  withComposer.composer?.dispose?.();
+  viewer.scene?.traverse((obj: unknown) => {
+    const mesh = obj as {
+      geometry?: { dispose?: () => void };
+      material?:
+        | { dispose?: () => void; map?: { dispose?: () => void } }
+        | Array<{ dispose?: () => void; map?: { dispose?: () => void } }>;
+    };
+    mesh.geometry?.dispose?.();
+    if (Array.isArray(mesh.material)) {
+      for (const mat of mesh.material) {
+        mat.map?.dispose?.();
+        mat.dispose?.();
+      }
+    } else if (mesh.material) {
+      mesh.material.map?.dispose?.();
+      mesh.material.dispose?.();
+    }
+  });
+  viewer.dispose();
+  try {
+    viewer.renderer?.forceContextLoss();
+  } catch (error: unknown) {
+    logError(error, "释放 3D 皮肤 WebGL 上下文");
+  }
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+function scheduleViewerDispose(viewer: SkinViewerInstance, canvas: HTMLCanvasElement): void {
+  let done = false;
+  let timer = 0;
+  let cancelIdle: (() => void) | null = null;
+  const run = () => {
+    if (done) return;
+    done = true;
+    window.clearTimeout(timer);
+    cancelIdle?.();
+    pendingDisposals.delete(run);
+    disposeViewerNow(viewer, canvas);
+  };
+  pendingDisposals.add(run);
+  timer = window.setTimeout(() => {
+    cancelIdle = scheduleIdle(run, 200);
+  }, 220);
+}
 
 /** 英雄 3/4 侧身朝向角（约 -27.5°），稳重自然且便于直接观察面部与肩袖层次 */
 const HEROIC_YAW = -0.48;
@@ -363,6 +433,7 @@ export default function SkinViewer3D({
     import("skinview3d")
       .then((skinview3d) => {
         if (disposed || !canvasRef.current) return;
+        flushPendingDisposals();
         modRef.current = skinview3d;
         const cur = latestRef.current;
         const viewer = new skinview3d.SkinViewer({
@@ -442,49 +513,15 @@ export default function SkinViewer3D({
       rigRef.current?.dispose();
       rigRef.current = null;
       const viewer = viewerRef.current;
-      if (viewer) {
-        // 补全上游 skinview3d.dispose() 遗漏的 4 步显存强清：EffectComposer RT + 几何/材质/贴图 + 强丢上下文 + 归零画布
-        const withComposer = viewer as unknown as {
-          composer?: {
-            renderTarget1?: { depthTexture?: { dispose?: () => void }; dispose?: () => void };
-            renderTarget2?: { depthTexture?: { dispose?: () => void }; dispose?: () => void };
-            dispose?: () => void;
-          };
-        };
-        withComposer.composer?.renderTarget1?.depthTexture?.dispose?.();
-        withComposer.composer?.renderTarget1?.dispose?.();
-        withComposer.composer?.renderTarget2?.depthTexture?.dispose?.();
-        withComposer.composer?.renderTarget2?.dispose?.();
-        withComposer.composer?.dispose?.();
-        viewer.scene?.traverse((obj: unknown) => {
-          const mesh = obj as {
-            geometry?: { dispose?: () => void };
-            material?:
-              | { dispose?: () => void; map?: { dispose?: () => void } }
-              | Array<{ dispose?: () => void; map?: { dispose?: () => void } }>;
-          };
-          mesh.geometry?.dispose?.();
-          if (Array.isArray(mesh.material)) {
-            for (const mat of mesh.material) {
-              mat.map?.dispose?.();
-              mat.dispose?.();
-            }
-          } else if (mesh.material) {
-            mesh.material.map?.dispose?.();
-            mesh.material.dispose?.();
-          }
-        });
-        viewer.dispose();
-        try {
-          viewer.renderer?.forceContextLoss();
-        } catch {
-          // 忽略上下文已丢失异常
-        }
-      }
       viewerRef.current = null;
       modRef.current = null;
-      canvas.width = 0;
-      canvas.height = 0;
+      if (viewer) {
+        viewer.renderPaused = true;
+        scheduleViewerDispose(viewer, canvas);
+      } else {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     };
   }, []);
 

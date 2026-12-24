@@ -94,6 +94,7 @@ export function HomeHero({
   dynamicCover = true,
   onToggleDynamicCover,
   onNextCover,
+  exiting = false,
 }: {
   instance: InstanceSummary;
   target: HomeHeroTarget;
@@ -107,6 +108,8 @@ export function HomeHero({
   dynamicCover?: boolean;
   onToggleDynamicCover?: () => void;
   onNextCover?: () => void;
+  /** 首页正在退场（切往其他路由）：第 0 帧即冻结视差与角色动画，零退场抢帧 */
+  exiting?: boolean;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -145,7 +148,7 @@ export function HomeHero({
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLoaded, setShareLoaded] = useState(false);
 
-  useCinemaParallax(!launching && !pickerOpen);
+  useCinemaParallax(!launching && !pickerOpen && !exiting, exiting);
 
   const world = target.kind === "world" ? target.entry.world : null;
   const server = target.kind === "server" ? target.entry : null;
@@ -304,7 +307,7 @@ export function HomeHero({
   return (
     <section className={`relative ${HOME_STAGE}`}>
       <Suspense fallback={null}>
-        <HomeCharacterStage dimmed={launching} world={world} />
+        <HomeCharacterStage dimmed={launching} exiting={exiting} world={world} />
       </Suspense>
 
       <div className={HOME_STAGE_CONTENT}>

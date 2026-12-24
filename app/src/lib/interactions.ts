@@ -207,10 +207,14 @@ export function useThemeIris() {
 
 /**
  * 首页 3 层相机微视差（useCinemaParallax）：
- * 单窗口 rAF 节流写入 --cam-x / --cam-y（范围 -1..1）到根文档，零 React 重渲染；
- * 仅在 data-gpu-tier="high" 且非减动效/非游戏暂停态启用，离窗或进游戏立刻平滑归零。
+ * 单窗口 rAF 节流写入 --cam-x / --cam-y（范围 -1..1）到背景与角色舞台节点，零 React 重渲染；
+ * 仅在 data-gpu-tier="high" 且非减动效/非游戏暂停态启用；
+ * 传入 `preserveOnExit: true`（切离首页退场期）时立刻冻结监听与 rAF，但保留当前偏移直到背景退场后再静默归零，防止背景硬弹。
  */
-export function useCinemaParallax(enabled: boolean): void {
+export function useCinemaParallax(enabled: boolean, preserveOnExit = false): void {
+  const preserveRef = useRef(preserveOnExit);
+  preserveRef.current = preserveOnExit;
+
   useEffect(() => {
     const root = document.documentElement;
     let cachedTargets: HTMLElement[] = [];
@@ -241,7 +245,7 @@ export function useCinemaParallax(enabled: boolean): void {
     };
 
     if (!enabled) {
-      setCam("0", "0");
+      if (!preserveRef.current) setCam("0", "0");
       return;
     }
 
@@ -331,7 +335,7 @@ export function useCinemaParallax(enabled: boolean): void {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
-      setCam("0", "0");
+      if (!preserveRef.current) setCam("0", "0");
     };
   }, [enabled]);
 }

@@ -175,6 +175,10 @@
     background-color: var(--mat-float-bg);
     backdrop-filter: none;
   }
+  /* 路由退场淡出 150ms 期间关掉实时背景模糊，避免动态退场背景逐帧 GPU 帧缓冲回读；保留原半透底色与边框，静息态 0 变化 */
+  :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-state="playing"]) [data-route-exiting] & {
+    backdrop-filter: none;
+  }
 }
 
 /*

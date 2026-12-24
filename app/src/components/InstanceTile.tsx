@@ -12,6 +12,7 @@ import {
 } from "@/lib/cover";
 import { formatAgo, instanceSubtitle } from "@/lib/format";
 import { useSpecularBorder } from "@/lib/interactions";
+import { armCoverMorph, useIsCoverMorph } from "@/lib/routeMorph";
 import { accentStyle } from "@/lib/themeEngine";
 import { InstanceDefaultCover } from "./art/InstanceDefaultCover";
 import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
@@ -35,6 +36,9 @@ export function resolveCoverSrc(url: string, width: number): string {
  * 3. 无高清图时（含新实例与仅有 64×64 小图标的旧世界）→ 全幅微光矢量景深封面，
  *    若有世界 64×64 小图标且未手动指定预设，自动继承世界主色相（保留「随世界变色」）。
  */
+const COVER_ACCENT_DEFER_MS = 280;
+const COVER_CONTAIN_STYLE = { contain: "layout style paint" } as const;
+
 export function InstanceCover({
   instance,
   world,
@@ -61,42 +65,52 @@ export function InstanceCover({
   const iconAccent = useCoverAccent(
     !instance.coverUrl && !hasHighResWorld && world?.imageKind === "icon" ? world.imageUrl : null,
     !bare,
+    bare ? 0 : COVER_ACCENT_DEFER_MS,
+  );
+  const isMorphTarget = useIsCoverMorph(instance.id);
+  // 仅实例详情横幅（bare，单页唯一）或当前点击/返回的 1 张实例卡才启用共享 layoutId，其余列表卡用纯 div 零投影开销
+  const useSharedMorph = bare || (shared && isMorphTarget);
+  const content = instance.coverUrl ? (
+    <img
+      src={resolveCoverSrc(instance.coverUrl, width)}
+      alt=""
+      aria-hidden
+      loading="lazy"
+      decoding="async"
+      className="absolute inset-0 size-full object-cover"
+    />
+  ) : hasHighResWorld && world?.imageUrl ? (
+    <WorldPicture
+      url={world.imageUrl}
+      kind={world.imageKind}
+      fit={world.imageFit}
+      width={width}
+      figure={!bare}
+      idleSampling={!bare}
+      isVideo={world.isVideo}
+    />
+  ) : (
+    <InstanceDefaultCover
+      instance={instance}
+      bare={bare}
+      compact={compact}
+      worldHue={iconAccent?.hue}
+    />
   );
 
-  return (
-    <m.div
-      layoutId={shared ? `cover-${instance.id}` : undefined}
-      className={`overflow-hidden bg-accent-soft ${className}`}
-    >
-      {instance.coverUrl ? (
-        <img
-          src={resolveCoverSrc(instance.coverUrl, width)}
-          alt=""
-          aria-hidden
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 size-full object-cover"
-        />
-      ) : hasHighResWorld && world?.imageUrl ? (
-        <WorldPicture
-          url={world.imageUrl}
-          kind={world.imageKind}
-          fit={world.imageFit}
-          width={width}
-          figure={!bare}
-          idleSampling={!bare}
-          isVideo={world.isVideo}
-        />
-      ) : (
-        <InstanceDefaultCover
-          instance={instance}
-          bare={bare}
-          compact={compact}
-          worldHue={iconAccent?.hue}
-        />
-      )}
-    </m.div>
-  );
+  if (useSharedMorph) {
+    return (
+      <m.div
+        layoutId={`cover-${instance.id}`}
+        layoutDependency={instance.id}
+        className={`overflow-hidden bg-accent-soft ${className}`}
+      >
+        {content}
+      </m.div>
+    );
+  }
+
+  return <div className={`overflow-hidden bg-accent-soft ${className}`}>{content}</div>;
 }
 
 export type InstanceViewMode = "grid" | "list";
@@ -123,7 +137,12 @@ export const InstanceTile = memo(function InstanceTile({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isLocalCover = isLocalImageUrl(instance.coverUrl);
-  const sampled = useCoverAccent(isLocalCover ? instance.coverUrl : world?.imageUrl, true);
+  // 未命中缓存的新封面延迟至 280ms 路由入场动画结束后分批空闲采样，命中缓存则首帧同步返回
+  const sampled = useCoverAccent(
+    isLocalCover ? instance.coverUrl : world?.imageUrl,
+    true,
+    COVER_ACCENT_DEFER_MS,
+  );
   // 统一走 resolveInstanceAccent 与实例详情页同源取色
   const accent = resolveInstanceAccent(instance, sampled);
   const scopedStyle = useMemo(
@@ -132,7 +151,13 @@ export const InstanceTile = memo(function InstanceTile({
   );
   const cardRef = useRef<HTMLDivElement>(null);
   const specular = useSpecularBorder(cardRef);
-  const open = () => navigate(`/instances/${encodeURIComponent(instance.id)}`);
+  const armMorph = () => {
+    if (shared) armCoverMorph(instance.id);
+  };
+  const open = () => {
+    armMorph();
+    navigate(`/instances/${encodeURIComponent(instance.id)}`);
+  };
   const played = instance.lastPlayed
     ? t("instances.lastPlayed", { ago: formatAgo(instance.lastPlayed, t) })
     : t("instances.neverPlayed");
@@ -143,6 +168,10 @@ export const InstanceTile = memo(function InstanceTile({
       ref={cardRef}
       role="button"
       tabIndex={0}
+      onPointerDown={(event) => {
+        if (event.button === 0 && !(event.target as Element)?.closest("button")) armMorph();
+      }}
+      onFocus={armMorph}
       onClick={open}
       {...(!virtualized && isCard ? specular : {})}
       onKeyDown={(event) => {
@@ -154,6 +183,7 @@ export const InstanceTile = memo(function InstanceTile({
       }`}
     >
       <div
+        style={COVER_CONTAIN_STYLE}
         className={`relative overflow-hidden ${
           isCard ? "aspect-video w-full" : "h-12 w-20 shrink-0 rounded-row"
         }`}

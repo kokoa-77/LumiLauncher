@@ -74,8 +74,10 @@ function stripIsBright(sum: number, sumSq: number, count: number): boolean {
 interface CoverSample {
   /** 主色；整张很灰、挑不出来时是 null */
   accent: AccentColor | null;
-  /** 缩成 8×8 的颜色格（data URL）。放大后是一片顺滑的渐变，给只有小图标的世界当背景；做不出来时是 null */
+  /** 缩成 8×8 的颜色格（data URL）。仅在确实需要柔化底色（icon / contain）时按需生成，常规截图跳过 PNG 编码 */
   soft: string | null;
+  /** 是否已计算过 `soft`（未计算时后续调用 `useSoftCover` 会按需补算） */
+  softComputed: boolean;
   /** 有一块地方是透明的（透明底的立绘）：后面不垫它自己的颜色格，不然会多出一个糊掉的影子 */
   transparent: boolean;
   /** 左下角主视觉区与顶部区域平均亮度，决定首页托字的纱轻一点还是重一点 */
@@ -89,9 +91,34 @@ const CACHE_MAX = 128;
 const pending = new Map<string, Promise<CoverSample>>();
 const SAMPLE = 32;
 const SOFT = 8;
+const IDLE_READBACK_BATCH = 2;
+const idleReadbackQueue: Array<() => void> = [];
+let idleReadbackScheduled = false;
+
+function enqueueIdleReadback(task: () => void): void {
+  idleReadbackQueue.push(task);
+  if (idleReadbackScheduled) return;
+  idleReadbackScheduled = true;
+  const flush = () => {
+    idleReadbackScheduled = false;
+    let count = 0;
+    while (count < IDLE_READBACK_BATCH && idleReadbackQueue.length > 0) {
+      const next = idleReadbackQueue.shift();
+      next?.();
+      count += 1;
+    }
+    if (idleReadbackQueue.length > 0) {
+      idleReadbackScheduled = true;
+      scheduleIdle(flush, 120);
+    }
+  };
+  scheduleIdle(flush, 120);
+}
+
 const EMPTY: CoverSample = {
   accent: null,
   soft: null,
+  softComputed: true,
   transparent: false,
   heroTone: "dark-photo",
   chrome: { rail: "calm", bar: "calm" },
@@ -108,13 +135,14 @@ function touchCache(url: string, value: CoverSample) {
   }
 }
 
-function sample(url: string, idle: boolean): Promise<CoverSample> {
+function sample(url: string, idle: boolean, needSoft = false): Promise<CoverSample> {
   const cached = cache.get(url);
-  if (cached) {
+  if (cached && (!needSoft || cached.softComputed)) {
     touchCache(url, cached);
     return Promise.resolve(cached);
   }
-  const running = pending.get(url);
+  const pendingKey = needSoft ? `${url}::soft` : url;
+  const running = pending.get(pendingKey) ?? (!needSoft ? pending.get(`${url}::soft`) : undefined);
   if (running) return running;
   const task = new Promise<CoverSample>((resolve) => {
     const img = new Image();
@@ -128,6 +156,26 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (!ctx) return resolve(EMPTY);
         ctx.drawImage(img, 0, 0, SAMPLE, SAMPLE);
+
+        let soft: string | null = cached?.soft ?? null;
+        if (needSoft) {
+          // 仅对需要柔和底色的 64×64 图标或完整显示立绘执行 8×8 PNG 编码，避免常规实例卡片浪费主线程
+          const small = document.createElement("canvas");
+          small.width = SOFT;
+          small.height = SOFT;
+          const smallCtx = small.getContext("2d");
+          if (smallCtx) {
+            smallCtx.imageSmoothingQuality = "high";
+            smallCtx.drawImage(canvas, 0, 0, SOFT, SOFT);
+            soft = small.toDataURL("image/png");
+          }
+        }
+
+        if (cached) {
+          resolve({ ...cached, soft, softComputed: true });
+          return;
+        }
+
         const pixels = ctx.getImageData(0, 0, SAMPLE, SAMPLE).data;
         const accent = pickAccent(pixels);
         let clear = 0;
@@ -176,40 +224,34 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
         const topLuma = topCount > 0 ? topLumaSum / topCount : 0.35;
         const heroTone: HeroTone =
           bottomLuma * 0.72 + topLuma * 0.28 >= 0.44 ? "bright-photo" : "dark-photo";
-        // 再缩一次到 8×8：每一格是一小片的平均色，放大后没有马赛克的硬边
-        const small = document.createElement("canvas");
-        small.width = SOFT;
-        small.height = SOFT;
-        const smallCtx = small.getContext("2d");
-        let soft: string | null = null;
-        if (smallCtx) {
-          smallCtx.imageSmoothingQuality = "high";
-          smallCtx.drawImage(canvas, 0, 0, SOFT, SOFT);
-          soft = small.toDataURL("image/png");
-        }
         const chrome: HeroChrome = {
           rail: stripIsBright(rail.sum, rail.sq, rail.n) ? "bright" : "calm",
           bar: stripIsBright(bar.sum, bar.sq, bar.n) ? "bright" : "calm",
         };
-        resolve({ accent, soft, transparent, heroTone, chrome });
+        resolve({ accent, soft, softComputed: needSoft, transparent, heroTone, chrome });
       } catch (error) {
         logError(error, "从截图取色");
         resolve(EMPTY);
       }
     };
     img.onload = () => {
-      if (idle) scheduleIdle(readPixels);
+      if (idle) enqueueIdleReadback(readPixels);
       else readPixels();
     };
     img.onerror = () => resolve(EMPTY);
     // 取色只要 64px 微缩图，直接请求 ?w=64 避免被 imageAt 的 STEP=320 放大 25 倍
     img.src = isLocalImageUrl(url) ? `${url}${url.includes("?") ? "&" : "?"}w=64` : url;
   }).then((result) => {
-    touchCache(url, result);
-    pending.delete(url);
-    return result;
+    const existing = cache.get(url);
+    const merged: CoverSample =
+      existing?.softComputed && !result.softComputed
+        ? { ...result, soft: existing.soft, softComputed: true }
+        : result;
+    touchCache(url, merged);
+    pending.delete(pendingKey);
+    return merged;
   });
-  pending.set(url, task);
+  pending.set(pendingKey, task);
   return task;
 }
 
@@ -217,6 +259,8 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
 function useCoverSample(
   url: string | null | undefined,
   idle = false,
+  needSoft = false,
+  deferMs = 0,
 ): CoverSample | null | undefined {
   const [result, setResult] = useState<CoverSample | null | undefined>(() =>
     url ? cache.get(url) : null,
@@ -229,22 +273,37 @@ function useCoverSample(
     let cancelled = false;
     const hit = cache.get(url);
     setResult((prev) => (prev === hit ? prev : hit));
-    void sample(url, idle).then((r) => {
-      if (!cancelled) setResult((prev) => (prev === r ? prev : r));
-    });
+    if (hit && (!needSoft || hit.softComputed)) return;
+
+    const run = () => {
+      void sample(url, idle, needSoft).then((r) => {
+        if (!cancelled) setResult((prev) => (prev === r ? prev : r));
+      });
+    };
+
+    if (deferMs > 0) {
+      const timer = window.setTimeout(run, deferMs);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }
+
+    run();
     return () => {
       cancelled = true;
     };
-  }, [url, idle]);
+  }, [url, idle, needSoft, deferMs]);
   return result;
 }
 
-/** 截图的主色：还在算时是 undefined，算不出（整张很灰）是 null */
+/** 截图的主色：还在算时是 undefined，算不出（整张很灰）是 null；支持 `deferMs` 避开切页入场关键帧 */
 export function useCoverAccent(
   url: string | null | undefined,
   idle = false,
+  deferMs = 0,
 ): AccentColor | null | undefined {
-  const result = useCoverSample(url, idle);
+  const result = useCoverSample(url, idle, false, deferMs);
   return result === undefined ? undefined : (result?.accent ?? null);
 }
 
@@ -257,7 +316,7 @@ export function useSoftCover(
   enabled: boolean,
   idle = false,
 ): string | null {
-  const result = useCoverSample(enabled ? url : null, idle);
+  const result = useCoverSample(enabled ? url : null, idle, enabled);
   return result?.soft ?? null;
 }
 
@@ -267,7 +326,7 @@ export function useCoverTransparent(
   enabled: boolean,
   idle = false,
 ): boolean {
-  const result = useCoverSample(enabled ? url : null, idle);
+  const result = useCoverSample(enabled ? url : null, idle, false);
   return result?.transparent ?? false;
 }
 

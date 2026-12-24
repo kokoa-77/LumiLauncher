@@ -102,6 +102,7 @@ export function Segmented<T extends string>({
             {active && (
               <m.span
                 layoutId={`segmented-${id}`}
+                layoutDependency={value}
                 className="lumi-mat-card absolute inset-0 rounded-pill"
                 transition={spring.snap}
               />

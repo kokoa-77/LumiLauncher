@@ -105,9 +105,74 @@ function railTargetOf(pathname: string): string | null {
   return null;
 }
 
+interface BeamSample {
+  tMs: number;
+  top: number;
+  bottom: number;
+  vTop: number;
+  vBottom: number;
+}
+
+function beamTransform(top: number, bottom: number): string {
+  const sy = Math.max(0.25, (bottom - top) / BEAM);
+  return `translate3d(0, ${top.toFixed(2)}px, 0) scaleY(${sy.toFixed(4)})`;
+}
+
+/** 预采样双边 120ms 错位弹簧轨迹，交由 WAAPI 合成器线程播放（零主线程 rAF 抢帧，视觉 100% 等价） */
+function sampleBeamTrajectory(
+  start: { top: number; bottom: number; vTop: number; vBottom: number },
+  nextTop: number,
+  nextBottom: number,
+): { samples: BeamSample[]; keyframes: Keyframe[]; durationMs: number } {
+  const down = nextTop > start.top;
+  const stepMs = 10;
+  const dt = stepMs / 1000;
+  const maxMs = 900;
+  let { top, bottom, vTop, vBottom } = start;
+  const samples: BeamSample[] = [{ tMs: 0, top, bottom, vTop, vBottom }];
+
+  const stepEdge = (val: number, vel: number, goal: number): [number, number] => {
+    const accel = -BEAM_STIFFNESS * (val - goal) - BEAM_DAMPING * vel;
+    const nextVel = vel + accel * dt;
+    return [val + nextVel * dt, nextVel];
+  };
+
+  let elapsed = 0;
+  while (elapsed < maxMs) {
+    elapsed += stepMs;
+    const moveBottom = down || elapsed >= TRAIL_DELAY_MS;
+    const moveTop = !down || elapsed >= TRAIL_DELAY_MS;
+    if (moveBottom) [bottom, vBottom] = stepEdge(bottom, vBottom, nextBottom);
+    if (moveTop) [top, vTop] = stepEdge(top, vTop, nextTop);
+    samples.push({ tMs: elapsed, top, bottom, vTop, vBottom });
+    const settled =
+      elapsed >= TRAIL_DELAY_MS &&
+      Math.abs(top - nextTop) < 0.08 &&
+      Math.abs(bottom - nextBottom) < 0.08 &&
+      Math.abs(vTop) < 0.5 &&
+      Math.abs(vBottom) < 0.5;
+    if (settled) break;
+  }
+
+  const last = samples[samples.length - 1];
+  if (last) {
+    last.top = nextTop;
+    last.bottom = nextBottom;
+    last.vTop = 0;
+    last.vBottom = 0;
+  }
+  const durationMs = Math.max(stepMs, elapsed);
+  const keyframes: Keyframe[] = samples.map((s) => ({
+    offset: s.tMs / durationMs,
+    transform: beamTransform(s.top, s.bottom),
+  }));
+  return { samples, keyframes, durationMs };
+}
+
 /**
- * 整条侧栏共用的一根选中光柱：用上下两条边定位（纯 rAF 物理弹簧 + GPU transform，零 Motion animate() 包体），
- * 往下走时下边先走、上边晚 120 毫秒；往上走反过来。减少动效、流畅模式下直接跳过去。
+ * 整条侧栏共用的一根选中光柱：预采样上下双边 120ms 错位物理弹簧并通过 WAAPI 在合成器线程播放，
+ * 往下走时下边先走、上边晚 120 毫秒；往上走反过来；高刷屏切页期间零主线程 rAF 抢帧。
+ * 减少动效、流畅模式下直接跳过去。
  */
 function RailBeam({
   navRef,
@@ -118,84 +183,142 @@ function RailBeam({
 }) {
   const beamRef = useRef<HTMLSpanElement>(null);
   const stateRef = useRef({ top: 0, bottom: BEAM, vTop: 0, vBottom: 0 });
+  const animRef = useRef<{
+    animation: Animation;
+    startAt: number;
+    durationMs: number;
+    samples: BeamSample[];
+  } | null>(null);
+  const offsetsRef = useRef(new Map<string, number>());
   const placed = useRef(false);
   const reduced = useReducedMotionConfig();
   const [visible, setVisible] = useState(false);
 
+  // 缓存侧栏各项相对 nav 顶部的偏移，仅在 nav 尺寸变化时重测，避免每次 pointerdown 同步 getBoundingClientRect
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      offsetsRef.current.clear();
+    });
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [navRef]);
+
   useLayoutEffect(() => {
     const nav = navRef.current;
     const beam = beamRef.current;
-    const tab = target ? nav?.querySelector<HTMLElement>(`[data-rail-to="${target}"]`) : null;
-    if (!nav || !tab || !beam) {
+    if (!nav || !beam || !target) {
       setVisible(false);
       return;
     }
+    let nextTop = offsetsRef.current.get(target);
+    if (nextTop === undefined) {
+      const tab = nav.querySelector<HTMLElement>(`[data-rail-to="${target}"]`);
+      if (!tab) {
+        setVisible(false);
+        return;
+      }
+      // 每一项外面包着提示框的定位层，offsetTop 量不准：按相对整条侧栏的位置算一次并缓存
+      const navTop = nav.getBoundingClientRect().top;
+      for (const item of nav.querySelectorAll<HTMLElement>("[data-rail-to]")) {
+        const key = item.dataset.railTo;
+        if (!key) continue;
+        const rect = item.getBoundingClientRect();
+        offsetsRef.current.set(key, rect.top - navTop + (rect.height - BEAM) / 2);
+      }
+      nextTop = offsetsRef.current.get(target);
+      if (nextTop === undefined) {
+        setVisible(false);
+        return;
+      }
+    }
     setVisible(true);
-    const applyTransform = (t: number, b: number) => {
-      const sy = Math.max(0.25, (b - t) / BEAM);
-      beam.style.transform = `translate3d(0, ${t.toFixed(2)}px, 0) scaleY(${sy.toFixed(4)})`;
-    };
-    // 每一项外面包着提示框的定位层，offsetTop 量不准：直接按相对整条侧栏的位置算
-    const tabRect = tab.getBoundingClientRect();
-    const navTop = nav.getBoundingClientRect().top;
-    const nextTop = tabRect.top - navTop + (tabRect.height - BEAM) / 2;
     const nextBottom = nextTop + BEAM;
     const st = stateRef.current;
-    if (!placed.current || reduced) {
+
+    // 若上一段动画仍在途中，从当前时刻的真实位置和速度无跳变接续
+    if (animRef.current) {
+      const { animation, startAt, durationMs, samples } = animRef.current;
+      const elapsed = Math.min(durationMs, Math.max(0, performance.now() - startAt));
+      const idx = Math.min(
+        samples.length - 1,
+        Math.round((elapsed / durationMs) * (samples.length - 1)),
+      );
+      const live = samples[idx];
+      if (live) {
+        st.top = live.top;
+        st.bottom = live.bottom;
+        st.vTop = live.vTop;
+        st.vBottom = live.vBottom;
+      }
+      animation.cancel();
+      animRef.current = null;
+    }
+
+    if (!placed.current || reduced || typeof beam.animate !== "function") {
       st.top = nextTop;
       st.bottom = nextBottom;
       st.vTop = 0;
       st.vBottom = 0;
-      applyTransform(nextTop, nextBottom);
+      beam.style.transform = beamTransform(nextTop, nextBottom);
       placed.current = true;
       return;
     }
 
-    const down = nextTop > st.top;
-    const startAt = performance.now();
-    let lastAt = startAt;
-    let rafId = 0;
+    if (Math.abs(st.top - nextTop) < 0.08 && Math.abs(st.bottom - nextBottom) < 0.08) {
+      st.top = nextTop;
+      st.bottom = nextBottom;
+      st.vTop = 0;
+      st.vBottom = 0;
+      beam.style.transform = beamTransform(nextTop, nextBottom);
+      return;
+    }
 
-    const stepEdge = (val: number, vel: number, goal: number, dt: number): [number, number] => {
-      const accel = -BEAM_STIFFNESS * (val - goal) - BEAM_DAMPING * vel;
-      const nextVel = vel + accel * dt;
-      return [val + nextVel * dt, nextVel];
-    };
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.032, Math.max(0.001, (now - lastAt) / 1000));
-      lastAt = now;
-      const elapsed = now - startAt;
-      const moveBottom = down || elapsed >= TRAIL_DELAY_MS;
-      const moveTop = !down || elapsed >= TRAIL_DELAY_MS;
-
-      if (moveBottom) {
-        [st.bottom, st.vBottom] = stepEdge(st.bottom, st.vBottom, nextBottom, dt);
-      }
-      if (moveTop) {
-        [st.top, st.vTop] = stepEdge(st.top, st.vTop, nextTop, dt);
-      }
-      applyTransform(st.top, st.bottom);
-
-      const settled =
-        elapsed >= TRAIL_DELAY_MS &&
-        Math.abs(st.top - nextTop) < 0.08 &&
-        Math.abs(st.bottom - nextBottom) < 0.08 &&
-        Math.abs(st.vTop) < 0.5 &&
-        Math.abs(st.vBottom) < 0.5;
-      if (settled) {
+    const { samples, keyframes, durationMs } = sampleBeamTrajectory(st, nextTop, nextBottom);
+    const animation = beam.animate(keyframes, {
+      duration: durationMs,
+      easing: "linear",
+      fill: "forwards",
+    });
+    const entry = { animation, startAt: performance.now(), durationMs, samples };
+    animRef.current = entry;
+    void animation.finished.then(
+      () => {
+        if (animRef.current !== entry) return;
+        animRef.current = null;
         st.top = nextTop;
         st.bottom = nextBottom;
         st.vTop = 0;
         st.vBottom = 0;
-        applyTransform(nextTop, nextBottom);
-        return;
-      }
-      rafId = requestAnimationFrame(tick);
-    };
+        beam.style.transform = beamTransform(nextTop, nextBottom);
+        animation.cancel();
+      },
+      (error: unknown) => {
+        // 动画被连续点击中断时 WAAPI 会抛 AbortError，属正常取消
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        logError(error, "侧栏选中光柱动画");
+      },
+    );
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      if (animRef.current === entry) {
+        const elapsed = Math.min(durationMs, Math.max(0, performance.now() - entry.startAt));
+        const idx = Math.min(
+          samples.length - 1,
+          Math.round((elapsed / durationMs) * (samples.length - 1)),
+        );
+        const live = samples[idx];
+        if (live) {
+          st.top = live.top;
+          st.bottom = live.bottom;
+          st.vTop = live.vTop;
+          st.vBottom = live.vBottom;
+        }
+        animation.cancel();
+        animRef.current = null;
+      }
+    };
   }, [target, navRef, reduced]);
 
   return (

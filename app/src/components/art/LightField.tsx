@@ -113,8 +113,16 @@ export function LightField({
     let height = 0;
     let dpr = 1;
     let sprite: HTMLCanvasElement | null = buildMoteSprite(canvas);
+    let spriteDirty = false;
+
+    const ensureFreshSprite = () => {
+      if (!spriteDirty) return;
+      spriteDirty = false;
+      sprite = buildMoteSprite(canvas);
+    };
 
     const draw = (elapsed: number, staticMode: boolean) => {
+      ensureFreshSprite();
       if (width <= 0 || height <= 0 || !sprite) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -170,10 +178,16 @@ export function LightField({
       ro.observe(canvas);
     }
 
-    // 跟随昼夜主题切换与世界主色（--mote / --mote-core）更新离屏贴图
+    // 跟随昼夜主题切换与世界主色（--mote / --mote-core）更新离屏贴图；
+    // 离开首页（data-receded）期间延迟标记为脏，跳过同步 getComputedStyle 与重绘，回到首页首帧自动刷新。
     let themeObserver: MutationObserver | undefined;
     if (typeof MutationObserver !== "undefined") {
       themeObserver = new MutationObserver(() => {
+        if (canvas.closest("[data-receded]")) {
+          spriteDirty = true;
+          return;
+        }
+        spriteDirty = false;
         sprite = buildMoteSprite(canvas);
         draw(getAmbientElapsed(), !isAmbientAnimated());
       });
@@ -190,7 +204,7 @@ export function LightField({
         draw(elapsed, false);
       },
       () => {
-        if (!isAmbientAnimated()) {
+        if (!isAmbientAnimated() && !canvas.closest("[data-receded]")) {
           draw(getAmbientElapsed(), true);
         }
       },

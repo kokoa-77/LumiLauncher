@@ -2,7 +2,7 @@
  * Copyright (C) 2026 kokoa-77. All Rights Reserved.
  * Original Lumi cover emblems and artwork — excluded from GPL-3.0-only (see LICENSE §B and TRADEMARK.md).
  */
-import { useId } from "react";
+import { memo, useId } from "react";
 import type { InstanceSummary } from "@/lib/bindings";
 import { CoverEmblem, PIXEL_CREAM } from "./CoverEmblem";
 import {
@@ -38,7 +38,7 @@ function hashString(input: string): number {
  * - 当实例还没有高清游戏截图或自定义大图时展示，彻底取代死板的「纯色+单字」或「64×64 糊底邮票」；
  * - 若有世界小图标采样出的 `worldHue`，优先继承该世界的色相（保留「随世界变色」灵魂），否则使用实例预设/稳定色板。
  */
-export function InstanceDefaultCover({
+export const InstanceDefaultCover = memo(function InstanceDefaultCover({
   instance,
   bare = false,
   compact = false,
@@ -84,26 +84,34 @@ export function InstanceDefaultCover({
             <stop offset="58%" stopColor={glow} stopOpacity="0.09" />
             <stop offset="100%" stopColor={glow} stopOpacity="0" />
           </radialGradient>
-          <linearGradient id={`ridge-far-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor={accent} stopOpacity="0.22" />
-            <stop offset="100%" stopColor={deep} stopOpacity="0.45" />
-          </linearGradient>
-          <linearGradient id={`mist-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor={accent} stopOpacity="0" />
-            <stop offset="55%" stopColor={accent} stopOpacity="0.14" />
-            <stop offset="100%" stopColor={deep} stopOpacity="0.58" />
-          </linearGradient>
-          <linearGradient id={`aurora-${uid}`} x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={glow} stopOpacity="0" />
-            <stop offset="32%" stopColor={glow} stopOpacity="0.34" />
-            <stop offset="68%" stopColor={accent} stopOpacity="0.26" />
-            <stop offset="100%" stopColor={accent} stopOpacity="0" />
-          </linearGradient>
-          <radialGradient id={`moon-glow-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={PIXEL_CREAM} stopOpacity="0.34" />
-            <stop offset="55%" stopColor={glow} stopOpacity="0.14" />
-            <stop offset="100%" stopColor={glow} stopOpacity="0" />
-          </radialGradient>
+          {terrainVariant === 0 && (
+            <linearGradient id={`ridge-far-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={accent} stopOpacity="0.22" />
+              <stop offset="100%" stopColor={deep} stopOpacity="0.45" />
+            </linearGradient>
+          )}
+          {terrainVariant !== 2 && (
+            <linearGradient id={`mist-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={accent} stopOpacity="0" />
+              <stop offset="55%" stopColor={accent} stopOpacity="0.14" />
+              <stop offset="100%" stopColor={deep} stopOpacity="0.58" />
+            </linearGradient>
+          )}
+          {terrainVariant === 2 && (
+            <linearGradient id={`aurora-${uid}`} x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor={glow} stopOpacity="0" />
+              <stop offset="32%" stopColor={glow} stopOpacity="0.34" />
+              <stop offset="68%" stopColor={accent} stopOpacity="0.26" />
+              <stop offset="100%" stopColor={accent} stopOpacity="0" />
+            </linearGradient>
+          )}
+          {terrainVariant === 3 && (
+            <radialGradient id={`moon-glow-${uid}`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={PIXEL_CREAM} stopOpacity="0.34" />
+              <stop offset="55%" stopColor={glow} stopOpacity="0.14" />
+              <stop offset="100%" stopColor={glow} stopOpacity="0" />
+            </radialGradient>
+          )}
         </defs>
 
         <rect width="360" height="202" fill={`url(#glow-${uid})`} />
@@ -267,4 +275,4 @@ export function InstanceDefaultCover({
       )}
     </div>
   );
-}
+});
