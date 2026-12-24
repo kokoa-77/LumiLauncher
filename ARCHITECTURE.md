@@ -20,9 +20,9 @@
 │  ├─ lumi-saves/          L3 offline world engine (zero HTTP): level.dat & NBT, backups, daily album, covers, thumbnails, datapacks, servers.dat, Coord & Seed Atlas
 │  ├─ lumi-install/        L4 installer engine: vanilla asset/library verification & extraction, Fabric/Forge/NeoForge/Quilt/LegacyFabric/Babric installers & processors
 │  ├─ lumi-content/        L4 content & resources: Modrinth/CurseForge clients, CAS content store, transactional history, dependency graph, drag-drop recognition, timeline & zh-names
-│  ├─ lumi-plugin/         L4 sandboxed extensions (depends only on lumi-foundation): Tier 1 zero-script .lumitheme validator & Tier 2 capability contracts
 │  ├─ lumi-modpack/        L5 modpacks: Modrinth/CurseForge/MultiMC import, export, resumable staging & 3-way lossless updates
 │  ├─ lumi-launch/         L5 launch runtime: argument assembly, SessionPipe stdin credential delivery, preflight, log tracking, diagnostics, bisect & auto-cover capture
+│  ├─ lumi-link/           L5 multiplayer relay: EasyTier P2P tunnel orchestration, Mojang online gatekeeper & manifest diffing
 │  ├─ core/                L6 facade re-exporting L0–L5 domains + cross-domain orchestration (`external`, `sync`, `upgrade`, `shortcut`, `storage`, `deep_link`)
 │  └─ cli/                 `mcl`, the command-line debugging tool
 ├─ app/

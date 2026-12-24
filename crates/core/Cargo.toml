@@ -24,7 +24,6 @@ specta = [
     "lumi-modpack/specta",
     "lumi-launch/specta",
     "lumi-link/specta",
-    "lumi-plugin/specta",
 ]
 
 [dependencies]
@@ -42,7 +41,6 @@ lumi-content = { workspace = true }
 lumi-modpack = { workspace = true }
 lumi-launch = { workspace = true }
 lumi-link = { workspace = true }
-lumi-plugin = { workspace = true }
 image = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true }

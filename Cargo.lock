@@ -2747,7 +2747,6 @@ dependencies = [
  "lumi-modpack",
  "lumi-net",
  "lumi-platform",
- "lumi-plugin",
  "lumi-saves",
  "lumi-storage",
  "reqwest",
@@ -3227,17 +3226,6 @@ dependencies = [
  "windows-core",
  "windows-sys 0.61.2",
  "winreg",
-]
-
-[[package]]
-name = "lumi-plugin"
-version = "0.13.0"
-dependencies = [
- "lumi-foundation",
- "serde",
- "serde_json",
- "specta",
- "thiserror 2.0.21",
 ]
 
 [[package]]

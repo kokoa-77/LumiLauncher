@@ -24,7 +24,6 @@ const LAYER = new Map([
   ["lumi-saves", 3],
   ["lumi-install", 4],
   ["lumi-content", 4],
-  ["lumi-plugin", 4],
   ["lumi-modpack", 5],
   ["lumi-launch", 5],
   ["lumi-link", 5],
@@ -50,8 +49,8 @@ const FORBIDDEN_EXTERNAL = [
   },
   {
     match: (dep) => dep === "wasmi",
-    allowedOwners: new Set(["lumi-plugin", "workspace-hack"]),
-    reason: "WASM runtime must stay quarantined inside lumi-plugin",
+    allowedOwners: new Set(),
+    reason: "WASM/script plugin runtimes are forbidden for launcher security",
   },
   {
     match: (dep) => dep === "reqwest",
@@ -117,9 +116,6 @@ for (const pkg of packages) {
       violations.push(`Disallowed same-layer dependency: ${from} (L${fromLayer}) -> ${to} (L${toLayer})`);
     }
 
-    if (from === "lumi-plugin" && to !== "lumi-foundation") {
-      violations.push(`lumi-plugin may only depend on lumi-foundation, found -> ${to}`);
-    }
     if (from === "lumi-saves" && to === "lumi-net") {
       violations.push(`lumi-saves must remain offline (zero HTTP), found -> ${to}`);
     }

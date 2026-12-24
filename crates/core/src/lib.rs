@@ -18,7 +18,6 @@ pub use lumi_meta as meta;
 pub use lumi_modpack as modpack;
 pub use lumi_net as net;
 pub use lumi_platform as platform;
-pub use lumi_plugin as plugin;
 pub use lumi_saves as saves;
 pub use lumi_storage as storage_v2;
 
