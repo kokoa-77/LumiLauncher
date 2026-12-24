@@ -1,5 +1,6 @@
 import { Heart } from "lucide-react";
 import { m } from "motion/react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FloatingTooltip, useHover } from "@/components/ui/HoverCard";
 import type { FavoriteKind } from "@/lib/bindings";
@@ -21,6 +22,7 @@ export function FavoriteButton({
   const { t } = useTranslation();
   const toggle = useFavorites((s) => s.toggle);
   const on = useIsFavorite(entry.hit, entry.ids);
+  const [animated, setAnimated] = useState(false);
   const label = on ? t("discover.unfavorite") : t("discover.favorite");
   const { ref, anchor, handlers } = useHover<HTMLButtonElement>();
   return (
@@ -32,6 +34,7 @@ export function FavoriteButton({
         aria-pressed={on}
         onClick={(event) => {
           event.stopPropagation();
+          setAnimated(true);
           void toggle(kind, entry.hit);
         }}
         {...handlers}
@@ -41,14 +44,20 @@ export function FavoriteButton({
             : `hover:bg-surface-hover ${on ? "text-accent-text" : "text-fg-muted hover:text-fg"}`
         }`}
       >
-        <m.span
-          key={on ? "on" : "off"}
-          initial={on ? { scale: 0.6 } : false}
-          animate={{ scale: 1, transition: spring.snappy }}
-          className="grid place-items-center"
-        >
-          <Heart className={`size-4 ${on ? "fill-current" : ""}`} aria-hidden />
-        </m.span>
+        {animated ? (
+          <m.span
+            key={on ? "on" : "off"}
+            initial={on ? { scale: 0.6 } : false}
+            animate={{ scale: 1, transition: spring.snappy }}
+            className="grid place-items-center"
+          >
+            <Heart className={`size-4 ${on ? "fill-current" : ""}`} aria-hidden />
+          </m.span>
+        ) : (
+          <span className="grid place-items-center">
+            <Heart className={`size-4 ${on ? "fill-current" : ""}`} aria-hidden />
+          </span>
+        )}
       </button>
       <FloatingTooltip anchor={anchor} label={label} />
     </>

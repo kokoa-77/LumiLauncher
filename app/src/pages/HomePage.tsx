@@ -38,6 +38,7 @@ const EXTRA_COVERS_TTL_MS = 60_000;
 const EXTRA_COVERS_CACHE_MAX = 32;
 const extraCoversCache = new Map<string, { urls: string[]; at: number }>();
 let instancesChunkPreloaded = false;
+let discoverChunkPreloaded = false;
 
 function readCachedExtraCovers(key: string): string[] | null {
   const hit = extraCoversCache.get(key);
@@ -218,22 +219,46 @@ export function HomePage() {
   );
   const [slideIndex, setSlideIndex] = useState(0);
 
-  // 首页稳定展示后在空闲时段预热实例库 chunk，保证 Ctrl+2 / 菜单跳转首帧零懒加载停顿
+  // 首页稳定展示后在空闲时段依次预热实例库与发现内容 chunk，保证侧栏跳转首帧零懒加载停顿
   useEffect(() => {
-    if (!loaded || instancesChunkPreloaded || import.meta.env.MODE === "test") return;
+    if (
+      !loaded ||
+      (instancesChunkPreloaded && discoverChunkPreloaded) ||
+      import.meta.env.MODE === "test"
+    ) {
+      return;
+    }
     let cancelIdle: (() => void) | null = null;
+    let cancelDiscoverIdle: (() => void) | null = null;
+    let disposed = false;
+    const preloadDiscover = () => {
+      if (disposed || discoverChunkPreloaded) return;
+      cancelDiscoverIdle = scheduleIdle(() => {
+        if (disposed || discoverChunkPreloaded) return;
+        discoverChunkPreloaded = true;
+        void import("@/pages/DiscoverPage").catch((error: unknown) =>
+          logError(error, "空闲预加载发现内容"),
+        );
+      }, 2000);
+    };
     const timer = window.setTimeout(() => {
       cancelIdle = scheduleIdle(() => {
-        if (instancesChunkPreloaded) return;
-        instancesChunkPreloaded = true;
-        void import("@/pages/InstancesPage").catch((error: unknown) =>
-          logError(error, "空闲预加载实例库"),
-        );
+        if (disposed) return;
+        if (!instancesChunkPreloaded) {
+          instancesChunkPreloaded = true;
+          void import("@/pages/InstancesPage")
+            .catch((error: unknown) => logError(error, "空闲预加载实例库"))
+            .finally(preloadDiscover);
+        } else {
+          preloadDiscover();
+        }
       }, 1500);
     }, 1200);
     return () => {
+      disposed = true;
       window.clearTimeout(timer);
       cancelIdle?.();
+      cancelDiscoverIdle?.();
     };
   }, [loaded]);
 

@@ -1,9 +1,8 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import type { PackSourceRef } from "@/components/ImportPackDialog";
-import { InstallDialog } from "@/components/InstallDialog";
 import { unwrap } from "@/lib/api";
 import {
   type BatchResolveFailure,
@@ -30,6 +29,48 @@ export type { InstallKind } from "@/lib/discover";
 const ImportPackDialog = lazy(async () => ({
   default: (await import("@/components/ImportPackDialog")).ImportPackDialog,
 }));
+const InstallDialog = lazy(async () => ({
+  default: (await import("@/components/InstallDialog")).InstallDialog,
+}));
+
+const SESSION_CACHE_TTL_MS = 15_000;
+const ENTER_SETTLE_MS = 180;
+const EMPTY_INSTALLED: Partial<Record<ContentKind, ContentItem[]>> = {};
+const EMPTY_SERVERS: Set<string> = new Set();
+
+interface InstalledCacheEntry {
+  items: ContentItem[];
+  versionKey: string;
+  at: number;
+}
+
+const installedKindCache = new Map<string, InstalledCacheEntry>();
+const joinedServersCache = new Map<string, { addresses: Set<string>; at: number }>();
+
+function readCachedInstalled(
+  instanceId: string,
+  kinds: readonly ContentKind[],
+  versionKey: string,
+): Partial<Record<ContentKind, ContentItem[]>> | null {
+  if (!instanceId || kinds.length === 0) return {};
+  const now = Date.now();
+  const result: Partial<Record<ContentKind, ContentItem[]>> = {};
+  for (const kind of kinds) {
+    const hit = installedKindCache.get(`${instanceId}:${kind}`);
+    if (!hit || hit.versionKey !== versionKey || now - hit.at > SESSION_CACHE_TTL_MS) {
+      return null;
+    }
+    result[kind] = hit.items;
+  }
+  return result;
+}
+
+function readCachedJoinedServers(instanceId: string): Set<string> | null {
+  if (!instanceId) return new Set();
+  const hit = joinedServersCache.get(instanceId);
+  if (!hit || Date.now() - hit.at > SESSION_CACHE_TTL_MS) return null;
+  return new Set(hit.addresses);
+}
 
 /** 安装按钮的状态：能装 → 正在解析 → 正在装（带进度）→ 装好了；服务器已经加进来时是「进入」 */
 export type InstallState =
@@ -40,6 +81,12 @@ export type InstallState =
   | { kind: "joined" }
   /** 作者不许第三方启动器下载的地图：按钮变成「去下载」，点了打开平台页面 */
   | { kind: "manual" };
+
+const STATE_IDLE: InstallState = Object.freeze({ kind: "idle" });
+const STATE_BUSY: InstallState = Object.freeze({ kind: "busy" });
+const STATE_DONE: InstallState = Object.freeze({ kind: "done" });
+const STATE_JOINED: InstallState = Object.freeze({ kind: "joined" });
+const STATE_MANUAL: InstallState = Object.freeze({ kind: "manual" });
 
 /** 这个项目最近的一个安装任务（任务键和后端一致） */
 function latestJob(
@@ -74,39 +121,100 @@ function latestJob(
 }
 
 /**
- * 实例里已经装的内容（「已安装」标记用）。这个实例有内容安装任务装完时重新读一次。
+ * 实例里已经装的内容（「已安装」标记用）。这个实例有内容安装任务装完或内容版本变化时重新读一次。
+ * 附带轻量会话短缓存，未命中时错开进场前 180ms 动画窗口并以 startTransition 提交，避免首帧读盘卡顿。
  * `kinds` 为空时不读。
  */
 export function useInstalledContent(instanceId: string, kinds: ContentKind[]) {
-  const [items, setItems] = useState<Partial<Record<ContentKind, ContentItem[]>>>({});
   const doneCount = useGameStore(
     (s) =>
       Object.values(s.jobs).filter(
         (j) => j.state === "succeeded" && j.key.startsWith(`content:${instanceId}:`),
       ).length,
   );
+  const contentVersion = useGameStore((s) => s.contentVersion);
   const kindsKey = kinds.join(",");
-  // doneCount 是「装完了一个」的信号，变了就重读
+  const versionKey = `${doneCount}:${contentVersion}`;
+  const cacheKey = `${instanceId}|${kindsKey}|${versionKey}`;
+  const [initial] = useState(() => {
+    const hit =
+      !instanceId || kindsKey === ""
+        ? EMPTY_INSTALLED
+        : readCachedInstalled(instanceId, kinds, versionKey);
+    return {
+      items: hit ?? EMPTY_INSTALLED,
+      syncedKey: hit !== null ? cacheKey : null,
+      syncedInstanceId: hit !== null ? instanceId : "",
+    };
+  });
+  const [items, setItems] = useState<Partial<Record<ContentKind, ContentItem[]>>>(initial.items);
+  const syncedKeyRef = useRef<string | null>(initial.syncedKey);
+  const syncedInstRef = useRef<string>(initial.syncedInstanceId);
+  const settleUntil = useRef(Date.now() + ENTER_SETTLE_MS);
+  // doneCount / contentVersion 是内容变化的信号，变了就重读
   useEffect(() => {
     if (!instanceId || kindsKey === "") {
-      setItems({});
+      if (syncedKeyRef.current !== cacheKey) {
+        syncedKeyRef.current = cacheKey;
+        syncedInstRef.current = instanceId;
+        setItems(EMPTY_INSTALLED);
+      }
       return;
     }
-    let cancelled = false;
+    if (syncedKeyRef.current === cacheKey) return;
     const wanted = kindsKey.split(",") as ContentKind[];
-    void Promise.all(
-      wanted.map(
-        async (kind) => [kind, unwrap(await commands.contentList(instanceId, kind))] as const,
-      ),
-    )
-      .then((pairs) => {
-        if (!cancelled) setItems(Object.fromEntries(pairs));
-      })
-      .catch((error: unknown) => reportError(error, "读取实例里已装的内容"));
+    const cached = readCachedInstalled(instanceId, wanted, versionKey);
+    if (cached) {
+      syncedKeyRef.current = cacheKey;
+      syncedInstRef.current = instanceId;
+      startTransition(() => setItems(cached));
+      return;
+    }
+    // 切换目标实例且未命中缓存时立即清空旧实例状态，防止串实例误显「已安装」
+    if (syncedInstRef.current !== instanceId) {
+      syncedInstRef.current = instanceId;
+      syncedKeyRef.current = null;
+      setItems(EMPTY_INSTALLED);
+    }
+    let cancelled = false;
+    const load = () => {
+      void Promise.all(
+        wanted.map(
+          async (kind) => [kind, unwrap(await commands.contentList(instanceId, kind))] as const,
+        ),
+      )
+        .then((pairs) => {
+          if (cancelled) return;
+          const now = Date.now();
+          for (const [kind, list] of pairs) {
+            installedKindCache.set(`${instanceId}:${kind}`, {
+              items: list,
+              versionKey,
+              at: now,
+            });
+          }
+          syncedKeyRef.current = cacheKey;
+          syncedInstRef.current = instanceId;
+          const next = Object.fromEntries(pairs);
+          startTransition(() => setItems(next));
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) reportError(error, "读取实例里已装的内容");
+        });
+    };
+    const delay = Math.max(0, settleUntil.current - Date.now());
+    if (delay > 0) {
+      const timer = window.setTimeout(load, delay);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }
+    load();
     return () => {
       cancelled = true;
     };
-  }, [instanceId, kindsKey, doneCount]);
+  }, [instanceId, kindsKey, versionKey, cacheKey]);
   return items;
 }
 
@@ -168,22 +276,65 @@ export function useInstall(
   const [batchResolving, setBatchResolving] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [packSource, setPackSource] = useState<PackSourceRef | null>();
+  const [initialServers] = useState(() => {
+    const hit = !instanceId ? EMPTY_SERVERS : readCachedJoinedServers(instanceId);
+    return {
+      joined: hit ?? EMPTY_SERVERS,
+      syncedInst: hit !== null ? instanceId : null,
+    };
+  });
   /** 这个实例多人游戏列表里已有的服务器地址（小写） */
-  const [joined, setJoined] = useState<Set<string>>(() => new Set());
+  const [joined, setJoined] = useState<Set<string>>(initialServers.joined);
+  const syncedServersInstRef = useRef<string | null>(initialServers.syncedInst);
+  const serversEpochRef = useRef(0);
+  const serversSettleUntil = useRef(Date.now() + ENTER_SETTLE_MS);
 
   useEffect(() => {
     if (!instanceId) {
-      setJoined(new Set());
+      if (syncedServersInstRef.current !== "") {
+        syncedServersInstRef.current = "";
+        setJoined(EMPTY_SERVERS);
+      }
       return;
     }
+    if (syncedServersInstRef.current === instanceId) return;
+    const cached = readCachedJoinedServers(instanceId);
+    if (cached) {
+      syncedServersInstRef.current = instanceId;
+      startTransition(() => setJoined(cached));
+      return;
+    }
+    // 切换目标实例且未命中缓存时立即清空旧实例的服务器集合，避免串实例残留
+    if (syncedServersInstRef.current !== null) {
+      syncedServersInstRef.current = null;
+      setJoined(EMPTY_SERVERS);
+    }
     let cancelled = false;
-    commands
-      .serversList(instanceId)
-      .then(unwrap)
-      .then((list) => {
-        if (!cancelled) setJoined(new Set(list.map((s) => sameAddress(s.address))));
-      })
-      .catch((error: unknown) => logError(error, "读取实例的服务器列表"));
+    const epoch = ++serversEpochRef.current;
+    const load = () => {
+      commands
+        .serversList(instanceId)
+        .then(unwrap)
+        .then((list) => {
+          if (cancelled || epoch !== serversEpochRef.current) return;
+          const next = new Set(list.map((s) => sameAddress(s.address)));
+          joinedServersCache.set(instanceId, { addresses: new Set(next), at: Date.now() });
+          syncedServersInstRef.current = instanceId;
+          startTransition(() => setJoined(next));
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) logError(error, "读取实例的服务器列表");
+        });
+    };
+    const delay = Math.max(0, serversSettleUntil.current - Date.now());
+    if (delay > 0) {
+      const timer = window.setTimeout(load, delay);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }
+    load();
     return () => {
       cancelled = true;
     };
@@ -247,7 +398,14 @@ export function useInstall(
     }
     if (!instanceId) return;
     unwrap(await commands.serversAdd(instanceId, hit.title, server.address));
-    setJoined((prev) => new Set(prev).add(sameAddress(server.address)));
+    const addedAddr = sameAddress(server.address);
+    serversEpochRef.current++;
+    syncedServersInstRef.current = instanceId;
+    setJoined((prev) => {
+      const next = new Set(prev).add(addedAddr);
+      joinedServersCache.set(instanceId, { addresses: new Set(next), at: Date.now() });
+      return next;
+    });
     toast.success(t("discover.serverAdded", { name: instanceName }));
   };
 
@@ -370,21 +528,21 @@ export function useInstall(
     }
   };
 
-  /** 按钮现在该是什么样 */
+  /** 按钮现在该是什么样（无状态变体复用单例引用，保证 memo(ResultCard) 命中） */
   const stateOf = (
     entry: Entry,
     kind: InstallKind,
     installed: Partial<Record<ContentKind, ContentItem[]>>,
   ): InstallState => {
-    if (resolving.has(`${entry.hit.source}:${entry.hit.projectId}`)) return { kind: "busy" };
+    if (resolving.has(`${entry.hit.source}:${entry.hit.projectId}`)) return STATE_BUSY;
     // 已经解析好、排着等你确认的也算「正在弄」
-    if (hasPlan(entry.hit)) return { kind: "busy" };
+    if (hasPlan(entry.hit)) return STATE_BUSY;
     if (
       kind === "server" &&
       entry.hit.server &&
       joined.has(sameAddress(entry.hit.server.address))
     ) {
-      return { kind: "joined" };
+      return STATE_JOINED;
     }
     const job = latestJob(useGameStore.getState().jobs, entry, kind, instanceId);
     if (job?.state === "running") {
@@ -393,28 +551,30 @@ export function useInstall(
     }
     if (kind === "mod" || kind === "shader" || kind === "resourcePack") {
       const list = installed[kind];
-      if (list && findInstalled(entry, list)) return { kind: "done" };
+      if (list && findInstalled(entry, list)) return STATE_DONE;
     }
-    if (job?.state === "succeeded") return { kind: "done" };
-    if (kind === "map" && entry.hit.manualOnly) return { kind: "manual" };
-    return { kind: "idle" };
+    if (job?.state === "succeeded") return STATE_DONE;
+    if (kind === "map" && entry.hit.manualOnly) return STATE_MANUAL;
+    return STATE_IDLE;
   };
 
   const dialogs = (
     <>
-      <InstallDialog
-        plan={plan?.items ?? null}
-        failedItems={plan?.failedItems}
-        selectDependencies={plan?.selectDependencies ?? true}
-        instanceName={plan?.instanceName ?? ""}
-        busy={installing}
-        onConfirm={(items) => {
-          if (plan) {
-            void install(plan.instanceId, items, plan.cartKeys).then((ok) => ok && nextPlan());
-          }
-        }}
-        onClose={nextPlan}
-      />
+      {plan !== null && (
+        <Suspense fallback={null}>
+          <InstallDialog
+            plan={plan.items}
+            failedItems={plan.failedItems}
+            selectDependencies={plan.selectDependencies}
+            instanceName={plan.instanceName}
+            busy={installing}
+            onConfirm={(items) => {
+              void install(plan.instanceId, items, plan.cartKeys).then((ok) => ok && nextPlan());
+            }}
+            onClose={nextPlan}
+          />
+        </Suspense>
+      )}
       {packSource !== undefined && (
         <Suspense fallback={null}>
           <ImportPackDialog source={packSource} onClose={() => setPackSource(null)} />
@@ -438,29 +598,26 @@ export function useDiscoverCart(instanceId: string) {
     [entries],
   );
 
-  const cartOf = (entry: Entry, kind: InstallKind) => {
-    const canCart =
-      Boolean(instanceId) && (kind === "mod" || kind === "shader" || kind === "resourcePack");
-    const inCart = canCart && keySet.has(cartEntryKey(entry.hit.source, entry.hit.projectId));
-    return {
-      inCart,
-      onToggleCart: canCart
-        ? () => {
-            if (!instanceId) return;
-            const addedOrKept = toggleCart(instanceId, {
-              source: entry.hit.source,
-              projectId: entry.hit.projectId,
-              kind: kind as "mod" | "shader" | "resourcePack",
-              title: entry.hit.title,
-              iconUrl: entry.hit.iconUrl,
-            });
-            if (!inCart && !addedOrKept) {
-              toast.info(t("discover.cart.full", { max: MAX_CART_ITEMS }));
-            }
-          }
-        : undefined,
-    };
+  const canCartKind = (kind: InstallKind) =>
+    Boolean(instanceId) && (kind === "mod" || kind === "shader" || kind === "resourcePack");
+
+  const isInCart = (entry: Entry, kind: InstallKind) =>
+    canCartKind(kind) && keySet.has(cartEntryKey(entry.hit.source, entry.hit.projectId));
+
+  const toggleCartEntry = (entry: Entry, kind: InstallKind) => {
+    if (!instanceId || !canCartKind(kind)) return;
+    const inCart = keySet.has(cartEntryKey(entry.hit.source, entry.hit.projectId));
+    const addedOrKept = toggleCart(instanceId, {
+      source: entry.hit.source,
+      projectId: entry.hit.projectId,
+      kind: kind as "mod" | "shader" | "resourcePack",
+      title: entry.hit.title,
+      iconUrl: entry.hit.iconUrl,
+    });
+    if (!inCart && !addedOrKept) {
+      toast.info(t("discover.cart.full", { max: MAX_CART_ITEMS }));
+    }
   };
 
-  return { cartOf };
+  return { canCartKind, isInCart, toggleCartEntry };
 }

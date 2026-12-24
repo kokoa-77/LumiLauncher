@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import {
+  DISCOVER_LIST_ROW_HEIGHT,
   DiscoverActiveChips,
   DiscoverBackToTop,
   DiscoverDatapackWorldBar,
@@ -9,10 +10,15 @@ import {
   DiscoverPageHeader,
   DiscoverSkeleton,
   DiscoverToolbar,
+  estimateDiscoverCardHeight,
+  estimateDiscoverInitialRect,
+  fetchDiscoverPage,
   KIND_ICON,
   NameChoices,
   savedDiscoverView as savedView,
   useDiscoverColumns as useColumns,
+  useDiscoverInstanceWorlds,
+  useDiscoverOverscan,
   type DiscoverView as View,
 } from "@/components/discover/DiscoverExtras";
 import { DiscoverUrlBanner, useResourceUrlJump } from "@/components/discover/DiscoverUrlBanner";
@@ -37,7 +43,6 @@ import {
   type LoaderKind,
   type NameMatch,
   type ProjectHit,
-  type SearchPage,
 } from "@/lib/bindings";
 import { getPlatformTags, invalidateCatalogCache } from "@/lib/catalogCache";
 import { categoryFor, findCategory, isSort } from "@/lib/categories";
@@ -131,29 +136,7 @@ export function DiscoverPage() {
   const instanceId = pickTarget(instances, params.get("instance"));
   const instance = instances.find((i) => i.id === instanceId);
   const worldParam = params.get("world") ?? "";
-  const [instanceWorlds, setInstanceWorlds] = useState<{ folder: string; name: string }[]>([]);
-  useEffect(() => {
-    if (kind !== "datapack" || !instanceId) {
-      setInstanceWorlds([]);
-      return;
-    }
-    let cancelled = false;
-    commands
-      .worldsList(instanceId)
-      .then(unwrap)
-      .then((res) => {
-        if (!cancelled) {
-          setInstanceWorlds(res.worlds.map((w) => ({ folder: w.folder, name: w.name })));
-        }
-      })
-      .catch((error: unknown) => {
-        logError(error, "加载实例世界列表");
-        if (!cancelled) setInstanceWorlds([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [kind, instanceId]);
+  const instanceWorlds = useDiscoverInstanceWorlds(kind, instanceId);
   const selectedWorld = instanceWorlds.some((w) => w.folder === worldParam)
     ? worldParam
     : (instanceWorlds[0]?.folder ?? "");
@@ -231,6 +214,8 @@ export function DiscoverPage() {
   const cursors = useRef(cached?.cursors ?? freshCursors());
   const scrollTop = useRef(cached?.scrollTop ?? 0);
   const scroller = useRef<HTMLDivElement | null>(null);
+  const initialSearchKey = useRef(key);
+  const syncedResultsKey = useRef<string | null>(cached !== undefined ? key : null);
   const [showTop, setShowTop] = useState((cached?.scrollTop ?? 0) > TOP_BUTTON_AFTER);
   const [scrolled, setScrolled] = useState((cached?.scrollTop ?? 0) > 8);
 
@@ -245,7 +230,7 @@ export function DiscoverPage() {
     instance?.name ?? "",
     kind === "datapack" ? selectedWorld || null : null,
   );
-  const { cartOf } = useDiscoverCart(instanceId);
+  const { canCartKind, isInCart, toggleCartEntry } = useDiscoverCart(instanceId);
   const urlJump = useResourceUrlJump(instanceId, () => setText(""));
 
   useEffect(() => {
@@ -293,71 +278,19 @@ export function DiscoverPage() {
     // 只跟着输入走
   }, [text]);
 
-  const fetchPage = async (source: ContentSource, offset: number): Promise<SearchPage> => {
-    const cat = categoryFor(category, source) ?? null;
-    const text = searchText;
-    if (kind === "modpack")
-      return unwrap(
-        await commands.modpackSearch(
-          text,
-          source,
-          effectiveGameVersion,
-          effectiveLoader,
-          sort,
-          cat,
-          offset,
-        ),
-      );
-    if (kind === "map")
-      return unwrap(
-        await commands.mapsSearch(
-          text,
-          searchTarget || null,
-          effectiveGameVersion,
-          sort,
-          cat,
-          offset,
-        ),
-      );
-    if (kind === "datapack")
-      return unwrap(
-        await commands.datapacksSearch(
-          text,
-          searchTarget || null,
-          effectiveGameVersion,
-          sort,
-          cat,
-          offset,
-        ),
-      );
-    if (kind === "server") return unwrap(await commands.serversSearch(text, sort, cat, offset));
-    const target = searchTarget || null;
-    const contentKind = kind as ContentKind;
-    return unwrap(
-      source === "curseForge"
-        ? await commands.curseforgeSearch(
-            text,
-            contentKind,
-            target,
-            effectiveGameVersion,
-            effectiveLoader,
-            sort,
-            cat,
-            offset,
-          )
-        : await commands.modrinthSearch(
-            text,
-            contentKind,
-            target,
-            effectiveGameVersion,
-            effectiveLoader,
-            clientOnly,
-            sort,
-            cat,
-            offset,
-          ),
-    );
-  };
+  const fetchPage = (source: ContentSource, offset: number) =>
+    fetchDiscoverPage({
+      kind,
+      source,
+      offset,
+      text: searchText,
+      searchTarget,
+      gameVersion: effectiveGameVersion,
+      loader: effectiveLoader,
+      clientOnly,
+      sort,
+      category,
+    });
 
   const search = async (reset: boolean) => {
     if (kind === "favorites") return;
@@ -425,10 +358,12 @@ export function DiscoverPage() {
       }
     }
     const more = hasMoreIn(cursors.current, sources);
-    setEntries(next);
-    setHasMore(more);
-    setCfNotice(notice);
-    setLoading(false);
+    startTransition(() => {
+      setEntries(next);
+      setHasMore(more);
+      setCfNotice(notice);
+      setLoading(false);
+    });
     rememberResults(key, {
       entries: next,
       cursors: structuredClone(cursors.current),
@@ -460,6 +395,8 @@ export function DiscoverPage() {
   useEffect(() => {
     typing.current = false;
     if (kind === "favorites") {
+      initialSearchKey.current = "";
+      syncedResultsKey.current = null;
       setLoading(false);
       setScrolled(false);
       setShowTop(false);
@@ -467,6 +404,7 @@ export function DiscoverPage() {
     }
     // 中文名表还没查完：先别拿中文原文去搜
     if (!namesReady) {
+      syncedResultsKey.current = null;
       setEntries(null);
       setScrolled(false);
       setShowTop(false);
@@ -474,8 +412,11 @@ export function DiscoverPage() {
     }
     const hit = cachedResults(key);
     if (hit) {
-      requestId.current++;
+      initialSearchKey.current = "";
       cursors.current = structuredClone(hit.cursors);
+      if (syncedResultsKey.current === key) return;
+      syncedResultsKey.current = key;
+      requestId.current++;
       scrollTop.current = hit.scrollTop;
       setScrolled(hit.scrollTop > 8);
       setShowTop(hit.scrollTop > TOP_BUTTON_AFTER);
@@ -485,9 +426,19 @@ export function DiscoverPage() {
       setLoading(false);
       return;
     }
+    syncedResultsKey.current = null;
     setEntries(null);
     setScrolled(false);
     setShowTop(false);
+    // 首次无缓存进入发现页时错开 160ms 进场动画窗口再发起请求，避免回包撞在首帧过渡中
+    if (initialSearchKey.current === key) {
+      const timer = window.setTimeout(() => {
+        initialSearchKey.current = "";
+        void search(true);
+      }, 160);
+      return () => window.clearTimeout(timer);
+    }
+    initialSearchKey.current = "";
     void search(true);
   }, [key, namesReady]);
 
@@ -528,12 +479,13 @@ export function DiscoverPage() {
   }, [hideInstalled, hiddenCount, loading, hasMore, rows.length, entries]);
 
   const { ref: listBox, columns } = useColumns();
-  const cols = columns ?? 1;
+  const [initialListRect] = useState(estimateDiscoverInitialRect);
+  const overscan = useDiscoverOverscan(view === "cards" ? 2 : 4);
   const grid = useMemo(() => {
     const out: Row[][] = [];
-    for (let i = 0; i < rows.length; i += cols) out.push(rows.slice(i, i + cols));
+    for (let i = 0; i < rows.length; i += columns) out.push(rows.slice(i, i + columns));
     return out;
-  }, [rows, cols]);
+  }, [rows, columns]);
 
   const changeView = (next: View) => {
     setView(next);
@@ -544,7 +496,7 @@ export function DiscoverPage() {
     }
   };
 
-  const openDetail = ({ entry, kind: itemKind }: Row) => {
+  const openDetail = (entry: Entry, itemKind: InstallKind) => {
     const next = new URLSearchParams(params);
     next.set("kind", itemKind);
     if (kind === "favorites") next.set("fromKind", "favorites");
@@ -553,6 +505,21 @@ export function DiscoverPage() {
       { state: { entry } },
     );
   };
+
+  const actionsRef = useRef({ openDetail, startInstall: installer.start, toggleCartEntry });
+  actionsRef.current = { openDetail, startInstall: installer.start, toggleCartEntry };
+  const handleOpenItem = useCallback(
+    (entry: Entry, itemKind: InstallKind) => actionsRef.current.openDetail(entry, itemKind),
+    [],
+  );
+  const handleInstallItem = useCallback((entry: Entry, itemKind: InstallKind) => {
+    keepVisible.current.add(entryKey(entry));
+    void actionsRef.current.startInstall(entry, itemKind);
+  }, []);
+  const handleToggleCartItem = useCallback(
+    (entry: Entry, itemKind: InstallKind) => actionsRef.current.toggleCartEntry(entry, itemKind),
+    [],
+  );
 
   const itemProps = (row: Row) => ({
     entry: row.entry,
@@ -563,12 +530,10 @@ export function DiscoverPage() {
         !(row.kind === "server" && row.entry.hit.server?.modpackVersion) &&
         !instanceId) ||
       (row.kind === "datapack" && !selectedWorld),
-    onOpen: () => openDetail(row),
-    onInstall: () => {
-      keepVisible.current.add(entryKey(row.entry));
-      void installer.start(row.entry, row.kind);
-    },
-    ...cartOf(row.entry, row.kind),
+    onOpen: handleOpenItem,
+    onInstall: handleInstallItem,
+    inCart: isInCart(row.entry, row.kind),
+    onToggleCart: canCartKind(row.kind) ? handleToggleCartItem : undefined,
     showKind: kind === "favorites",
   });
 
@@ -704,13 +669,14 @@ export function DiscoverPage() {
           />
         ) : entries === null && kind !== "favorites" ? (
           <DiscoverSkeleton view={view} />
-        ) : view === "cards" && columns !== null ? (
+        ) : view === "cards" ? (
           <VirtualList
             key={`${key}|cards`}
             className="min-h-0 flex-1 pt-4"
             items={grid}
-            estimate={kind === "mod" || kind === "datapack" ? 214 : 368}
-            overscan={2}
+            estimate={estimateDiscoverCardHeight(columns, kind === "mod" || kind === "datapack")}
+            overscan={overscan}
+            initialRect={initialListRect}
             getKey={(row) => row.map((r) => entryKey(r.entry)).join("|")}
             initialOffset={scrollTop.current}
             scrollRef={(el) => {
@@ -727,7 +693,7 @@ export function DiscoverPage() {
             render={(row) => (
               <div
                 className={`${PAGE_X} grid gap-4 pb-4`}
-                style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
               >
                 {row.map((r) => (
                   <ResultCard
@@ -744,8 +710,9 @@ export function DiscoverPage() {
             key={`${key}|list`}
             className="min-h-0 flex-1 pt-4"
             items={rows}
-            estimate={96}
-            overscan={4}
+            estimate={DISCOVER_LIST_ROW_HEIGHT}
+            overscan={overscan}
+            initialRect={initialListRect}
             getKey={(r) => entryKey(r.entry)}
             initialOffset={scrollTop.current}
             scrollRef={(el) => {

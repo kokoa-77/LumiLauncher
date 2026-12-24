@@ -27,6 +27,8 @@ interface VirtualListProps<T> {
   itemClassName?: string;
   /** 拿到滚动的那个容器（「回到顶部」用） */
   scrollRef?: (el: HTMLDivElement | null) => void;
+  /** 首次同步渲染时的预估视口尺寸，避免首帧空列表后在 useLayoutEffect 触发同步二次渲染 */
+  initialRect?: { width: number; height: number };
 }
 
 /** 长列表虚拟滚动：只渲染看得见的部分（docs/DESIGN.md 第 7 节：超过 30 项的列表必须用）。 */
@@ -46,6 +48,7 @@ export function VirtualList<T>({
   footer,
   itemClassName = "",
   scrollRef,
+  initialRect,
 }: VirtualListProps<T>) {
   const parentRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -62,6 +65,7 @@ export function VirtualList<T>({
     getItemKey: (index) => getKey(items[index] as T, index),
     overscan,
     initialOffset,
+    initialRect,
   });
   const virtualItems = virtualizer.getVirtualItems();
   const lastIndex = virtualItems[virtualItems.length - 1]?.index ?? -1;

@@ -39,7 +39,8 @@ export function Menu({
   icon: TriggerIcon = MoreVertical,
 }: {
   label: string;
-  items: MenuItem[];
+  /** 支持传懒加载工厂函数，关闭态零开销，点开菜单时才构建菜单项 */
+  items: MenuItem[] | (() => MenuItem[]);
   up?: boolean;
   trigger?: "ghost" | "hero";
   /** `cta` 和中号主按钮一样高（48 像素，实例页横幅里放在「开始游戏」旁边） */
@@ -114,6 +115,7 @@ export function Menu({
   const iconSize = size === "md" ? "size-4" : "size-5";
   // 菜单项从按钮那边滑进来：往上弹的从下面来，往下弹的从上面来
   const from = upward ? 6 : -6;
+  const resolvedItems = anchor !== undefined ? (typeof items === "function" ? items() : items) : [];
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -201,7 +203,7 @@ export function Menu({
                 }}
                 onClick={(event) => event.stopPropagation()}
               >
-                {items.map(
+                {resolvedItems.map(
                   ({ key, label: itemLabel, icon: Icon, onSelect, danger, separated }, index) => (
                     <m.button
                       key={key}
@@ -215,7 +217,7 @@ export function Menu({
                         transition: {
                           duration: duration.toggle,
                           ease: ease.out,
-                          delay: STAGGER * (upward ? items.length - 1 - index : index),
+                          delay: STAGGER * (upward ? resolvedItems.length - 1 - index : index),
                         },
                       }}
                       onClick={() => {
@@ -223,7 +225,7 @@ export function Menu({
                         onSelect();
                       }}
                       className={`lumi-option lumi-press flex w-full items-center gap-2.5 whitespace-nowrap rounded-panel-inner px-2.5 py-2 text-left text-sm transition-[background-color,color,scale] duration-(--motion-press) ${
-                        (separated || (danger && !items[index - 1]?.danger)) && index > 0
+                        (separated || (danger && !resolvedItems[index - 1]?.danger)) && index > 0
                           ? "relative mt-2 before:absolute before:inset-x-1 before:-top-1 before:h-px before:bg-line"
                           : ""
                       } ${danger ? "text-danger" : ""}`}

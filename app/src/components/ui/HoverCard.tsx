@@ -67,7 +67,12 @@ export function useHover<T extends HTMLElement>(when?: (el: T) => boolean) {
     setAnchor((current) => (current === undefined ? undefined : null));
   };
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      if (timer.current !== undefined) window.clearTimeout(timer.current);
+    },
+    [],
+  );
   useEffect(() => {
     if (!anchor) return;
     const close = () => setAnchor(null);
@@ -164,11 +169,7 @@ export function FloatingTooltip({
   );
 }
 
-/**
- * 「+N」：放不下的标签收成一个小胶囊，鼠标停上去把藏起来的那几个都列出来。
- * 读屏软件直接读全部。
- */
-export function MoreTag({
+function MoreTagActive({
   items,
   tone = "neutral",
 }: {
@@ -177,7 +178,6 @@ export function MoreTag({
 }) {
   const { ref, anchor, handlers } = useHover<HTMLSpanElement>();
   const tipId = useId();
-  if (items.length === 0) return null;
   return (
     <>
       <span
@@ -201,6 +201,21 @@ export function MoreTag({
       </Floating>
     </>
   );
+}
+
+/**
+ * 「+N」：放不下的标签收成一个小胶囊，鼠标停上去把藏起来的那几个都列出来。
+ * 读屏软件直接读全部。
+ */
+export function MoreTag({
+  items,
+  tone = "neutral",
+}: {
+  items: string[];
+  tone?: "neutral" | "hero";
+}) {
+  if (items.length === 0) return null;
+  return <MoreTagActive items={items} tone={tone} />;
 }
 
 type TextTag = "span" | "p" | "h1" | "h3" | "dd";
@@ -236,11 +251,7 @@ export function Truncated({
   );
 }
 
-/**
- * 鼠标停上去浮出一段说明（不是因为截断，是本来就藏着的细节，比如两个平台各自的下载量、一串文件名）。
- * 替代系统自带的灰色小框，全启动器一个样子。
- */
-export function HoverHint({
+function HoverHintActive({
   hint,
   className = "",
   children,
@@ -251,9 +262,6 @@ export function HoverHint({
 }) {
   const { ref, anchor, handlers } = useHover<HTMLSpanElement>();
   const tipId = useId();
-  if (hint === null || hint === undefined || hint === "") {
-    return <span className={className}>{children}</span>;
-  }
   return (
     <>
       <span
@@ -268,5 +276,28 @@ export function HoverHint({
         <div className="whitespace-pre-line break-words px-1 text-sm leading-5">{hint}</div>
       </Floating>
     </>
+  );
+}
+
+/**
+ * 鼠标停上去浮出一段说明（不是因为截断，是本来就藏着的细节，比如两个平台各自的下载量、一串文件名）。
+ * 替代系统自带的灰色小框，全启动器一个样子。
+ */
+export function HoverHint({
+  hint,
+  className = "",
+  children,
+}: {
+  hint: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (hint === null || hint === undefined || hint === "") {
+    return <span className={className}>{children}</span>;
+  }
+  return (
+    <HoverHintActive hint={hint} className={className}>
+      {children}
+    </HoverHintActive>
   );
 }

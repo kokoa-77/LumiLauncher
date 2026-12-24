@@ -1,5 +1,6 @@
 import { Check, Download, ExternalLink, Plus } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { duration, ease, spring } from "@/lib/motion";
@@ -36,6 +37,12 @@ export function InstallButton({
   onClick: () => void;
 }) {
   const { t } = useTranslation();
+  const [seenKind, setSeenKind] = useState(state.kind);
+  const [animated, setAnimated] = useState(false);
+  if (seenKind !== state.kind) {
+    setSeenKind(state.kind);
+    setAnimated(true);
+  }
   const liveProgress = useGameStore((s) => {
     if (state.kind !== "running" || !state.jobId) return undefined;
     const progress = s.jobs[state.jobId]?.progress;
@@ -104,23 +111,30 @@ export function InstallButton({
           style={{ transform: `scaleX(${runningProgress})` }}
         />
       )}
-      <AnimatePresence mode="popLayout" initial={false}>
-        <m.span
-          key={state.kind}
-          className="relative inline-flex items-center gap-1.5"
-          initial={{ opacity: 0, y: 8, scale: state.kind === "done" ? 0.85 : 1 }}
-          animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            transition: state.kind === "done" ? spring.ritual : spring.snap,
-          }}
-          exit={{ opacity: 0, y: -8, transition: { duration: duration.press, ease: ease.in } }}
-        >
+      {animated ? (
+        <AnimatePresence mode="popLayout">
+          <m.span
+            key={state.kind}
+            className="relative inline-flex items-center gap-1.5"
+            initial={{ opacity: 0, y: 8, scale: state.kind === "done" ? 0.85 : 1 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              transition: state.kind === "done" ? spring.ritual : spring.snap,
+            }}
+            exit={{ opacity: 0, y: -8, transition: { duration: duration.press, ease: ease.in } }}
+          >
+            {icon}
+            {label}
+          </m.span>
+        </AnimatePresence>
+      ) : (
+        <span className="relative inline-flex items-center gap-1.5">
           {icon}
           {label}
-        </m.span>
-      </AnimatePresence>
+        </span>
+      )}
     </button>
   );
 }

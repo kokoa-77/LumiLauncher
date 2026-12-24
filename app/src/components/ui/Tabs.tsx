@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { m } from "motion/react";
+import { LayoutGroup, m } from "motion/react";
 import { type KeyboardEvent, useId, useRef } from "react";
 import { spring } from "@/lib/motion";
 import { playLumiSound } from "@/lib/sound";
@@ -53,59 +53,62 @@ export function Tabs<T extends string>({
   };
 
   return (
-    <div
-      ref={listRef}
-      role="tablist"
-      aria-label={label}
-      onKeyDown={onKeyDown}
-      className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap"
-    >
-      {options.map(({ value: v, label: text, icon: Icon, count }) => {
-        const active = v === value;
-        return (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            data-tab={v}
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
-            onClick={() => {
-              if (!active) playLumiSound("tab");
-              onChange(v);
-            }}
-            className={`group/tab lumi-press relative inline-flex items-center rounded-row transition-[background-color,color,scale] duration-(--motion-press) ${
-              small ? "h-7 gap-1.5 px-1.5 text-xs" : "h-10 gap-2 px-3.5 text-sm"
-            } ${active ? "font-medium text-sel-fg" : "text-fg-muted hover:bg-hover hover:text-fg"}`}
-          >
-            {typeof Icon === "string" ? (
-              <LumiIcon name={Icon} active={active} className="relative" />
-            ) : (
-              Icon && <Icon className="relative size-4 shrink-0" aria-hidden />
-            )}
-            <span className="relative">{text}</span>
-            {count !== undefined && (
-              <span
-                className={`lumi-num relative rounded-badge px-1.5 py-0.5 text-2xs leading-none ${
-                  active ? "bg-sel text-sel-fg" : "lumi-mat-well text-fg-muted"
-                }`}
-              >
-                {count}
-              </span>
-            )}
-            {active && (
-              <m.span
-                layoutId={`tabs-${id}`}
-                aria-hidden
-                className={`pointer-events-none absolute bottom-0 h-[2.5px] rounded-pill bg-accent shadow-[0_-2px_8px_var(--accent-soft)] ${
-                  small ? "right-1.5 left-1.5" : "right-2 left-2"
-                }`}
-                transition={spring.snap}
-              />
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <LayoutGroup inherit={false}>
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-label={label}
+        onKeyDown={onKeyDown}
+        className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap"
+      >
+        {options.map(({ value: v, label: text, icon: Icon, count }) => {
+          const active = v === value;
+          return (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              data-tab={v}
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onClick={() => {
+                if (!active) playLumiSound("tab");
+                onChange(v);
+              }}
+              className={`group/tab lumi-press relative inline-flex items-center rounded-row transition-[background-color,color,scale] duration-(--motion-press) ${
+                small ? "h-7 gap-1.5 px-1.5 text-xs" : "h-10 gap-2 px-3.5 text-sm"
+              } ${active ? "font-medium text-sel-fg" : "text-fg-muted hover:bg-hover hover:text-fg"}`}
+            >
+              {typeof Icon === "string" ? (
+                <LumiIcon name={Icon} active={active} className="relative" />
+              ) : (
+                Icon && <Icon className="relative size-4 shrink-0" aria-hidden />
+              )}
+              <span className="relative">{text}</span>
+              {count !== undefined && (
+                <span
+                  className={`lumi-num relative rounded-badge px-1.5 py-0.5 text-2xs leading-none ${
+                    active ? "bg-sel text-sel-fg" : "lumi-mat-well text-fg-muted"
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
+              {active && (
+                <m.span
+                  layoutId={`tabs-${id}`}
+                  layoutDependency={value}
+                  aria-hidden
+                  className={`pointer-events-none absolute bottom-0 h-[2.5px] rounded-pill bg-accent shadow-[0_-2px_8px_var(--accent-soft)] ${
+                    small ? "right-1.5 left-1.5" : "right-2 left-2"
+                  }`}
+                  transition={spring.snap}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </LayoutGroup>
   );
 }

@@ -17,7 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoaderBadgeIcon } from "@/components/art/LoaderBadgeIcon";
 import { FilterPanel, type FilterValue } from "@/components/discover/FilterPanel";
@@ -29,8 +29,19 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
 import { Tooltip } from "@/components/ui/Tooltip";
-import type { InstanceSummary, LoaderKind, NameMatch, SearchSort, WorldView } from "@/lib/bindings";
-import type { Category } from "@/lib/categories";
+import { unwrap } from "@/lib/api";
+import {
+  type ContentKind,
+  type ContentSource,
+  commands,
+  type InstanceSummary,
+  type LoaderKind,
+  type NameMatch,
+  type SearchPage,
+  type SearchSort,
+  type WorldView,
+} from "@/lib/bindings";
+import { type Category, categoryFor } from "@/lib/categories";
 import {
   type DiscoverKind,
   fixedSource,
@@ -42,6 +53,7 @@ import { instanceSubtitle } from "@/lib/format";
 import { PAGE_CONTENT_MAX, PAGE_X } from "@/lib/layout";
 import { LOADER_LABELS } from "@/lib/loaders";
 import { duration, ease, spring } from "@/lib/motion";
+import { logError } from "@/lib/report";
 
 export type DiscoverView = "cards" | "list";
 
@@ -49,6 +61,14 @@ const VIEW_KEY = "mcl.discoverView";
 const CARD_MIN = 290;
 const GAP = 16;
 const PAD = 32;
+const SIDEBAR_WIDTH = 72;
+const OVERSCAN_SETTLE_MS = 220;
+/** 紧凑模组/数据包卡：p-4(32)+border(2)+头(48)+gap*3(36)+摘要(40)+标签(20)+底栏(40)+pb-4(16)=234 */
+const COMPACT_CARD_ROW_HEIGHT = 234;
+/** 封面卡片正文固定部分：p-3.5(28)+gap*3(30)+头(38)+摘要(40)+标签(20)+底栏(42)+border(2)+pb-4(16)=216 */
+const COVER_CARD_CHROME_HEIGHT = 216;
+/** 列表单行：p-3(24)+border(2)+内容(72)+pb-2(8)=106 */
+export const DISCOVER_LIST_ROW_HEIGHT = 106;
 
 export function savedDiscoverView(): DiscoverView | null {
   try {
@@ -59,9 +79,50 @@ export function savedDiscoverView(): DiscoverView | null {
   }
 }
 
+function computeColumns(width: number): number {
+  const inner = Math.min(width - 2 * PAD, PAGE_CONTENT_MAX);
+  return Math.max(1, Math.min(4, Math.floor((inner + GAP) / (CARD_MIN + GAP))));
+}
+
+function estimateInitialColumns(): number {
+  if (typeof window === "undefined" || window.innerWidth <= 0) return 3;
+  return computeColumns(window.innerWidth - SIDEBAR_WIDTH);
+}
+
+/** 估算发现页滚动视口初始高度，供 VirtualList 首帧一次渲染可见行、跳过 useLayoutEffect 二次同步挂载 */
+export function estimateDiscoverInitialRect(): { width: number; height: number } {
+  const height =
+    typeof window !== "undefined" && window.innerHeight > 0
+      ? Math.max(360, window.innerHeight - 260)
+      : 540;
+  return { width: 0, height };
+}
+
+/** 按当前卡片模式与列数估算精确行高，消除首帧 measureElement 偏差引发的同步重排 */
+export function estimateDiscoverCardHeight(columns: number, compact: boolean): number {
+  if (compact) return COMPACT_CARD_ROW_HEIGHT;
+  const approxWidth =
+    typeof window !== "undefined" && window.innerWidth > 0 ? window.innerWidth - 88 : 1112;
+  const inner = Math.min(approxWidth - 2 * PAD, PAGE_CONTENT_MAX);
+  const colW = (inner - GAP * Math.max(0, columns - 1)) / Math.max(1, columns);
+  return Math.round((colW * 9) / 16) + COVER_CARD_CHROME_HEIGHT;
+}
+
+/** 进场前 220ms 仅渲染视口可见行（overscan=0），动画落定后再经 startTransition 补齐屏外缓冲行 */
+export function useDiscoverOverscan(target: number): number {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      startTransition(() => setSettled(true));
+    }, OVERSCAN_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return settled ? target : 0;
+}
+
 export function useDiscoverColumns() {
   const ref = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState<number | null>(null);
+  const [columns, setColumns] = useState<number>(estimateInitialColumns);
 
   useEffect(() => {
     const el = ref.current;
@@ -69,15 +130,45 @@ export function useDiscoverColumns() {
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
       const width = entry.contentRect.width;
-      const inner = Math.min(width - 2 * PAD, PAGE_CONTENT_MAX);
-      const count = Math.max(1, Math.min(4, Math.floor((inner + GAP) / (CARD_MIN + GAP))));
-      setColumns(width > 0 ? count : null);
+      if (width <= 0) return;
+      const next = computeColumns(width);
+      setColumns((prev) => (prev === next ? prev : next));
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
   return { ref, columns };
+}
+
+const EMPTY_WORLDS: { folder: string; name: string }[] = [];
+
+/** 数据包标签下按需读取当前实例的单人世界列表 */
+export function useDiscoverInstanceWorlds(kind: DiscoverKind, instanceId: string) {
+  const [worlds, setWorlds] = useState<{ folder: string; name: string }[]>(EMPTY_WORLDS);
+  useEffect(() => {
+    if (kind !== "datapack" || !instanceId) {
+      setWorlds((prev) => (prev.length === 0 ? prev : EMPTY_WORLDS));
+      return;
+    }
+    let cancelled = false;
+    commands
+      .worldsList(instanceId)
+      .then(unwrap)
+      .then((res) => {
+        if (!cancelled) {
+          setWorlds(res.worlds.map((w) => ({ folder: w.folder, name: w.name })));
+        }
+      })
+      .catch((error: unknown) => {
+        logError(error, "加载实例世界列表");
+        if (!cancelled) setWorlds(EMPTY_WORLDS);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, instanceId]);
+  return worlds;
 }
 
 export const KIND_ICON: Record<DiscoverKind, typeof Boxes> = {
@@ -495,6 +586,75 @@ export function DiscoverDatapackWorldBar({
         <span className="text-warning">{t("datapacks.noWorldsInInstance")}</span>
       )}
     </div>
+  );
+}
+
+export async function fetchDiscoverPage(params: {
+  kind: DiscoverKind;
+  source: ContentSource;
+  offset: number;
+  text: string;
+  searchTarget: string;
+  gameVersion: string | null;
+  loader: LoaderKind | null;
+  clientOnly: boolean;
+  sort: SearchSort;
+  category: Category | undefined;
+}): Promise<SearchPage> {
+  const {
+    kind,
+    source,
+    offset,
+    text,
+    searchTarget,
+    gameVersion,
+    loader,
+    clientOnly,
+    sort,
+    category,
+  } = params;
+  const cat = categoryFor(category, source) ?? null;
+  if (kind === "modpack") {
+    return unwrap(
+      await commands.modpackSearch(text, source, gameVersion, loader, sort, cat, offset),
+    );
+  }
+  if (kind === "map") {
+    return unwrap(
+      await commands.mapsSearch(text, searchTarget || null, gameVersion, sort, cat, offset),
+    );
+  }
+  if (kind === "datapack") {
+    return unwrap(
+      await commands.datapacksSearch(text, searchTarget || null, gameVersion, sort, cat, offset),
+    );
+  }
+  if (kind === "server") return unwrap(await commands.serversSearch(text, sort, cat, offset));
+  const target = searchTarget || null;
+  const contentKind = kind as ContentKind;
+  return unwrap(
+    source === "curseForge"
+      ? await commands.curseforgeSearch(
+          text,
+          contentKind,
+          target,
+          gameVersion,
+          loader,
+          sort,
+          cat,
+          offset,
+        )
+      : await commands.modrinthSearch(
+          text,
+          contentKind,
+          target,
+          gameVersion,
+          loader,
+          clientOnly,
+          sort,
+          cat,
+          offset,
+        ),
   );
 }
 

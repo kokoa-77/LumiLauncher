@@ -1,4 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import type { TFunction } from "i18next";
 import {
   BookOpen,
   Check,
@@ -33,9 +34,10 @@ export const open = (url: string, what: string) => {
   openUrl(url).catch((error: unknown) => reportError(error, what));
 };
 
-/** 「⋯」菜单：在各平台打开、打开作者主页、复制链接、在 MC百科 搜索 */
-export function useEntryMenu(entry: Entry): MenuItem[] {
-  const { t } = useTranslation();
+const CARD_CONTAIN_STYLE = { contain: "layout style" } as const;
+
+/** 构建「⋯」菜单项（可传作懒加载工厂，避免卡片首次挂载构建关闭态菜单） */
+export function buildEntryMenu(entry: Entry, t: TFunction): MenuItem[] {
   const { hit, sources, pages } = entry;
   const firstPage = sources.map((s) => pages[s]).find(Boolean);
   return [
@@ -102,6 +104,12 @@ export function useEntryMenu(entry: Entry): MenuItem[] {
   ];
 }
 
+/** 「⋯」菜单：在各平台打开、打开作者主页、复制链接、在 MC百科 搜索 */
+export function useEntryMenu(entry: Entry): MenuItem[] {
+  const { t } = useTranslation();
+  return buildEntryMenu(entry, t);
+}
+
 /** 作者名：有主页时可以点（用浏览器打开） */
 export function AuthorLink({ entry, className = "" }: { entry: Entry; className?: string }) {
   const { t } = useTranslation();
@@ -153,13 +161,13 @@ interface ResultItemProps {
   state: InstallState;
   /** 没有可以装进去的实例 */
   disabled: boolean;
-  /** 进详情页 */
-  onOpen: () => void;
-  onInstall: () => void;
+  /** 进详情页（接收稳定引用以保持 memo 命中） */
+  onOpen: (entry: Entry, kind: InstallKind) => void;
+  onInstall: (entry: Entry, kind: InstallKind) => void;
   /** 是否已在待装清单中 */
   inCart?: boolean;
   /** 切换加入/移出待装清单（仅实例可装的内容类型传入） */
-  onToggleCart?: () => void;
+  onToggleCart?: (entry: Entry, kind: InstallKind) => void;
   /** 收藏夹里的项目：显示它是哪一类 */
   showKind?: boolean;
 }
@@ -238,7 +246,7 @@ export function Tags({
   const side = entry.hit.side;
   const SideIcon = side ? SIDE_ICON[side] : null;
   return (
-    <div className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden">
+    <div className="flex min-h-5 min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden">
       {showKind && <Tag tone={tone}>{t(`kind.${kind}`)}</Tag>}
       {kind === "map" && entry.hit.manualOnly && (
         <Tag tone={tone} className="gap-1">
@@ -300,10 +308,12 @@ export const ResultCard = memo(function ResultCard({
   compact = false,
 }: ResultItemProps & { compact?: boolean }) {
   const { t } = useTranslation();
-  const menu = useEntryMenu(entry);
   const { hit } = entry;
   const [iconStage, setIconStage] = useState(!hit.galleryUrl);
   const showCartToggle = Boolean(onToggleCart) && state.kind === "idle" && !disabled;
+  const handleOpen = () => onOpen(entry, kind);
+  const handleInstall = () => onInstall(entry, kind);
+  const getMenu = () => buildEntryMenu(entry, t);
   const cartButton = showCartToggle && onToggleCart && (
     <div
       className="shrink-0"
@@ -314,7 +324,7 @@ export const ResultCard = memo(function ResultCard({
         size="md"
         on={Boolean(inCart)}
         label={inCart ? t("discover.cart.remove") : t("discover.cart.add")}
-        onChange={() => onToggleCart()}
+        onChange={() => onToggleCart(entry, kind)}
       >
         {inCart ? (
           <Check className="size-4" aria-hidden />
@@ -330,10 +340,11 @@ export const ResultCard = memo(function ResultCard({
       <article
         role="button"
         tabIndex={0}
-        onClick={onOpen}
+        onClick={handleOpen}
         onKeyDown={(event) => {
-          if (event.key === "Enter") onOpen();
+          if (event.key === "Enter") handleOpen();
         }}
+        style={CARD_CONTAIN_STYLE}
         className="group flex h-full cursor-pointer flex-col gap-3 rounded-panel lumi-mat-card p-4"
       >
         <div className="flex min-w-0 items-start gap-3">
@@ -358,7 +369,7 @@ export const ResultCard = memo(function ResultCard({
             onKeyDown={(event) => event.stopPropagation()}
           >
             <FavoriteButton entry={entry} kind={kind} />
-            <Menu label={t("discover.menu")} items={menu} />
+            <Menu label={t("discover.menu")} items={getMenu} />
           </div>
         </div>
         <Truncated
@@ -371,7 +382,7 @@ export const ResultCard = memo(function ResultCard({
           <Meta entry={entry} />
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {cartButton}
-            <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
+            <InstallButton state={state} kind={kind} disabled={disabled} onClick={handleInstall} />
           </div>
         </div>
       </article>
@@ -382,10 +393,11 @@ export const ResultCard = memo(function ResultCard({
     <article
       role="button"
       tabIndex={0}
-      onClick={onOpen}
+      onClick={handleOpen}
       onKeyDown={(event) => {
-        if (event.key === "Enter") onOpen();
+        if (event.key === "Enter") handleOpen();
       }}
+      style={CARD_CONTAIN_STYLE}
       className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-panel lumi-mat-card"
     >
       <CardCoverStage
@@ -397,7 +409,7 @@ export const ResultCard = memo(function ResultCard({
               <FavoriteButton entry={entry} kind={kind} />
             </span>
             <span className="lumi-mat-card rounded-pill">
-              <Menu label={t("discover.menu")} items={menu} trigger="hero" />
+              <Menu label={t("discover.menu")} items={getMenu} trigger="hero" />
             </span>
           </>
         }
@@ -425,7 +437,7 @@ export const ResultCard = memo(function ResultCard({
           <Meta entry={entry} stacked />
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {cartButton}
-            <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
+            <InstallButton state={state} kind={kind} disabled={disabled} onClick={handleInstall} />
           </div>
         </div>
       </div>
@@ -446,17 +458,20 @@ export const ResultRow = memo(function ResultRow({
   showKind,
 }: ResultItemProps) {
   const { t } = useTranslation();
-  const menu = useEntryMenu(entry);
   const { hit } = entry;
   const showCartToggle = Boolean(onToggleCart) && state.kind === "idle" && !disabled;
+  const handleOpen = () => onOpen(entry, kind);
+  const handleInstall = () => onInstall(entry, kind);
+  const getMenu = () => buildEntryMenu(entry, t);
   return (
     <article
       role="button"
       tabIndex={0}
-      onClick={onOpen}
+      onClick={handleOpen}
       onKeyDown={(event) => {
-        if (event.key === "Enter") onOpen();
+        if (event.key === "Enter") handleOpen();
       }}
+      style={CARD_CONTAIN_STYLE}
       className="group flex cursor-pointer items-center gap-4 rounded-panel lumi-mat-card p-3"
     >
       <ProjectIcon entry={entry} className="size-12 shrink-0 rounded-row" />
@@ -487,7 +502,7 @@ export const ResultRow = memo(function ResultRow({
         onKeyDown={(event) => event.stopPropagation()}
       >
         <FavoriteButton entry={entry} kind={kind} />
-        <Menu label={t("discover.menu")} items={menu} />
+        <Menu label={t("discover.menu")} items={getMenu} />
       </div>
       {showCartToggle && onToggleCart && (
         <div
@@ -499,7 +514,7 @@ export const ResultRow = memo(function ResultRow({
             size="md"
             on={Boolean(inCart)}
             label={inCart ? t("discover.cart.remove") : t("discover.cart.add")}
-            onChange={() => onToggleCart()}
+            onChange={() => onToggleCart(entry, kind)}
           >
             {inCart ? (
               <Check className="size-4" aria-hidden />
@@ -509,7 +524,7 @@ export const ResultRow = memo(function ResultRow({
           </ToggleIconButton>
         </div>
       )}
-      <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
+      <InstallButton state={state} kind={kind} disabled={disabled} onClick={handleInstall} />
     </article>
   );
 });
