@@ -1,15 +1,10 @@
 import { ArrowRight, Link2 } from "lucide-react";
-import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Tag } from "@/components/ui/Tag";
-import type { ContentItem, ContentKind, InstanceSummary } from "@/lib/bindings";
-import type { DiscoverKind } from "@/lib/discover";
 import { type ParsedResourceUrl, parseResourceUrl } from "@/lib/parseResourceUrl";
-
-const CuratedBundlesBar = lazy(() => import("./CuratedBundlesBar"));
 
 export function resourceDetailPath(parsed: ParsedResourceUrl, instanceId: string): string {
   const query = new URLSearchParams({ kind: parsed.kind });
@@ -61,35 +56,5 @@ export function DiscoverUrlBanner({
         <span className="truncate font-mono text-fg">{parsed.projectId}</span>
       </div>
     </Notice>
-  );
-}
-
-/** 整合「URL 直达条」与「懒加载开源配方条」，控制 DiscoverPage 行数保持精简。 */
-export function DiscoverQuickExtras({
-  kind,
-  text,
-  query,
-  instance,
-  installed,
-  onOpenUrl,
-}: {
-  kind: DiscoverKind;
-  text: string;
-  query: string;
-  instance: InstanceSummary | null | undefined;
-  installed: Partial<Record<ContentKind, ContentItem[]>>;
-  onOpenUrl: (parsed: ParsedResourceUrl) => void;
-}) {
-  const hasUrl = parseResourceUrl(text) !== null;
-  const showBundles = (kind === "mod" || kind === "shader") && !query.trim() && !hasUrl;
-  return (
-    <>
-      <DiscoverUrlBanner text={text} onOpen={onOpenUrl} />
-      {showBundles && (
-        <Suspense fallback={null}>
-          <CuratedBundlesBar instance={instance} installed={installed} />
-        </Suspense>
-      )}
-    </>
   );
 }

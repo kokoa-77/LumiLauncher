@@ -15,7 +15,7 @@ import {
   useDiscoverColumns as useColumns,
   type DiscoverView as View,
 } from "@/components/discover/DiscoverExtras";
-import { DiscoverQuickExtras, useResourceUrlJump } from "@/components/discover/DiscoverUrlBanner";
+import { DiscoverUrlBanner, useResourceUrlJump } from "@/components/discover/DiscoverUrlBanner";
 import { availableOn, DEFAULT_FILTER, type FilterValue } from "@/components/discover/FilterPanel";
 import { InstallTray } from "@/components/discover/InstallTray";
 import { ResultCard, ResultRow } from "@/components/discover/ResultItem";
@@ -674,14 +674,7 @@ export function DiscoverPage() {
             hiddenCount={hiddenCount}
             onSetParam={setParam}
           />
-          <DiscoverQuickExtras
-            kind={kind}
-            text={text}
-            query={query}
-            instance={instance}
-            installed={installed}
-            onOpenUrl={urlJump.open}
-          />
+          <DiscoverUrlBanner text={text} onOpen={urlJump.open} />
 
           {cfNotice && kind !== "favorites" && <Notice tone="warning">{cfNotice}</Notice>}
           {kind === "datapack" && instance && (

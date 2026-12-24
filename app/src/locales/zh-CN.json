@@ -1311,31 +1311,6 @@
     "favoritesHint": "收藏的项目存在这台电脑上，不用联网也能看。",
     "favoritesEmpty": "收藏夹还是空的",
     "favoritesEmptyHint": "在任何项目上点 ♡ 就会收进这里。",
-    "bundles": {
-      "title": "官方策展开源配方",
-      "subtitle": "全部来自 Modrinth 官方 API 动态解析，零第三方外链",
-      "add": "加入清单",
-      "count": "{{n}} 项开源组件",
-      "added": "已加入 {{n}} 项到待装清单，点底部一键安装",
-      "allPresent": "该配方项目已安装或已在待装清单中",
-      "needInstance": "请先选择目标实例",
-      "needLoader": "需 {{loaders}} 实例",
-      "unsupportedLoader": "当前为 {{loader}}，仅支持 {{loaders}}",
-      "items": {
-        "fps-boost": {
-          "title": "极速提帧包",
-          "desc": "渲染与逻辑双优化，稳帧省内存"
-        },
-        "shader-visuals": {
-          "title": "光影视觉包",
-          "desc": "Sodium + Iris + 轻量高速光影"
-        },
-        "creator-replay": {
-          "title": "录屏创作包",
-          "desc": "回放运镜与平滑缩放，出片利器"
-        }
-      }
-    },
     "urlJump": {
       "open": "直达项目详情"
     },
