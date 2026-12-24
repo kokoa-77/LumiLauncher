@@ -3,6 +3,13 @@ name: Notify Official Website on Release
 on:
   release:
     types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag to include in client_payload (defaults to manual-sync)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -11,21 +18,75 @@ jobs:
   dispatch-website:
     name: Trigger lumi-website Release Sync
     runs-on: ubuntu-latest
-    if: github.repository == 'kokoa-77/LumiLauncher' && !github.event.release.draft
+    if: github.repository == 'kokoa-77/LumiLauncher' && (github.event_name == 'workflow_dispatch' || !github.event.release.draft)
     steps:
       - name: Send repository_dispatch to kokoa-77/lumi-website
         env:
           WEBSITE_DISPATCH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || 'manual-sync' }}
         run: |
+          set -euo pipefail
+
           if [ -z "$WEBSITE_DISPATCH_TOKEN" ]; then
-            echo "::notice::WEBSITE_DISPATCH_TOKEN secret not configured; skipping instant website sync (hourly schedule fallback still applies)."
+            echo "::warning title=WEBSITE_DISPATCH_TOKEN 未配置（跳过官网秒级同步）::Repository secret WEBSITE_DISPATCH_TOKEN is not set; instant sync to kokoa-77/lumi-website for ${RELEASE_TAG} was skipped. Free-tier cron fallback can lag 4-10 hours."
+            cat <<'EOF'
+          [notify-website] WEBSITE_DISPATCH_TOKEN secret is not configured in kokoa-77/LumiLauncher.
+          [notify-website] Instant dispatch to kokoa-77/lumi-website was skipped; relying solely on GitHub Actions cron can delay lumilauncher.org / lumilauncher.pages.dev by 4-10 hours.
+          [notify-website] Remediation steps:
+            1. Immediate manual sync: open https://github.com/kokoa-77/lumi-website/actions/workflows/release-sync.yml and click "Run workflow" (force_deploy=true).
+            2. Permanent fix (configure WEBSITE_DISPATCH_TOKEN):
+               - Create a GitHub Fine-grained PAT scoped ONLY to repository kokoa-77/lumi-website with "Contents: Read and write" permission.
+               - Add it under kokoa-77/LumiLauncher -> Settings -> Secrets and variables -> Actions -> Repository secrets as WEBSITE_DISPATCH_TOKEN.
+               - Re-run this workflow via "Run workflow" to confirm HTTP 204 dispatch succeeds.
+          EOF
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### ⚠️ 未触发官网秒级同步（缺少 \`WEBSITE_DISPATCH_TOKEN\`）
+
+          本次发布（\`${RELEASE_TAG}\`）未向 \`kokoa-77/lumi-website\` 发送 \`repository_dispatch\`。GitHub Actions 免费队列的定时 cron 可能延迟 **4～10 小时**，会导致 \`lumilauncher.org/download/latest.json\` 与 \`lumilauncher.pages.dev/download/latest-pages.json\` 长时间停留在旧版本。
+
+          #### 排查与修复步骤
+          1. **立即手动同步官网**：前往 [lumi-website Sync Releases & Deploy](https://github.com/kokoa-77/lumi-website/actions/workflows/release-sync.yml) 点击 **Run workflow**（\`force_deploy=true\`）。
+          2. **一劳永逸配置秘钥**：
+             - 创建 GitHub **Fine-grained PAT**，仅授权仓库 \`kokoa-77/lumi-website\`，权限仅勾选 **Contents: Read and write**；
+             - 在 \`kokoa-77/LumiLauncher\` → **Settings → Secrets and variables → Actions** 中新增 Secret \`WEBSITE_DISPATCH_TOKEN\`；
+             - 配置完成后，可在本工作流页点击 **Run workflow** 验证返回 \`HTTP 204\`。
+          EOF
+            fi
             exit 0
           fi
-          curl -fsSL -X POST \
+
+          payload="$(jq -cn --arg tag "${RELEASE_TAG}" '{event_type: "upstream-release", client_payload: {tag: $tag}}')"
+          response="$(curl -sS -w '\n%{http_code}' -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${WEBSITE_DISPATCH_TOKEN}" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
             "https://api.github.com/repos/kokoa-77/lumi-website/dispatches" \
-            -d "{\"event_type\":\"upstream-release\",\"client_payload\":{\"tag\":\"${RELEASE_TAG}\"}}"
-          echo "Dispatched upstream-release (${RELEASE_TAG}) to kokoa-77/lumi-website."
+            -d "$payload")"
+          http_code="${response##*$'\n'}"
+          body="${response%$'\n'*}"
+
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            echo "::error title=官网同步通知失败 (HTTP ${http_code})::Failed to dispatch upstream-release (${RELEASE_TAG}) to kokoa-77/lumi-website. Verify WEBSITE_DISPATCH_TOKEN is valid, not expired, and has Contents: Read and write on kokoa-77/lumi-website."
+            echo "[notify-website] HTTP ${http_code} response: ${body}" >&2
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### ❌ 官网同步通知失败（HTTP ${http_code}）
+
+          向 \`kokoa-77/lumi-website\` 发送 \`upstream-release\`（\`${RELEASE_TAG}\`）失败，请检查：
+          - \`WEBSITE_DISPATCH_TOKEN\` 是否过期或被撤销；
+          - 该 Token 是否已授权仓库 \`kokoa-77/lumi-website\` 且具备 **Contents: Read and write** 权限；
+          - 可临时前往 [lumi-website Actions](https://github.com/kokoa-77/lumi-website/actions/workflows/release-sync.yml) 手动点击 **Run workflow** 完成部署。
+          EOF
+            fi
+            exit 1
+          fi
+
+          echo "Dispatched upstream-release (${RELEASE_TAG}) to kokoa-77/lumi-website (HTTP ${http_code})."
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### ✅ 已触发官网秒级同步
+
+          已向 \`kokoa-77/lumi-website\` 发送 \`upstream-release\`（\`${RELEASE_TAG}\`，HTTP ${http_code}）。可在 [lumi-website Actions](https://github.com/kokoa-77/lumi-website/actions/workflows/release-sync.yml) 查看构建与部署后三源一致性校验结果。
+          EOF
+          fi
