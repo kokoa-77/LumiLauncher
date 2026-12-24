@@ -3650,13 +3650,6 @@
     "searchPlaceholder": "Search Lab studios…",
     "filterLabel": "Filter Lab studios by category",
     "hallTitle": "All Studios",
-    "groups": {
-      "rescueTitle": "Quick Rescue",
-      "rescueSubtitle": "Start here for crashes, corrupted saves, or keybind conflicts",
-      "rescueBadge": "Quick Rescue",
-      "advancedTitle": "Advanced Workshops",
-      "advancedSubtitle": "Multiplayer diff, shader checks, coordinate & schematic tools, and migrations"
-    },
     "emptySearchTitle": "No matching Lab studios",
     "emptySearchHint": "Try another keyword or switch back to the All category.",
     "statusReady": "Open Beta",

@@ -3378,13 +3378,6 @@
     "searchPlaceholder": "搜索实验室工具…",
     "filterLabel": "按场景筛选实验室工具",
     "hallTitle": "全部工坊",
-    "groups": {
-      "rescueTitle": "常用急救",
-      "rescueSubtitle": "游戏崩了、存档坏了、按键冲突先用这里",
-      "rescueBadge": "常用急救",
-      "advancedTitle": "进阶工坊",
-      "advancedSubtitle": "联机比对、光影排查、坐标蓝图与跨版本迁徙工具"
-    },
     "emptySearchTitle": "没有匹配的实验室工具",
     "emptySearchHint": "试试换个关键词，或切换到「全部」分类浏览。",
     "statusReady": "已开放测试",

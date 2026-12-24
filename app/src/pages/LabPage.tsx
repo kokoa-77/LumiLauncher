@@ -149,21 +149,6 @@ const LAB_TOOLS: LabToolDef[] = [
 
 const FAVORITES_KEY = "lumi.lab.favorites";
 const INSTANCE_KEY = "lumi.lab.instanceId";
-const RESCUE_TOOL_ORDER = ["bisect", "world-repair", "timemachine", "keybinds"] as const;
-const ADVANCED_TOOL_ORDER = [
-  "server-doctor",
-  "packs",
-  "atlas",
-  "sandbox",
-  "schematic",
-  "command-workshop",
-] as const;
-const RESCUE_TOOL_SET = new Set<string>(RESCUE_TOOL_ORDER);
-
-function orderIndex(list: readonly string[], id: string): number {
-  const index = list.indexOf(id);
-  return index === -1 ? list.length : index;
-}
 
 function readFavorites(): string[] {
   try {
@@ -186,13 +171,11 @@ function readSavedInstanceId(): string {
 
 function LabToolCard({
   tool,
-  featured,
   starred,
   onToggleFavorite,
   onOpen,
 }: {
   tool: LabToolDef;
-  featured: boolean;
   starred: boolean;
   onToggleFavorite: (id: string) => void;
   onOpen: (id: string) => void;
@@ -206,13 +189,9 @@ function LabToolCard({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-semibold text-base text-fg">{t(`lab.tools.${tool.id}.title`)}</h3>
-              {featured ? (
-                <Tag tone="accent">{t("lab.groups.rescueBadge")}</Tag>
-              ) : (
-                <Tag tone="neutral">
-                  {tool.ready ? t("lab.statusReady") : t("lab.statusUpcoming")}
-                </Tag>
-              )}
+              <Tag tone="neutral">
+                {tool.ready ? t("lab.statusReady") : t("lab.statusUpcoming")}
+              </Tag>
             </div>
             <p className="mt-1 text-fg-muted text-xs leading-relaxed">
               {t(`lab.tools.${tool.id}.desc`)}
@@ -322,8 +301,6 @@ export function LabPage() {
     [toolId],
   );
 
-  const isGroupedDefaultView = category === "all" && query.trim().length === 0;
-
   const visibleTools = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = LAB_TOOLS.filter((tool) => {
@@ -343,28 +320,6 @@ export function LabPage() {
       return 0;
     });
   }, [category, favorites, query, t]);
-
-  const rescueTools = useMemo(
-    () =>
-      LAB_TOOLS.filter((tool) => RESCUE_TOOL_SET.has(tool.id)).sort((a, b) => {
-        const fa = favorites.includes(a.id) ? 1 : 0;
-        const fb = favorites.includes(b.id) ? 1 : 0;
-        if (fa !== fb) return fb - fa;
-        return orderIndex(RESCUE_TOOL_ORDER, a.id) - orderIndex(RESCUE_TOOL_ORDER, b.id);
-      }),
-    [favorites],
-  );
-
-  const advancedTools = useMemo(
-    () =>
-      LAB_TOOLS.filter((tool) => !RESCUE_TOOL_SET.has(tool.id)).sort((a, b) => {
-        const fa = favorites.includes(a.id) ? 1 : 0;
-        const fb = favorites.includes(b.id) ? 1 : 0;
-        if (fa !== fb) return fb - fa;
-        return orderIndex(ADVANCED_TOOL_ORDER, a.id) - orderIndex(ADVANCED_TOOL_ORDER, b.id);
-      }),
-    [favorites],
-  );
 
   const categoryOptions = useMemo(
     () => [
@@ -516,75 +471,29 @@ export function LabPage() {
             />
           </div>
 
-          {isGroupedDefaultView ? (
-            <div className="flex flex-col gap-6">
-              <section className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <SectionTitle title={t("lab.groups.rescueTitle")} count={rescueTools.length} />
-                  <p className="text-fg-muted text-xs">{t("lab.groups.rescueSubtitle")}</p>
-                </div>
-                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {rescueTools.map((tool) => (
-                    <LabToolCard
-                      key={tool.id}
-                      tool={tool}
-                      featured
-                      starred={favorites.includes(tool.id)}
-                      onToggleFavorite={toggleFavorite}
-                      onOpen={openTool}
-                    />
-                  ))}
-                </ul>
-              </section>
+          <section className="flex flex-col gap-3">
+            <SectionTitle title={t("lab.hallTitle")} count={visibleTools.length} />
 
-              <section className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <SectionTitle
-                    title={t("lab.groups.advancedTitle")}
-                    count={advancedTools.length}
+            {visibleTools.length === 0 ? (
+              <EmptyState
+                icon={FlaskConical}
+                title={t("lab.emptySearchTitle")}
+                hint={t("lab.emptySearchHint")}
+              />
+            ) : (
+              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {visibleTools.map((tool) => (
+                  <LabToolCard
+                    key={tool.id}
+                    tool={tool}
+                    starred={favorites.includes(tool.id)}
+                    onToggleFavorite={toggleFavorite}
+                    onOpen={openTool}
                   />
-                  <p className="text-fg-muted text-xs">{t("lab.groups.advancedSubtitle")}</p>
-                </div>
-                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {advancedTools.map((tool) => (
-                    <LabToolCard
-                      key={tool.id}
-                      tool={tool}
-                      featured={false}
-                      starred={favorites.includes(tool.id)}
-                      onToggleFavorite={toggleFavorite}
-                      onOpen={openTool}
-                    />
-                  ))}
-                </ul>
-              </section>
-            </div>
-          ) : (
-            <section className="flex flex-col gap-3">
-              <SectionTitle title={t("lab.hallTitle")} count={visibleTools.length} />
-
-              {visibleTools.length === 0 ? (
-                <EmptyState
-                  icon={FlaskConical}
-                  title={t("lab.emptySearchTitle")}
-                  hint={t("lab.emptySearchHint")}
-                />
-              ) : (
-                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {visibleTools.map((tool) => (
-                    <LabToolCard
-                      key={tool.id}
-                      tool={tool}
-                      featured={RESCUE_TOOL_SET.has(tool.id)}
-                      starred={favorites.includes(tool.id)}
-                      onToggleFavorite={toggleFavorite}
-                      onOpen={openTool}
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
+                ))}
+              </ul>
+            )}
+          </section>
         </>
       )}
     </div>
