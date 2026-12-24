@@ -1,25 +1,29 @@
 {
-  "version": "0.12.1",
-  "date": "2026-12-23",
+  "version": "0.13.0",
+  "date": "2026-12-24",
   "summary": {
-    "zh": "安全加固与稳定性补丁：收紧解压与运行时安全边界，补齐崩溃诊断采集、双语更新说明与远程公告通道，并优化整合包导出外链缓存。",
-    "en": "Security and stability patch hardening archive extraction and runtime protections, adding crash log capture, bilingual release notes and remote announcements, and improving modpack export link caching."
+    "zh": "公开测试版（Public Beta）：新增截图画廊 4 合 1 与本地玻璃风明信片、发现页官方策展开源配方与粘贴链接直达，并补齐模组筛选、优先 IPv4、删实例存档预警与首页置顶等高频体验打磨。",
+    "en": "Public Beta: adds the 4-in-1 screenshot gallery with local glass postcards, curated open-source Modrinth bundles and paste-URL navigation in Discover, plus pack origin tags, size/locked filters, per-instance Prefer IPv4, delete-instance world warnings, and home switcher pinning."
   },
   "sections": [
     {
       "kind": "added",
       "items": [
         {
-          "zh": "新增「本次更新内容」弹窗、设置页双语更新说明渲染，以及克制的远程官方公告条（默认静默，仅按需下发）。",
-          "en": "Added an in-app What's New dialog, bilingual release notes rendering in update settings, and a restrained remote announcement banner."
+          "zh": "截图画廊升级 4 合 1：支持一键复制原图、设为实例或世界封面、多选批量移入回收站，以及纯本地 Canvas 合成 Lumi 玻璃风明信片分享卡（零上云）。",
+          "en": "Upgraded the screenshot gallery with one-click image copy, set-as-cover for instances or worlds, multi-select move to Recycle Bin, and local Canvas glass postcard sharing (no cloud upload)."
         },
         {
-          "zh": "报错提示新增一键复制详情，启动日志模组页签支持复制纯文本/Markdown 清单，并新增原地「再试一次」按钮。",
-          "en": "Added one-click error detail copy on error toasts, plain-text/Markdown mod list copy in launch logs, and an in-place Play Again button."
+          "zh": "发现页新增 3 套开源 Modrinth 策展配方（极速提帧、光影视觉、录屏创作），并支持粘贴 Modrinth / CurseForge 链接直达项目详情（含 CurseForge slug 反查）。",
+          "en": "Added 3 curated open-source Modrinth bundles (FPS boost, shader visuals, creator replay) and paste-to-open navigation for Modrinth and CurseForge project URLs (including CurseForge slug resolution)."
         },
         {
-          "zh": "启动失败或崩溃时自动采集新生成的 JVM hs_err_pid*.log，经双重脱敏后纳入启动记录与诊断包。",
-          "en": "Automatically captures fresh JVM hs_err_pid*.log crash logs into launch records and diagnostic bundles with double redaction."
+          "zh": "实例内容页新增「整合包自带」标记、按文件大小排序与「仅看已锁定」筛选；首页快速切换器与「⋯」菜单支持置顶常用单人世界与多人服务器。",
+          "en": "Added Pack origin tags, sort by file size, and Locked-only filtering in instance content, plus pinning for favorite singleplayer worlds and multiplayer servers in the Home switcher and menu."
+        },
+        {
+          "zh": "实例设置「游戏 → 网络」新增「优先使用 IPv4」开关（按需注入 -Djava.net.preferIPv4Stack=true）；删除自管实例前自动预警所含单人存档名称与数量。",
+          "en": "Added a per-instance Prefer IPv4 toggle under Game → Network (passes -Djava.net.preferIPv4Stack=true when unset) and a singleplayer world warning before deleting managed instances."
         }
       ]
     },
@@ -27,16 +31,12 @@
       "kind": "changed",
       "items": [
         {
-          "zh": "整合包导出支持复用已缓存的 Modrinth 与 CurseForge 外链，按每批 50 项分批匹配，单批失败保留已命中结果并支持重试。",
-          "en": "Modpack export caches matched Modrinth and CurseForge links, queries in batches of 50, preserves earlier hits on partial failure, and supports retrying unmatched lookups."
+          "zh": "从 v0.12.0 直接升级的用户同样包含 v0.12.1 已落地的双语更新说明、远程公告条、崩溃日志 hs_err 采集脱敏、实时日志 IPC 限流与整合包导出外链缓存。",
+          "en": "Users upgrading directly from v0.12.0 also receive v0.12.1's bilingual release notes, remote announcement banner, redacted hs_err crash capture, live log IPC capping, and modpack export link caching."
         },
         {
-          "zh": "实时日志 IPC 推送单批上限收紧为 200 行，防止刷屏模组拖卡界面（完整日志仍全量落盘）。",
-          "en": "Capped live log IPC batches at 200 lines per push to keep the UI responsive under heavy log spam while writing full logs to disk."
-        },
-        {
-          "zh": "Windows 安装器界面统一为黑曜石玻璃与蓝图网格视觉风格。",
-          "en": "Aligned the Windows setup UI with the obsidian glass and blueprint grid visual style."
+          "zh": "同步端到端测试至最新「语言与翻译」及「关于」设置布局，并完成双尺寸（1200×800 / 940×600）真实开发版视觉基线刷新与发布版内存基准验证。",
+          "en": "Aligned desktop E2E tests with the current Language & Translation and About settings layout, refreshed 1200×800 and 940×600 visual baselines, and verified release memory benchmarks."
         }
       ]
     },
@@ -44,16 +44,12 @@
       "kind": "fixed",
       "items": [
         {
-          "zh": "在整合包覆盖、原生库、备选 Java 与懒人包 ZIP 解压中强制执行运行时解压字节预算并显式拦截符号链接条目。",
-          "en": "Enforced runtime uncompressed byte budgets and explicit symlink rejection during modpack, native library, fallback Java, and bundle ZIP extraction."
+          "zh": "继承并保持 v0.12.1 的解压字节预算、符号链接拦截、Java4Shell 缓解参数与 lwjgl-freetype 官方清单热刷新等全部安全防护。",
+          "en": "Includes all v0.12.1 security protections: ZIP extraction byte budgets, symlink rejection, Java4Shell mitigation flags, and lwjgl-freetype official manifest refresh."
         },
         {
-          "zh": "为受影响的 x64 Java 17+ 运行时自动注入 Java4Shell 缓解参数并在设置页提示；对受影响的 lwjgl-freetype 执行官方清单静默热刷新或关联实例预检提醒。",
-          "en": "Added automatic Java4Shell mitigation and settings warnings for affected x64 Java 17+ runtimes, plus silent Mojang manifest refresh and preflight warnings for affected lwjgl-freetype versions."
-        },
-        {
-          "zh": "忽略无害的 ResizeObserver 循环错误提示，并在未探测到 GPU 渲染器时对齐 gpu_tier 判定。",
-          "en": "Ignored benign ResizeObserver loop window errors and aligned gpu_tier derivation when the GPU renderer is unprobed."
+          "zh": "修复首页快速切换器置顶按钮与选中勾章的位置避让，以及无 localStorage 环境下置顶模块读取的容错。",
+          "en": "Refined Home switcher pin button placement to avoid overlapping the selection badge and guarded pin storage reads when localStorage is unavailable."
         }
       ]
     }
